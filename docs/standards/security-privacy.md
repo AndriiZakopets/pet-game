@@ -27,8 +27,9 @@ Reference baseline: OWASP ASVS level 1 and the OWASP Top 10, applied proportiona
 
 1. Collect the minimum: a nickname and an anonymous session id. No email, no real names unless accounts are added later.
 2. No third-party tracking or analytics cookies without consent. Prefer cookieless, privacy-friendly metrics.
-3. Logs carry session ids, never IP addresses beyond what abuse protection needs, with short retention.
-4. A short privacy page in both locales.
+3. Room records (ADR-0017) keep nicknames only while the room lives and are deleted 24 hours after it closes.
+4. Logs carry session ids, never IP addresses beyond what abuse protection needs, with short retention.
+5. A short privacy page in both locales.
 
 ## Verification
 

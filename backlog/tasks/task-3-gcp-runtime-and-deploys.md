@@ -64,8 +64,8 @@ From task-1 (ADR-0005, Proposed):
 From task-13 (ADR-0017, Proposed):
 
 - Two host pools from one `apps/room-server` image: **standard** on Cloud Run (WebSocket only; API, control channel, event-driven rooms, realtime fallback; the default) and **realtime** on an on-demand Compute Engine VM (WebRTC + WebSocket; opt-in per game).
-- Decide the **room directory** store (`code → pool, hostUrl, build, gameId`), expected Firestore free tier; it must span both pools and the old and new build during a drain.
-- Decide the **`RoomHandoff`** mechanism for safe-point migration (direct authenticated call vs short-lived stored snapshot).
+- Decide the **room record** store (code, game, members, status, `location { pool, hostUrl, build }`, last activity, latest safe-point snapshot), expected Firestore free tier with a TTL policy; it must span both pools and the old and new build during a drain, and serves crash recovery (`POST /api/rooms/{code}/recover`).
+- Confirm the **`RoomHandoff`** mechanism; the ADR-0017 default is through the room record (direct authenticated call is the alternative).
 - Cloud Run facts (sourced 2026-12-05): any open WebSocket makes the instance billed instance-based; connections are cut at the request timeout (max 60 min); session affinity is best effort. Measure how long an instance stays billed after the last socket closes, and confirm whether `europe-central2` is a Tier 1 or Tier 2 price region.
 - Measure the realtime VM boot time: the VM is started when a realtime game starts (owner, 2026-12-05), players wait in a "preparing the game server" state, and the room is handed off from Cloud Run to the VM. Pick the start timeout.
 - The platformer runs on UDP from the start, so the realtime pool is needed for the walking skeleton (task-12), not later.

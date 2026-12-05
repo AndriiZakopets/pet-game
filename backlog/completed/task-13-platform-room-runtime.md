@@ -1,7 +1,7 @@
 ---
 id: task-13
 title: Design the platform room runtime and per-game sync models
-status: In Progress
+status: Done
 phase: A
 labels: [research, architecture]
 dependencies: [task-1]
@@ -35,7 +35,7 @@ The catalog will hold two kinds of games (`docs/VISION.md` → "Game categories"
 - [x] Sketches the game contract: how a game declares its sync model, player limits, settings, messages and safe points.
 - [x] States which infrastructure the platform needs by default (expected: WebSocket on Cloud Run) and which is opt-in per game (e.g. a UDP/WebRTC game server on a VM), with the cost of each.
 - [x] Walks through two examples end to end: the platformer and a Codenames-like game.
-- [ ] Proposed ADR drafted; owner's verdict recorded. *(ADR-0017 drafted as Proposed; verdict pending)*
+- [x] Proposed ADR drafted; owner's verdict recorded. *(ADR-0017 Accepted 2026-12-05, after three review rounds; ADR → "Owner's verdict")*
 
 ## Notes
 
@@ -64,4 +64,11 @@ Starting hypothesis: a shared room runtime and WebSocket transport for every gam
 - Platformer on UDP from the start (task-14 already proved it on a Google Cloud VM); the realtime pool joins the walking skeleton.
 - The VM starts when a game starts; lobbies live on Cloud Run and hand off to the VM at start.
 - No crash checkpoints now.
-- Identity must be bound to the browser and never lost after a seat-hold timeout. Revision 2 of the report and ADR-0017 apply all of this; open: seat hold defaults and identity token lifetime.
+- Identity must be bound to the browser and never lost after a seat-hold timeout. Revision 2 of the report and ADR-0017 apply all of this.
+
+### Later reviews (2026-12-05)
+
+- Identity lasts 30 days from last use, together with the nickname; renaming keeps the identity (nickname stored beside the token).
+- Seat hold is short (60 s default); an absent player becomes a spectator, never thrown out of the room.
+- Room records added: the room as a stored entity (members, status, last activity, safe-point snapshot), closing on inactivity, crash recovery from the last safe point.
+- ADR-0017 Accepted.

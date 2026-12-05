@@ -1,6 +1,6 @@
 # ADR-0017: Platform room runtime with opt-in sync kits and host pools
 
-- **Status:** Proposed (revision 2, after the owner's first review)
+- **Status:** Accepted (2026-12-05, revision 2, after the owner's reviews)
 - **Date:** 2026-12-05
 - **Research:** [docs/research/013-platform-room-runtime.md](../research/013-platform-room-runtime.md)
 
@@ -58,7 +58,8 @@ Facts that shape it (research → "Facts"):
   - 6 characters from a 31-character alphabet with no look-alikes (≈ 29.7 bits). Joins are rate-limited.
   - Codes are not reissued within 24 hours.
   - Invite link: `/<locale>/join/<code>`.
-- **Room directory port:** `code → { pool, hostUrl, build, gameId, state }`.
+- **Room record** behind a `RoomStore` port: the room as an entity. Joins resolve codes through it.
+  - Fields: code, game, settings, members (`playerId`, nickname, player or spectator, seat, identity token hash), host, status, `location { pool, hostUrl, build }`, `lastActivityAt`, and the latest safe-point snapshot.
   - It spans both pools and both builds during a drain.
   - The expected adapter is Firestore's free tier; task-3 confirms it. An in-memory adapter serves tests.
 - **Identity is bound to the browser.**
@@ -83,12 +84,14 @@ Facts that shape it (research → "Facts"):
   - The handshake is `hello` → `welcome` | `upgrade { now | next-safe-point }` | `reject`.
 - **Safe points and migration.**
   - Each game declares `isSafePoint(state)`. Intermission always counts.
-  - A draining room at a safe point freezes, encodes a versioned binary snapshot, and hands it off through a `RoomHandoff` port to the newest build in its pool. It then updates the directory and sends `migrate`, and clients resume with their browser identity.
+  - A draining room at a safe point freezes, encodes a versioned binary snapshot, and hands it off through a `RoomHandoff` port to the newest build in its pool. It then updates the room record and sends `migrate`, and clients resume with their browser identity.
   - Games supply pure `migrateSnapshot` chains, and N reads N+1's snapshots.
 - **Persistence.**
-  - Room state lives in its process.
-  - Only directory entries and in-transit snapshots are stored, both with a TTL.
-  - Crash checkpoints at safe points are a later opt-in, not built now.
+  - The live room runs in its process; the room record is its durable copy.
+  - The record is written on create, on member, status and location changes, and at every safe point (each turn, each level end). Never per action or tick.
+  - **Crash recovery:** a client that cannot resume calls `POST /api/rooms/{code}/recover`; the API restores the room from the record's snapshot on a live process in its pool and updates `location`. The game resumes at its last safe point.
+  - Hand-offs (release migration and game start) go through the record by default.
+  - A room closes when empty or inactive (by `lastActivityAt`); the record is deleted by a store TTL 24 hours after closing.
 
 ### Sync kits (games opt in to one)
 
@@ -134,7 +137,7 @@ The sketch is in the research report, section 4. Phase C turns it into code.
 | **standard** | `apps/room-server` on Cloud Run, WebSocket only, `europe-central2`; API, control channel, every lobby, event-driven games | default for every game | $0 idle; ≈ $0–1.7 |
 | **realtime** | the **same image** on a Compute Engine VM with UDP (WebRTC) and WebSocket, started when a realtime game starts and stopped when idle | opt-in: `hosting.pool: 'realtime'` | ≈ $0.40 idle (disk); ≈ $1.5–4.7 including egress |
 
-All players of a room must reach its process. On Cloud Run the expected setup is one instance per revision, addressed by revision tag through the directory. Task-3 proves it.
+All players of a room must reach its process. On Cloud Run the expected setup is one instance per revision, addressed by revision tag through the room record. Task-3 proves it.
 
 ## Consequences
 
@@ -149,7 +152,8 @@ All players of a room must reach its process. On Cloud Run the expected setup is
 **Harder**
 
 - Two host pools to deploy, drain and monitor (task-3, task-10).
-- A shared directory store from the start, because joins must work across pools and builds.
+- A shared store for room records from the start, because joins must work across pools and builds. About one write a minute per word game and a few per level, inside Firestore's free tier.
+- Crash recovery replays at most the current turn or level.
 - Every realtime game start waits for the VM boot when the VM is stopped (task-3 measures it), and every start includes a hand-off.
 - Anyone with access to the browser's storage is that player. Acceptable for anonymous play among friends; accounts later add real sign-in.
 - Per-player views cost one encode per seat per action. That is trivial at a few actions a minute.
@@ -158,7 +162,7 @@ All players of a room must reach its process. On Cloud Run the expected setup is
 **Follow-ups**
 
 - **task-3:**
-  - Directory store (Firestore expected).
+  - Room record store (Firestore expected), its TTL policy and the recover endpoint.
   - The `RoomHandoff` mechanism.
   - Revision-tag routing with `max-instances = 1`.
   - VM boot time at game start, and the start timeout.
@@ -175,7 +179,7 @@ All players of a room must reach its process. On Cloud Run the expected setup is
 
 - Cloud Run instance time for event-driven rooms exceeds about $3 a month: add the Firestore shell for `sync-event`.
 - A game needs neither kit, for example a slow 10 Hz simulation: add a third kit against the same contract.
-- Losing rooms on a crash becomes a real complaint: turn on safe-point checkpoints.
+- Room-record writes approach the free tier: write snapshots less often (every few turns).
 
 ## Owner's verdict
 
@@ -187,4 +191,5 @@ All players of a room must reach its process. On Cloud Run the expected setup is
   - Asked what happens when the seat hold expires, and required identity bound to the browser, not lost after a timeout. Revision 2 replaces the per-tab seat token with a browser identity.
 - **Second review (2026-12-05):** identity lasts 30 days together with the nickname; renaming keeps the identity.
 - **Seat hold (2026-12-05):** short, and an absent player becomes a spectator instead of being thrown out.
-- **Revision 2:** awaiting the owner's answer on a stored room record (open question in the report).
+- **Third review (2026-12-05):** room records are added (room as an entity with members, status, last activity and the safe-point snapshot; closing on inactivity), replacing "no crash checkpoints".
+- **Accepted (2026-12-05).**
