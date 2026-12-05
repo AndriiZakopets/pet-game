@@ -1,7 +1,7 @@
 ---
 id: task-4
 title: Choose code hosting and CI/CD
-status: In Progress
+status: Done
 phase: A
 labels: [research, infra]
 dependencies: []
@@ -20,16 +20,16 @@ Pick where the code lives and what runs CI/CD, preferring a private repository a
 ## Deliverables
 
 - `docs/research/004-code-hosting-ci.md`
-- `docs/adr/0008-code-hosting-ci.md` (Proposed)
+- `docs/adr/0008-code-hosting-ci.md` (Accepted)
 
 ## Acceptance criteria
 
 - [x] Compares GitHub (+ Actions), GitLab, Bitbucket, Codeberg/Forgejo (+ Woodpecker), and Google Cloud Build as CI with an external host — free CI minutes for private repos, storage, branch protection on free tier, MCP server quality, AI-agent integrations. → research 004, "Code hosts, for the record" and "Comparison table" (short, since GitHub was decided by the owner).
-- [x] Estimates monthly CI minutes for the planned pipeline (lint, typecheck, tests, e2e, build, deploy previews) and checks it fits the free tier. → research 004, Recommendation 2: ≈ 2,160 min in an active month without mitigation (just over ≈ 2,000), ≈ 1,700 with `cancel-in-progress` and 1-core runners, ≈ 1,200 with Cloud Build overflow.
+- [x] Estimates monthly CI minutes for the planned pipeline (lint, typecheck, tests, e2e, build, deploy previews) and checks it fits the free tier. → research 004, Recommendation 2: ≈ 2,160 min in an active month without mitigation (just over ≈ 2,000), ≈ 1,700 with `cancel-in-progress` and 1-core runners, ≈ 1,450 if e2e also runs once per PR (the Cloud Build option was dropped by the owner).
 - [x] Describes keyless auth from CI to Google Cloud (workload identity federation) for the chosen option. → research 004, Recommendation 3; ADR-0008 "Keyless access to Google Cloud".
 - [x] Confirms branch protection and required checks are available on the free plan for a private repo. → Answer: **they are not.** Docs (research 004 sources [gated-protected], [gated-rules]) and the 403 responses from this repository's API (Evidence below). Free substitute: local hooks (implemented and tested below) plus a CI-side release gate.
 - [x] States which GitHub features the planned workflow needs that are paid for private repos, and the cheapest way to get them. → research 004, Recommendation 4: GitHub Pro ≈ $4/month (price unverified as current) or a public repository; free substitutes chosen.
-- [ ] Proposed ADR drafted; owner's verdict recorded. → ADR-0008 drafted as Proposed; verdict pending.
+- [x] Proposed ADR drafted; owner's verdict recorded. → ADR-0008 → "Owner's verdict": accepted 2026-12-05, without the Cloud Build fallback.
 - [x] (Owner, 2026-12-05) Local hooks block commits, local merges and pushes on `main`, allow fast-forward pulls and topic branches; setup documented. → `.githooks/`, README "Setup", AGENTS.md → Commands; test evidence below.
 
 ## Notes
@@ -124,3 +124,20 @@ ADR-0008 follow-ups copied into the Notes of task-3, task-7, task-8, task-9, tas
 - `gh api repos/AndriiZakopets/pet-game/actions/permissions/workflow` → `{"can_approve_pull_request_reviews":false,"default_workflow_permissions":"read"}`: the default token is already read-only.
 - The image split for "deploy only what changed" moved to task-3 (task-3 Notes); the owner wants that deploy model.
 - Cloud Build explained as a possible remote builder called from Actions, not a second pipeline; not set up.
+
+### Owner's second review and acceptance (2026-12-05)
+
+- ADR-0008 accepted. Cloud Build dropped: GitHub Actions only. The owner's question about public-repository limits is answered in research 004 → "Owner's second review"; the repository stays private.
+
+### Docs sweep on acceptance (2026-12-05)
+
+`git grep -n -e <pattern> -- . ':!node_modules' ':!backlog/completed'`:
+
+| Pattern | Hits in living docs | Action |
+|---|---|---|
+| `ADR-0008, Proposed`, `ADR-0008 (Proposed)`, `ADR-0008 Proposed`, `0008.*Proposed` | ADR index, ROADMAP, ADR-0003, Notes of task-3, 7, 8, 9, 10, 12 | all changed to Accepted |
+| `Cloud Build` | ADR-0008 (Decision, Revisit), task-10 Notes | removed from the decision and task-10; kept only where history is recorded (research 004 options, owner's reviews, this task) |
+| `apply after acceptance`, `applied after ADR-0008 is accepted` | task-7 Notes | reworded |
+| `0017 (Proposed)` | none | — |
+
+ADR-0008 follow-ups are in the Notes of task-3, task-7, task-8, task-9, task-10 and task-12 (copied in the previous sweep, statuses updated now).

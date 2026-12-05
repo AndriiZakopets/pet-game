@@ -25,7 +25,7 @@ Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b 
 | A1b | Platform room runtime vs per-game sync models (realtime vs event-driven games) | [task-13](../backlog/completed/task-13-platform-room-runtime.md) | Done — ADR-0017 Accepted |
 | A2 | Stack (languages, frameworks, rendering, i18n library, test tooling) | [task-2](../backlog/completed/task-2-stack.md) | Done — ADR-0006 Accepted |
 | A3 | Google Cloud runtime and session-safe deploy strategy | [task-3](../backlog/tasks/task-3-gcp-runtime-and-deploys.md) | To Do |
-| A4 | Code hosting and CI/CD | [task-4](../backlog/tasks/task-4-code-hosting-ci.md) | In Progress — ADR-0008 Proposed; local hooks guard `main` |
+| A4 | Code hosting and CI/CD | [task-4](../backlog/completed/task-4-code-hosting-ci.md) | Done — ADR-0008 Accepted; GitHub Actions, local hooks guard `main` |
 | A5 | Backlog tooling | [task-5](../backlog/tasks/task-5-backlog-tooling.md) | To Do |
 | A6 | AI development framework | [task-6](../backlog/tasks/task-6-ai-dev-framework.md) | To Do |
 | A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/tasks/task-7-git-workflow.md) | To Do |

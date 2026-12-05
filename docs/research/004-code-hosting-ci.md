@@ -2,7 +2,7 @@
 
 - Task: task-4
 - Date: 2026-12-05
-- Outcome: [ADR-0008](../adr/0008-code-hosting-ci.md) **Proposed**
+- Outcome: [ADR-0008](../adr/0008-code-hosting-ci.md) **Accepted** (2026-12-05), without the Cloud Build fallback (see "Owner's second review")
 
 ## Question
 
@@ -296,6 +296,12 @@ Where the manifest lives (Artifact Registry tags, a file in a GCS bucket, or IaC
 - **Question 2:** delete head branches on merge approved and applied (`delete_branch_on_merge: true`). The Actions settings need no wider `gh` access; the default workflow token is already read-only, SHA pinning is applied with the first workflow.
 - **Question 3:** the owner wants "deploy only what changed". The image split (section 5.3) is decided in task-3, which has the runtime context.
 - **Question 4:** Cloud Build is Google Cloud's managed build service. It would not be a second CI/CD: GitHub Actions stays the only pipeline definition, and a release job would call `gcloud builds submit` through the same federated identity to build an image on Google's machines. It needs the Cloud Build API enabled, a build role for the release identity and a staging bucket for the uploaded source. Kept as a fallback, not set up, until Actions usage passes 80 %.
+
+## Owner's second review (2026-12-05)
+
+- **ADR-0008 accepted.**
+- **No Cloud Build:** GitHub Actions stays the only CI/CD and build service. If usage passes 80 % after mitigations 1, 2 and 4 in section 2 (≈ 1,450 minutes), the choice is GitHub Pro or a public repository.
+- **Public repository limits** (owner's question): Actions on standard GitHub-hosted runners is free for public repositories, with no minute allowance to run out [actions-billing]. Protected branches, rulesets, required checks, environment protection rules and environment secrets are also free there [gated-protected], [gated-rules], [environments]. The concurrency limit (20 jobs on Free) and the 10 GB cache stay the same [limits], [caching]. The cost is that all code, docs and history become readable by anyone; no secrets are in the history (gitleaks, task-17), and pull requests from forks run without secrets or cloud credentials. The repository stays private.
 
 ## Sources
 

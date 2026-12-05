@@ -33,7 +33,7 @@ From task-13 (ADR-0017): the room is created on the standard pool (Cloud Run) an
 
 Prototype cleanup (ADR-0005, ADR-0006): delete `prototypes/stack-spike/` once the real skeleton replaces it. Delete or archive `prototypes/netcode/` only after task-15 is done or dropped, since task-15 builds on it.
 
-From ADR-0008 (Proposed), for task-12:
+From ADR-0008 (Accepted), for task-12:
 
 - Write `ci.yml` (always runs; jobs skipped with `if:`; `affected` → `checks` → `mutation` → `e2e` → `preview`; `cancel-in-progress`; light jobs on a 1-core runner) and `release.yml` (build affected images once, staging, smoke, promote the same digest; refuse commits that are not a green PR merge; alarm on non-PR commits to `main`).
 - Turborepo cache and Stryker's incremental file in the Actions cache (ADR-0006 follow-ups).

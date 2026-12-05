@@ -36,4 +36,4 @@ Define local, preview, staging and production environments and a test strategy t
 
 - From ADR-0006: Playwright runs Chromium, Firefox and WebKit; WebKit needs its system dependencies on Linux CI (`playwright install --with-deps`).
 
-- From ADR-0008 (Proposed): decide the e2e scope per PR (the CI-minute estimate assumes e2e only when `web` or a game client is affected and the PR is not a draft, or once per PR); WebKit dependencies on Linux runners.
+- From ADR-0008 (Accepted): decide the e2e scope per PR (the CI-minute estimate assumes e2e only when `web` or a game client is affected and the PR is not a draft, or once per PR); WebKit dependencies on Linux runners.

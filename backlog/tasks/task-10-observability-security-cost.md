@@ -33,4 +33,4 @@ Make sure problems are visible, abuse is contained and the cloud bill can never 
 
 ## Notes
 
-- From ADR-0008 (Proposed): watch GitHub Actions usage against the free allowance ($12 ≈ 2,000 Linux 2-core minutes/month); alert at 80 %, when image builds move to Cloud Build's free tier. Keep the account without a payment method (or with a $0 stop budget) so CI never bills.
+- From ADR-0008 (Accepted): watch GitHub Actions usage against the free allowance ($12 ≈ 2,000 Linux 2-core minutes/month); alert at 80 %, then run e2e once per PR, and if that is not enough the owner chooses GitHub Pro or a public repository (no Cloud Build). Keep the account without a payment method (or with a $0 stop budget) so CI never bills.

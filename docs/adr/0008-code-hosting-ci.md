@@ -1,6 +1,6 @@
 # ADR-0008: Code hosting and CI/CD — GitHub Free, GitHub Actions, local guard for `main`
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-05)
 - **Date:** 2026-12-05
 - **Research:** [docs/research/004-code-hosting-ci.md](../research/004-code-hosting-ci.md)
 - **Changes:** none. The per-pool image split under "Deploy only what changed" is a proposal for task-3; if task-3 adopts it, its ADR-0007 amends [ADR-0017](0017-platform-room-runtime.md) ("same image" in both pools). Takes over the task-4 follow-ups of [ADR-0006](0006-stack.md): Turborepo cache in CI and persisting Stryker's incremental file (see Pipeline shape).
@@ -47,7 +47,7 @@ Facts that shape it (research → "Facts"):
 
 - **Code on GitHub**, private repository, GitHub Free, $0/month.
 - **CI/CD on GitHub Actions**, Linux runners.
-- **Image builds may overflow to Cloud Build's free tier** if Actions usage passes 80 % of the allowance.
+- **GitHub Actions is the only CI/CD and the only build service.** Cloud Build is not used (owner, 2026-12-05).
 - **Keep the account without a payment method**, or with a $0 budget that stops usage, so CI can never create a bill.
 
 ### Guarding `main` (now)
@@ -80,7 +80,7 @@ Facts that shape it (research → "Facts"):
   - Build each affected deployable's image **once**, tagged by commit SHA.
   - Staging, then smoke, then promote the **same digest** to production. Stages from `docs/runbooks/release-and-rollback.md`; details from task-3, task-7 and task-8.
 - **Scheduled:** a weekly full mutation run and the rollback drill.
-- **Estimated usage:** about 2,160 minutes in an active month without mitigation. That drops to about 1,700 with `cancel-in-progress` and 1-core runners for light jobs (research → section 2).
+- **Estimated usage:** about 2,160 minutes in an active month without mitigation. That drops to about 1,700 with `cancel-in-progress` and 1-core runners for light jobs, and to about 1,450 if e2e runs once per PR (research → section 2).
 
 ### Deploy only what changed
 
@@ -148,7 +148,7 @@ The owner wants deploys to work this way (2026-12-05). How the images are split 
 **Revisit if**
 
 - **A collaborator joins** who will not use the hooks, or `main` is ever changed outside a PR: buy GitHub Pro (about $4/month) for rulesets and required checks, or make the repository public.
-- **Actions usage stays above 80 %** after the mitigations: move image builds to Cloud Build.
+- **Actions usage stays above 80 %** after the mitigations (including e2e once per PR): choose between GitHub Pro ($18 of compute ≈ 3,000 minutes, plus rulesets) and a public repository (free minutes on standard runners).
 - **GitHub changes Free-plan limits.**
 
 ## Owner's verdict
@@ -159,4 +159,4 @@ The owner wants deploys to work this way (2026-12-05). How the images are split 
   - Asked whether the Actions settings need wider `gh` CLI access. They do not: they are repository settings for workflows; the current `gh` token (`repo`, `workflow`) is enough to apply them. The default token is already read-only; SHA pinning waits for the first workflow.
   - Deploy only what changed: the owner wants it; the image split moves to task-3.
   - Asked what Cloud Build is and whether CI/CD would live in two places. Explained: Actions stays the only pipeline; Cloud Build would only be a remote builder it calls. Kept as an unused fallback for when Actions usage passes 80 %.
-- Status: Proposed, awaiting acceptance.
+- **Accepted (2026-12-05).** Stay with GitHub Actions only: the Cloud Build fallback is dropped. The owner asked whether public repositories get bigger limits: yes, standard GitHub-hosted runners are free without a minute limit for public repositories, and protection features are free there too (research → "Owner's second review"). The repository stays private.
