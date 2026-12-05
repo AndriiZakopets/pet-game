@@ -55,5 +55,13 @@ Starting hypothesis: a shared room runtime and WebSocket transport for every gam
 - Per-player views, not an event stream, for the event kit: hidden information makes a shared event stream unsafe, and resume becomes "send the latest view".
 - The control channel is always a WebSocket for every game; WebRTC only upgrades the realtime game channel.
 - One server image for both pools; the realtime pool is a config switch, not a separate app.
-- Seat tokens are room-scoped random values checked by the room's own process, so no signing secret is needed.
+- Identity is bound to the browser (owner, first review): a `playerId` and secret `identityToken` in `localStorage`; rooms store only the token's hash, so no signing secret is needed. This replaced revision 1's per-tab seat token.
 - Firestore-backed event shell (option C) kept as a later alternative shell, not built.
+
+### Owner's first review (2026-12-05)
+
+- Option B accepted.
+- Platformer on UDP from the start (task-14 already proved it on a Google Cloud VM); the realtime pool joins the walking skeleton.
+- The VM starts when a game starts; lobbies live on Cloud Run and hand off to the VM at start.
+- No crash checkpoints now.
+- Identity must be bound to the browser and never lost after a seat-hold timeout. Revision 2 of the report and ADR-0017 apply all of this; open: seat hold defaults and identity token lifetime.

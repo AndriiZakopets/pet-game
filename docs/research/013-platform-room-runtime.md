@@ -2,7 +2,7 @@
 
 - Task: task-13
 - Date: 2026-12-05
-- Outcome: [ADR-0017](../adr/0017-platform-room-runtime.md) **Proposed**, awaiting the owner
+- Outcome: [ADR-0017](../adr/0017-platform-room-runtime.md) **Proposed**, revision 2 after the owner's first review (see "Owner's first review")
 
 ## Question
 
@@ -59,11 +59,11 @@ All from primary sources, accessed 2026-12-05.
 
 | Concern | Every game (room runtime) | Only realtime games (realtime kit) |
 |---|---|---|
-| Room lifecycle: lobby, start, rounds, end, close | yes | — |
+| Room lifecycle: lobby, start, rounds, end, close | yes | hand-off to the realtime pool at start |
 | Join by code or link, seats, host, ready-check, settings | yes | — |
-| Identity (anonymous now, accounts later) and seat tokens | yes | — |
+| Identity bound to the browser (anonymous now, accounts later) | yes | — |
 | Control channel over WebSocket, JSON, schema-validated | yes | — |
-| Reconnect with a seat token | yes (resume the seat) | keyframe, idle body, smoothing (ADR-0005) |
+| Reconnect as the same player | yes (resume the seat) | keyframe, idle body, smoothing (ADR-0005) |
 | Protocol version negotiation, pinned build, drain | yes | — |
 | Snapshots, safe points, migration to a new version | yes (mechanism) | mid-level move only with the same `simVersion` |
 | Rate limits, size limits, idle and empty timeouts | yes | — |
@@ -177,26 +177,33 @@ Dependency rules, enforced by pnpm strict dependencies and oxlint (ADR-0006, tas
 **Room lifecycle** is a pure state machine in `room-core`: `reduceRoom(room, event, ctx) → { room, effects }`. Effects are data (send, schedule timer, close, hand off), carried out by the shell.
 
 ```text
-            create
+            create (always on the standard pool)
               │
               ▼
-  ┌──────► Lobby ──start (host, enough ready seats)──► InGame ──round ends──► Intermission
-  │          ▲                                          │   ▲                     │
-  │          │                                          │   └─────next round──────┘
-  │          └─────────────rematch──── Ended ◄──game over┘
-  │                                      │
-  └──── migrated in                      ▼
-                                       Closed   (also from any state: empty timeout, idle timeout, host closes)
+  ┌──────► Lobby ──start──► Starting ──host ready, room moved──► InGame ──round ends──► Intermission
+  │          ▲                 │                                 │   ▲                     │
+  │          │◄──start failed──┘                                 │   └─────next round──────┘
+  │          └─────────────rematch──────────── Ended ◄──game over┘
+  │                                              │
+  └──── migrated in                              ▼
+                                               Closed   (also from any state: empty timeout, idle timeout, host closes)
 ```
 
-- **Lobby.** Seats, nicknames, ready-check, game settings, host controls (kick, start, transfer host). The platform renders it the same for every game.
+- **Lobby.** Seats, nicknames, ready-check, game settings, host controls (kick, start, transfer host). The platform renders it the same for every game. **Every room is created on the standard pool (Cloud Run)**, whatever the game. A realtime room moves to the realtime pool once, at its first start, and stays there until it closes (a rematch lobby is on the VM).
+- **Starting.** Only for games on the realtime pool (owner, 2026-12-05: start the VM when the game starts).
+  1. The host presses start; the room freezes the lobby and shows "preparing the game server…" (a message key).
+  2. The shell asks for a realtime host: it starts the VM if it is stopped and waits for its health check.
+  3. The room hands its snapshot to that host through the same `RoomHandoff` port that release migration uses, updates the directory and sends `migrate`. Clients reconnect to the VM and the game begins there.
+  4. If the host does not come up within a timeout, the room returns to Lobby with an error message. There is no WebSocket-on-Cloud-Run fallback for the platformer; the owner chose UDP from the start, and the WebSocket fallback of ADR-0005 runs on the VM itself, for clients whose DataChannel cannot open.
+
+  Games on the standard pool go from Lobby to InGame directly.
 - **InGame.** The kit owns the game state. The room only routes messages and watches for the kit's `roundEnded`, `gameOver` and `safePoint` signals.
 - **Intermission.** Between rounds or levels. Always a safe point.
 - **Ended.** Results, then rematch (back to Lobby with the same seats) or leave.
 - **Closed.** The room is released and its code unregistered.
 - **Draining.** An overlay flag, not a state. It is set when the process's build is being replaced. A draining room accepts no new joiners from the directory, finishes or migrates at the next safe point, and existing seats keep playing.
 
-Events: `join`, `leave`, `disconnect`, `resume`, `kick`, `setReady`, `setSettings`, `transferHost`, `start`, `gameSignal`, `timer`, `drain`, `migrateOut`, `migrateIn`. Each has property-based tests, for example "a room never has more seated players than the game's maximum" and "exactly one host while any seat is connected".
+Events: `join`, `leave`, `disconnect`, `resume`, `kick`, `setReady`, `setSettings`, `transferHost`, `start`, `hostReady`, `startFailed`, `gameSignal`, `timer`, `drain`, `migrateOut`, `migrateIn`. Each has property-based tests, for example "a room never has more seated players than the game's maximum" and "exactly one host while any seat is connected".
 
 **Join by code.**
 
@@ -209,14 +216,18 @@ Events: `join`, `leave`, `disconnect`, `resume`, `kick`, `setReady`, `setSetting
   - It must work across both pools and across the old and new build during a drain, so it needs a store outside the processes. The expected adapter is Firestore: a handful of writes per room, well inside the free tier. Task-3 confirms it.
   - The in-memory adapter serves tests and a single process.
 
-**Identity.**
+**Identity is bound to the browser** (owner, 2026-12-05). A player never turns into someone else because a timer ran out.
 
-- `Principal = { kind: 'anonymous', nickname } | { kind: 'account', accountId, nickname }`, behind an `IdentityProvider` port. Only the anonymous provider exists now; it stores the nickname in the browser.
-- On join, the room issues a **seat token**: 128 random bits, scoped to one room and one seat, expiring when the room closes.
-  - It is the only thing that grants reconnect. It never appears in a URL or a log.
-  - It is kept in `sessionStorage`, so two tabs are two players, as the e2e tests need.
-  - The room process issues and checks it, so no signing secret is needed.
-  - Migration carries a hash of it to the new process.
+- `Principal = { kind: 'anonymous', playerId, nickname } | { kind: 'account', accountId, playerId, nickname }`, behind an `IdentityProvider` port. Only the anonymous provider exists now.
+- **Anonymous browser identity.** On the first visit the browser creates and keeps in `localStorage`:
+  - `playerId`: a random public id, used in game state and shown to nobody;
+  - `identityToken`: 128 random bits, the secret that proves "I am this `playerId`";
+  - the nickname and locale.
+
+  Every tab and every room in that browser is the same player. The token is sent only over TLS, never in a URL or a log, and is regenerated after 30 days without use (`security-privacy.md` rule 5).
+- **Rooms keep only a hash.** On join the room stores `playerId → hash(identityToken)`. On resume it checks the hash. No central identity store and no signing secret are needed. A hand-off carries the hashes to the new process.
+- **Two tabs, one player.** If the same identity connects from a second tab, the newer connection takes over the seat and the older tab shows "this game is open in another tab". E2E tests already use one browser context per player (ADR-0006), so each test player has its own identity.
+- When accounts arrive, signing in links the browser's `playerId` to the account; the room contract does not change.
 - Nicknames are normalized, limited and filtered at join (`security-privacy.md`).
 
 **Transport.**
@@ -232,9 +243,13 @@ Events: `join`, `leave`, `disconnect`, `resume`, `kick`, `setReady`, `setSetting
 **Reconnect.**
 
 - On a drop the client retries with exponential backoff and jitter: 250 ms start, 5 s cap, a "reconnecting" banner after 1 s (ADR-0005 shows it after 250 ms for realtime).
-- It sends `resume { code, seatToken, lastSeq }`.
-- The room holds the seat for a **seat grace** period set by the game: for example 5 minutes for a word game, 2 minutes for the platformer.
-- After the grace period the seat is freed, and the game decides what an empty seat means.
+- It sends `resume { code, playerId, identityToken, lastSeq }`.
+- Seats belong to a `playerId`, and game state is keyed by `playerId`. A returning player is always the same player, with the same nickname, team, role or body, for as long as the room exists.
+- **Seat hold** (`seatHoldMs`, set by the game: for example 5 minutes for a word game, 2 minutes for the platformer) only says how long a disconnected player's place is **reserved against newcomers** when the room is full:
+  - within the hold: the place is theirs, nobody else can take it;
+  - after the hold: a newcomer may take the place if the room is full. If nobody did, the player simply comes back to it. If somebody did, the player rejoins as the same identity into any free place, or waits as a spectator if the room is full;
+  - the game decides what an absent player means meanwhile (the platformer idles the body; the word game lets the team continue).
+- Only an explicit "leave" or a kick gives the place up at once.
 - The host role passes to the longest-seated connected player if the host is gone longer than 30 s.
 - The kit decides what to resend on resume: a fresh player view (event-driven) or a keyframe (realtime).
 - The same path serves a network drop, Cloud Run's 60-minute connection cut, and a migration.
@@ -268,7 +283,7 @@ Events: `join`, `leave`, `disconnect`, `resume`, `kick`, `setReady`, `setSetting
   2. It encodes the snapshot.
   3. It hands the snapshot off through a `RoomHandoff` port to a process on the newest build in the same pool.
   4. It updates the directory and sends `migrate { hostUrl }`.
-  5. Clients reconnect with their seat tokens behind a "loading next round" screen.
+  5. Clients reconnect with their browser identity behind a "loading next round" screen.
 - If the new build has the same `simVersion`, a realtime room may move mid-level (ADR-0005, item 7).
 - How the hand-off travels (a direct authenticated call or a short-lived object in storage) is task-3's choice; the port hides it.
 - **Snapshot evolution.** A game provides a pure `migrateSnapshot(fromVersion, bytes)` chain. Version N must read N+1's snapshot so a rollback works. Contract tests load N-1 and N+1 snapshots (`engineering.md`, contract level).
@@ -335,7 +350,7 @@ type RealtimeSync<S, I> = {
   - transport selection (DataChannel first, WebSocket fallback, switchable at runtime);
   - every tunable as config sent to clients.
 - A missing seat idles its body; the kit, not the room, decides that.
-- Run on the standard pool, the same kit works over WebSocket alone. It is degraded under loss, as ADR-0005 describes, but it works. That keeps the platformer playable before the realtime pool exists.
+- The kit works over WebSocket alone too (degraded under loss, ADR-0005). On the realtime host that is the per-client fallback when a DataChannel cannot open. The platformer does not run on the standard pool: the owner chose UDP from the start, since task-14 already proved it on a Google Cloud VM.
 
 **What is identical across kits:** the room lifecycle, seats, codes, the control protocol, reconnect, versions, snapshots and migration, rate limits, and the definition shape. A third kit (for example a turn-based game with clocks, or a slower "simulation at 10 Hz" game) is a new package against the same contract.
 
@@ -345,12 +360,12 @@ type RealtimeSync<S, I> = {
 type GameDefinition<S, M, Set> = {
   id: string;                                    // 'skyline' (working name), 'clue-grid' (working name)
   versions: { simVersion: number; gameProtocol: number; snapshot: number };
-  players: { min: number; max: number; joinInProgress: 'seat' | 'spectate' | 'never'; seatGraceMs: number };
+  players: { min: number; max: number; joinInProgress: 'seat' | 'spectate' | 'never'; seatHoldMs: number };
   settings: { schema: ZodType<Set>; defaults: Set };   // labels are i18n message ids
   messages: ZodType<M>;                          // event kit: action schema; realtime kit: control-only messages
   sync: EventSync<S, M, unknown> | RealtimeSync<S, unknown>;
   snapshot: { encode(s: S): Uint8Array; decode(b: Uint8Array): S; migrate(from: number, b: Uint8Array): Uint8Array };
-  hosting: { pool: 'standard' } | { pool: 'realtime'; fallback?: 'standard' };
+  hosting: { pool: 'standard' | 'realtime' };    // where InGame runs; the lobby is always on 'standard'
   i18n: { namespace: string; catalogs: Record<Locale, () => Promise<Catalog>> };
   client: () => Promise<GameClientModule>;       // lazy-loaded renderer and HUD
   catalog: { titleKey: MessageId; descriptionKey: MessageId; tags: readonly ('realtime' | 'party' | 'co-op')[] };
@@ -362,7 +377,7 @@ type GameDefinition<S, M, Set> = {
 - **Settings:** a Zod schema and defaults. The lobby renders the form from the schema plus i18n keys, and the server validates on `setSettings`.
 - **Messages:** a Zod schema per game, at the shell edge. Realtime inputs use the bounded binary codec instead.
 - **Safe points:** `sync.isSafePoint`, plus Intermission.
-- **Hosting:** which pool, with an optional fallback.
+- **Hosting:** which pool runs the game. Lobbies always run on the standard pool.
 - Every function in `sync` and `snapshot` is pure and is tested with fast-check and Stryker. The definition object itself is shell glue and holds no logic.
 
 ### 5. Infrastructure: default and opt-in
@@ -371,7 +386,7 @@ type GameDefinition<S, M, Set> = {
 
 - `apps/room-server` on **Cloud Run**, WebSocket only, in `europe-central2`.
   - It serves the HTTP API (create, resolve code, health) and the control channel.
-  - It hosts event-driven rooms, and realtime rooms in fallback mode.
+  - It hosts every lobby and every event-driven game.
 - All players of a room must reach the process that holds it. Session affinity is only best effort ([affinity]), so the expected setup is one instance per revision (`max-instances = 1`), reachable by revision tag, with the directory recording which revision holds each code. That is task-3's hypothesis to prove.
 - The static SPA goes on Firebase Hosting or Cloud Storage (task-3).
 - The room directory goes on Firestore's free tier (task-3).
@@ -379,9 +394,9 @@ type GameDefinition<S, M, Set> = {
 **Opt-in per game: the realtime pool.**
 
 - The **same image** of `apps/room-server` runs on a **Compute Engine VM** with `transport-webrtc` enabled and UDP ports open.
-- It is started on demand when a realtime room is requested, and stopped after an idle period.
+- It is started on demand **when a realtime game starts** (the host presses start), not when the room or the lobby is created. It stops after an idle period with no games.
 - Only games with `hosting.pool: 'realtime'` cause it to start.
-- To hide the boot, the platform can pre-start the VM when a player opens a realtime game's page. Boot time is not measured yet (task-3).
+- Players wait in the Starting state while it boots. Boot time is not measured yet (task-3); it decides whether that wait needs more than a progress message.
 
 **Cost by host pool** (Tier 2 upper bound, prices **unverified**; see Facts):
 
@@ -399,32 +414,32 @@ type GameDefinition<S, M, Set> = {
 
 ### 6. Walkthrough: the co-op platformer (working name `skyline`)
 
-The definition says `sync.kind: 'realtime'`, `tickHz: 256`, `players: { min: 2, max: 8 }`, `hosting: { pool: 'realtime', fallback: 'standard' }`, `seatGraceMs: 120000`.
+The definition says `sync.kind: 'realtime'`, `tickHz: 256`, `players: { min: 2, max: 8 }`, `hosting: { pool: 'realtime' }`, `seatHoldMs: 120000`.
 
-1. **Catalog.** The player opens the game's page. The SPA shows the catalog entry (i18n keys) and asks the API to pre-start the realtime VM.
-2. **Create.** `POST /api/rooms { gameId, settings }` goes to the standard pool, which:
-   - validates the settings with the game's schema;
-   - sees the realtime pool and waits for the VM to report healthy, or uses the fallback pool if it fails to start in time;
-   - asks the VM's room server to create the room.
-
-   `room-core` puts the room in **Lobby**, issues the code `K7M-Q4X` and a seat token, and the directory records `code → realtime pool, VM URL, build`. The response is `{ code, hostUrl, seatToken }`.
-3. **Connect.** The client opens the control WebSocket to the VM and exchanges `hello` → `welcome` (protocol, `gameProtocol`, `simVersion`, config). Friends open `/uk/join/K7M-Q4X`; the API resolves the code through the directory, and they connect and take seats.
-4. **Start.** The host presses start once everyone is ready. The room enters **InGame**, and the realtime kit:
+1. **Catalog.** The player opens the game's page. The SPA shows the catalog entry (i18n keys). Nothing is started yet.
+2. **Create.** `POST /api/rooms { gameId, settings }` goes to the standard pool (Cloud Run). It validates the settings with the game's schema, and `room-core` puts the room in **Lobby** there. It issues the code `K7M-Q4X`, binds the creator's browser identity to the first seat, and the directory records `code → standard pool, revision URL, build`. The response is `{ code, hostUrl }`.
+3. **Connect.** The client opens the control WebSocket and exchanges `hello` → `welcome` (protocol, `gameProtocol`, `simVersion`, config). Friends open `/uk/join/K7M-Q4X`; the API resolves the code through the directory, and they connect and take seats with their own browser identities.
+4. **Start.** The host presses start once everyone is ready.
+   - The room enters **Starting**, and everyone sees "preparing the game server…".
+   - The shell starts the realtime VM (if it is not already running for another room) and waits for its health check.
+   - The room hands its snapshot (seats, identity hashes, settings) to the VM's room server, the directory now points the code at the VM, and clients get `migrate` and reconnect there.
+   - If the VM does not come up within the timeout, the room goes back to Lobby with an error, and the host can try again.
+5. **Play.** On the VM the room enters **InGame**, and the realtime kit:
    - calls `init` with level 1;
    - starts the 256 Hz loop;
    - negotiates a WebRTC DataChannel over the control channel for each client, falling back to the WebSocket for any client whose DataChannel fails to open;
    - starts clock sync, and clients schedule inputs at *t + D*.
-5. **Drop.** One player's Wi-Fi blips. The kit repeats their input for 100 ms, then idles the body, which others can still stand on. Their client reconnects with the seat token, gets a keyframe and resumes.
-6. **Release mid-game.** The pipeline ships build N+1 and marks the old VM process as draining. New rooms go to N+1. When the level is completed, `isSafePoint` is true and the room enters **Intermission**. It encodes its snapshot and hands it to the N+1 process, the directory is updated, and clients get `migrate`. They reconnect behind "loading next level" and play level 2 on N+1.
+6. **Drop.** One player's Wi-Fi blips. The kit repeats their input for 100 ms, then idles the body, which others can still stand on. Their client reconnects with its browser identity, gets a keyframe and resumes as the same player.
+7. **Release mid-game.** The pipeline ships build N+1 and marks the old VM process as draining. New rooms go to N+1. When the level is completed, `isSafePoint` is true and the room enters **Intermission**. It encodes its snapshot and hands it to the N+1 process, the directory is updated, and clients get `migrate`. They reconnect behind "loading next level" and play level 2 on N+1.
    - If N+1 has the same `simVersion`, the move could happen mid-level instead, with an emergency-drain deadline.
-7. **End.** After the last level the room is **Ended**: results, rematch or leave. When the last seat leaves, the room closes after its empty timeout and the code is unregistered. With no rooms left for the idle period, the VM stops.
-8. **Cost** of a 2-hour evening with 8 players: VM ≈ $0.03, egress ≈ $0.08–0.40 depending on snapshot rate.
+8. **End.** After the last level the room is **Ended**: results, rematch or leave. A rematch stays on the VM: a room moves to the realtime pool once, at its first start, and stays there until it closes. When the last seat leaves, the room closes after its empty timeout and the code is unregistered. With no rooms left for the idle period, the VM stops.
+9. **Cost** of a 2-hour evening with 8 players: VM ≈ $0.03, egress ≈ $0.08–0.40 depending on snapshot rate.
 
 ### 7. Walkthrough: a Codenames-like word game (working name `clue-grid`, original content)
 
 Two teams. A clue-giver on each team sees a secret key over a 5×5 word grid, gives a one-word clue and a number, and teammates pick cards.
 
-The definition says `sync.kind: 'event'`, `players: { min: 4, max: 12 }`, `hosting: { pool: 'standard' }`, `seatGraceMs: 300000`, `joinInProgress: 'seat'`, and settings `{ wordPack, turnTimerSec | null }`.
+The definition says `sync.kind: 'event'`, `players: { min: 4, max: 12 }`, `hosting: { pool: 'standard' }`, `seatHoldMs: 300000`, `joinInProgress: 'seat'`, and settings `{ wordPack, turnTimerSec | null }`.
 
 1. **Create.** `POST /api/rooms` goes to Cloud Run. There is no VM. `room-core` puts the room in **Lobby**, issues a code and registers it in the directory.
 2. **Lobby and start.** Seats, ready-check and settings are rendered by the platform. On start, `init` seeds the grid and key from the room's seeded RNG and enters the game's own `teamSetup` phase. Teams and clue-givers are chosen there, because they are game rules, not platform concepts.
@@ -434,18 +449,23 @@ The definition says `sync.kind: 'event'`, `players: { min: 4, max: 12 }`, `hosti
    - The shell sends each seat its `view`. Clue-givers see the key; guessers see only revealed cards. `seq` is bumped.
    - Guessers send `{ type: 'guess', card }`. Each guess is one reduce and one view broadcast.
    - With a turn timer set, `timers(state)` returns its deadline. The shell schedules it, and on expiry `reduce` receives `{ type: 'timer', id: 'turn' }`.
-4. **Drop.** A phone sleeps for 3 minutes. The seat is held for its 5-minute grace, and the client resumes and gets its current view. Cloud Run's 60-minute connection cut is handled the same way, invisibly.
+4. **Drop.** A phone sleeps for 3 minutes. The place is held for 5 minutes; the client resumes with its browser identity and gets its current view, still on the same team and in the same role. Had the phone slept for 20 minutes, the player would still come back as themselves: if nobody took the place meanwhile it is theirs, and their team and role are in the game state under their `playerId`. Cloud Run's 60-minute connection cut is handled the same way, invisibly.
 5. **Release mid-game.** The old revision is draining. Every completed turn is a safe point, so at the next turn end the room hands off its snapshot (a few hundred bytes of JSON-equivalent binary) to the new revision. Clients reconnect, and the game continues on the same turn.
 6. **End.** A team finds all their words or reveals the trap card: `gameOver` signal, then **Ended**, then rematch with the same seats or close.
 7. **Cost.** The instance is billed while sockets are open, and is shared with every other room on it. An evening of 3 hours ≈ $0.25 at the Tier 2 upper bound, or $0 within the free tier. Egress ≈ 0.
 
+## Owner's first review (2026-12-05)
+
+1. **Option B accepted** as the shape: one room runtime, two kits, two host pools from one image.
+2. **The platformer runs on UDP from the start.** UDP was already proven on a Google Cloud VM in task-14, so the platformer is not run on the standard pool over WebSocket. The realtime pool is part of the walking skeleton (task-12). WebSocket stays only as the per-client fallback on the VM (ADR-0005).
+3. **Start the VM when the game starts**, not when the game's page opens or the room is created. The lobby lives on Cloud Run, and the room hands off to the VM at start (the Starting state in section 2).
+4. **No crash checkpoints now.** Losing a room on a process crash is acceptable.
+5. **Identity is bound to the browser.** The owner asked what happens when the seat hold runs out: in revision 1 the seat was freed and a per-tab seat token was lost, so a returning player could come back as someone else. Revision 2 replaces the per-tab seat token with a browser identity (`playerId` + `identityToken` in `localStorage`). A returning player is always the same player for as long as the room exists; the hold only reserves their place against newcomers in a full room (section 2, "Identity" and "Reconnect").
+
 ## Open questions for the owner
 
-1. **Option B as the shape?** One room runtime, two kits, two host pools from one image.
-2. **The platformer before the VM pool exists.** Run it on the standard pool over WebSocket only (degraded under loss; ADR-0005 accepts that as the fallback) until task-3 builds the realtime pool? Or block the walking skeleton on the VM?
-3. **Where a realtime room's lobby lives.** Recommended: on its realtime host from creation, with the VM pre-started when the game's page opens. The alternative is a lobby on Cloud Run with a hand-off to the VM at start. That hides the boot entirely, but adds a migration to every game start.
-4. **Crash checkpoints.** Is losing a room on a process crash acceptable for now (recommended), or should safe-point checkpoints be built from the start?
-5. **Seat grace defaults.** About 5 minutes for word games and 2 minutes for the platformer?
+1. **Seat hold defaults** with the new meaning (only how long a full room keeps a place free of newcomers): about 5 minutes for word games and 2 minutes for the platformer?
+2. **Identity token lifetime:** regenerate after 30 days without use, as `security-privacy.md` requires tokens to expire? A longer lifetime is possible; it only matters for later stats or accounts.
 
 ## Sources
 

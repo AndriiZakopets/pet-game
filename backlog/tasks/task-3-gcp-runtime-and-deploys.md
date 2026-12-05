@@ -67,4 +67,5 @@ From task-13 (ADR-0017, Proposed):
 - Decide the **room directory** store (`code → pool, hostUrl, build, gameId`), expected Firestore free tier; it must span both pools and the old and new build during a drain.
 - Decide the **`RoomHandoff`** mechanism for safe-point migration (direct authenticated call vs short-lived stored snapshot).
 - Cloud Run facts (sourced 2026-12-05): any open WebSocket makes the instance billed instance-based; connections are cut at the request timeout (max 60 min); session affinity is best effort. Measure how long an instance stays billed after the last socket closes, and confirm whether `europe-central2` is a Tier 1 or Tier 2 price region.
-- Measure the realtime VM boot time; the platform may pre-start it when a realtime game's page opens.
+- Measure the realtime VM boot time: the VM is started when a realtime game starts (owner, 2026-12-05), players wait in a "preparing the game server" state, and the room is handed off from Cloud Run to the VM. Pick the start timeout.
+- The platformer runs on UDP from the start, so the realtime pool is needed for the walking skeleton (task-12), not later.

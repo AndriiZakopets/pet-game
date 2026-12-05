@@ -14,7 +14,7 @@ Reference baseline: OWASP ASVS level 1 and the OWASP Top 10, applied proportiona
 2. Rate limits on room creation, joins and messages.
 3. Nicknames: length limit, Unicode normalization, profanity filter, rendered as text (never as HTML).
 4. Rooms close when empty or idle; resource caps per room and per instance protect the budget.
-5. Session tokens are random, scoped to a room/session, sent over TLS only, and expire.
+5. Tokens are random, sent over TLS only, never put in URLs or logs, and expire. The anonymous browser identity token (ADR-0017) lives in `localStorage`, is regenerated after 30 days without use, and rooms store only its hash.
 
 ## Secrets and supply chain
 
