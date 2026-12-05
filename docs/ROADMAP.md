@@ -15,7 +15,7 @@ Recommended order: A0a first (backup), A0b any time; A1 → A2 → A3, with A4, 
 | Step | Topic | Task | Status |
 |---|---|---|---|
 | A0 | Vision and constraints | — ([VISION.md](VISION.md)) | Done |
-| A0a | Private GitHub repository and first push (the repo is local-only) | [task-17](../backlog/tasks/task-17-github-remote.md) | To Do |
+| A0a | Private GitHub repository and first push | [task-17](../backlog/completed/task-17-github-remote.md) | Done — private repo `AndriiZakopets/pet-game`, `main` pushed |
 | A0b | Repository hygiene for agents: glossary, ADR-0014 status, stale branches | [task-18](../backlog/tasks/task-18-repo-hygiene-for-agents.md) | To Do |
 | A1 | Multiplayer architecture and netcode (+ throwaway prototype) | [task-1](../backlog/completed/task-1-netcode-architecture.md) | Done — ADR-0005 Accepted |
 | A1a | Live netcode test on a real server, WebSocket vs UDP (temporary VM) | [task-14](../backlog/completed/task-14-live-netcode-spike.md) | Done — verdict given, temporary cloud resources removed (re-creatable with `deploy/gcp.sh setup`) |
