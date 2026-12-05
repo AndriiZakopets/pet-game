@@ -60,3 +60,13 @@ From task-1 (ADR-0005, Proposed):
 - Own lag grows by roughly one round trip, so region matters: measure the real round trip from Ukraine to `europe-central2` (for example with gcping.com). A server in Kyiv would save about 30 ms but needs a host outside Google Cloud (ADR-0016).
 - A room snapshot is a few hundred bytes to a few KB and carries `simVersion`. Rooms move between versions at safe points; mid-level moves are allowed only with the same `simVersion`.
 - Cloud Run has no UDP/QUIC ingress. The planned UDP transport (WebRTC DataChannel) needs a Compute Engine VM: ≈$0.70/month on demand at 20 room-hours, ≈$11/month always on (prices partly unverified). Compare it with Cloud Run plus WebSocket, including VM cold start in the lobby.
+
+From task-13 (ADR-0017, Proposed):
+
+- Two host pools from one `apps/room-server` image: **standard** on Cloud Run (WebSocket only; API, control channel, event-driven rooms, realtime fallback; the default) and **realtime** on an on-demand Compute Engine VM (WebRTC + WebSocket; opt-in per game).
+- Decide the **room record** store (code, game, members, status, `location { pool, hostUrl, build }`, last activity, latest safe-point snapshot), expected Firestore free tier with a TTL policy; it must span both pools and the old and new build during a drain, and serves crash recovery (`POST /api/rooms/{code}/recover`).
+- Confirm the **`RoomHandoff`** mechanism; the ADR-0017 default is through the room record (direct authenticated call is the alternative).
+- Cloud Run facts (sourced 2026-12-05): any open WebSocket makes the instance billed instance-based; connections are cut at the request timeout (max 60 min); session affinity is best effort. Measure how long an instance stays billed after the last socket closes, and confirm whether `europe-central2` is a Tier 1 or Tier 2 price region.
+- Measure the realtime VM boot time: the VM is started when a realtime game starts (owner, 2026-12-05), players wait in a "preparing the game server" state, and the room is handed off from Cloud Run to the VM. Pick the start timeout.
+- The platformer runs on UDP from the start, so the realtime pool is needed for the walking skeleton (task-12), not later.
+- Owner idea (2026-12-05), detailed in task-4: deploy only the services a change affects (e.g. a platformer server fix redeploys only the realtime pool). Choose the image split per pool or per game with that in mind.

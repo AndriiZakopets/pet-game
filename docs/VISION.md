@@ -16,7 +16,7 @@ The first game is an original cooperative puzzle platformer: players must cooper
 
 ## Game categories
 
-The catalog mixes two kinds of games; the platform serves both without forcing one kind's needs on the other (task-13):
+The catalog mixes two kinds of games; the platform serves both without forcing one kind's needs on the other (task-13, ADR-0017):
 
 - **Realtime** — continuous movement and physics, many updates per second. Example: the first game, the co-op platformer.
 - **Event-driven** — state changes only on player actions or timers, a few updates per minute. Example: Codenames-style party and board games.
