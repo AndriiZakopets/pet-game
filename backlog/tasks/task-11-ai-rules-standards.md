@@ -31,3 +31,7 @@ Turn the principles in `AGENTS.md` and `docs/standards/` into concrete, stack-sp
 - [ ] Coverage thresholds and mutation-testing scope set; lint forbids I/O and framework imports in core packages (ADR-0014).
 - [ ] Doc-drift checks defined: broken links, commands in docs that no longer exist, PR template with "docs touched" section.
 - [ ] Owner has reviewed the result.
+
+## Notes
+
+- From ADR-0007 (Accepted 2026-12-06): lint rule: a game's `manifest` never imports its `core`; only `apps/room-server-realtime` imports `transport-webrtc`. Wire-size budget checks for `sync-realtime` (`engineering.md` → Netcode).

@@ -1,6 +1,6 @@
 # Release and rollback
 
-The generic procedure. Concrete commands and pipeline wiring are filled in by task-3 (runtime) and task-12 (bootstrap). Every step below is automated by the pipeline; the manual commands exist for emergencies only.
+The generic procedure, and how it maps onto the Google Cloud services of ADR-0007 (Accepted; verified live in task-20) in "On Google Cloud" below. Concrete commands and pipeline wiring are filled in by task-12 (bootstrap). Every step below is automated by the pipeline; the manual commands exist for emergencies only.
 
 ## Terms
 
@@ -40,6 +40,45 @@ The decision is automatic: any SLI breaching its threshold during stages 2–5 t
 
 After any rollback: incident note in the bug task (what broke, which signal caught it, time to detect, time to recover), and a regression test before the fix ships.
 
+## On Google Cloud (ADR-0007)
+
+### Deployables
+
+| Deployable | Runs on | Released as |
+|---|---|---|
+| `web` | Firebase Hosting | a release on the environment's site; carries the hashed assets of the last 3 releases |
+| `room-server-standard` | Cloud Run `room-standard` (`max-instances = 1` per revision) | a new revision tagged `b-<build>` |
+| `room-server-realtime` | the on-demand VM `room-realtime` | a new container next to the old one on the VM |
+| `infra` | OpenTofu | `tofu apply` by the release identity |
+
+Only deployables marked affected are released (ADR-0008). Each environment (lineage) has a **release manifest**, `gs://<project>-releases/manifests/<lineage>.json`, that maps each deployable to commit, build and image digest. Room-server processes read it every 30 s: a process whose build is no longer the one named for its pool **drains**.
+
+### Stages per deployable
+
+| Stage | `web` | `room-server-standard` | `room-server-realtime` |
+|---|---|---|---|
+| 1. Deploy dark | Deploy to a channel (staging: preview channel; production: `hosting:clone` prepared, not yet live) | `gcloud run deploy --no-traffic --tag b-<build>`: reachable only by its tag URL | Push the image and write it as the entry's `candidate`: a running VM starts it as an extra container that gets no new rooms; a stopped VM is not started |
+| 2. Smoke | Bots load the channel against the current servers | Bots create rooms via the tag URL and play | Bots start a realtime game on the candidate's build path (production: only if the VM is running; staging always) |
+| 3. Canary | Time-boxed: bots play on staging; production canary is the live switch with automatic rollback | Optional: a share of `POST /api/rooms` to the new revision (traffic split); otherwise time-boxed bots | Bots start realtime games on the new build while real rooms stay on N |
+| 4. Promote | Make the release live; clients on old bundles get "reload at next safe point" | Write the manifest entry, move 100% of main-URL traffic to the new revision: new rooms are born there | Promote `candidate` to the entry's build in the manifest: new realtime games start on it |
+| 5. Drain N | Old assets stay in the next 3 releases | Processes on N see the manifest, drain, and hand rooms off through the room record at safe points; joiners re-resolve | The old container drains the same way, on the same VM |
+| 6. Retire N | Firebase keeps the configured number of releases | N scales to zero; CI removes its tag after the drain deadline; the revision is kept | The supervisor stops the drained container; the image stays in Artifact Registry |
+
+When the realtime VM is stopped, a realtime release is only stage 4: the next start runs the new build.
+
+### Rollback per scenario
+
+| Scenario | On Google Cloud |
+|---|---|
+| A. Smoke fails | Remove the tag (or never write the manifest entry); delete the preview channel. No player saw it. |
+| B. Canary fails | Set the manifest entry back to N (previous object generation). N+1 processes see it and drain back to N at safe points; a crashed room recovers from its record on N. |
+| C. After promotion, N still draining | Same as B; for `room-standard` also move main-URL traffic back to N's revision. |
+| D. After N was retired | Release N's digest again as a new build (`<build>-rN`) through the pipeline in express mode; the image is still in Artifact Registry and the revision may still exist. |
+| E. Bad data migration | Roll back code only, as above; room records and snapshots are expand/contract. |
+| F. Broken client bundle only | `firebase hosting:rollback` to the previous release (or redeploy its archive); servers untouched. |
+
+Rollback is per deployable: the other entries of the manifest are not touched.
+
 ## Practice
 
 An untested rollback is not a rollback. The staging pipeline runs the rollback drill (scenario B with a deliberately failing build) on a schedule and fails loudly if players' bots were disrupted.
@@ -49,3 +88,4 @@ An untested rollback is not a rollback. The staging pipeline runs the rollback d
 - Google SRE Workbook — Canarying Releases: https://sre.google/workbook/canarying-releases/
 - Martin Fowler — Parallel Change: https://martinfowler.com/bliki/ParallelChange.html
 - Agones — fleet updates and game server lifecycle: https://agones.dev/site/docs/
+- Google Cloud facts behind "On Google Cloud": [docs/research/003-gcp-runtime-and-deploys.md](../research/003-gcp-runtime-and-deploys.md)

@@ -34,3 +34,4 @@ Give agents the MCP servers they need to build, deploy and debug without the own
 ## Notes
 
 - From ADR-0008 (Accepted): the official GitHub MCP server (remote, GA since 2025-09-04) and the token scopes agents get; agents currently use `gh` with `repo, workflow, read:org, gist`. Any GitHub web-UI or API write bypasses the local hooks that guard `main`, so agent tokens should not be used to write to `main` through the API.
+- From ADR-0007 (Accepted 2026-12-06): the Terraform/OpenTofu MCP server (provider docs) and a Cloud Run MCP server, used only within the `deploy-preview` / `deploy-release` identities; no keys.

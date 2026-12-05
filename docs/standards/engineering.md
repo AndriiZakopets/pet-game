@@ -43,12 +43,21 @@ Everything is tested: business logic, game rules, utilities, protocol, UI flows.
 
 Realtime games follow ADR-0005 through the `sync-realtime` kit (ADR-0017): one authoritative server simulation per room at a 256 Hz fixed tick, inputs scheduled ahead by an adaptive input delay (≈ RTT + 1 tick, capped at 100 ms), exact binary snapshots every tick, whole-world client re-simulation with an adaptive smoothing buffer, UDP (WebRTC DataChannel) first with WebSocket fallback. Event-driven games use `sync-event`: no ticks, no prediction.
 
+**Wire size is a requirement** (owner, 2026-12-06). Egress is the main running cost of realtime play (ADR-0007), so every message on the game data path is optimized for size:
+
+- compact binary encoding, no JSON on the hot path;
+- quantized values;
+- delta snapshots against the last acknowledged state;
+- nothing sent that the client cannot use.
+
+Budget: **at most 0.5 GB per 8-player room-hour**. At that rate five 8-player rooms for 2 hours every evening stay inside Standard tier's 200 GiB of free egress. Full snapshots measured 1.7 GB in task-14. `sync-realtime` measures its egress in tests (task-12), and a change that grows bytes per tick says so in its PR.
+
 ## Performance budgets
 
 Measured in task-1 and on the live server in task-14 (256 Hz tick, 256 Hz snapshots, Node on an e2-small in `europe-central2`):
 
 - Client: 60 fps on a mid-range laptop with 8 players on screen; whole-world re-simulation ≈ 1.5% of a core at 256 Hz for 8 players.
-- Server: one tick ≈ 0.2 ms; tick-timer lateness p99 under 2 ms. The live server process used about 6% of a core per player-pair, so an 8-player room may need about a quarter of a core (task-3 sizes the machine type). Never busy-wait in the tick loop on shared-core machine types.
+- Server: one tick ≈ 0.2 ms; tick-timer lateness p99 under 2 ms. The live server process used about 6% of a core per player-pair, and an 8-player room at 256 Hz measured about 22% of a t2d-standard-1 core in task-20 (ADR-0007: about 4 such rooms per VM). Never busy-wait in the tick loop on shared-core machine types.
 - Egress: about 1.7 GB per 8-player room-hour at 256/256 with full snapshots (≈ $4/month at 20 room-hours); delta encoding or 128 Hz snapshots reduce it.
 - Own lag on a 39 ms round trip: key press → own frame ≈ 50–66 ms.
 - Platform shell initial load: exact KB budget set in task-11.
