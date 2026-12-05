@@ -3,6 +3,7 @@
 - **Status:** Proposed
 - **Date:** YYYY-MM-DD
 - **Research:** docs/research/NNN-*.md (if any)
+- **Changes:** ADR-NNNN → what this decision changes in it (if any; that ADR's status line gets `Amended by` or `Superseded by`)
 
 ## Context
 
@@ -20,3 +21,5 @@ What we do, stated so an agent can follow it.
 ## Consequences
 
 What becomes easier, what becomes harder, what we must now do (follow-up tasks), when to revisit.
+
+Every follow-up names a task and is copied into that task's Notes in the same PR that accepts this ADR.

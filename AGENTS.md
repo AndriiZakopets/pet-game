@@ -13,7 +13,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 - `docs/research/` — research reports. Read `docs/research/README.md` before writing one.
 - `docs/standards/` — the standards below, in full. Read the matching file when work touches its area.
 - `docs/runbooks/` — operational procedures (release, rollback). Read before touching deploy pipelines or infrastructure.
-- `prototypes/` — throwaway spikes from foundation tasks, each with a README. Never imported by product code; deleted or archived once its ADR is decided.
+- `prototypes/` — throwaway spikes from foundation tasks, each with a README. Never imported by product code; deleted or archived by the task its ADR names (its README says which).
 
 ## Working a task
 
@@ -21,8 +21,8 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 2. Set its status to `In Progress`.
 3. Do the work inside the task's scope; new ideas become new tasks in `backlog/`.
 4. Research tasks: follow `docs/research/README.md`, then draft the ADR with status `Proposed`. The owner makes the final call.
-5. Update every document the change affects: AGENTS.md, VISION, ROADMAP, standards, runbooks, ADRs, READMEs.
-6. Done when every acceptance criterion is checked off with evidence (file path, test name, command output), docs are current, and the status is `Done`.
+5. Update every document the change affects: AGENTS.md, VISION, ROADMAP, standards, runbooks, ADRs, READMEs, open tasks. When a value, term, status or decision changes, `git grep` the old one and fix every hit in a living document; when an ADR is accepted, copy its follow-ups into the tasks they name (`docs/standards/engineering.md` → Documentation stays current).
+6. Done when every acceptance criterion is checked off with evidence (file path, test name, command output), the docs sweep is recorded in Notes, and the status is `Done`.
 
 ## Non-negotiables
 
@@ -43,7 +43,7 @@ Each has a full standard in `docs/standards/`.
 
 - Repository language is English: code, docs, commits, task files. Ukrainian lives in locale files. Talk to the owner in Ukrainian. (ADR-0002)
 - One monorepo for platform, games, shared packages, infrastructure and docs (ADR-0015), hosted privately at `github.com/AndriiZakopets/pet-game` (`origin`).
-- Commits follow Conventional Commits. Branching follows ADR-0003. Work reaches `main` only through a GitHub pull request (`gh pr create`); never merge into `main` locally.
+- Commits follow Conventional Commits. Branching follows ADR-0003 (Proposed; until task-7 finalizes it: topic branches, no `next` yet). Work reaches `main` only through a GitHub pull request (`gh pr create`); never merge into `main` locally.
 - Every behaviour change ships with tests at the lowest level that can catch its failure.
 - Original content only: the first game shares a genre and mechanics with existing co-op platformers but has its own name, art, audio and levels.
 

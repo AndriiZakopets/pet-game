@@ -8,7 +8,7 @@ One foundation step = one backlog task = one fresh chat. Start each chat with:
 
 The agent researches, writes `docs/research/NNN-*.md` and a Proposed ADR. The owner reviews, decides, and the ADR becomes Accepted (or Rejected with the reason).
 
-Recommended order: A0a first (backup), A0b any time; A1 → A2 → A3, with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last.
+Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 (A1c and A1d are optional experiments), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last.
 
 ## Phase A — Foundation decisions
 
@@ -17,8 +17,9 @@ Recommended order: A0a first (backup), A0b any time; A1 → A2 → A3, with A4, 
 | A0 | Vision and constraints | — ([VISION.md](VISION.md)) | Done |
 | A0a | Private GitHub repository and first push | [task-17](../backlog/completed/task-17-github-remote.md) | Done — private repo `AndriiZakopets/pet-game`, `main` pushed |
 | A0b | Repository hygiene for agents: glossary, ADR-0014 status, stale branches | [task-18](../backlog/tasks/task-18-repo-hygiene-for-agents.md) | To Do |
+| A0c | Sync living docs with accepted ADRs; make the docs-current rule concrete | [task-19](../backlog/completed/task-19-docs-sync.md) | Done |
 | A1 | Multiplayer architecture and netcode (+ throwaway prototype) | [task-1](../backlog/completed/task-1-netcode-architecture.md) | Done — ADR-0005 Accepted |
-| A1a | Live netcode test on a real server, WebSocket vs UDP (temporary VM) | [task-14](../backlog/completed/task-14-live-netcode-spike.md) | Done — verdict given, temporary cloud resources removed (re-creatable with `deploy/gcp.sh setup`) |
+| A1a | Live netcode test on a real server, WebSocket vs UDP (temporary VM) | [task-14](../backlog/completed/task-14-live-netcode-spike.md) | Done — verdict given, temporary cloud resources removed (re-creatable with `prototypes/netcode/deploy/gcp.sh setup`) |
 | A1c | Experiment: player-hosted rooms (host runs the room, peers over WebRTC) | [task-15](../backlog/tasks/task-15-player-hosted-rooms.md) | To Do |
 | A1d | Spike: Rust simulation and room server, WebAssembly on the client (only if a trigger fires) | [task-16](../backlog/tasks/task-16-rust-wasm-spike.md) | To Do |
 | A1b | Platform room runtime vs per-game sync models (realtime vs event-driven games) | [task-13](../backlog/completed/task-13-platform-room-runtime.md) | Done — ADR-0017 Accepted |
@@ -33,7 +34,7 @@ Recommended order: A0a first (backup), A0b any time; A1 → A2 → A3, with A4, 
 | A10 | Observability, security hardening, cost guards | [task-10](../backlog/tasks/task-10-observability-security-cost.md) | To Do |
 | A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/tasks/task-11-ai-rules-standards.md) | To Do |
 
-ADR numbers named in the tasks (0005–0013, 0017) are reserved for those tasks, so parallel chats never collide.
+ADR numbers named in the open tasks (0007–0013) are reserved for those tasks, so parallel chats never collide.
 
 ## Phase B — Bootstrap
 
@@ -42,9 +43,9 @@ ADR numbers named in the tasks (0005–0013, 0017) are reserved for those tasks,
 ## Phase C — Platform core (ideas)
 
 - Game catalog page.
-- Anonymous identity: nickname + session token; account abstraction for later.
+- Anonymous browser identity: `playerId` + `identityToken` and a nickname (ADR-0017); account abstraction for later.
 - Create room, join by code or link, lobby, ready-check, host controls.
-- Reconnect after network loss or release.
+- Reconnect after network loss or release; seat hold, then absent players become spectators (ADR-0017).
 - Game contract: how a game package registers, receives players, starts/ends rounds, and picks its sync model (designed in task-13, ADR-0017).
 - Language switcher, accessibility settings (reduced motion, remappable keys).
 
@@ -61,5 +62,5 @@ ADR numbers named in the tasks (0005–0013, 0017) are reserved for those tasks,
 - Optional accounts, friends list, stats.
 - More games.
 - Mobile/touch adaptation per game.
-- Spectators, voice chat.
+- Spectating as a feature (joining only to watch), voice chat.
 - More locales.

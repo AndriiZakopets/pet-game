@@ -3,6 +3,7 @@
 - **Status:** Accepted (2026-12-05, revision 2, after the owner's reviews)
 - **Date:** 2026-12-05
 - **Research:** [docs/research/013-platform-room-runtime.md](../research/013-platform-room-runtime.md)
+- **Changes:** [ADR-0006](0006-stack.md) → Storage: "no database now" becomes a room record behind a `RoomStore` port (Firestore expected).
 
 ## Context
 

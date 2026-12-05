@@ -39,5 +39,5 @@ The owner wants to test a concept in which the player who creates a game becomes
   - the room dies or migrates when the host leaves or their PC sleeps;
   - authority sits with a player;
   - some NATs (mobile, CGNAT) need a TURN relay, which brings a server back;
-  - the host's upload carries every snapshot (about 13 kB/s per peer at 64 Hz).
+  - the host's upload carries every snapshot (about 60 kB/s per peer at the accepted 256/256 with full snapshots).
 - The platform's "server is authoritative" rule would need an explicit exception for this mode, so this is research only until an ADR says otherwise.
