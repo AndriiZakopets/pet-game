@@ -1,7 +1,7 @@
 ---
 id: task-14
 title: Test the netcode model on a real server, WebSocket vs UDP
-status: In Progress
+status: Done
 phase: A
 labels: [prototype, infra]
 dependencies: []
@@ -31,7 +31,7 @@ The netcode model of ADR-0005 (Proposed) has only been measured on a simulated n
 - [x] End-to-end tests cover both transports against the real server process.
 - [x] The VM costs nothing while unused: it stops itself after 60 minutes without players, and a $5 budget alert exists.
 - [x] The owner and a second player have played from two computers over both transports; real round trip, loss, server timer jitter and the felt difference are recorded in the report. *(report → "Live test on a real server", "Tuning for the best feel", "Second live play"; owner: UDP clearly better, latency much better after the fixes)*
-- [ ] After the decision: VM, firewall rule and project deleted (`deploy/gcp.sh destroy`, then the project), and this task's notes say so.
+- [x] After the decision: VM, firewall rule and project deleted (`deploy/gcp.sh destroy`, then the project), and this task's notes say so. *(2026-12-05: `deploy/gcp.sh teardown`; see Notes)*
 
 ## Notes
 
@@ -47,4 +47,5 @@ The netcode model of ADR-0005 (Proposed) has only been measured on a simulated n
   After the fixes: round trip 39 ms, D 43 ms, buffer 16–20 ms with very busy inputs, server lateness p99 1.6 ms. `live/probe.mjs` is the headless measuring tool. New jump rules and assists were added (22 tests pass).
 - 2026-12-05, verdict: latency "feels much better", a clear difference in favour of UDP, stack physics feels right. The page now also measures key press → server confirmation and → own frame (live server: ≈ 62 ms and ≈ 50–66 ms). ADR-0005 accepted.
 - Owner's own measurement (browser, UDP): key press → server confirmation median 69 / p95 77 ms, → on screen median 51 / p95 60 ms, plus the display's lag. The server process uses about 6% of a core per player-pair at 256/256 and about 96 MB of memory (`/healthz`). Defaults are now mode *input delay* and transport UDP.
-- Remaining: remove the VM, firewall rule and project once the owner confirms (`deploy/gcp.sh destroy`, then `gcloud projects delete netcode-proto-6bcde8`).
+- 2026-12-05, removed at the owner's request. `deploy/gcp.sh teardown` deleted the VM, the firewall rule, the "netcode prototype" budget alert and project `netcode-proto-6bcde8` (state DELETE_REQUESTED, recoverable for 30 days). gcloud's default project was unset.
+- The prototype stays in the repository as history. To make it easy to raise again, `deploy/gcp.sh setup` and `teardown` were added. They were tested from zero the same day: `setup` + `up` took 2 min 19 s to a working server (UDP, 38 ms round trip, D 39 ms); `teardown` then removed project `netcode-proto-ad20e4` and its budget alert. Only the owner's own "$1 Monthly Budget Alert" remains on the billing account.
