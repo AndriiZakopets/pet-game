@@ -74,7 +74,7 @@ npm ci                  # ws + node-datachannel (WebRTC); the simulated demo nee
 npm run live            # http://localhost:5190/ — open it in two browsers or on two computers in your LAN
 NETCODE_TICK_HZ=256 NETCODE_SNAPSHOT_EVERY=1 NETCODE_BOTS=2 npm run live   # any tunable via env (the cloud VM runs 256/256)
 npm test                # includes WebSocket and WebRTC end-to-end tests against the real server
-node live/probe.mjs 34.116.162.130   # a headless active player: prints input delay, buffer, corrections, server timing (joining restarts the level)
+node live/probe.mjs <host>   # a headless active player: prints input delay, buffer, corrections, server timing (joining restarts the level)
 ```
 
 Every tunable is in `src/config.js` and can be overridden with an `NETCODE_<SNAKE_CASE>` env variable. Examples: `NETCODE_DELAY_CAP_MS`, `NETCODE_SMOOTH_BUFFER`, `NETCODE_SMOOTH_BUFFER_MAX_MS`, `NETCODE_IDLE_AFTER_MS`, `NETCODE_UDP_PORT_MIN`. The server sends the effective values to every client on connect.
@@ -93,21 +93,24 @@ A player joining or leaving restarts the level, and so does the Restart button.
 
 ### Temporary cloud server
 
-`deploy/gcp.sh` runs the live server on one Google Cloud VM in Warsaw. It uses project `netcode-proto-6bcde8`, an e2-small VM, and opens tcp:80 and udp:40000-40099.
+`deploy/gcp.sh` runs the live server on one Google Cloud VM in Warsaw: its own throwaway project, an e2-small VM, and tcp:80 and udp:40000-40099 open. Nothing runs now; the test servers were removed after task-14. Bring it back from zero in about 3 minutes (needs the Google Cloud CLI and an account with an open billing account):
 
 ```sh
+gcloud auth login       # once per computer
+deploy/gcp.sh setup     # new project netcode-proto-<random>: billing linked, compute API, $5 budget alert; becomes gcloud's default
 deploy/gcp.sh up        # create or start the VM, push the code; prints the URL
 deploy/gcp.sh push      # deploy the current code and deploy/netcode.env (the VM redeploys in seconds)
 deploy/gcp.sh status    # state, URL, health
 deploy/gcp.sh logs      # server log from the serial console
 deploy/gcp.sh down      # stop (only the disk is billed, ≈ $0.5/month)
 deploy/gcp.sh destroy   # delete the VM and the firewall rule
+deploy/gcp.sh teardown  # delete everything setup and up made: VM, firewall rule, budget alert, project
 ```
 
 - Code and settings travel through instance metadata, and a watcher on the VM redeploys when they change, so no SSH is needed.
 - The VM **stops itself after 60 minutes without players** (`IDLE_MIN`). `deploy/gcp.sh up` starts it again.
 - A $5 budget alert covers the project.
-- Delete everything when task-14 is done.
+- `teardown` leaves nothing behind. Google keeps a deleted project recoverable for 30 days (`gcloud projects undelete`), and its ID cannot be reused, so `setup` picks a new random ID.
 
 ## Files
 

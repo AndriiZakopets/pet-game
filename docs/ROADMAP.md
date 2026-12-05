@@ -16,7 +16,7 @@ Recommended order: A1 → A2 → A3, with A4, A5, A6 in parallel (no stack depen
 |---|---|---|---|
 | A0 | Vision and constraints | — ([VISION.md](VISION.md)) | Done |
 | A1 | Multiplayer architecture and netcode (+ throwaway prototype) | [task-1](../backlog/completed/task-1-netcode-architecture.md) | Done — ADR-0005 Accepted |
-| A1a | Live netcode test on a real server, WebSocket vs UDP (temporary VM) | [task-14](../backlog/tasks/task-14-live-netcode-spike.md) | In Progress — played and verdict given; temporary VM still up until removal is confirmed |
+| A1a | Live netcode test on a real server, WebSocket vs UDP (temporary VM) | [task-14](../backlog/completed/task-14-live-netcode-spike.md) | Done — verdict given, temporary cloud resources removed (re-creatable with `deploy/gcp.sh setup`) |
 | A1c | Experiment: player-hosted rooms (host runs the room, peers over WebRTC) | [task-15](../backlog/tasks/task-15-player-hosted-rooms.md) | To Do |
 | A1d | Spike: Rust simulation and room server, WebAssembly on the client (only if a trigger fires) | [task-16](../backlog/tasks/task-16-rust-wasm-spike.md) | To Do |
 | A1b | Platform room runtime vs per-game sync models (realtime vs event-driven games) | [task-13](../backlog/tasks/task-13-platform-room-runtime.md) | To Do |
