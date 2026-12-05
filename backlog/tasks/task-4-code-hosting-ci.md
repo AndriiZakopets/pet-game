@@ -35,6 +35,12 @@ Pick where the code lives and what runs CI/CD, preferring a private repository a
 
 **Owner preference (2026-12-05): GitHub, free plan.** A paid plan (e.g. Pro) only if no free option works — look for free workarounds first (public repo, enforcement in CI, local hooks). Research focuses on the GitHub setup and its free-plan limits; alternatives only need a short comparison for the record.
 
+**Owner idea (2026-12-05): deploy only what changed.** If a change touches only one game, for example a fix in the platformer's server code, the pipeline should deploy only the affected service on Google Cloud and leave every other service untouched. Untouched services then also skip a needless drain and room migration. To work out here and in task-3:
+
+- Which code each deployable contains, and how CI computes "affected" (Turborepo `--affected` over the package graph, ADR-0006), including shared packages that touch everything.
+- Tension with ADR-0017 (Proposed): one `apps/room-server` image runs in both host pools and bundles every game. A platformer fix would then rebuild that image and redeploy both pools. Options: per-pool images (standard pool carries lobbies and event-driven games; realtime pool carries realtime games), per-game images, or one image deployed only to the affected pool.
+- How "build once, promote the same artifact" (task-3 notes) works when only some services get a new build: per-service versions and per-service rollback.
+
 Starting hypothesis: private GitHub repo + GitHub Actions (2000 free minutes/month for private repos), official GitHub MCP server. Google Cloud Source Repositories is closed to new customers.
 
 To verify: on GitHub Free, branch protection / rulesets and environment protection rules (required reviewers, wait timers) are, as far as known, available for **public** repos only; private repos need GitHub Pro (≈$4/month). Options: Pro, public repo, or enforcing the rules in CI instead.

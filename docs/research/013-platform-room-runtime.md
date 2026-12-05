@@ -224,7 +224,8 @@ Events: `join`, `leave`, `disconnect`, `resume`, `kick`, `setReady`, `setSetting
   - `identityToken`: 128 random bits, the secret that proves "I am this `playerId`";
   - the nickname and locale.
 
-  Every tab and every room in that browser is the same player. The token is sent only over TLS, never in a URL or a log, and is regenerated after 30 days without use (`security-privacy.md` rule 5).
+  Every tab and every room in that browser is the same player. The token is sent only over TLS, never in a URL or a log. The whole browser identity (`playerId`, token, nickname) is kept for 30 days from its last use and then replaced (owner, 2026-12-05; `security-privacy.md` rule 5). Playing at least once a month keeps it forever.
+- **The nickname is not part of the token.** The token is an opaque random secret and proves only "I am this `playerId`". The nickname is a separate field beside it. Renaming changes only that field: the browser sends `setNickname` to the room (validated and filtered like a join), and `playerId` and token stay the same, so the player keeps their seat, team and progress.
 - **Rooms keep only a hash.** On join the room stores `playerId → hash(identityToken)`. On resume it checks the hash. No central identity store and no signing secret are needed. A hand-off carries the hashes to the new process.
 - **Two tabs, one player.** If the same identity connects from a second tab, the newer connection takes over the seat and the older tab shows "this game is open in another tab". E2E tests already use one browser context per player (ADR-0006), so each test player has its own identity.
 - When accounts arrive, signing in links the browser's `playerId` to the account; the room contract does not change.
@@ -462,10 +463,14 @@ The definition says `sync.kind: 'event'`, `players: { min: 4, max: 12 }`, `hosti
 4. **No crash checkpoints now.** Losing a room on a process crash is acceptable.
 5. **Identity is bound to the browser.** The owner asked what happens when the seat hold runs out: in revision 1 the seat was freed and a per-tab seat token was lost, so a returning player could come back as someone else. Revision 2 replaces the per-tab seat token with a browser identity (`playerId` + `identityToken` in `localStorage`). A returning player is always the same player for as long as the room exists; the hold only reserves their place against newcomers in a full room (section 2, "Identity" and "Reconnect").
 
+## Owner's second review (2026-12-05)
+
+- **Identity lifetime: 30 days, together with the nickname.** Renaming must keep the identity: the nickname is stored beside the token, not inside it (section 2, "Identity").
+
 ## Open questions for the owner
 
-1. **Seat hold defaults** with the new meaning (only how long a full room keeps a place free of newcomers): about 5 minutes for word games and 2 minutes for the platformer?
-2. **Identity token lifetime:** regenerate after 30 days without use, as `security-privacy.md` requires tokens to expire? A longer lifetime is possible; it only matters for later stats or accounts.
+1. **Seat hold defaults** with the new meaning (only how long a full room keeps a place free of newcomers): about 5 minutes for word games and 2 minutes for the platformer, or never free a place automatically (only the host can)?
+2. **A stored room record** (asked after the owner's question on 2026-12-05 whether "saving" concerns releases): releases do not need storage, because a draining room hands its snapshot to the new build at a safe point. Storage protects only against a crash. Proposed: a room record in the directory store with code, game, settings, participants, status, last activity and the latest safe-point snapshot, written once per turn or level end (≈ $0 within Firestore's free tier). A crash then loses only the current level or turn, hand-offs read the snapshot from the record, and inactivity closing uses its last-activity field. Replace "no crash checkpoints" with this?
 
 ## Sources
 

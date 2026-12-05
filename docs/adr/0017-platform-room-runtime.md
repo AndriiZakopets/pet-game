@@ -64,7 +64,8 @@ Facts that shape it (research → "Facts"):
 - **Identity is bound to the browser.**
   - `Principal = anonymous | account`, both carrying a `playerId`, behind an `IdentityProvider` port. Only anonymous exists now.
   - On first visit the browser keeps in `localStorage` a random public `playerId`, a secret 128-bit `identityToken`, the nickname and the locale. Every tab and room in that browser is the same player.
-  - The token goes only over TLS, never in a URL or a log, and is regenerated after 30 days without use. Rooms store only its hash, so no central store or signing secret is needed.
+  - The token goes only over TLS, never in a URL or a log. The whole browser identity (`playerId`, token, nickname) lasts 30 days from its last use. Rooms store only the token's hash, so no central store or signing secret is needed.
+  - The nickname is a separate field, not part of the token. Renaming sends `setNickname` and keeps `playerId` and token, so seat, team and progress stay.
   - A second tab with the same identity takes the seat over; the older tab is told the game is open elsewhere.
 - **Transport port** with logical channels: `control` (WebSocket, JSON, Zod-validated, every game), `game-reliable`, and `game-unreliable` (realtime only).
   - The WebSocket adapter carries all channels.
@@ -184,4 +185,5 @@ All players of a room must reach its process. On Cloud Run the expected setup is
   - The VM starts when a game starts, not when its page opens; lobbies live on Cloud Run with a hand-off at start.
   - No crash checkpoints now.
   - Asked what happens when the seat hold expires, and required identity bound to the browser, not lost after a timeout. Revision 2 replaces the per-tab seat token with a browser identity.
-- **Revision 2:** awaiting the owner's confirmation (seat hold defaults and identity token lifetime are the open questions in the report).
+- **Second review (2026-12-05):** identity lasts 30 days together with the nickname; renaming keeps the identity.
+- **Revision 2:** awaiting the owner's answers on seat hold defaults and a stored room record (open questions in the report).

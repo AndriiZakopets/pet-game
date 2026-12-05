@@ -69,3 +69,4 @@ From task-13 (ADR-0017, Proposed):
 - Cloud Run facts (sourced 2026-12-05): any open WebSocket makes the instance billed instance-based; connections are cut at the request timeout (max 60 min); session affinity is best effort. Measure how long an instance stays billed after the last socket closes, and confirm whether `europe-central2` is a Tier 1 or Tier 2 price region.
 - Measure the realtime VM boot time: the VM is started when a realtime game starts (owner, 2026-12-05), players wait in a "preparing the game server" state, and the room is handed off from Cloud Run to the VM. Pick the start timeout.
 - The platformer runs on UDP from the start, so the realtime pool is needed for the walking skeleton (task-12), not later.
+- Owner idea (2026-12-05), detailed in task-4: deploy only the services a change affects (e.g. a platformer server fix redeploys only the realtime pool). Choose the image split per pool or per game with that in mind.
