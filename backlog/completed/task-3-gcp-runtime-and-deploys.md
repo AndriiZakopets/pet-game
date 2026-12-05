@@ -1,7 +1,7 @@
 ---
 id: task-3
 title: Choose the Google Cloud runtime and a session-safe deploy strategy
-status: In Progress
+status: Done
 phase: A
 labels: [research, infra]
 dependencies: [task-1, task-2, task-13]
@@ -39,7 +39,7 @@ Decide which Google Cloud services run each part (static site, API/lobby, game r
 - [x] IaC layout for the workload identity pool, the GitHub OIDC provider and the preview and release identities described (applied in task-12).
 - [x] What the live spike must confirm is listed in ADR-0007 and in task-20.
 - [x] IaC tool chosen (Terraform / OpenTofu / Pulumi) with reasoning.
-- [ ] Proposed ADR drafted; owner's first review recorded. ADR-0007 is accepted only after task-20's spike results (owner, 2026-12-05).
+- [x] Proposed ADR drafted; owner's first review recorded. ADR-0007 is accepted only after task-20's spike results (owner, 2026-12-05). Evidence: ADR-0007 Accepted 2026-12-06 (Owner's verdict); task-20 Done.
 
 ## Notes
 
@@ -123,3 +123,5 @@ Owner's first review of ADR-0007 (2026-12-05, in chat):
 - Pending: Standard network tier (egress explained again) and the direction of ADR-0007 for task-20.
 
 Updated: ADR-0007 (Facts, Realtime pool → TLS, spike item 8, Owner's verdict), research 003 (TLS, spike item 8, owner's answers), task-20 (TLS criterion, domain delegation note). Sweep: `git grep -n -i "IP certificate\|IP address certificate\|owner question"` — remaining hits are the fallback descriptions and the research's facts section.
+
+Acceptance (2026-12-06): owner accepted ADR-0007 and confirmed Standard tier. Follow-ups copied into task-8, task-9, task-10, task-11, task-12. Sweep: `git grep -n "0007"` and `"Proposed"` in living docs — ADR-0007 status, ADR-0017 marker, ADR index, research 003 outcome, runbook heading, `live-compatibility.md` rule 1 origin, ROADMAP A3/A3a, task-8/task-12 notes updated; task-3/task-20 moved to `completed/`. Remaining hits are history (completed tasks, earlier research, ADR-0008's note on the proposal).

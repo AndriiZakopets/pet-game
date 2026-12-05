@@ -1,6 +1,6 @@
 # ADR-0007: Google Cloud runtime and session-safe deploys
 
-- **Status:** Proposed. Accepted only after task-20's spike results (owner, 2026-12-05).
+- **Status:** Accepted (2026-12-06, after task-20's spike results and the owner's review).
 - **Date:** 2026-12-05
 - **Research:** [docs/research/003-gcp-runtime-and-deploys.md](../research/003-gcp-runtime-and-deploys.md)
 - **Changes:**
@@ -308,3 +308,4 @@ If an item fails, this ADR is revised before acceptance.
 - **2026-12-05:** the owner asked to start task-20 on this direction.
 - **Pending after the spike's first results:** TLS through the owner's domain (item 8); Standard tier, now measured faster as well as cheaper.
 - **2026-12-06:** start the realtime VM when a realtime lobby is created, not when the game starts. Domain: `snailz3.com` (DNS at Cloudflare); the platform lives under `game.snailz3.com`, and environment subdomains are delegated to Cloud DNS.
+- **2026-12-06: accepted.** Standard network tier confirmed ("there everything is unambiguous"). All ten spike items held (research 003 → Spike results).

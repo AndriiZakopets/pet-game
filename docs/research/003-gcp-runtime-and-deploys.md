@@ -1,8 +1,8 @@
 # 003: Google Cloud runtime and session-safe deploys
 
-- Task: task-3 (research and decision). The live spike is [task-20](../../backlog/tasks/task-20-deploy-spike.md).
+- Task: task-3 (research and decision). The live spike is [task-20](../../backlog/completed/task-20-deploy-spike.md).
 - Date: 2026-12-05
-- Outcome: [ADR-0007](../adr/0007-runtime-and-deploys.md) **Proposed**. The owner accepts it only after task-20's spike results (owner, 2026-12-05).
+- Outcome: [ADR-0007](../adr/0007-runtime-and-deploys.md) **Accepted** (2026-12-06), after task-20's spike results.
 
 ## Question
 
@@ -740,7 +740,7 @@ Measured on 2026-12-05 (UTC) in a temporary project (`deploy-spike-e881db`, Wars
 4. **Region:** stay in Warsaw (recommended), or Belgium for under $1 a month in savings and +5 ms?
 5. **Accept the direction of ADR-0007 for task-20 to test?** It is accepted only after the spike, as you decided.
 
-**Owner's answers (2026-12-05):** 1 — a domain the owner already has; 2 — pending, explained again; 3 — yes, with nonprod kept cheap (left in place, about $0.5 a month idle); 4 — Warsaw; 5 — pending. Costs stay as modelled; the tick rate or snapshot size may be lowered later if realtime play gets expensive.
+**Owner's answers (2026-12-05):** 1 — a domain the owner already has; 2 — pending, explained again; 3 — yes, with nonprod kept cheap (left in place, about $0.5 a month idle); 4 — Warsaw; 5 — pending (2026-12-06: Standard tier confirmed; ADR-0007 accepted after task-20). Costs stay as modelled; the tick rate or snapshot size may be lowered later if realtime play gets expensive.
 
 ## Sources
 

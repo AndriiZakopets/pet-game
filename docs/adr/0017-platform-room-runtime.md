@@ -1,6 +1,6 @@
 # ADR-0017: Platform room runtime with opt-in sync kits and host pools
 
-- **Status:** Accepted (2026-12-05, revision 2, after the owner's reviews). Amended by [ADR-0007](0007-runtime-and-deploys.md) (**Proposed**, pending task-20): the two host pools run one thin entry app each (`apps/room-server-standard`, `apps/room-server-realtime`) over a shared `packages/room-server` instead of the same image, and each game splits into `manifest` and `definition`; the realtime VM is started when a realtime lobby is created, not when the game starts.
+- **Status:** Accepted (2026-12-05, revision 2, after the owner's reviews). Amended by [ADR-0007](0007-runtime-and-deploys.md) (Accepted 2026-12-06): the two host pools run one thin entry app each (`apps/room-server-standard`, `apps/room-server-realtime`) over a shared `packages/room-server` instead of the same image, and each game splits into `manifest` and `definition`; the realtime VM is started when a realtime lobby is created, not when the game starts.
 - **Date:** 2026-12-05
 - **Research:** [docs/research/013-platform-room-runtime.md](../research/013-platform-room-runtime.md)
 - **Changes:** [ADR-0006](0006-stack.md) → Storage: "no database now" becomes a room record behind a `RoomStore` port (Firestore expected).

@@ -41,4 +41,15 @@ From ADR-0008 (Accepted), for task-12:
 - Check how `--affected` treats lockfile and root-config changes, and the 1-core runner label.
 - Optionally move `.githooks/` into the chosen hook runner (same rules; enabled by `pnpm install`).
 
-Pending ADR-0007 (Proposed, task-3; accepted after task-20's spike): it would replace `apps/room-server` with `packages/room-server` plus `apps/room-server-standard` and `apps/room-server-realtime`, split each game into `manifest` and `definition`, and choose OpenTofu for `infra/`. Its follow-ups for this task are copied here when it is accepted.
+From ADR-0007 (Accepted 2026-12-06): `packages/room-server` plus `apps/room-server-standard` and `apps/room-server-realtime` replace `apps/room-server`; each game splits into `games/<id>/{core,client,manifest,definition}`. Follow-ups for this task:
+  - `infra/` with OpenTofu (GCS backend, state encryption), including `infra/bootstrap/` (projects, billing link, budget alert, state bucket, workload identity pool `github`, provider `github-actions`, `deploy-preview` / `deploy-release`) applied once by the owner;
+  - the VM supervisor (one container per wanted build plus `candidate`, removes drained empty containers, idle stop after 15 minutes), Caddy routing `/b/<build>/`, the A record upsert at boot and the certificate kept on disk (see `prototypes/deploy-spike/deploy/vm-startup.sh`);
+  - the realtime VM is started when a realtime lobby is created; Starting waits (timeout 90 s) only if it is not ready at game start;
+  - the drain loop (manifest poll every 30 s), the manifests, the `preview` job and `release.yml` per ADR-0007; release order: deploy dark → write the manifest → move traffic;
+  - health path `/health` (Cloud Run reserves `/healthz`); revisions know their own deterministic tag URL;
+  - capacity limits per pool (realtime: 4 rooms of 8 players per t2d-standard-1) and the lobby's localized "all game servers are busy" state;
+  - carrying web assets forward (last 3 releases);
+  - check the CEL `deploy_role` mapping;
+  - measure delta-snapshot egress against the wire-size budget (`engineering.md` → Netcode: ≤ 0.5 GB per 8-player room-hour);
+  - multiple room processes per build if a VM needs more than about four 8-player rooms;
+  - delete `prototypes/deploy-spike/` once the real room servers and pipelines exist.

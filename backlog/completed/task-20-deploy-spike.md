@@ -1,7 +1,7 @@
 ---
 id: task-20
 title: Spike session-safe deploys on Cloud Run and the realtime VM while a bot plays
-status: In Progress
+status: Done
 phase: A
 labels: [spike, infra]
 dependencies: [task-3]
@@ -37,7 +37,7 @@ Prove on real Google Cloud resources that the deploy strategy proposed in ADR-00
 - [x] TLS on the VM: a `wss://` control channel works from an HTTPS page through a hostname on the owner's domain (ADR-0007): the VM upserts its A record at boot and the proxy serves a certificate kept on disk; the time this adds to the VM start is recorded. Evidence: research 003 → Spike results, item 8 (`rt.spike.game.snailz3.com`, Let's Encrypt, 43.9–46.1 s starts with the cached certificate; Node bot over `wss://` and a browser on an HTTPS page).
 - [x] CPU of one 8-bot room at the accepted 256 Hz tick on the candidate machine type, to size the realtime pool (and check task-16's trigger). Evidence: item 9: about 21–22% of a t2d-standard-1 core; task-16's trigger not hit.
 - [x] Teardown: every resource and the temporary project deleted, recorded in Notes with the commands' output. Evidence: Work log 2026-12-05 (teardown).
-- [ ] ADR-0007 updated with the results; owner's verdict on ADR-0007 recorded.
+- [x] ADR-0007 updated with the results; owner's verdict on ADR-0007 recorded. Evidence: ADR-0007 → "What the spike confirmed" and Owner's verdict (accepted 2026-12-06).
 
 ## Notes
 
@@ -60,3 +60,5 @@ Prove on real Google Cloud resources that the deploy strategy proposed in ADR-00
   ```
 
   `gcloud projects describe deploy-spike-e881db` → `DELETE_REQUESTED`; `gcloud billing projects describe` → `billingEnabled: False`. Deleting the project removed everything in it: Cloud Run service and revisions, the VM and its disk, the firewall rule, Firestore, Artifact Registry, the bucket, the Cloud DNS zone, IAM bindings. Outside Google Cloud: the 4 NS records for `spike.game` in Cloudflare are removed by the owner. Expected spend: well under $1 (VM about 1.5 running hours, Cloud Run within the free tier); the billing report shows the final figure a day later.
+
+Acceptance (2026-12-06): owner accepted ADR-0007 and confirmed Standard tier. Follow-ups copied into task-8, task-9, task-10, task-11, task-12. Sweep: `git grep -n "0007"` and `"Proposed"` in living docs — ADR-0007 status, ADR-0017 marker, ADR index, research 003 outcome, runbook heading, `live-compatibility.md` rule 1 origin, ROADMAP A3/A3a, task-8/task-12 notes updated; task-3/task-20 moved to `completed/`. Remaining hits are history (completed tasks, earlier research, ADR-0008's note on the proposal).
