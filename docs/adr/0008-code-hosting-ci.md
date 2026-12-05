@@ -1,0 +1,153 @@
+# ADR-0008: Code hosting and CI/CD — GitHub Free, GitHub Actions, local guard for `main`
+
+- **Status:** Proposed
+- **Date:** 2026-12-05
+- **Research:** [docs/research/004-code-hosting-ci.md](../research/004-code-hosting-ci.md)
+
+## Context
+
+The repository is already on GitHub: private `github.com/AndriiZakopets/pet-game` on GitHub Free (task-17). The owner decided on 2026-12-05:
+
+1. **GitHub is the code host.** Other hosts are compared only for the record.
+2. **Stay on the free private plan; guard `main` locally with git hooks for now.** "Protection" means no direct commits or pushes to `main`, no local merges into `main`, no force-push or deletion of `main`. Work reaches `main` only through a GitHub pull request.
+3. **No repository settings change and no Actions workflow** until this ADR is accepted.
+
+The forces:
+
+- **Budget:** ≤ $30/month in total, AI subscription included (VISION).
+- **Production changes ship only through the pipeline** (AGENTS.md). Secrets stay out of the repository.
+- **Google Cloud only** (ADR-0016). pnpm + Turborepo with `--affected` (ADR-0006).
+- **ADR-0017** runs one room-server image in two host pools.
+- **Owner's idea:** deploy only the services a change affects, so untouched services skip a drain and room migration.
+
+Facts that shape it (research → "Facts"):
+
+- On a private repository, GitHub Free has **no protected branches, no rulesets, no required checks**. This repository's API returns 403 "Upgrade to GitHub Pro or make this repository public".
+- Free has **no environment secrets or deployment branch rules** on private repositories. Required reviewers on environments need Enterprise.
+- **Actions allowance:** $12/month of compute, about 2,000 Linux 2-core minutes or about 6,000 Linux 1-core minutes. Each job is rounded up to a whole minute. Without a payment method, usage stops at the allowance instead of billing.
+- **Workload identity federation** from Actions to Google Cloud is free. It requires an attribute condition on our repository.
+
+## Options considered
+
+1. **GitHub Free + Actions, local hooks now, CI-side release gate later** (chosen). $0.
+   - Protection is client-side until workflows exist.
+2. **GitHub Pro.** About $4/month (price unverified as current).
+   - Real rulesets and required checks.
+   - Not needed while the owner is the only committer.
+3. **Public repository.** $0, with every protection and free Actions minutes.
+   - The owner prefers private.
+4. **Another host** (GitLab Free: 400 CI minutes; Bitbucket Free: 50; Codeberg: no private projects) **or Cloud Build as the only CI.**
+   - Less CI or weaker agent tooling.
+   - Moving off an existing repository for no gain.
+
+## Decision
+
+### Hosting and CI
+
+- **Code on GitHub**, private repository, GitHub Free, $0/month.
+- **CI/CD on GitHub Actions**, Linux runners.
+- **Image builds may overflow to Cloud Build's free tier** if Actions usage passes 80 % of the allowance.
+- **Keep the account without a payment method**, or with a $0 budget that stops usage, so CI can never create a bill.
+
+### Guarding `main` (now)
+
+- **Versioned hooks in `.githooks/`**, enabled once per clone with `git config core.hooksPath .githooks` (README, AGENTS.md → Commands).
+  - `pre-commit` blocks commits on `main`.
+  - `pre-merge-commit` blocks local merge commits on `main`.
+  - `pre-push` blocks any push to `refs/heads/main`: normal, force, refspec, `--all`, `--mirror` and deletion.
+- **Allowed:** fast-forward `git pull` of `main`, topic branches, and merging pull requests on GitHub.
+- **Nobody uses `--no-verify`** to get around them.
+- **Phase B (task-12)** may move the hooks into the chosen hook runner, with the same rules.
+
+### Guarding `main` (when workflows arrive, task-12)
+
+- **Release gate:** the release workflow deploys a commit on `main` only if it is the merge commit of a pull request whose CI run passed.
+- **Alarm:** a commit on `main` that is not a PR merge fails the run loudly and opens an issue.
+
+### Pipeline shape (written in task-12)
+
+- **`ci.yml`** on pull requests and on pushes to `main`. It always runs; jobs are skipped with `if:`.
+  1. `affected`: `turbo query affected` over a full-history checkout (`fetch-depth: 0`, `filter: blob:none`).
+  2. `checks`: lint, typecheck, unit and property tests, `formatjs verify` in one job.
+  3. `mutation` (incremental), only when core is affected.
+  4. `e2e` (three browsers), only when the web or game client is affected and the PR is not a draft.
+  5. `preview` for affected deployables.
+  - `cancel-in-progress` on each ref.
+  - Turborepo cache in the Actions cache.
+  - Light jobs on a 1-core runner.
+- **`release.yml`** on `main`.
+  - Build each affected deployable's image **once**, tagged by commit SHA.
+  - Staging, then smoke, then promote the **same digest** to production. Stages from `docs/runbooks/release-and-rollback.md`; details from task-3, task-7 and task-8.
+- **Scheduled:** a weekly full mutation run and the rollback drill.
+- **Estimated usage:** about 2,160 minutes in an active month without mitigation. That drops to about 1,700 with `cancel-in-progress` and 1-core runners for light jobs (research → section 2).
+
+### Deploy only what changed
+
+- **A deployable is redeployed only if Turborepo marks its app package as affected.** A change to a root file (lockfile, root config, CI config) counts as everything affected.
+- **Each environment keeps a release manifest** (deployable → image digest).
+  - Promotion copies only the changed entries.
+  - Rollback is per service, to its previous digest.
+  - When a shared protocol package changes, servers release first, then `web` (protocol N and N-1).
+- **Proposed for task-3, which amends ADR-0017:**
+  - one thin entry app per host pool over the shared server code (`room-server-standard`, `room-server-realtime`);
+  - each game split into a lobby-facing `manifest` and a runtime `definition`.
+  - A simulation fix in a realtime game then redeploys only the realtime pool. The fallback is one image deployed only to the affected pools.
+
+### Keyless access to Google Cloud
+
+- **One workload identity pool with a GitHub OIDC provider.**
+  - Attribute condition: `assertion.repository_id == '1485001503' && assertion.repository_owner_id == '37348551'`.
+- **A preview identity** for pull-request runs.
+- **A release identity** bound to `ref == refs/heads/main` and `job_workflow_ref == AndriiZakopets/pet-game/.github/workflows/release.yml@refs/heads/main`.
+- **Use direct federation where possible**, and service-account impersonation for Docker pushes to Artifact Registry.
+- **No Google Cloud keys in GitHub.** The provider and identity names are repository variables.
+
+### Repository settings to apply after acceptance
+
+- Require SHA-pinned actions.
+- Read-only default `GITHUB_TOKEN` permissions.
+- Delete head branches on merge.
+- Merge methods are left to task-7.
+
+## Consequences
+
+**Easier**
+
+- **$0/month** for hosting and CI. CI stops rather than bills.
+- **Agents get a clear, immediate refusal** when they touch `main`, with the commands to do it right.
+- **Production is protected where it matters:** only `release.yml` on `main` can obtain production credentials, and only for PR-merged, green commits. No cloud keys exist to leak.
+- **A one-game change rebuilds and redeploys one service.** Other pools keep running untouched.
+
+**Harder**
+
+- **The hooks are client-side.**
+  - `--no-verify` skips them.
+  - A clone without `core.hooksPath` has none.
+  - The GitHub web UI and API bypass git entirely.
+  - A local fast-forward of a topic into `main` is allowed, though its push is blocked.
+  - These are acceptable while the owner is the only committer and agents follow AGENTS.md.
+- **CI results are advisory on GitHub.** Merging a red PR is possible; the release gate catches it before production.
+- **The CI allowance is tight** in an active month. Mitigations are part of the design, and usage must be watched (task-10).
+- **Per-service versions** add a release manifest and per-pool builds to reason about.
+
+**Follow-ups**
+
+- **task-3:** image split per pool and the `manifest`/`definition` split (amends ADR-0017); preview environment mechanism; where the release manifest lives; IaC for the federation pool.
+- **task-7:** merge methods, `next` protection with the same hooks (add `next` to the hooks if ADR-0003 keeps it), versioning and tags.
+- **task-8:** e2e scope per PR; WebKit dependencies on Linux runners.
+- **task-9:** GitHub MCP server and agent token scopes.
+- **task-10:** watch Actions usage against the allowance.
+- **task-12:**
+  - write `ci.yml` and `release.yml` and apply the settings above;
+  - check how `--affected` treats lockfile changes, and the 1-core runner label;
+  - optionally move the hooks into the hook runner.
+
+**Revisit if**
+
+- **A collaborator joins** who will not use the hooks, or `main` is ever changed outside a PR: buy GitHub Pro (about $4/month) for rulesets and required checks, or make the repository public.
+- **Actions usage stays above 80 %** after the mitigations: move image builds to Cloud Build.
+- **GitHub changes Free-plan limits.**
+
+## Owner's verdict
+
+Pending.

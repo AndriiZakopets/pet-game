@@ -1,7 +1,7 @@
 ---
 id: task-4
 title: Choose code hosting and CI/CD
-status: To Do
+status: In Progress
 phase: A
 labels: [research, infra]
 dependencies: []
@@ -24,12 +24,13 @@ Pick where the code lives and what runs CI/CD, preferring a private repository a
 
 ## Acceptance criteria
 
-- [ ] Compares GitHub (+ Actions), GitLab, Bitbucket, Codeberg/Forgejo (+ Woodpecker), and Google Cloud Build as CI with an external host — free CI minutes for private repos, storage, branch protection on free tier, MCP server quality, AI-agent integrations.
-- [ ] Estimates monthly CI minutes for the planned pipeline (lint, typecheck, tests, e2e, build, deploy previews) and checks it fits the free tier.
-- [ ] Describes keyless auth from CI to Google Cloud (workload identity federation) for the chosen option.
-- [ ] Confirms branch protection and required checks are available on the free plan for a private repo.
-- [ ] States which GitHub features the planned workflow needs that are paid for private repos, and the cheapest way to get them.
-- [ ] Proposed ADR drafted; owner's verdict recorded.
+- [x] Compares GitHub (+ Actions), GitLab, Bitbucket, Codeberg/Forgejo (+ Woodpecker), and Google Cloud Build as CI with an external host — free CI minutes for private repos, storage, branch protection on free tier, MCP server quality, AI-agent integrations. → research 004, "Code hosts, for the record" and "Comparison table" (short, since GitHub was decided by the owner).
+- [x] Estimates monthly CI minutes for the planned pipeline (lint, typecheck, tests, e2e, build, deploy previews) and checks it fits the free tier. → research 004, Recommendation 2: ≈ 2,160 min in an active month without mitigation (just over ≈ 2,000), ≈ 1,700 with `cancel-in-progress` and 1-core runners, ≈ 1,200 with Cloud Build overflow.
+- [x] Describes keyless auth from CI to Google Cloud (workload identity federation) for the chosen option. → research 004, Recommendation 3; ADR-0008 "Keyless access to Google Cloud".
+- [x] Confirms branch protection and required checks are available on the free plan for a private repo. → Answer: **they are not.** Docs (research 004 sources [gated-protected], [gated-rules]) and the 403 responses from this repository's API (Evidence below). Free substitute: local hooks (implemented and tested below) plus a CI-side release gate.
+- [x] States which GitHub features the planned workflow needs that are paid for private repos, and the cheapest way to get them. → research 004, Recommendation 4: GitHub Pro ≈ $4/month (price unverified as current) or a public repository; free substitutes chosen.
+- [ ] Proposed ADR drafted; owner's verdict recorded. → ADR-0008 drafted as Proposed; verdict pending.
+- [x] (Owner, 2026-12-05) Local hooks block commits, local merges and pushes on `main`, allow fast-forward pulls and topic branches; setup documented. → `.githooks/`, README "Setup", AGENTS.md → Commands; test evidence below.
 
 ## Notes
 
@@ -44,3 +45,55 @@ Pick where the code lives and what runs CI/CD, preferring a private repository a
 Starting hypothesis: private GitHub repo + GitHub Actions (2000 free minutes/month for private repos), official GitHub MCP server. Google Cloud Source Repositories is closed to new customers.
 
 To verify: on GitHub Free, branch protection / rulesets and environment protection rules (required reviewers, wait timers) are, as far as known, available for **public** repos only; private repos need GitHub Pro (≈$4/month). Options: Pro, public repo, or enforcing the rules in CI instead.
+
+**Owner decisions (2026-12-05), recorded in ADR-0008:**
+
+1. Code host: GitHub, decided. The repository already exists (task-17): private `AndriiZakopets/pet-game` on GitHub Free. The comparison with other hosts is kept short, for the record.
+2. Branch protection: stay on the free private plan and enforce locally with versioned git hooks for now. "Protection" means no direct commits or pushes to `main`, no local merges into `main`, no force-push or deletion of `main`. Work reaches `main` only through a GitHub pull request.
+3. No GitHub repository settings change and no Actions workflow is added until the owner accepts ADR-0008.
+
+### Evidence: GitHub Free blocks protection on this private repository (2026-12-05)
+
+Read-only API calls, no settings changed:
+
+```
+$ gh api repos/AndriiZakopets/pet-game/branches/main/protection
+{"message":"Upgrade to GitHub Pro or make this repository public to enable this feature.", ... "status":"403"}
+$ gh api repos/AndriiZakopets/pet-game/rulesets
+{"message":"Upgrade to GitHub Pro or make this repository public to enable this feature.", ... "status":"403"}
+$ gh api repos/AndriiZakopets/pet-game --jq '{id,visibility,owner_id: .owner.id}'
+{"id":1485001503,"owner_id":37348551,"visibility":"private"}
+```
+
+### Evidence: local hooks (2026-12-05)
+
+Hooks: `.githooks/pre-commit`, `.githooks/pre-merge-commit`, `.githooks/pre-push` (POSIX `sh`, mode 100755 in the index, `sh -n` clean). Git 2.40.0.windows.1, Git Bash.
+
+Test bed in a scratch directory: a bare `origin.git` cloned from this repository with `main` set to this branch (so `main` carries the hooks); `work` = a clone with `git config core.hooksPath .githooks`; `github` = a clone without hooks that plays the role of GitHub merging pull requests.
+
+| # | Case | Command | Result |
+|---|---|---|---|
+| 1 | Commit on `main` | `git commit -m "test: commit on main"` | exit 1, `BLOCKED: commits on 'main' are not allowed.` |
+| 2 | Topic branch commit and push | `git switch -c feat/demo`; `git commit -m "feat: demo"`; `git push -u origin HEAD` | exit 0, `* [new branch] HEAD -> feat/demo` |
+| 3 | Local merge commit into `main` | `git merge --no-ff feat/demo -m "Merge feat/demo"` | exit 1, `BLOCKED: local merges into 'main' are not allowed.`; no commit created |
+| 3b | Merge with `--no-commit`, then commit | `git merge --no-ff --no-commit feat/demo`; `git commit -m "Merge feat/demo"` | the commit exits 1, `BLOCKED: commits on 'main' …` (pre-commit) |
+| 4 | Push `main` ahead of origin | `git push origin main` | exit 1, `BLOCKED: pushing to 'main' (including force-push and deletion) is not allowed.` |
+| 4a | Push by refspec | `git push origin HEAD:refs/heads/main`; `git push origin feat/ff:main` (a fast-forward) | both exit 1, `BLOCKED: pushing to 'main' …` |
+| 4b | Push all / mirror | `git push --all origin`; `git push --mirror origin` | both exit 1, `BLOCKED: pushing to 'main' …` |
+| 4c | Force-push a rewritten `main` | `git push --force origin main`; `git push origin +main` | both exit 1, `BLOCKED: pushing to 'main' …` |
+| 4d | Delete `main` | `git push origin --delete main`; `git push origin :main` | both exit 1, `BLOCKED: pushing to 'main' …` |
+| 5 | PR merged on GitHub, then update `main` | merge commit pushed from the `github` clone; `git pull --ff-only` in `work` | exit 0, `Fast-forward`, `## main...origin/main` |
+| 6 | Plain `git pull --no-rebase` on a clean `main` | | exit 0, `Fast-forward` (no merge commit, so the hook does not run) |
+| 7 | Topic push while local `main` differs | `git push -u origin feat/ff` | exit 0, `* [new branch] feat/ff -> feat/ff` |
+
+After cases 1–7, `origin.git` `main` was still the commit pushed from the `github` clone; nothing from `work` reached it.
+
+Pushes that are no-ops (`Everything up-to-date`) or that the remote rejects as non-fast-forward never call `pre-push`; git stops them first, so they are harmless.
+
+Known limits, reproduced on purpose:
+
+- **A.** `git merge --ff-only feat/ff2` on `main` succeeds (a fast-forward creates no merge commit), but the following `git push origin main` exits 1 with `BLOCKED`. Recovery: `git reset --hard origin/main`.
+- **B.** `git commit --no-verify` and `git push --no-verify origin main` both succeed: hooks are skippable.
+- **C.** A clone without `core.hooksPath` commits on `main` without any message: hooks run only where the setup step was done.
+
+Enabled in the owner's repository: `git config core.hooksPath .githooks` → `file:D:/repos/pet-game/.git/config .githooks` (shared by all worktrees). The main checkout picks the hooks up once this branch is merged and pulled, because `.githooks/` does not exist on `main` before that.
