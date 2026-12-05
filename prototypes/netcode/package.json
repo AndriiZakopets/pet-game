@@ -1,0 +1,17 @@
+{
+  "name": "netcode-prototype",
+  "private": true,
+  "description": "Throwaway netcode prototype for task-1 / task-14: simulated demo (no deps) and live server (ws, node-datachannel).",
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "live": "node live/server.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "bench": "node bench/bench.mjs",
+    "diag": "node bench/jitter-diag.mjs"
+  },
+  "dependencies": {
+    "node-datachannel": "0.33.6",
+    "ws": "8.23.0"
+  }
+}

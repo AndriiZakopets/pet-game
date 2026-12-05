@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Netcode prototype</title>
+<style>
+  :root { color-scheme: dark; --bg: #15171c; --panel: #1f232b; --text: #e6e8ec; --muted: #9aa3b2; --accent: #7cc4ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px 16px; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.hint { margin: 0 0 10px; color: var(--muted); }
+  fieldset { border: 1px solid #333a46; border-radius: 6px; padding: 6px 10px; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  legend { color: var(--muted); padding: 0 4px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  label { display: inline-flex; gap: 4px; align-items: center; }
+  select, button { background: #2b313c; color: var(--text); border: 1px solid #445; border-radius: 4px; padding: 3px 6px; font: inherit; }
+  button:hover { border-color: var(--accent); }
+  .views { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 10px; }
+  .view { background: var(--panel); border-radius: 6px; padding: 6px; }
+  .view h2 { font-size: 14px; margin: 0 0 4px; display: flex; justify-content: space-between; gap: 8px; }
+  .view h2 span { color: var(--muted); font-weight: normal; }
+  canvas { width: 100%; height: auto; display: block; border-radius: 4px; background: #0e1014; }
+  pre { margin: 4px 0 0; font: 12px/1.35 ui-monospace, monospace; color: var(--muted); white-space: pre-wrap; }
+  #log { color: var(--accent); min-height: 1.4em; }
+</style>
+</head>
+<body>
+<h1>Netcode prototype: authoritative server + prediction</h1>
+<p class="hint">P1: <b>A / D</b> move, <b>W</b> jump. P2: <b>← / →</b> move, <b>↑</b> jump. Goal: get everyone onto the high ledge on the right (one jump is too low — stand on a friend or push the crate together). Ping is round-trip. WebSocket = reliable and in order (a lost packet stalls everything behind it); UDP-like = lost packets are simply gone. Remember: in a real game each person sees only their own screen.</p>
+
+<div class="controls">
+  <fieldset><legend>Player 1</legend>
+    <label>Ping <select id="p1-rtt"></select></label>
+    <label>Jitter <select id="p1-jit"></select></label>
+    <label>Loss <select id="p1-loss"></select></label>
+    <label>Transport <select id="p1-tr"></select></label>
+    <label>Mode <select id="p1-mode"></select></label>
+    <label>Input delay <select id="p1-delay"></select></label>
+    <label>Smoothing buffer <select id="p1-buf"></select></label>
+  </fieldset>
+  <fieldset><legend>Player 2</legend>
+    <label>Ping <select id="p2-rtt"></select></label>
+    <label>Jitter <select id="p2-jit"></select></label>
+    <label>Loss <select id="p2-loss"></select></label>
+    <label>Transport <select id="p2-tr"></select></label>
+    <label>Mode <select id="p2-mode"></select></label>
+    <label>Input delay <select id="p2-delay"></select></label>
+    <label>Smoothing buffer <select id="p2-buf"></select></label>
+  </fieldset>
+  <fieldset><legend>Room (restarts)</legend>
+    <label>Tick rate <select id="tickrate"><option value="60" selected>60 Hz</option><option value="64">64 Hz</option><option value="128">128 Hz</option><option value="256">256 Hz</option></select></label>
+    <label>Snapshots <select id="snap"><option value="1" selected>60 Hz</option><option value="2">30 Hz</option><option value="3">20 Hz</option><option value="4">15 Hz</option><option value="6">10 Hz</option></select></label>
+    <label>Interp. delay <select id="interp"><option value="auto" selected>auto (adaptive jitter buffer)</option><option value="0">0 (newest snapshot)</option><option value="1">1 snapshot</option><option value="2">2 snapshots</option><option value="3">3 snapshots</option><option value="6">6 snapshots</option></select></label>
+    <label>Bots <select id="bots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option></select></label>
+    <label><input type="checkbox" id="smooth" checked> Smooth corrections</label>
+    <label><input type="checkbox" id="tween" checked> Interpolate between ticks</label>
+  </fieldset>
+  <fieldset><legend>Actions</legend>
+    <label><input type="checkbox" id="ghost" checked> Show server truth (outline)</label>
+    <button id="restart">Restart</button>
+    <button id="stack">Put P1 on P2</button>
+    <button id="migrate">Move room to new server</button>
+    <button id="drop">Drop P2 for 2 s</button>
+  </fieldset>
+</div>
+<div id="log" role="status"></div>
+
+<div class="views">
+  <div class="view"><h2>Server (truth) <span id="srv-h"></span></h2><canvas id="c0" width="960" height="400"></canvas><pre id="s0"></pre></div>
+  <div class="view"><h2>Player 1 screen <span>A / D / W</span></h2><canvas id="c1" width="960" height="400"></canvas><pre id="s1"></pre></div>
+  <div class="view"><h2>Player 2 screen <span>← / → / ↑</span></h2><canvas id="c2" width="960" height="400"></canvas><pre id="s2"></pre></div>
+</div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

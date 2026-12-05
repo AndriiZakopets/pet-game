@@ -13,6 +13,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 - `docs/research/` — research reports. Read `docs/research/README.md` before writing one.
 - `docs/standards/` — the standards below, in full. Read the matching file when work touches its area.
 - `docs/runbooks/` — operational procedures (release, rollback). Read before touching deploy pipelines or infrastructure.
+- `prototypes/` — throwaway spikes from foundation tasks, each with a README. Never imported by product code; deleted or archived once its ADR is decided.
 
 ## Working a task
 

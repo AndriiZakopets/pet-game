@@ -4,7 +4,7 @@ title: Choose the Google Cloud runtime and a session-safe deploy strategy
 status: To Do
 phase: A
 labels: [research, infra, spike]
-dependencies: [task-1, task-2]
+dependencies: [task-1, task-2, task-13]
 created: 2026-12-05
 ---
 
@@ -46,3 +46,17 @@ Starting hypotheses (prices approximate and unverified):
 - GKE (~$25–35/month realistic) and Memorystore (~$35/month minimum) exceed the budget; they buy scale we do not need yet.
 - Cloud Run fits free tiers and Node. Room routing idea to verify: one instance per revision, each revision reachable by its tag URL, the lobby stores room → tag, so old rooms finish on their revision while new rooms go to the newest.
 - Static site on Firebase Hosting (free tier, release rollback built in).
+
+From task-1 (ADR-0005, Proposed):
+
+- Rooms run in one process, so all players of a room must reach the same instance.
+- An active 8-player room sends about 106 kB/s, ≈380 MB/h egress (128 Hz ticks, 64 Hz binary delta snapshots with relayed scheduled inputs, revision 3), and needs about 1% of one core.
+- From task-14 (live server): a busy-wait tick loop on a shared-core e2-small used up its CPU credits within about 20 minutes, after which the VM was throttled and ticks ran 10–150 ms late. Game rooms must never busy-wait on shared-core machine types; watch CPU credits or use a full-core machine type. The measured round trip from the owner's PC to `europe-central2` is about 39 ms.
+- ADR-0005 (Accepted) chose UDP first (WebRTC DataChannel) with WebSocket fallback. Cloud Run has no UDP ingress, so game rooms need Compute Engine (or GKE) with UDP ports; the platform web app can still use Cloud Run.
+- Docker question (owner, 2026-12-05): the throwaway VM in task-14 runs Node under systemd without Docker, which is simplest for a spike. For production, compare one container image per service (the same artifact through preview, staging and production; required by Cloud Run; runnable on Container-Optimized OS VMs) against plain VMs with a startup script. The working assumption is containers, built by CI from the monorepo, under **build once, promote the same artifact**: CI builds one image per service per commit. Staging and then production deploy that exact image digest (no rebuild). A rollback redeploys the previous digest. Environments differ only in configuration and secrets.
+  - This is standard continuous-delivery practice (the twelve-factor build/release/run split; Google Cloud Deploy promotes releases the same way).
+  - The gain is not deploy speed. It is that production runs byte-for-byte what was tested on staging, plus fast and exact rollbacks.
+  - Decide it here and in task-4 (CI) together with `docs/runbooks/release-and-rollback.md`.
+- Own lag grows by roughly one round trip, so region matters: measure the real round trip from Ukraine to `europe-central2` (for example with gcping.com). A server in Kyiv would save about 30 ms but needs a host outside Google Cloud (ADR-0016).
+- A room snapshot is a few hundred bytes to a few KB and carries `simVersion`. Rooms move between versions at safe points; mid-level moves are allowed only with the same `simVersion`.
+- Cloud Run has no UDP/QUIC ingress. The planned UDP transport (WebRTC DataChannel) needs a Compute Engine VM: ≈$0.70/month on demand at 20 room-hours, ≈$11/month always on (prices partly unverified). Compare it with Cloud Run plus WebSocket, including VM cold start in the lobby.
