@@ -8,7 +8,7 @@ How a release and a rollback are actually executed: [docs/runbooks/release-and-r
 
 | # | Rule | Origin |
 |---|---|---|
-| 1 | **Rooms are pinned to a server version.** A room created on version N finishes on N or migrates to N+1 at a safe point. New rooms start on the newest version. Old versions drain, then shut down. | Established for session-based game servers (e.g. Agones fleets: allocated servers are not replaced during updates). Safe-point migration is our design choice (ADR-0005, ADR-0017) — proven in task-1, to be verified on Google Cloud in task-3. |
+| 1 | **Rooms are pinned to a server version.** A room created on version N finishes on N or migrates to N+1 at a safe point. New rooms start on the newest version. Old versions drain, then shut down. | Established for session-based game servers (e.g. Agones fleets: allocated servers are not replaced during updates). Safe-point migration is our design choice (ADR-0005, ADR-0017) — proven in task-1, mechanism on Google Cloud proposed in ADR-0007 (task-3), to be verified live in task-20. |
 | 2 | **The wire protocol is versioned.** A server accepts the current and previous protocol version (N-1). Breaking changes go add new → ship → migrate clients → remove old. | Standard API versioning / deprecation practice. |
 | 3 | **Client and server negotiate on connect.** On mismatch the client is told what to do (`upgrade { now | next-safe-point }` or `reject`, ADR-0017). A client on a different `simVersion` draws server state only until it reloads (ADR-0005). It never crashes or hangs. | Standard. |
 | 4 | **Static assets are content-hashed and retained** for at least the drain window, so an open tab never hits a 404 after a deploy. | Standard for SPAs (stale-chunk load errors). |

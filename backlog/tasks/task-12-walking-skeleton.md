@@ -4,7 +4,7 @@ title: Bootstrap the repository and ship a walking skeleton
 status: To Do
 phase: B
 labels: [bootstrap, epic]
-dependencies: [task-1, task-2, task-3, task-4, task-5, task-6, task-7, task-8, task-9, task-10, task-11]
+dependencies: [task-1, task-2, task-3, task-20, task-4, task-5, task-6, task-7, task-8, task-9, task-10, task-11]
 created: 2026-12-05
 ---
 
@@ -40,3 +40,5 @@ From ADR-0008 (Accepted), for task-12:
 - Turn on "require SHA-pinned actions" with the first workflow. Read-only default `GITHUB_TOKEN` and delete-branch-on-merge are already set (2026-12-05).
 - Check how `--affected` treats lockfile and root-config changes, and the 1-core runner label.
 - Optionally move `.githooks/` into the chosen hook runner (same rules; enabled by `pnpm install`).
+
+Pending ADR-0007 (Proposed, task-3; accepted after task-20's spike): it would replace `apps/room-server` with `packages/room-server` plus `apps/room-server-standard` and `apps/room-server-realtime`, split each game into `manifest` and `definition`, and choose OpenTofu for `infra/`. Its follow-ups for this task are copied here when it is accepted.

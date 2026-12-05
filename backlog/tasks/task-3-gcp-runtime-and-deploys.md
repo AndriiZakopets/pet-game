@@ -1,9 +1,9 @@
 ---
 id: task-3
 title: Choose the Google Cloud runtime and a session-safe deploy strategy
-status: To Do
+status: In Progress
 phase: A
-labels: [research, infra, spike]
+labels: [research, infra]
 dependencies: [task-1, task-2, task-13]
 created: 2026-12-05
 ---
@@ -22,24 +22,28 @@ Decide which Google Cloud services run each part (static site, API/lobby, game r
 ## Deliverables
 
 - `docs/research/003-gcp-runtime-and-deploys.md`
-- Spike in `prototypes/deploy-spike/`: a minimal room server on the leading candidate (and the runner-up if close), with a script that redeploys while a bot is connected, recording what the bot experiences.
 - `docs/adr/0007-runtime-and-deploys.md` (Proposed)
 - `docs/runbooks/release-and-rollback.md` updated with how each stage and rollback scenario maps onto the chosen services
 
 ## Acceptance criteria
 
-- [ ] Game rooms: compares Cloud Run (WebSockets, 60-min request limit, session affinity, concurrency, min/max instances, revision tags for version pinning), a single Compute Engine VM (blue/green with drain), and GKE Autopilot/Agones (for the record, with cost).
-- [ ] Static site and API/lobby: compares Firebase Hosting, Cloud Storage + Cloud CDN, Cloud Run.
-- [ ] Room record store (ADR-0017 needs a shared store from the start): Firestore free tier vs alternatives such as Memorystore (for the record, with cost), including the TTL policy.
-- [ ] Answers with sources: how all players of one room reach the same process; what happens to open WebSockets on an old revision during a deploy; how a joiner reaches a room living on the old version.
-- [ ] Monthly cost for: idle, 1 room for 2 h/day, 5 concurrent rooms at evening peak — including free tiers, egress, and regional pricing of `europe-central2` vs `europe-west1`.
-- [ ] Measured or sourced latency from Ukraine to candidate regions.
-- [ ] Per-PR preview environments: mechanism and cost on the chosen services.
-- [ ] Spike results recorded.
-- [ ] IaC tool chosen (Terraform / OpenTofu / Pulumi) with reasoning.
-- [ ] Proposed ADR drafted; owner's verdict recorded.
+- [x] Game rooms: compares Cloud Run (WebSockets, 60-min request limit, session affinity, concurrency, min/max instances, revision tags for version pinning), a single Compute Engine VM (blue/green with drain), and GKE Autopilot/Agones (for the record, with cost).
+- [x] Static site and API/lobby: compares Firebase Hosting, Cloud Storage + Cloud CDN, Cloud Run.
+- [x] Room record store (ADR-0017 needs a shared store from the start): Firestore free tier vs alternatives such as Memorystore (for the record, with cost), including the TTL policy.
+- [x] Answers with sources: how all players of one room reach the same process; what happens to open WebSockets on an old revision during a deploy; how a joiner reaches a room living on the old version.
+- [x] Monthly cost for: idle, 1 room for 2 h/day, 5 concurrent rooms at evening peak — including free tiers, egress, and regional pricing of `europe-central2` vs `europe-west1`.
+- [x] Measured or sourced latency from Ukraine to candidate regions.
+- [x] Per-PR preview environments: mechanism and cost on the chosen services.
+- [x] Image split per host pool and the game `manifest`/`definition` split decided ("deploy only what changed", ADR-0008); ADR-0017 marked `Amended by` if adopted.
+- [x] Where the per-environment release manifest lives, with per-service promotion and rollback.
+- [x] IaC layout for the workload identity pool, the GitHub OIDC provider and the preview and release identities described (applied in task-12).
+- [x] What the live spike must confirm is listed in ADR-0007 and in task-20.
+- [x] IaC tool chosen (Terraform / OpenTofu / Pulumi) with reasoning.
+- [ ] Proposed ADR drafted; owner's first review recorded. ADR-0007 is accepted only after task-20's spike results (owner, 2026-12-05).
 
 ## Notes
+
+**Split (owner, 2026-12-05).** The live deploy spike moved to [task-20](task-20-deploy-spike.md): redeploy while a bot plays and record what it experiences, plus the measurements that need real cloud resources (Cloud Run idle billing after the last socket, realtime VM boot time and the start timeout, 8-player CPU for the machine type). Task-3 keeps the research, ADR-0007, the cost model, preview environments, the IaC choice, the image split, the release manifest, the federation IaC layout and the runbook, and creates no cloud resources. ADR-0007 stays Proposed until task-20's results are in.
 
 Starting hypotheses (prices approximate and unverified):
 
@@ -75,3 +79,39 @@ From task-13 (ADR-0017, Accepted):
   - the preview environment mechanism used by `ci.yml`'s `preview` job;
   - where the per-environment release manifest (deployable → image digest) lives;
   - IaC for the workload identity pool, the GitHub OIDC provider and the preview and release identities (attribute condition on `repository_id` 1485001503 and `repository_owner_id` 37348551).
+
+### Work log (2026-12-05)
+
+Evidence per acceptance criterion (all in `docs/research/003-gcp-runtime-and-deploys.md` unless named):
+
+- Game rooms: "Facts" → Cloud Run, Compute Engine, GKE Autopilot and Agones; "Options" → Game rooms A–D; comparison table.
+- Static site and API: "Facts" → Static hosting; "Options" → Static site and API A–C.
+- Room record store: "Facts" → Room record store (Firestore free tier, TTL, Memorystore/Cloud SQL/Bigtable costs); "Options" → Room record store A–D; ADR-0007 → "Room record store".
+- Three answers: section "What the three questions come down to" (1–3), with sources [rollouts], [max-instances], [websockets].
+- Monthly cost: "Cost model" (idle; 1 room 2 h/day; 5 rooms at peak; Warsaw vs Belgium; Standard vs Premium egress; free tiers applied).
+- Latency: "Facts" → Latency from Ukraine (WonderNetwork Kyiv–Warsaw 37.3 ms, Kyiv–Brussels 41.7 ms, 2026-12-05; task-14's measured 39 ms; gcping.com shut down).
+- Previews: Recommendation 7; ADR-0007 → "Per-PR previews".
+- Image split: Recommendation 4; ADR-0007 `Changes` line; ADR-0017 status line `Amended by ADR-0007 (Proposed, pending task-20)`.
+- Release manifest: Recommendation 5; ADR-0007 → "Releases, drain and lineages".
+- Federation IaC: Recommendation 10; ADR-0007 → "Workload identity federation".
+- Spike list: ADR-0007 → "What the spike must confirm"; task-20 acceptance criteria.
+- IaC tool: "Facts" → IaC tools; Recommendation 9 (OpenTofu).
+- Runbook: `docs/runbooks/release-and-rollback.md` → "On Google Cloud (ADR-0007, Proposed)".
+
+ADR-0008 follow-ups for task-3, all answered in ADR-0007: image split and `manifest`/`definition` split; preview mechanism for the `preview` job; release manifest location; federation IaC (pool, provider, attribute condition on `repository_id` 1485001503 and `repository_owner_id` 37348551, preview and release identities). Nothing was applied: no workflows, no IaC, no cloud resources (task-12 and task-20).
+
+ADR-0017 follow-ups for task-3: room record store and TTL (Firestore, `expireAt`), the recover endpoint and `RoomHandoff` (through the record, one claim path), revision-tag routing with `max-instances = 1` (decided; verified in task-20), the Tier question (`europe-central2` is Tier 2, `europe-west1` Tier 1), both pools in the runbook. VM boot time and Cloud Run idle billing need live resources: task-20.
+
+ADR-0006 follow-ups for task-3: container image built with `pnpm deploy` on a glibc Node 26 base (ADR-0007 → "Deploy only what changed: images"); storage service: Firestore.
+
+Prices: Cloud Run from the regional tables embedded in https://cloud.google.com/run/pricing; Compute Engine, network and disk from the Cloud Billing Catalog API (same data as https://cloud.google.com/skus), queried with the owner's gcloud account. SKU IDs: E2 core/RAM Warsaw 955B-B00E-ED15 / 56D3-3D40-B0F6, Belgium 9FE0-8F60-A9F0 / F268-6CE7-AC16; T2D core/RAM Warsaw 939B-CAD6-F771 / BD8D-6329-AF14, Belgium 985B-2944-7653 / 0FAA-E6E0-A064; C4A Warsaw EA8F-772D-8C2D / FF56-B548-81DE; external IP on a standard VM C054-7F72-A02E; static IP Warsaw 8C72-8818-9026; Standard-tier egress Warsaw 6E6A-E116-F2FF, Belgium 7FC4-C42A-8832; Premium egress Warsaw to Eastern Europe 7A07-B28B-4509; Autopilot cluster fee F52D-A61F-C7D1.
+
+Docs sweep (`git grep`, skipping history: completed tasks, earlier research reports, accepted ADR bodies):
+
+- `git grep -n "task-3"`: living hits fixed in `docs/standards/engineering.md` (machine type → task-20, ADR-0007) and `docs/standards/live-compatibility.md` (verification → ADR-0007 + task-20); ROADMAP row updated, A3a row added; task-8/9/10/12 dependency and context lines still correct (task-12 now also depends on task-20). Hits in accepted ADRs 0005, 0006, 0008, 0016, 0017 are history.
+- `git grep -n "apps/room-server"` and `"same image"`: only ADR-0017 (marked `Amended by`) and task-12 (note added: pending ADR-0007, follow-ups copied on acceptance). The ADR-0017 body is not rewritten.
+- `git grep -n "0007–0013"`: ROADMAP and ADR index now reserve 0009–0013.
+- `git grep -n "deploy-spike"`, `"gcping"`, `"Tier 1 or Tier 2"`, `"Firebase Hosting or Cloud Storage"`: no living hits besides task-20 and the ROADMAP row (the Tier line in ADR-0017's follow-ups is history).
+- To do when ADR-0007 is accepted (task-20): copy its follow-ups into task-8, 9, 10, 11 and 12; sweep `apps/room-server` → `apps/room-server-standard` / `apps/room-server-realtime` in living docs (engineering.md rule 4 has none today; task-12 Notes); set ADR-0017's marker to the accepted form; update ROADMAP.
+
+Owner's first review of ADR-0007: pending (PR opened for review).

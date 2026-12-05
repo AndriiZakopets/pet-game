@@ -48,7 +48,7 @@ Realtime games follow ADR-0005 through the `sync-realtime` kit (ADR-0017): one a
 Measured in task-1 and on the live server in task-14 (256 Hz tick, 256 Hz snapshots, Node on an e2-small in `europe-central2`):
 
 - Client: 60 fps on a mid-range laptop with 8 players on screen; whole-world re-simulation ≈ 1.5% of a core at 256 Hz for 8 players.
-- Server: one tick ≈ 0.2 ms; tick-timer lateness p99 under 2 ms. The live server process used about 6% of a core per player-pair, so an 8-player room may need about a quarter of a core (task-3 sizes the machine type). Never busy-wait in the tick loop on shared-core machine types.
+- Server: one tick ≈ 0.2 ms; tick-timer lateness p99 under 2 ms. The live server process used about 6% of a core per player-pair, so an 8-player room may need about a quarter of a core (task-20 measures it and sizes the realtime pool's machine type, ADR-0007). Never busy-wait in the tick loop on shared-core machine types.
 - Egress: about 1.7 GB per 8-player room-hour at 256/256 with full snapshots (≈ $4/month at 20 room-hours); delta encoding or 128 Hz snapshots reduce it.
 - Own lag on a 39 ms round trip: key press → own frame ≈ 50–66 ms.
 - Platform shell initial load: exact KB budget set in task-11.
