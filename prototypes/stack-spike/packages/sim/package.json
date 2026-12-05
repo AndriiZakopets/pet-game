@@ -1,0 +1,19 @@
+{
+  "name": "@spike/sim",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --coverage.enabled=false",
+    "mutation": "stryker run"
+  },
+  "devDependencies": {
+    "vitest": "catalog:",
+    "fast-check": "catalog:",
+    "@fast-check/vitest": "catalog:",
+    "@stryker-mutator/core": "catalog:",
+    "@stryker-mutator/vitest-runner": "catalog:"
+  }
+}

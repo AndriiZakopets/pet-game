@@ -2,7 +2,7 @@
 
 Browser platform of casual online games for friends: game catalog, anonymous sessions, join by code. Games plug into a shared platform core. First game: an original co-op puzzle platformer.
 
-**Stage: foundation.** No application code and no stack yet. Work moves through backlog tasks; each foundation task ends in a research report and a Proposed ADR that the owner accepts or rejects.
+**Stage: foundation.** No application code yet; the stack is chosen (ADR-0006) and gets set up in Phase B (task-12). Work moves through backlog tasks; each foundation task ends in a research report and a Proposed ADR that the owner accepts or rejects.
 
 ## Map
 
