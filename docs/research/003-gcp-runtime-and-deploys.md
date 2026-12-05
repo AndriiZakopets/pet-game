@@ -704,6 +704,32 @@ Each item, if refuted, changes ADR-0007:
 9. **CPU of one 8-bot room** on the candidate machine type.
 10. **Standard against Premium tier:** the round trip from the owner's PC.
 
+## Spike results (task-20)
+
+Measured on 2026-12-05 (UTC) in a temporary project (`deploy-spike-e881db`, Warsaw) with `prototypes/deploy-spike/`. Raw bot logs and command output are summarised here; the bots log one JSON line per event.
+
+| # | Item | Result |
+|---|---|---|
+| 1 | Old-revision sockets survive a deploy | **Confirmed.** Two bots stayed on b-1 for 60 s after b-2 was deployed and took 100% of the main URL's traffic: 0 disconnects, 0 seq gaps. b-1 stayed reachable at its tag URL. A second bot resolved the old room's code through the record (asking the main URL, served by b-2) and joined it on b-1. |
+| 2 | One instance per revision | **Confirmed.** Cloud Monitoring `container/instance_count`: at most 1 instance per revision in every minute of the run. No `join-retry` (second instance) was logged. |
+| 3 | Drain and hand-off on Cloud Run | **Confirmed.** After the manifest write, all 4 rooms on b-1 migrated to b-2 at their next safe point. Bots were away **330–389 ms** with a **seq gap of 0**. A room created after the write landed on b-2. Drain began about 6 s after the write (5 s poll, 5 s safe points). |
+| 4 | Idle billing | **About 30 s**, not 15 min. `container/billable_instance_time` for b-1 stopped about 30 s after its last socket closed (1-minute resolution); the idle instance stayed up unbilled (request-based billing). |
+| 5 | The 60-minute cut | **Absorbed by resume.** Both long-running bots on b-2 were cut exactly 60 min after they connected (WebSocket close 1006). They resolved the room through the record and rejoined the same room on the same instance after **771–915 ms**, missing 7–9 states (10 Hz). A realtime room never meets this limit, because it lives on the VM. |
+| 6 | VM start | **42.6–46.4 s** from the start call to a healthy room server over 8 starts (median 43.2 s). The `start` call itself returns after 8.7–10.4 s. Breakdown of one boot: the startup script begins at 20–26 s of uptime, Caddy is up at 28–33 s, the room container answers 1 s later (image cached on the disk). Suspend/resume was not tried: a stopped VM already starts in under a minute, and a suspended one bills its memory. **Starting timeout: 90 s.** |
+| 7 | Two builds on the VM | **Confirmed.** With a bot in a room on build 1, build 2 started as `candidate` next to it (0.6 s, image cached). A second bot joined the old room on build 1 through the record. On promotion the room migrated at its safe point: bots away **146–147 ms**, **seq gap 0**. A new room landed on build 2; the supervisor removed the drained, empty build-1 container. Rooms used WebSocket; WebRTC inside a container was checked in item 9. On the VM the drain began 23 s after the manifest write (5 s poll; cause not investigated). |
+| 8 | TLS through the owner's domain | PENDING (waiting for the domain name) |
+| 9 | CPU of one 8-player room | **About 21–22% of one core** on t2d-standard-1: the task-14 netcode server at 256 Hz with snapshots every tick, 8 headless clients over **WebRTC DataChannel from a container** (`--network host`, `node-datachannel` runs in `node:24-bookworm-slim`), 120 s, 122 MB RSS. One t2d-standard-1 holds about 4 such rooms; task-16's trigger is not hit. |
+| 10 | Standard against Premium tier | **Standard is 4× faster for the owner.** From the owner's PC (Ukraine): Standard tier **9 ms** ping (min 9, max 10, 30 packets), the netcode client measured a 9.7 ms median round trip; Premium tier **39 ms** (the same 39 ms task-14 measured), 39.4 ms in the client. `tracert`: on Standard the path enters Google's edge right after the owner's ISP and reaches the VM in 9 ms; on Premium the first hop after the ISP is already 9 ms away and the VM another 30 ms further, so Premium's ingress point is not near Warsaw for this ISP. |
+
+**Other findings**
+
+- **`/healthz` is reserved on Cloud Run.** Google's front end answers it with its own 404, so the room server's health path is `/health` (the VM accepts both).
+- **Tag URLs.** gcloud prints the legacy form (`b-1---room-standard-<hash>-lm.a.run.app`), but the deterministic form `https://b-<build>---room-standard-<project number>.europe-central2.run.app` serves the same revision, so a revision can know its own URL before it is deployed.
+- **Order of a standard-pool release.** A revision that is not the manifest's build refuses new rooms and redirects them to the manifest's build (the `candidate` rule). If the main URL's traffic moves before the manifest, new rooms are briefly redirected back to the old build and migrate with it a moment later. Release order: deploy dark → write the manifest → move the traffic, as ADR-0007 has it.
+- **The VM's ephemeral IP changes on most starts** (two addresses alternated over 8 starts), so the realtime pool's URL must be a hostname (item 8) or be re-read after each start.
+- **The idle stop works.** With no clients for 15 minutes, the supervisor powered the VM off (`compute.instances.guestTerminate` at 22:36:49, about 15 min after the last test traffic).
+- **Docker on COS.** Credentials for Artifact Registry come from `docker-credential-gcr` with a writable `HOME`; containers reach the metadata server for tokens without extra setup.
+
 ## Open questions for the owner
 
 1. **TLS for the realtime VM.**
