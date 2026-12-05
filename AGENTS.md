@@ -49,4 +49,5 @@ Each has a full standard in `docs/standards/`.
 
 ## Commands
 
-None yet — added in Phase B (bootstrap).
+- **One-time setup per clone:** `git config core.hooksPath .githooks`. The hooks in `.githooks/` block commits, local merge commits and pushes (including force-push and deletion) on `main`; `git pull --ff-only` still works (ADR-0008). Never bypass them with `--no-verify`. Phase B (task-12) may move them into the chosen hook runner.
+- Build, test and run commands are added in Phase B (bootstrap).

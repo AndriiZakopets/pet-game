@@ -12,3 +12,13 @@ First game: an original co-op puzzle platformer (up to ~8 players per room).
 - Tasks: [backlog/](backlog/)
 - Rules for AI agents (and humans): [AGENTS.md](AGENTS.md)
 - Repository: [github.com/AndriiZakopets/pet-game](https://github.com/AndriiZakopets/pet-game) (private); changes reach `main` through pull requests
+
+## Setup
+
+After cloning, enable the repository's git hooks once:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+They block commits, local merges and pushes on `main`, so every change goes through a topic branch and a pull request (`gh pr create`). See [ADR-0008](docs/adr/0008-code-hosting-ci.md).

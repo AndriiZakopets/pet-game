@@ -30,3 +30,8 @@ Review and finalize the proposed git.git-inspired workflow so it supports releas
 - [ ] Walks through scenarios end to end: normal feature, two features cooking at once, feature abandoned while in `next`, hotfix during a cooking feature, revert of a released feature, protocol-breaking change.
 - [ ] Defines branch protection, required checks, merge methods, versioning/tagging and changelog generation for the chosen host.
 - [ ] Owner's verdict recorded in ADR-0003.
+
+## Notes
+
+- From task-4 (ADR-0008, Accepted): GitHub Free has no branch protection for private repositories. `main` is guarded by local hooks in `.githooks/` and, later, a CI-side release gate. If ADR-0003 keeps `next`, add it to the hooks; label-driven merges into `next` must then run in CI, not from a local clone.
+- ADR-0008 (Accepted) follow-ups for task-7: choose merge methods (a GitHub repository setting); protect `next` with the same hooks if ADR-0003 keeps it; versioning and tags.

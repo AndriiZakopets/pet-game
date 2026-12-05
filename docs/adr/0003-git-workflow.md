@@ -43,7 +43,7 @@ git is a tool with many supported releases. This is a product with **one live ve
 - Topics are small and focused; long work hides behind feature flags.
 - Merge commits for topic → `next` and topic → `main`, so a whole topic can be reverted with one `git revert -m 1`. Inside a topic: clean Conventional Commits; rebase onto `main` before graduation is allowed.
 - `git rerere` enabled to replay conflict resolutions between `next` and `main`.
-- `main` and `next` are protected: changes only via PRs and the automation above; required CI checks.
+- `main` and `next` are protected: changes only via PRs and the automation above; required CI checks. On GitHub Free a private repository has no branch protection, rulesets or required checks, so this is enforced by local git hooks and a CI-side release gate instead (ADR-0008, Accepted); task-7 finalizes the rule set.
 - Release versions follow semver, derived from Conventional Commits.
 
 ## Consequences

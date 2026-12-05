@@ -1,0 +1,19 @@
+#!/bin/sh
+# Block local merge commits on main. Fast-forward pulls create no merge commit,
+# so `git pull --ff-only` on main still works. Merging happens in the GitHub PR.
+# (AGENTS.md, ADR-0008). Enable once per clone: git config core.hooksPath .githooks
+
+branch=$(git symbolic-ref --short -q HEAD) || exit 0
+
+if [ "$branch" = "main" ]; then
+  cat >&2 <<'EOF'
+BLOCKED: local merges into 'main' are not allowed.
+Merge through a GitHub pull request instead:
+  git merge --abort
+  git switch <topic-branch>
+  git push -u origin HEAD
+  gh pr create --base main
+To update main from GitHub, fast-forward only: git pull --ff-only
+EOF
+  exit 1
+fi

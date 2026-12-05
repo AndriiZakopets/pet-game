@@ -30,3 +30,7 @@ Make sure problems are visible, abuse is contained and the cloud bill can never 
 - [ ] Domain/DNS/TLS options with cost (custom domain vs free hosting subdomain).
 - [ ] Privacy: analytics approach without consent banners if possible; privacy page requirements.
 - [ ] Proposed ADR drafted; owner's verdict recorded.
+
+## Notes
+
+- From ADR-0008 (Accepted): watch GitHub Actions usage against the free allowance ($12 ≈ 2,000 Linux 2-core minutes/month); alert at 80 %, then run e2e once per PR, and if that is not enough the owner chooses GitHub Pro or a public repository (no Cloud Build). Keep the account without a payment method (or with a $0 stop budget) so CI never bills.
