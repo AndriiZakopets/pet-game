@@ -42,8 +42,8 @@ Each has a full standard in `docs/standards/`.
 ## Conventions
 
 - Repository language is English: code, docs, commits, task files. Ukrainian lives in locale files. Talk to the owner in Ukrainian. (ADR-0002)
-- One monorepo for platform, games, shared packages, infrastructure and docs (ADR-0015).
-- Commits follow Conventional Commits. Branching follows ADR-0003.
+- One monorepo for platform, games, shared packages, infrastructure and docs (ADR-0015), hosted privately at `github.com/AndriiZakopets/pet-game` (`origin`).
+- Commits follow Conventional Commits. Branching follows ADR-0003. Work reaches `main` only through a GitHub pull request (`gh pr create`); never merge into `main` locally.
 - Every behaviour change ships with tests at the lowest level that can catch its failure.
 - Original content only: the first game shares a genre and mechanics with existing co-op platformers but has its own name, art, audio and levels.
 

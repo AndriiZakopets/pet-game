@@ -11,3 +11,4 @@ First game: an original co-op puzzle platformer (up to ~8 players per room).
 - Decisions: [docs/adr/](docs/adr/)
 - Tasks: [backlog/](backlog/)
 - Rules for AI agents (and humans): [AGENTS.md](AGENTS.md)
+- Repository: [github.com/AndriiZakopets/pet-game](https://github.com/AndriiZakopets/pet-game) (private); changes reach `main` through pull requests
