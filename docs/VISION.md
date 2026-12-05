@@ -1,0 +1,47 @@
+# Vision
+
+## What we are building
+
+A website where friends pick a casual multiplayer game, create a session and play together within seconds. One shared platform (catalog, identity, sessions, lobby, i18n, accessibility) and a growing set of games that plug into it.
+
+The first game is an original cooperative puzzle platformer: players must cooperate physically — stand on each other, push objects together, share a key — to clear short levels.
+
+## Players and sessions
+
+- Anyone can play without an account: choose a nickname, create or join a session.
+- Join by short room code or by invite link.
+- Scale target: ~8 players per room. A guideline for sizing, not a hard system limit — the platform supports any per-game maximum.
+- Expected load at launch: a handful of concurrent rooms (friends and acquaintances).
+- Accounts and sign-in are optional extras for later; the platform core supports an identity abstraction from day one (anonymous now, accounts later).
+
+## Platform
+
+- Browser only, desktop first. Keyboard and gamepad input.
+- Mobile/touch: a later, per-game adaptation. The foundation only requires that games read **input actions** (jump, left, interact), never raw keys, so new input methods plug in later.
+- Locales: Ukrainian (primary) and English from the first release, switchable at runtime.
+
+## Constraints
+
+| Constraint | Value |
+|---|---|
+| Total monthly budget | ≤ $30 **including** the AI subscription → infrastructure target ≈ $0–10/month |
+| Hosting | Google Cloud only, for everything (ADR-0016) |
+| Region | Closest to Ukraine (Google Cloud: `europe-central2`, Warsaw), unless research shows a cheaper location with acceptable latency |
+| Team | Solo developer (≈99%), occasional collaborator access |
+| Repository | One monorepo (ADR-0015) on GitHub; private preferred, public acceptable if private would cost money |
+| Paid services | Free tiers and free alternatives first; a paid plan only when no free option works, with its cost justified |
+| Releases | Must never break sessions in progress |
+
+The budget implies: scale-to-zero services, free tiers, no always-on clusters or managed caches unless they fit the target.
+
+## Non-goals (for now)
+
+- Native mobile apps, touch controls.
+- Monetization, ads.
+- Public matchmaking with strangers.
+- Ranked play, anti-cheat beyond server authority.
+- User-generated content.
+
+## Quality bar
+
+Stability first: tests at every level, reproducible environments, automated deploys with rollback, live sessions surviving releases.

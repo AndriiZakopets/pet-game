@@ -1,0 +1,28 @@
+---
+id: task-12
+title: Bootstrap the repository and ship a walking skeleton
+status: To Do
+phase: B
+labels: [bootstrap, epic]
+dependencies: [task-1, task-2, task-3, task-4, task-5, task-6, task-7, task-8, task-9, task-10, task-11]
+created: 2026-12-05
+---
+
+## Goal
+
+Prove the whole foundation end to end with the smallest possible product: a room where two players' squares can jump on each other, shipped through every environment.
+
+This is an epic: split it into focused tasks before starting.
+
+## Deliverables
+
+- Monorepo skeleton with tooling, CI, IaC, environments
+- Platform shell page (uk/en switcher, accessible) → create room → join by code → two squares playing
+- Release pipeline with canary and rollback
+
+## Acceptance criteria
+
+- [ ] PR → preview → staging → production flow works with no manual steps.
+- [ ] Deploy-during-game test passes: bots keep playing in a room while a new version is released.
+- [ ] Locale switch, keyboard-only flow and axe checks pass in e2e.
+- [ ] Monthly cost of the running setup measured and within budget.

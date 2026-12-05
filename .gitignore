@@ -1,0 +1,35 @@
+# Dependencies & build output
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# Environment & secrets: real values live in Secret Manager / CI secrets
+.env
+.env.*
+!.env.example
+*.pem
+*-key.json
+service-account*.json
+
+# Infrastructure state
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# Test artifacts
+playwright-report/
+test-results/
+
+# Local agent settings
+.claude/settings.local.json
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

@@ -1,0 +1,33 @@
+---
+id: task-8
+title: Define environments and the testing strategy
+status: To Do
+phase: A
+labels: [research, testing, infra]
+dependencies: [task-2, task-3, task-4]
+created: 2026-12-05
+---
+
+## Goal
+
+Define local, preview, staging and production environments and a test strategy that lets AI agents verify every change on a real environment.
+
+## Context
+
+- `docs/standards/engineering.md` (test levels), `docs/standards/live-compatibility.md`
+- ADRs from task-2, task-3, task-4, ADR-0003
+
+## Deliverables
+
+- `docs/research/008-environments-testing.md`
+- `docs/adr/0011-environments-testing.md` (Proposed)
+
+## Acceptance criteria
+
+- [ ] Describes each environment: purpose, how it is created/destroyed, data, URLs, cost, who/what can deploy.
+- [ ] Local dev works on Windows and in cloud agent sandboxes (evaluate Dev Containers).
+- [ ] Per-PR preview environments: mechanism and cost.
+- [ ] How an agent tests on a real environment: browser automation (Playwright MCP / Chrome DevTools MCP), headless bot players, reading logs.
+- [ ] Specifies the deploy-during-game test and the protocol N-1 compatibility test.
+- [ ] Includes accessibility (axe) and i18n (missing keys, pseudo-locale) checks in the pipeline.
+- [ ] Proposed ADR drafted; owner's verdict recorded.

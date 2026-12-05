@@ -1,0 +1,32 @@
+---
+id: task-10
+title: Plan observability, security hardening and cost guards
+status: To Do
+phase: A
+labels: [research, infra, security]
+dependencies: [task-3]
+created: 2026-12-05
+---
+
+## Goal
+
+Make sure problems are visible, abuse is contained and the cloud bill can never exceed the budget.
+
+## Context
+
+- `docs/VISION.md` (budget), `docs/standards/security-privacy.md`, `docs/standards/engineering.md` (observability)
+- ADR from task-3
+
+## Deliverables
+
+- `docs/research/010-observability-security-cost.md`
+- `docs/adr/0013-observability-security-cost.md` (Proposed)
+
+## Acceptance criteria
+
+- [ ] Logging, metrics, tracing and error tracking choices with free-tier limits (Cloud Logging/Monitoring/Error Reporting vs Sentry etc.).
+- [ ] Budget alerts at 50/90/100% and a hard stop mechanism (e.g. instance caps, automated disable on budget breach) with how it affects live rooms.
+- [ ] Abuse protection: rate limiting placement, room-code entropy, Cloud Armor or cheaper alternative, cost of each.
+- [ ] Domain/DNS/TLS options with cost (custom domain vs free hosting subdomain).
+- [ ] Privacy: analytics approach without consent banners if possible; privacy page requirements.
+- [ ] Proposed ADR drafted; owner's verdict recorded.

@@ -1,0 +1,51 @@
+# AGENTS.md
+
+Browser platform of casual online games for friends: game catalog, anonymous sessions, join by code. Games plug into a shared platform core. First game: an original co-op puzzle platformer.
+
+**Stage: foundation.** No application code and no stack yet. Work moves through backlog tasks; each foundation task ends in a research report and a Proposed ADR that the owner accepts or rejects.
+
+## Map
+
+- `docs/VISION.md` — scope, non-goals, budget, region. Read when scoping work or weighing a trade-off.
+- `docs/ROADMAP.md` — phases and foundation steps with their tasks.
+- `backlog/` — tasks. Read `backlog/README.md` before creating or editing a task.
+- `docs/adr/` — decisions. Read the relevant ADR before touching anything it covers; draft a new one for any choice that is costly to reverse.
+- `docs/research/` — research reports. Read `docs/research/README.md` before writing one.
+- `docs/standards/` — the standards below, in full. Read the matching file when work touches its area.
+- `docs/runbooks/` — operational procedures (release, rollback). Read before touching deploy pipelines or infrastructure.
+
+## Working a task
+
+1. Read the task file and every document it links.
+2. Set its status to `In Progress`.
+3. Do the work inside the task's scope; new ideas become new tasks in `backlog/`.
+4. Research tasks: follow `docs/research/README.md`, then draft the ADR with status `Proposed`. The owner makes the final call.
+5. Update every document the change affects: AGENTS.md, VISION, ROADMAP, standards, runbooks, ADRs, READMEs.
+6. Done when every acceptance criterion is checked off with evidence (file path, test name, command output), docs are current, and the status is `Done`.
+
+## Non-negotiables
+
+Each has a full standard in `docs/standards/`.
+
+- **Live sessions survive releases.** A deploy never drops a game in progress. → `live-compatibility.md`
+- **Server is authoritative.** Clients send inputs; the server owns game state and validates everything. → `security-privacy.md`
+- **Every user-facing string is localized.** Ukrainian is the primary locale, English ships alongside, the player can switch at any time. → `i18n.md`
+- **UI is accessible.** Platform UI meets WCAG 2.2 AA; games follow the game accessibility baseline. → `accessibility.md`
+- **Platform core stays game-agnostic.** Games are packages implementing the platform's game contract. → `engineering.md`
+- **Functional core, imperative shell.** Business and game logic are pure functions over data; I/O lives in a thin shell. Everything is tested — core exhaustively. → `engineering.md`
+- **Documentation is always current.** A change updates every doc that describes it in the same PR. → `engineering.md`
+- **Budget: total ≤ $30/month including the AI subscription.** Every paid resource is justified with its monthly cost in the PR. → `docs/VISION.md`
+- **Production changes ship only through the CI/CD pipeline.** Agents work against local, preview and staging.
+- **Secrets live in a secret manager or CI secrets**, referenced by name.
+
+## Conventions
+
+- Repository language is English: code, docs, commits, task files. Ukrainian lives in locale files. Talk to the owner in Ukrainian. (ADR-0002)
+- One monorepo for platform, games, shared packages, infrastructure and docs (ADR-0015).
+- Commits follow Conventional Commits. Branching follows ADR-0003.
+- Every behaviour change ships with tests at the lowest level that can catch its failure.
+- Original content only: the first game shares a genre and mechanics with existing co-op platformers but has its own name, art, audio and levels.
+
+## Commands
+
+None yet — added in Phase B (bootstrap).

@@ -1,0 +1,19 @@
+# Architecture Decision Records
+
+One file per decision: `NNNN-short-title.md`, numbered sequentially, copied from [template.md](template.md).
+
+Statuses: `Proposed` (drafted, awaiting the owner) → `Accepted` or `Rejected`. A later decision that replaces an accepted one marks it `Superseded by ADR-NNNN`; accepted ADRs are otherwise never rewritten.
+
+Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-record-decisions-as-adrs.md) | Record decisions as ADRs | Accepted |
+| [0002](0002-repository-language.md) | Repository language | Accepted |
+| [0003](0003-git-workflow.md) | Git workflow | Proposed |
+| [0004](0004-product-baseline.md) | Product baseline: browser, i18n, accessibility | Accepted |
+| [0014](0014-functional-core-imperative-shell.md) | Functional core, imperative shell, and the testing bar | Proposed |
+| [0015](0015-monorepo.md) | One monorepo | Accepted |
+| [0016](0016-google-cloud.md) | Google Cloud is the only hosting platform | Accepted |
+
+ADRs 0005–0013 are reserved for foundation tasks 1–10 (see each task file).
