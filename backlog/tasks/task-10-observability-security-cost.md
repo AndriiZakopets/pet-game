@@ -34,3 +34,4 @@ Make sure problems are visible, abuse is contained and the cloud bill can never 
 ## Notes
 
 - From ADR-0008 (Accepted): watch GitHub Actions usage against the free allowance ($12 ≈ 2,000 Linux 2-core minutes/month); alert at 80 %, then run e2e once per PR, and if that is not enough the owner chooses GitHub Pro or a public repository (no Cloud Build). Keep the account without a payment method (or with a $0 stop budget) so CI never bills.
+- From ADR-0007 (Accepted 2026-12-06): budget alerts per project; Standard-tier egress (200 GiB free) and Cloud Run free-tier usage; Cloud Run billable instance time (task-20: 20–30 s after the last socket); certificate renewal failures on the realtime VM; capacity-limit hits (the lobby's "busy" state).

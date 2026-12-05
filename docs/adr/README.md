@@ -14,11 +14,11 @@ Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
 | [0004](0004-product-baseline.md) | Product baseline: browser, i18n, accessibility | Accepted |
 | [0005](0005-netcode-model.md) | Netcode model: authoritative server, input delay, shared present | Accepted |
 | [0006](0006-stack.md) | Technology stack | Accepted |
-| [0007](0007-runtime-and-deploys.md) | Google Cloud runtime and session-safe deploys | Proposed |
+| [0007](0007-runtime-and-deploys.md) | Google Cloud runtime and session-safe deploys | Accepted |
 | [0008](0008-code-hosting-ci.md) | Code hosting and CI/CD: GitHub Free, GitHub Actions, local guard for `main` | Accepted |
 | [0014](0014-functional-core-imperative-shell.md) | Functional core, imperative shell, and the testing bar | Proposed |
 | [0015](0015-monorepo.md) | One monorepo | Accepted |
 | [0016](0016-google-cloud.md) | Google Cloud is the only hosting platform | Accepted |
-| [0017](0017-platform-room-runtime.md) | Platform room runtime with opt-in sync kits and host pools | Accepted; amended by 0007 (Proposed) |
+| [0017](0017-platform-room-runtime.md) | Platform room runtime with opt-in sync kits and host pools | Accepted; amended by 0007 |
 
 ADRs 0009–0013 are reserved for foundation tasks 5–10 (see each task file).

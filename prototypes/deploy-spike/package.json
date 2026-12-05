@@ -1,0 +1,14 @@
+{
+  "name": "deploy-spike",
+  "private": true,
+  "description": "Throwaway spike for task-20: session-safe deploys on Cloud Run and the realtime VM while a bot plays.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "bot": "node src/bot.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "ws": "8.23.0"
+  }
+}

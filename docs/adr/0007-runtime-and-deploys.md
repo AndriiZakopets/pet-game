@@ -1,10 +1,11 @@
 # ADR-0007: Google Cloud runtime and session-safe deploys
 
-- **Status:** Proposed. Accepted only after task-20's spike results (owner, 2026-12-05).
+- **Status:** Accepted (2026-12-06, after task-20's spike results and the owner's review).
 - **Date:** 2026-12-05
 - **Research:** [docs/research/003-gcp-runtime-and-deploys.md](../research/003-gcp-runtime-and-deploys.md)
 - **Changes:**
   - [ADR-0017](0017-platform-room-runtime.md) → "Two host pools from one image" becomes **one thin entry app per pool over a shared server package**: `apps/room-server-standard` and `apps/room-server-realtime` replace `apps/room-server`. Each game is split into a lobby-facing `manifest` and a runtime `definition`.
+  - [ADR-0017](0017-platform-room-runtime.md) → "The VM starts when a game starts" becomes **the VM is started when a realtime lobby is created** (owner, 2026-12-06), so its 43–46 s start overlaps the lobby. The lobby still lives on Cloud Run and the room is still handed off at game start; Starting only waits if the VM is not ready yet.
   - [ADR-0008](0008-code-hosting-ci.md) → nothing is overruled. "Direct federation where possible" is narrowed: every deploy step uses service-account impersonation, because Cloud Run does not support direct federation.
 
 ## Context
@@ -47,7 +48,8 @@ Facts that shape it (research → "Facts"):
 - **Containers on VMs:** the "container on a VM" feature (konlet) is deprecated in favour of `docker run` from a startup script.
 - **Federation:** Cloud Run does not support direct workload identity federation.
 - **TLS on the VM:** an HTTPS page cannot open `ws://`, so the realtime VM needs TLS. A reserved static IP costs about $8.76 a month while the VM is stopped, so the VM keeps an ephemeral IP that changes on every start. The owner already has a domain (2026-12-05). Let's Encrypt also issues 160-hour IP address certificates since 2026-01-15, which is the fallback.
-- **Latency:** Kyiv → Warsaw is about 37 ms, Kyiv → Brussels about 42 ms. The owner measured 39 ms to a Warsaw VM.
+- **Latency:** Kyiv → Warsaw is about 37 ms, Kyiv → Brussels about 42 ms. The owner measured 39 ms to a Warsaw VM on Premium tier, and **9 ms on Standard tier** (task-20).
+- **Measured in task-20** (research 003 → Spike results): sockets on an old revision stay open through a deploy; at most 1 instance per revision; rooms migrate in 150–390 ms with no lost state; an instance stops being billed 20–30 s after its last socket; the 60-minute cut costs under 1 s; a stopped VM serves rooms 43–46 s after the start call; one 8-player room at 256 Hz uses about 22% of a t2d-standard-1 core.
 
 ## Options considered
 
@@ -89,8 +91,10 @@ Everything in `europe-central2` (Warsaw), except Firebase Hosting's global CDN. 
 ### Standard pool (Cloud Run)
 
 - **Settings:** 1 vCPU, 512 MiB, concurrency 1,000, request timeout 3,600 s, min instances 0, request-based billing, session affinity on.
+- **Health path `/health`.** Cloud Run's front end answers `/healthz` itself with a 404.
 - **`max-instances = 1` per revision.**
 - **One revision per build, tagged `b-<build>`.** The main URL serves the newest promoted revision, so it handles `POST /api/rooms` and code resolution, and new rooms are born there.
+  - A revision knows its own URL before it is deployed: `https://b-<build>---room-standard-<project number>.europe-central2.run.app` (verified in task-20; gcloud prints an equivalent legacy form).
 - **Rooms are pinned by URL.** A room's `location.hostUrl` is its revision's tag URL. Every client of the room, joiners included, connects there.
 - **Second instances.** `location.instance` (a random ID per process) guards against the soft instance cap. A process that receives a connection for a room it does not hold:
   - answers `retry` when another live instance holds the room;
@@ -98,7 +102,7 @@ Everything in `europe-central2` (Warsaw), except Firebase Hosting's global CDN. 
 
 ### Realtime pool (VM)
 
-- **Machine type:** t2d-standard-1 (one full core) by default; e2-standard-2 if evening peaks need it. Task-20's 8-bot measurement makes the final pick.
+- **Machine type: t2d-standard-1** (one full core). One 8-player room at 256 Hz uses about 22% of it (task-20), so it holds about 4 such rooms; a bigger machine only when evening peaks need it.
 - **Never a shared-core machine for rooms.**
 - **Image:** Container-Optimized OS or Debian, with a startup script. No konlet.
 - **Supervisor:** a systemd service that:
@@ -106,15 +110,23 @@ Everything in `europe-central2` (Warsaw), except Firebase Hosting's global CDN. 
   - stops containers that are drained and empty;
   - stops the VM after 15 idle minutes.
 - **One TLS reverse proxy** on 443 routes `/b/<build>/` to each container. Each container has its own UDP range inside 40000–40099.
-- **Network:** an ephemeral IP ($0 while stopped) and the **Standard network tier** (200 GiB of free egress a month).
+- **Network:** an ephemeral IP ($0 while stopped) and the **Standard network tier**: 200 GiB of free egress a month, and from the owner's PC a 9 ms round trip against 39 ms on Premium (task-20).
 - **TLS: a hostname on the owner's domain** (owner, 2026-12-05).
-  - One subdomain per environment project (names picked in task-20, for example `rt.<domain>` and `rt.nonprod.<domain>`), delegated by NS records at the owner's DNS host to a Cloud DNS zone in that project (about $0.20 a month per zone).
+  - The platform lives under `game.snailz3.com` (DNS at Cloudflare). Each environment project gets one delegated subdomain, for example `prod.game.snailz3.com` and `nonprod.game.snailz3.com` (final names in task-12): NS records in Cloudflare point it at a Cloud DNS zone in that project (about $0.20 a month per zone). The VM's hostname is `rt.<that subdomain>`.
   - At boot the VM reads its ephemeral IP from the metadata server and upserts its A record (TTL 60 s). Its service account can change only that zone.
-  - The proxy gets a regular Let's Encrypt certificate for the hostname (90 days, DNS-01 through the Cloud DNS zone) and keeps it on the disk, so a boot does not wait for issuance.
+  - The proxy (Caddy) gets a regular Let's Encrypt certificate for the hostname (90 days, `http-01` once the A record points at the VM, about 6 s in task-20) and keeps it on the disk, so a boot does not wait for issuance. Renewal happens on a boot inside the renewal window.
   - Fallback, if the domain path fails in task-20: a Let's Encrypt IP address certificate fetched at boot.
-- **Starting the VM:** the standard pool starts it with a custom role (`compute.instances.get`, `compute.instances.start` on this VM).
-  - The Starting state waits for the supervisor's health check.
-  - The start timeout is set from task-20's boot measurements.
+- **Starting the VM:** the standard pool starts it **when a room for a realtime game is created** (owner, 2026-12-06), with a custom role (`compute.instances.get`, `compute.instances.start` on this VM). Players gather in the lobby on Cloud Run meanwhile; the hand-off still happens at game start.
+  - An extra lobby-only start costs about $0.05 an hour until the VM's idle stop (15 minutes without players).
+  - The Starting state waits for the supervisor's health check only if the VM is not ready by the time the host presses start.
+  - **Start timeout: 90 s.** A stopped VM serves rooms 43–46 s after the start call (8 starts in task-20). Suspend/resume is not used.
+  - The VM's ephemeral IP changes on most starts, so clients reach it only by its hostname.
+
+### Capacity: limits are shown, never hit as errors (owner, 2026-12-06)
+
+- **Realtime pool:** one t2d-standard-1 admits at most **4 rooms of 8 players** (about 22% of a core each, task-20), as a configured limit. Creating a room for a realtime game checks free capacity first.
+- **Standard pool:** one instance per revision holds many event-driven rooms: no simulation ticks, only messages on player actions. The ceiling is not measured; it is in the hundreds, far beyond VISION's "handful". It still gets a configured limit, with the same behaviour.
+- **When a pool is full,** the lobby says so before anything starts: a localized "all game servers are busy" state with a retry. A room never fails at start or drops mid-game because of capacity.
 
 ### Room record store
 
@@ -211,18 +223,20 @@ On PR close, a job removes the tag, the channel and the PR manifest. Preview ima
   - **`deploy-release`** (prod): deploys and `tofu apply` in both projects.
 - **Service-account impersonation for every deploy step** (Cloud Run requires it). No keys; the names are repository variables.
 
-### What the spike must confirm (task-20)
+### What the spike confirmed (task-20)
 
-1. Sockets on an old revision stay open after a deploy, and the revision stays reachable at its tag URL.
-2. `max-instances = 1` holds in practice.
-3. Drain and hand-off through the room record on Cloud Run.
-4. Idle billing after the last socket.
-5. The 60-minute cut is absorbed by resume.
-6. VM start time, which sets the start timeout.
-7. Two builds side by side on the VM, with WebRTC in a container.
-8. TLS with a hostname on the owner's domain: the A record update at boot, the certificate on disk, and the time both add to the start.
-9. CPU of one 8-bot room, which sets the machine type.
-10. Standard against Premium network tier round trip.
+Details in research 003 → Spike results.
+
+1. Sockets on an old revision stay open after a deploy, and the revision stays reachable at its tag URL: **confirmed** (0 disconnects).
+2. `max-instances = 1` holds in practice: **confirmed** (at most 1 instance per revision in every minute).
+3. Drain and hand-off through the room record on Cloud Run: **confirmed** (330–389 ms away, no lost state).
+4. Idle billing after the last socket: **20–30 s**, not 15 minutes.
+5. The 60-minute cut is absorbed by resume: **confirmed** (771–915 ms).
+6. VM start time: **43–46 s**, start timeout 90 s.
+7. Two builds side by side on the VM: **confirmed** (146 ms away, no lost state); WebRTC runs in a container.
+8. TLS with a hostname on the owner's domain (the A record update at boot, the certificate on disk, and the time both add to the start): **confirmed**. The A record is updated at 27 s of uptime, and the certificate on disk adds nothing to the 44–46 s start. Works from an HTTPS page.
+9. CPU of one 8-bot room: **about 22%** of a t2d-standard-1 core.
+10. Standard against Premium network tier round trip: **Standard 9 ms, Premium 39 ms** from the owner's PC.
 
 If an item fails, this ADR is revised before acceptance.
 
@@ -264,7 +278,8 @@ If an item fails, this ADR is revised before acceptance.
   - the drain loop, the manifests, the preview job and the release job per this ADR;
   - carrying web assets forward;
   - check the CEL `deploy_role` mapping;
-  - measure delta-snapshot egress;
+  - measure delta-snapshot egress against the wire-size budget (`engineering.md` → Netcode);
+  - capacity limits per pool and the lobby's "all game servers are busy" state;
   - multiple room processes per build if needed.
 - **task-8:** confirm the two projects and the lineage naming; e2e on preview channels.
 - **task-9:** Terraform MCP server (provider docs) and Cloud Run MCP within these identities.
@@ -290,3 +305,7 @@ If an item fails, this ADR is revised before acceptance.
   - Two projects, nonprod and prod. Nonprod must stay cheap: it is left in place, because it costs about $0.5 a month idle (the stopped VM's disk, images and buckets) and tearing it down after each test would save cents for a slower, riskier setup.
   - Region: Warsaw stays.
   - Pending: Standard network tier (explained again to the owner) and the direction of this ADR for task-20.
+- **2026-12-05:** the owner asked to start task-20 on this direction.
+- **Pending after the spike's first results:** TLS through the owner's domain (item 8); Standard tier, now measured faster as well as cheaper.
+- **2026-12-06:** start the realtime VM when a realtime lobby is created, not when the game starts. Domain: `snailz3.com` (DNS at Cloudflare); the platform lives under `game.snailz3.com`, and environment subdomains are delegated to Cloud DNS.
+- **2026-12-06: accepted.** Standard network tier confirmed ("there everything is unambiguous"). All ten spike items held (research 003 → Spike results).

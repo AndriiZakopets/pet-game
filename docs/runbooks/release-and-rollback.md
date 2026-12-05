@@ -1,6 +1,6 @@
 # Release and rollback
 
-The generic procedure, and how it maps onto the Google Cloud services of ADR-0007 (**Proposed**; final after task-20's spike) in "On Google Cloud" below. Concrete commands and pipeline wiring are filled in by task-12 (bootstrap). Every step below is automated by the pipeline; the manual commands exist for emergencies only.
+The generic procedure, and how it maps onto the Google Cloud services of ADR-0007 (Accepted; verified live in task-20) in "On Google Cloud" below. Concrete commands and pipeline wiring are filled in by task-12 (bootstrap). Every step below is automated by the pipeline; the manual commands exist for emergencies only.
 
 ## Terms
 
@@ -40,7 +40,7 @@ The decision is automatic: any SLI breaching its threshold during stages 2–5 t
 
 After any rollback: incident note in the bug task (what broke, which signal caught it, time to detect, time to recover), and a regression test before the fix ships.
 
-## On Google Cloud (ADR-0007, Proposed)
+## On Google Cloud (ADR-0007)
 
 ### Deployables
 

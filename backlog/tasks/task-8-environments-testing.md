@@ -26,7 +26,7 @@ Define local, preview, staging and production environments and a test strategy t
 
 - [ ] Describes each environment: purpose, how it is created/destroyed, data, URLs, cost, who/what can deploy.
 - [ ] Local dev works on Windows and in cloud agent sandboxes (evaluate Dev Containers).
-- [ ] Per-PR preview environments: mechanism and cost (proposed in ADR-0007: Firebase Hosting preview channels, tagged Cloud Run revisions, a shared nonprod VM; confirm or refine).
+- [ ] Per-PR preview environments: mechanism and cost (ADR-0007: Firebase Hosting preview channels, tagged Cloud Run revisions, a shared nonprod VM; confirm or refine).
 - [ ] How an agent tests on a real environment: browser automation (Playwright MCP / Chrome DevTools MCP), headless bot players, reading logs.
 - [ ] Specifies the deploy-during-game test and the protocol N-1 compatibility test.
 - [ ] Includes accessibility (axe) and i18n (missing keys, pseudo-locale) checks in the pipeline.
@@ -38,4 +38,4 @@ Define local, preview, staging and production environments and a test strategy t
 
 - From ADR-0008 (Accepted): decide the e2e scope per PR (the CI-minute estimate assumes e2e only when `web` or a game client is affected and the PR is not a draft, or once per PR); WebKit dependencies on Linux runners.
 
-- From ADR-0007 (Proposed, task-3): two Google Cloud projects (`…-nonprod` for staging and previews, `…-prod` for production), environments as lineages (`production`, `staging`, `pr-<n>`) with one release manifest each. Confirm or refine here; the follow-ups are copied in full when ADR-0007 is accepted (after task-20).
+- From ADR-0007 (Accepted 2026-12-06): two Google Cloud projects (`…-nonprod` for staging and previews, kept in place because it costs about $0.5 a month idle; `…-prod` for production), environments as lineages (`production`, `staging`, `pr-<n>`) with one release manifest each. Follow-ups: confirm the two projects and the lineage naming; e2e on preview channels; environment hostnames under `game.snailz3.com` (one delegated Cloud DNS subdomain per project).

@@ -24,8 +24,8 @@ Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b 
 | A1d | Spike: Rust simulation and room server, WebAssembly on the client (only if a trigger fires) | [task-16](../backlog/tasks/task-16-rust-wasm-spike.md) | To Do |
 | A1b | Platform room runtime vs per-game sync models (realtime vs event-driven games) | [task-13](../backlog/completed/task-13-platform-room-runtime.md) | Done — ADR-0017 Accepted |
 | A2 | Stack (languages, frameworks, rendering, i18n library, test tooling) | [task-2](../backlog/completed/task-2-stack.md) | Done — ADR-0006 Accepted |
-| A3 | Google Cloud runtime and session-safe deploy strategy | [task-3](../backlog/tasks/task-3-gcp-runtime-and-deploys.md) | In Progress — ADR-0007 Proposed, accepted after A3a |
-| A3a | Live deploy spike: redeploy while a bot plays, on Cloud Run and the realtime VM (temporary cloud resources) | [task-20](../backlog/tasks/task-20-deploy-spike.md) | To Do |
+| A3 | Google Cloud runtime and session-safe deploy strategy | [task-3](../backlog/completed/task-3-gcp-runtime-and-deploys.md) | Done — ADR-0007 Accepted |
+| A3a | Live deploy spike: redeploy while a bot plays, on Cloud Run and the realtime VM (temporary cloud resources) | [task-20](../backlog/completed/task-20-deploy-spike.md) | Done — results in research 003 |
 | A4 | Code hosting and CI/CD | [task-4](../backlog/completed/task-4-code-hosting-ci.md) | Done — ADR-0008 Accepted; GitHub Actions, local hooks guard `main` |
 | A5 | Backlog tooling | [task-5](../backlog/tasks/task-5-backlog-tooling.md) | To Do |
 | A6 | AI development framework | [task-6](../backlog/tasks/task-6-ai-dev-framework.md) | To Do |
