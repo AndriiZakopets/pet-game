@@ -39,12 +39,12 @@ Pick where the code lives and what runs CI/CD, preferring a private repository a
 **Owner idea (2026-12-05): deploy only what changed.** If a change touches only one game, for example a fix in the platformer's server code, the pipeline should deploy only the affected service on Google Cloud and leave every other service untouched. Untouched services then also skip a needless drain and room migration. To work out here and in task-3:
 
 - Which code each deployable contains, and how CI computes "affected" (Turborepo `--affected` over the package graph, ADR-0006), including shared packages that touch everything.
-- Tension with ADR-0017 (Proposed): one `apps/room-server` image runs in both host pools and bundles every game. A platformer fix would then rebuild that image and redeploy both pools. Options: per-pool images (standard pool carries lobbies and event-driven games; realtime pool carries realtime games), per-game images, or one image deployed only to the affected pool.
+- Tension with ADR-0017 (Accepted): one `apps/room-server` image runs in both host pools and bundles every game. A platformer fix would then rebuild that image and redeploy both pools. Options: per-pool images (standard pool carries lobbies and event-driven games; realtime pool carries realtime games), per-game images, or one image deployed only to the affected pool.
 - How "build once, promote the same artifact" (task-3 notes) works when only some services get a new build: per-service versions and per-service rollback.
 
-Starting hypothesis: private GitHub repo + GitHub Actions (2000 free minutes/month for private repos), official GitHub MCP server. Google Cloud Source Repositories is closed to new customers.
+Starting hypothesis: private GitHub repo + GitHub Actions (2000 free minutes/month for private repos), official GitHub MCP server. Google Cloud Source Repositories is closed to new customers. → Confirmed in research 004: the allowance is now stated as $12 of compute ≈ 2,000 Linux 2-core minutes; the GitHub MCP server is GA.
 
-To verify: on GitHub Free, branch protection / rulesets and environment protection rules (required reviewers, wait timers) are, as far as known, available for **public** repos only; private repos need GitHub Pro (≈$4/month). Options: Pro, public repo, or enforcing the rules in CI instead.
+To verify: on GitHub Free, branch protection / rulesets and environment protection rules (required reviewers, wait timers) are, as far as known, available for **public** repos only; private repos need GitHub Pro (≈$4/month). Options: Pro, public repo, or enforcing the rules in CI instead. → Confirmed (403 from this repository's API, see Evidence); environment required reviewers need Enterprise even. The owner chose local hooks now, a CI-side release gate later (ADR-0008).
 
 **Owner decisions (2026-12-05), recorded in ADR-0008:**
 
@@ -97,3 +97,23 @@ Known limits, reproduced on purpose:
 - **C.** A clone without `core.hooksPath` commits on `main` without any message: hooks run only where the setup step was done.
 
 Enabled in the owner's repository: `git config core.hooksPath .githooks` → `file:D:/repos/pet-game/.git/config .githooks` (shared by all worktrees). The main checkout picks the hooks up once this branch is merged and pulled, because `.githooks/` does not exist on `main` before that.
+
+### Docs sweep (2026-12-05, after merging `main` with task-19)
+
+Searches with `git grep -n -e <pattern> -- . ':!node_modules' ':!backlog/completed' ':!docs/research'`, excluding this task file and ADR-0008. Completed tasks and research reports are history and stay as they are.
+
+| Pattern (value introduced or replaced) | Hits in living docs | Action |
+|---|---|---|
+| `0017 (Proposed)`, `ADR-0017, Proposed` | this task, line 42 | fixed to "ADR-0017 (Accepted)" |
+| `protected branch`, `branch protection`, `are protected`, `required checks`, `required CI checks`, `required status` | `docs/adr/0003-git-workflow.md:46` (Proposed); `task-7` criterion | ADR-0003 rule now notes that GitHub Free cannot enforce it and points to ADR-0008; task-7 Notes carry the follow-ups |
+| `2000`, `2,000`, `free minutes` | only prototype code (unrelated numbers); this task's starting hypothesis | hypothesis annotated with the confirmed value ($12 ≈ 2,000 Linux 2-core minutes) |
+| `hooksPath`, `githooks`, `git hook`, `hook runner`, `lefthook`, `husky` | `.githooks/*`, AGENTS.md → Commands, README → Setup, task-7 Notes | consistent; nothing to fix |
+| `0008` | hooks, AGENTS.md, README, ROADMAP, ADR index, task-3, task-7 | consistent ("Proposed") |
+| `$4`, `GitHub Pro` | only netcode egress figures (unrelated) | none |
+| `workload identity`, `keyless` | `docs/standards/security-privacy.md:22` (already requires it), task-3 | consistent |
+| `--affected`, `turbo query` | ADR-0006 | consistent |
+| `same image`, `one image` | ADR-0017 (Accepted), task-3 | not changed: the per-pool split is a proposal for task-3 (ADR-0008 `Changes` line says so); no `Amended by` marker on ADR-0017 because ADR-0008 changes nothing in it |
+| `Stryker.*incremental`, `incremental file`, `Turborepo cache` | ADR-0006 follow-ups for task-4 | covered in ADR-0008 (Pipeline shape, `Changes` line) and task-12 Notes |
+| `Cloud Source` | none | none |
+
+ADR-0008 follow-ups copied into the Notes of task-3, task-7, task-8, task-9, task-10 and task-12. Task-11 is not named by ADR-0008.

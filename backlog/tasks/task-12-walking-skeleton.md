@@ -32,3 +32,11 @@ This is an epic: split it into focused tasks before starting.
 From task-13 (ADR-0017): the room is created on the standard pool (Cloud Run) and handed off to the realtime pool (a VM, WebRTC DataChannel with WebSocket fallback) when the game starts. The platformer runs on UDP from the start, so both pools and the start hand-off are part of the skeleton. Identity is bound to the browser (`playerId` + `identityToken` in `localStorage`). Package layout from ADR-0017: `room-core`, `room-protocol`, `game-contract`, `sync-event`, `sync-realtime`, `transport-ws`, `transport-webrtc`, `apps/room-server`, `apps/web`, `games/<id>/{core,client,definition}`.
 
 Prototype cleanup (ADR-0005, ADR-0006): delete `prototypes/stack-spike/` once the real skeleton replaces it. Delete or archive `prototypes/netcode/` only after task-15 is done or dropped, since task-15 builds on it.
+
+From ADR-0008 (Proposed), for task-12:
+
+- Write `ci.yml` (always runs; jobs skipped with `if:`; `affected` → `checks` → `mutation` → `e2e` → `preview`; `cancel-in-progress`; light jobs on a 1-core runner) and `release.yml` (build affected images once, staging, smoke, promote the same digest; refuse commits that are not a green PR merge; alarm on non-PR commits to `main`).
+- Turborepo cache and Stryker's incremental file in the Actions cache (ADR-0006 follow-ups).
+- Apply the repository settings: SHA-pinned actions, read-only default `GITHUB_TOKEN`, delete head branches on merge.
+- Check how `--affected` treats lockfile and root-config changes, and the 1-core runner label.
+- Optionally move `.githooks/` into the chosen hook runner (same rules; enabled by `pnpm install`).

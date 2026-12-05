@@ -3,6 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-12-05
 - **Research:** [docs/research/004-code-hosting-ci.md](../research/004-code-hosting-ci.md)
+- **Changes:** none. The per-pool image split under "Deploy only what changed" is a proposal for task-3; if task-3 adopts it, its ADR-0007 amends [ADR-0017](0017-platform-room-runtime.md) ("same image" in both pools). Takes over the task-4 follow-ups of [ADR-0006](0006-stack.md): Turborepo cache in CI and persisting Stryker's incremental file (see Pipeline shape).
 
 ## Context
 
@@ -69,11 +70,11 @@ Facts that shape it (research → "Facts"):
 - **`ci.yml`** on pull requests and on pushes to `main`. It always runs; jobs are skipped with `if:`.
   1. `affected`: `turbo query affected` over a full-history checkout (`fetch-depth: 0`, `filter: blob:none`).
   2. `checks`: lint, typecheck, unit and property tests, `formatjs verify` in one job.
-  3. `mutation` (incremental), only when core is affected.
+  3. `mutation` (StrykerJS incremental), only when core is affected. Stryker's incremental file is persisted in the Actions cache between runs (ADR-0006 follow-up).
   4. `e2e` (three browsers), only when the web or game client is affected and the PR is not a draft.
   5. `preview` for affected deployables.
   - `cancel-in-progress` on each ref.
-  - Turborepo cache in the Actions cache.
+  - Turborepo cache (`.turbo`) in the Actions cache, inside its 10 GB limit (ADR-0006 follow-up). Vercel Remote Cache is not used: it would add a vendor outside Google Cloud.
   - Light jobs on a 1-core runner.
 - **`release.yml`** on `main`.
   - Build each affected deployable's image **once**, tagged by commit SHA.
