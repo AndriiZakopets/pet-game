@@ -1,0 +1,24 @@
+#!/bin/sh
+# Block every push that updates, force-updates or deletes main on any remote.
+# Work reaches main only through a GitHub pull request (AGENTS.md, ADR-0008).
+# Enable once per clone: git config core.hooksPath .githooks
+#
+# stdin lines: <local ref> <local sha> <remote ref> <remote sha>
+
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    status=1
+  fi
+done
+
+if [ "$status" -ne 0 ]; then
+  cat >&2 <<'EOF'
+BLOCKED: pushing to 'main' (including force-push and deletion) is not allowed.
+Push a topic branch and open a pull request instead:
+  git switch -c feat/<topic>
+  git push -u origin HEAD
+  gh pr create --base main
+EOF
+fi
+exit "$status"

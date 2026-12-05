@@ -1,0 +1,17 @@
+#!/bin/sh
+# Block commits on main. Work reaches main only through a GitHub pull request
+# (AGENTS.md, ADR-0008). Enable once per clone: git config core.hooksPath .githooks
+
+branch=$(git symbolic-ref --short -q HEAD) || exit 0
+
+if [ "$branch" = "main" ]; then
+  cat >&2 <<'EOF'
+BLOCKED: commits on 'main' are not allowed.
+Work reaches main only through a GitHub pull request:
+  git switch -c feat/<topic>   # carries your staged changes over
+  git commit ...
+  git push -u origin HEAD
+  gh pr create --base main
+EOF
+  exit 1
+fi
