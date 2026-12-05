@@ -246,11 +246,12 @@ Events: `join`, `leave`, `disconnect`, `resume`, `kick`, `setReady`, `setSetting
 - On a drop the client retries with exponential backoff and jitter: 250 ms start, 5 s cap, a "reconnecting" banner after 1 s (ADR-0005 shows it after 250 ms for realtime).
 - It sends `resume { code, playerId, identityToken, lastSeq }`.
 - Seats belong to a `playerId`, and game state is keyed by `playerId`. A returning player is always the same player, with the same nickname, team, role or body, for as long as the room exists.
-- **Seat hold** (`seatHoldMs`, set by the game: for example 5 minutes for a word game, 2 minutes for the platformer) only says how long a disconnected player's place is **reserved against newcomers** when the room is full:
-  - within the hold: the place is theirs, nobody else can take it;
-  - after the hold: a newcomer may take the place if the room is full. If nobody did, the player simply comes back to it. If somebody did, the player rejoins as the same identity into any free place, or waits as a spectator if the room is full;
-  - the game decides what an absent player means meanwhile (the platformer idles the body; the word game lets the team continue).
-- Only an explicit "leave" or a kick gives the place up at once.
+- **Room members are players or spectators.** A member is anyone in the room: a **player** holds a seat, a **spectator** watches (`view(state, 'spectator')`, or the realtime snapshot stream). Both keep their browser identity and nickname.
+- **Seat hold is short, and nobody is thrown out of the room** (owner, 2026-12-05). `seatHoldMs` defaults to **60 s** for every game; a game may change it.
+  - Within the hold: the seat stays theirs, nobody else can take it, and the game treats them as briefly absent (the platformer idles the body; the word game lets the team continue).
+  - After the hold: the player becomes a **spectator** and the seat is free for others. The room sends the game a `seatVacated` signal; the game decides what that means (the platformer removes the idle body at the next safe point; the word game keeps the player's team and role in its state under their `playerId`).
+  - On return: a spectator gets their old seat back automatically if it is still free. If someone took it, they stay a spectator, can take any free seat, and the game decides whether a mid-game seat is allowed (`joinInProgress`).
+- A member leaves the room entirely only by an explicit "leave", a kick by the host, or the room closing.
 - The host role passes to the longest-seated connected player if the host is gone longer than 30 s.
 - The kit decides what to resend on resume: a fresh player view (event-driven) or a keyframe (realtime).
 - The same path serves a network drop, Cloud Run's 60-minute connection cut, and a migration.
@@ -415,7 +416,7 @@ type GameDefinition<S, M, Set> = {
 
 ### 6. Walkthrough: the co-op platformer (working name `skyline`)
 
-The definition says `sync.kind: 'realtime'`, `tickHz: 256`, `players: { min: 2, max: 8 }`, `hosting: { pool: 'realtime' }`, `seatHoldMs: 120000`.
+The definition says `sync.kind: 'realtime'`, `tickHz: 256`, `players: { min: 2, max: 8 }`, `hosting: { pool: 'realtime' }`, `seatHoldMs: 60000`.
 
 1. **Catalog.** The player opens the game's page. The SPA shows the catalog entry (i18n keys). Nothing is started yet.
 2. **Create.** `POST /api/rooms { gameId, settings }` goes to the standard pool (Cloud Run). It validates the settings with the game's schema, and `room-core` puts the room in **Lobby** there. It issues the code `K7M-Q4X`, binds the creator's browser identity to the first seat, and the directory records `code → standard pool, revision URL, build`. The response is `{ code, hostUrl }`.
@@ -440,7 +441,7 @@ The definition says `sync.kind: 'realtime'`, `tickHz: 256`, `players: { min: 2, 
 
 Two teams. A clue-giver on each team sees a secret key over a 5×5 word grid, gives a one-word clue and a number, and teammates pick cards.
 
-The definition says `sync.kind: 'event'`, `players: { min: 4, max: 12 }`, `hosting: { pool: 'standard' }`, `seatHoldMs: 300000`, `joinInProgress: 'seat'`, and settings `{ wordPack, turnTimerSec | null }`.
+The definition says `sync.kind: 'event'`, `players: { min: 4, max: 12 }`, `hosting: { pool: 'standard' }`, `seatHoldMs: 60000`, `joinInProgress: 'seat'`, and settings `{ wordPack, turnTimerSec | null }`.
 
 1. **Create.** `POST /api/rooms` goes to Cloud Run. There is no VM. `room-core` puts the room in **Lobby**, issues a code and registers it in the directory.
 2. **Lobby and start.** Seats, ready-check and settings are rendered by the platform. On start, `init` seeds the grid and key from the room's seeded RNG and enters the game's own `teamSetup` phase. Teams and clue-givers are chosen there, because they are game rules, not platform concepts.
@@ -450,7 +451,7 @@ The definition says `sync.kind: 'event'`, `players: { min: 4, max: 12 }`, `hosti
    - The shell sends each seat its `view`. Clue-givers see the key; guessers see only revealed cards. `seq` is bumped.
    - Guessers send `{ type: 'guess', card }`. Each guess is one reduce and one view broadcast.
    - With a turn timer set, `timers(state)` returns its deadline. The shell schedules it, and on expiry `reduce` receives `{ type: 'timer', id: 'turn' }`.
-4. **Drop.** A phone sleeps for 3 minutes. The place is held for 5 minutes; the client resumes with its browser identity and gets its current view, still on the same team and in the same role. Had the phone slept for 20 minutes, the player would still come back as themselves: if nobody took the place meanwhile it is theirs, and their team and role are in the game state under their `playerId`. Cloud Run's 60-minute connection cut is handled the same way, invisibly.
+4. **Drop.** A phone sleeps for 30 seconds: the seat is held, and the client resumes with its browser identity and gets its current view, on the same team and in the same role. Had it slept for 3 minutes, the player would have become a spectator after 60 s, and on return would get the seat back automatically if nobody took it; the team and role are kept in the game state under their `playerId`. Either way they are never thrown out of the room. Cloud Run's 60-minute connection cut is handled the same way, invisibly.
 5. **Release mid-game.** The old revision is draining. Every completed turn is a safe point, so at the next turn end the room hands off its snapshot (a few hundred bytes of JSON-equivalent binary) to the new revision. Clients reconnect, and the game continues on the same turn.
 6. **End.** A team finds all their words or reveals the trap card: `gameOver` signal, then **Ended**, then rematch with the same seats or close.
 7. **Cost.** The instance is billed while sockets are open, and is shared with every other room on it. An evening of 3 hours ≈ $0.25 at the Tier 2 upper bound, or $0 within the free tier. Egress ≈ 0.
@@ -467,10 +468,11 @@ The definition says `sync.kind: 'event'`, `players: { min: 4, max: 12 }`, `hosti
 
 - **Identity lifetime: 30 days, together with the nickname.** Renaming must keep the identity: the nickname is stored beside the token, not inside it (section 2, "Identity").
 
+- **Seat hold: short, and an absent player becomes a spectator instead of being thrown out.** Default 60 s; the returning spectator gets their seat back if it is still free (section 2, "Reconnect").
+
 ## Open questions for the owner
 
-1. **Seat hold defaults** with the new meaning (only how long a full room keeps a place free of newcomers): about 5 minutes for word games and 2 minutes for the platformer, or never free a place automatically (only the host can)?
-2. **A stored room record** (asked after the owner's question on 2026-12-05 whether "saving" concerns releases): releases do not need storage, because a draining room hands its snapshot to the new build at a safe point. Storage protects only against a crash. Proposed: a room record in the directory store with code, game, settings, participants, status, last activity and the latest safe-point snapshot, written once per turn or level end (≈ $0 within Firestore's free tier). A crash then loses only the current level or turn, hand-offs read the snapshot from the record, and inactivity closing uses its last-activity field. Replace "no crash checkpoints" with this?
+1. **A stored room record** (asked after the owner's question on 2026-12-05 whether "saving" concerns releases): releases do not need storage, because a draining room hands its snapshot to the new build at a safe point. Storage protects only against a crash. Proposed: a room record in the directory store with code, game, settings, participants, status, last activity and the latest safe-point snapshot, written once per turn or level end (≈ $0 within Firestore's free tier). A crash then loses only the current level or turn, hand-offs read the snapshot from the record, and inactivity closing uses its last-activity field. Replace "no crash checkpoints" with this?
 
 ## Sources
 

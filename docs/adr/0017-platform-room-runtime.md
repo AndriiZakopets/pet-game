@@ -73,7 +73,7 @@ Facts that shape it (research → "Facts"):
 - **Reconnect.**
   - The client retries with backoff (250 ms to 5 s) and sends `resume { code, playerId, identityToken, lastSeq }`.
   - Seats and game state are keyed by `playerId`, so a returning player is always the same player while the room exists.
-  - The game's `seatHoldMs` only reserves a disconnected player's place against newcomers in a full room. After it, a newcomer may take the place; the returning player then rejoins as themselves into any free place, or as a spectator if the room is full. Only leave or kick gives the place up at once.
+  - Room members are players (with a seat) or spectators. The game's `seatHoldMs` (default 60 s) keeps a disconnected player's seat. After it the player becomes a spectator, the seat is free, and the game gets `seatVacated`. On return a spectator gets the old seat back if it is still free, otherwise takes any free seat the game allows. Nobody is removed from the room except by leaving, a kick, or the room closing.
   - The host passes on after 30 s away.
   - The same path serves drops, Cloud Run's connection cut, and migrations.
 - **Versions.**
@@ -186,4 +186,5 @@ All players of a room must reach its process. On Cloud Run the expected setup is
   - No crash checkpoints now.
   - Asked what happens when the seat hold expires, and required identity bound to the browser, not lost after a timeout. Revision 2 replaces the per-tab seat token with a browser identity.
 - **Second review (2026-12-05):** identity lasts 30 days together with the nickname; renaming keeps the identity.
-- **Revision 2:** awaiting the owner's answers on seat hold defaults and a stored room record (open questions in the report).
+- **Seat hold (2026-12-05):** short, and an absent player becomes a spectator instead of being thrown out.
+- **Revision 2:** awaiting the owner's answer on a stored room record (open question in the report).
