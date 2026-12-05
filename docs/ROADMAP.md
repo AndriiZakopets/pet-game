@@ -20,7 +20,7 @@ Recommended order: A1 → A2 → A3, with A4, A5, A6 in parallel (no stack depen
 | A1c | Experiment: player-hosted rooms (host runs the room, peers over WebRTC) | [task-15](../backlog/tasks/task-15-player-hosted-rooms.md) | To Do |
 | A1d | Spike: Rust simulation and room server, WebAssembly on the client (only if a trigger fires) | [task-16](../backlog/tasks/task-16-rust-wasm-spike.md) | To Do |
 | A1b | Platform room runtime vs per-game sync models (realtime vs event-driven games) | [task-13](../backlog/tasks/task-13-platform-room-runtime.md) | To Do |
-| A2 | Stack (languages, frameworks, rendering, i18n library, test tooling) | [task-2](../backlog/tasks/task-2-stack.md) | To Do |
+| A2 | Stack (languages, frameworks, rendering, i18n library, test tooling) | [task-2](../backlog/completed/task-2-stack.md) | Done — ADR-0006 Accepted |
 | A3 | Google Cloud runtime and session-safe deploy strategy | [task-3](../backlog/tasks/task-3-gcp-runtime-and-deploys.md) | To Do |
 | A4 | Code hosting and CI/CD | [task-4](../backlog/tasks/task-4-code-hosting-ci.md) | To Do |
 | A5 | Backlog tooling | [task-5](../backlog/tasks/task-5-backlog-tooling.md) | To Do |

@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "node_modules",
+    "dist",
+    "reports",
+    ".stryker-tmp",
+    "test-results",
+    "playwright-report",
+    "pnpm-lock.yaml"
+  ]
+}

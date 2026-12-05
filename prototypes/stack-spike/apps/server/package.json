@@ -1,0 +1,14 @@
+{
+  "name": "@spike/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node src/main.ts"
+  },
+  "dependencies": {
+    "@spike/sim": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:"
+  }
+}
