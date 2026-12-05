@@ -12,6 +12,7 @@ Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
 | [0002](0002-repository-language.md) | Repository language | Accepted |
 | [0003](0003-git-workflow.md) | Git workflow | Proposed |
 | [0004](0004-product-baseline.md) | Product baseline: browser, i18n, accessibility | Accepted |
+| [0005](0005-netcode-model.md) | Netcode model: authoritative server, input delay, shared present | Accepted |
 | [0014](0014-functional-core-imperative-shell.md) | Functional core, imperative shell, and the testing bar | Proposed |
 | [0015](0015-monorepo.md) | One monorepo | Accepted |
 | [0016](0016-google-cloud.md) | Google Cloud is the only hosting platform | Accepted |

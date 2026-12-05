@@ -15,7 +15,11 @@ Recommended order: A1 → A2 → A3, with A4, A5, A6 in parallel (no stack depen
 | Step | Topic | Task | Status |
 |---|---|---|---|
 | A0 | Vision and constraints | — ([VISION.md](VISION.md)) | Done |
-| A1 | Multiplayer architecture and netcode (+ throwaway prototype) | [task-1](../backlog/tasks/task-1-netcode-architecture.md) | To Do |
+| A1 | Multiplayer architecture and netcode (+ throwaway prototype) | [task-1](../backlog/completed/task-1-netcode-architecture.md) | Done — ADR-0005 Accepted |
+| A1a | Live netcode test on a real server, WebSocket vs UDP (temporary VM) | [task-14](../backlog/tasks/task-14-live-netcode-spike.md) | In Progress — played and verdict given; temporary VM still up until removal is confirmed |
+| A1c | Experiment: player-hosted rooms (host runs the room, peers over WebRTC) | [task-15](../backlog/tasks/task-15-player-hosted-rooms.md) | To Do |
+| A1d | Spike: Rust simulation and room server, WebAssembly on the client (only if a trigger fires) | [task-16](../backlog/tasks/task-16-rust-wasm-spike.md) | To Do |
+| A1b | Platform room runtime vs per-game sync models (realtime vs event-driven games) | [task-13](../backlog/tasks/task-13-platform-room-runtime.md) | To Do |
 | A2 | Stack (languages, frameworks, rendering, i18n library, test tooling) | [task-2](../backlog/tasks/task-2-stack.md) | To Do |
 | A3 | Google Cloud runtime and session-safe deploy strategy | [task-3](../backlog/tasks/task-3-gcp-runtime-and-deploys.md) | To Do |
 | A4 | Code hosting and CI/CD | [task-4](../backlog/tasks/task-4-code-hosting-ci.md) | To Do |
@@ -27,7 +31,7 @@ Recommended order: A1 → A2 → A3, with A4, A5, A6 in parallel (no stack depen
 | A10 | Observability, security hardening, cost guards | [task-10](../backlog/tasks/task-10-observability-security-cost.md) | To Do |
 | A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/tasks/task-11-ai-rules-standards.md) | To Do |
 
-ADR numbers named in the tasks (0005–0013) are reserved for those tasks, so parallel chats never collide.
+ADR numbers named in the tasks (0005–0013, 0017) are reserved for those tasks, so parallel chats never collide.
 
 ## Phase B — Bootstrap
 
@@ -39,7 +43,7 @@ ADR numbers named in the tasks (0005–0013) are reserved for those tasks, so pa
 - Anonymous identity: nickname + session token; account abstraction for later.
 - Create room, join by code or link, lobby, ready-check, host controls.
 - Reconnect after network loss or release.
-- Game contract: how a game package registers, receives players, starts/ends rounds.
+- Game contract: how a game package registers, receives players, starts/ends rounds, and picks its sync model (designed in task-13).
 - Language switcher, accessibility settings (reduced motion, remappable keys).
 
 ## Phase D — First game (ideas)
