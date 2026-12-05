@@ -26,7 +26,7 @@ Make sure problems are visible, abuse is contained and the cloud bill can never 
 
 - [ ] Logging, metrics, tracing and error tracking choices with free-tier limits (Cloud Logging/Monitoring/Error Reporting vs Sentry etc.).
 - [ ] Budget alerts at 50/90/100% and a hard stop mechanism (e.g. instance caps, automated disable on budget breach) with how it affects live rooms.
-- [ ] Abuse protection: rate limiting placement, room-code entropy, Cloud Armor or cheaper alternative, cost of each.
+- [ ] Abuse protection: rate limiting placement and limits (room codes are decided in ADR-0017: 6 characters, ≈ 29.7 bits, rate-limited joins), Cloud Armor or cheaper alternative, cost of each.
 - [ ] Domain/DNS/TLS options with cost (custom domain vs free hosting subdomain).
 - [ ] Privacy: analytics approach without consent banners if possible; privacy page requirements.
 - [ ] Proposed ADR drafted; owner's verdict recorded.

@@ -1,6 +1,6 @@
 # ADR-0006: Technology stack
 
-- **Status:** Accepted (2026-12-05)
+- **Status:** Accepted (2026-12-05). Amended by [ADR-0017](0017-platform-room-runtime.md): rooms keep a durable room record in a shared store from the start (see Storage).
 - **Date:** 2026-12-05
 - **Research:** [docs/research/002-stack.md](../research/002-stack.md); spike in [prototypes/stack-spike/](../../prototypes/stack-spike/)
 

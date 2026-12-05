@@ -1,6 +1,6 @@
 # Netcode prototype (task-1, throwaway)
 
-A throwaway prototype that tests the netcode model in [docs/research/001-netcode-architecture.md](../../docs/research/001-netcode-architecture.md). It is plain JavaScript with no build step and needs Node 20+. The simulated demo has no dependencies; the live server (task-14) uses `ws` and `node-datachannel`. Delete or archive it once ADR-0005 is decided. Nothing here is production code.
+A throwaway prototype that tests the netcode model in [docs/research/001-netcode-architecture.md](../../docs/research/001-netcode-architecture.md). It is plain JavaScript with no build step and needs Node 20+. The simulated demo has no dependencies; the live server (task-14) uses `ws` and `node-datachannel`. ADR-0005 is accepted; the prototype stays until task-15 (player-hosted rooms, which builds on it) is done or dropped, then task-12 deletes or archives it. Nothing here is production code.
 
 ## Run it
 
@@ -54,7 +54,7 @@ In a real game each person sees only their own screen. Here you control both pla
    - **whole world** — everyone is guessed into the present. The stack stays together, but other players overshoot and slide back when they change direction. This is what looked weird.
    - **own player only** — on P2's screen, P1 trails behind the carrier and floats in the air. When P2 jumps, P2 bumps into a frozen P1.
    - **server state, smoothed** — everything drawn from server snapshots through a jitter buffer: consistent and even, but your own player reacts after the round trip plus the buffer.
-2. Set **Tick rate 128 Hz** and **Snapshots 64 Hz** (the recommended setting), and compare with 60 Hz. At a 30 ms ping, own input → picture drops from about 83 to 55 ms. Try ping 5 ms to see what a server in the same city would give.
+2. Set **Tick rate 128 Hz** and **Snapshots 64 Hz** (the revision-3 proposal; ADR-0005 accepted 256 Hz with snapshots every tick), and compare with 60 Hz. At a 30 ms ping, own input → picture drops from about 83 to 55 ms. Try ping 5 ms to see what a server in the same city would give.
 3. Set jitter to 30 ms and compare:
    - **server state only**: hitches, because it can only draw what arrived;
    - **server state, smoothed**: an adaptive jitter buffer (shown in the stats) plays back evenly, about 40–55 ms behind, and interpolates across lost packets;

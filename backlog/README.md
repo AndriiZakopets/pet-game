@@ -40,4 +40,5 @@ Starting hypotheses, gotchas, decisions made while working.
 - A task is small enough for one focused chat. Split anything bigger.
 - Acceptance criteria are checkable by someone who did not do the work.
 - Discoveries outside scope become new tasks, not scope creep.
-- When done: check every criterion with evidence in Notes, set `status: Done`, move the file to `completed/`, and update the matching row in `docs/ROADMAP.md`.
+- When done: check every criterion with evidence in Notes, run the docs sweep (`docs/standards/engineering.md` → Documentation stays current) and record it in Notes, set `status: Done`, move the file to `completed/`, and update the matching row in `docs/ROADMAP.md`.
+- An accepted ADR's follow-ups are copied into the Notes of the open tasks they name.
