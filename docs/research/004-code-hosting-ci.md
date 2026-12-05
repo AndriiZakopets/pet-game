@@ -291,6 +291,12 @@ Where the manifest lives (Artifact Registry tags, a file in a GCS bucket, or IaC
 3. **Deploy only what changed:** agree with one entry app per pool plus the `manifest`/`definition` split (section 5.3)? It amends ADR-0017's "same image" wording; task-3 makes the final call.
 4. **CI overflow:** fine to move image builds to Cloud Build's free tier if Actions usage passes 80 %?
 
+## Owner's first review (2026-12-05)
+
+- **Question 2:** delete head branches on merge approved and applied (`delete_branch_on_merge: true`). The Actions settings need no wider `gh` access; the default workflow token is already read-only, SHA pinning is applied with the first workflow.
+- **Question 3:** the owner wants "deploy only what changed". The image split (section 5.3) is decided in task-3, which has the runtime context.
+- **Question 4:** Cloud Build is Google Cloud's managed build service. It would not be a second CI/CD: GitHub Actions stays the only pipeline definition, and a release job would call `gcloud builds submit` through the same federated identity to build an image on Google's machines. It needs the Cloud Build API enabled, a build role for the release identity and a staging bucket for the uploaded source. Kept as a fallback, not set up, until Actions usage passes 80 %.
+
 ## Sources
 
 All accessed 2026-12-05.

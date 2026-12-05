@@ -84,12 +84,14 @@ Facts that shape it (research → "Facts"):
 
 ### Deploy only what changed
 
+The owner wants deploys to work this way (2026-12-05). How the images are split is decided in task-3, which has the runtime context.
+
 - **A deployable is redeployed only if Turborepo marks its app package as affected.** A change to a root file (lockfile, root config, CI config) counts as everything affected.
 - **Each environment keeps a release manifest** (deployable → image digest).
   - Promotion copies only the changed entries.
   - Rollback is per service, to its previous digest.
   - When a shared protocol package changes, servers release first, then `web` (protocol N and N-1).
-- **Proposed for task-3, which amends ADR-0017:**
+- **Proposal handed to task-3** (if adopted, task-3's ADR amends ADR-0017):
   - one thin entry app per host pool over the shared server code (`room-server-standard`, `room-server-realtime`);
   - each game split into a lobby-facing `manifest` and a runtime `definition`.
   - A simulation fix in a realtime game then redeploys only the realtime pool. The fallback is one image deployed only to the affected pools.
@@ -103,11 +105,11 @@ Facts that shape it (research → "Facts"):
 - **Use direct federation where possible**, and service-account impersonation for Docker pushes to Artifact Registry.
 - **No Google Cloud keys in GitHub.** The provider and identity names are repository variables.
 
-### Repository settings to apply after acceptance
+### Repository settings
 
-- Require SHA-pinned actions.
-- Read-only default `GITHUB_TOKEN` permissions.
-- Delete head branches on merge.
+- **Delete head branches on merge:** on (applied 2026-12-05 with the owner's approval).
+- **Read-only default `GITHUB_TOKEN` permissions:** already the repository's setting (`default_workflow_permissions: read`); keep it.
+- **Require SHA-pinned actions:** to apply when the first workflow is added (task-12). It concerns workflows only, not the `gh` CLI or agent access.
 - Merge methods are left to task-7.
 
 ## Consequences
@@ -151,4 +153,10 @@ Facts that shape it (research → "Facts"):
 
 ## Owner's verdict
 
-Pending.
+- **First review (2026-12-05):**
+  - Asked what ADR-0008 is: explained in chat (this decision record for code hosting and CI/CD).
+  - Delete head branches on merge: approved and applied.
+  - Asked whether the Actions settings need wider `gh` CLI access. They do not: they are repository settings for workflows; the current `gh` token (`repo`, `workflow`) is enough to apply them. The default token is already read-only; SHA pinning waits for the first workflow.
+  - Deploy only what changed: the owner wants it; the image split moves to task-3.
+  - Asked what Cloud Build is and whether CI/CD would live in two places. Explained: Actions stays the only pipeline; Cloud Build would only be a remote builder it calls. Kept as an unused fallback for when Actions usage passes 80 %.
+- Status: Proposed, awaiting acceptance.

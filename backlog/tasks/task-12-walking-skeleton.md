@@ -37,6 +37,6 @@ From ADR-0008 (Proposed), for task-12:
 
 - Write `ci.yml` (always runs; jobs skipped with `if:`; `affected` → `checks` → `mutation` → `e2e` → `preview`; `cancel-in-progress`; light jobs on a 1-core runner) and `release.yml` (build affected images once, staging, smoke, promote the same digest; refuse commits that are not a green PR merge; alarm on non-PR commits to `main`).
 - Turborepo cache and Stryker's incremental file in the Actions cache (ADR-0006 follow-ups).
-- Apply the repository settings: SHA-pinned actions, read-only default `GITHUB_TOKEN`, delete head branches on merge.
+- Turn on "require SHA-pinned actions" with the first workflow. Read-only default `GITHUB_TOKEN` and delete-branch-on-merge are already set (2026-12-05).
 - Check how `--affected` treats lockfile and root-config changes, and the 1-core runner label.
 - Optionally move `.githooks/` into the chosen hook runner (same rules; enabled by `pnpm install`).

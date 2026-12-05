@@ -117,3 +117,10 @@ Searches with `git grep -n -e <pattern> -- . ':!node_modules' ':!backlog/complet
 | `Cloud Source` | none | none |
 
 ADR-0008 follow-ups copied into the Notes of task-3, task-7, task-8, task-9, task-10 and task-12. Task-11 is not named by ADR-0008.
+
+### Owner's first review (2026-12-05)
+
+- Delete head branches on merge: approved. `gh api -X PATCH repos/AndriiZakopets/pet-game -F delete_branch_on_merge=true` → `{"delete_branch_on_merge":true}`.
+- `gh api repos/AndriiZakopets/pet-game/actions/permissions/workflow` → `{"can_approve_pull_request_reviews":false,"default_workflow_permissions":"read"}`: the default token is already read-only.
+- The image split for "deploy only what changed" moved to task-3 (task-3 Notes); the owner wants that deploy model.
+- Cloud Build explained as a possible remote builder called from Actions, not a second pipeline; not set up.
