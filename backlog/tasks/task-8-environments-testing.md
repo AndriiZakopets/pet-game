@@ -31,3 +31,7 @@ Define local, preview, staging and production environments and a test strategy t
 - [ ] Specifies the deploy-during-game test and the protocol N-1 compatibility test.
 - [ ] Includes accessibility (axe) and i18n (missing keys, pseudo-locale) checks in the pipeline.
 - [ ] Proposed ADR drafted; owner's verdict recorded.
+
+## Notes
+
+- From ADR-0006: Playwright runs Chromium, Firefox and WebKit; WebKit needs its system dependencies on Linux CI (`playwright install --with-deps`).
