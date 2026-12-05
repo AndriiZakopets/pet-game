@@ -114,4 +114,12 @@ Docs sweep (`git grep`, skipping history: completed tasks, earlier research repo
 - `git grep -n "deploy-spike"`, `"gcping"`, `"Tier 1 or Tier 2"`, `"Firebase Hosting or Cloud Storage"`: no living hits besides task-20 and the ROADMAP row (the Tier line in ADR-0017's follow-ups is history).
 - To do when ADR-0007 is accepted (task-20): copy its follow-ups into task-8, 9, 10, 11 and 12; sweep `apps/room-server` → `apps/room-server-standard` / `apps/room-server-realtime` in living docs (engineering.md rule 4 has none today; task-12 Notes); set ADR-0017's marker to the accepted form; update ROADMAP.
 
-Owner's first review of ADR-0007: pending (PR opened for review).
+Owner's first review of ADR-0007 (2026-12-05, in chat):
+
+- Costs stay as modelled; if realtime play gets expensive, lower the tick rate or the snapshot size later.
+- TLS: the owner has a domain. ADR-0007 now uses a hostname on it, with the A record upserted at boot because the VM's IP is ephemeral (a static IP costs about $8.76 a month while stopped); the IP certificate is the fallback.
+- Two projects: yes, nonprod kept cheap. It stays in place rather than being destroyed after tests: idle it costs about $0.5 a month (the stopped VM's disk, images, buckets).
+- Region: Warsaw.
+- Pending: Standard network tier (egress explained again) and the direction of ADR-0007 for task-20.
+
+Updated: ADR-0007 (Facts, Realtime pool → TLS, spike item 8, Owner's verdict), research 003 (TLS, spike item 8, owner's answers), task-20 (TLS criterion, domain delegation note). Sweep: `git grep -n -i "IP certificate\|IP address certificate\|owner question"` — remaining hits are the fallback descriptions and the research's facts section.

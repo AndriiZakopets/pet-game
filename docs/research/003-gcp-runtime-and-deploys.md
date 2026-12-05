@@ -446,6 +446,7 @@ The API, lobbies and rooms all run on one VM, with two containers per release.
   - Task-20 compares the round trip against Premium tier.
 - **TLS:** a Let's Encrypt IP certificate fetched at boot (160 hours, `tls-alpn-01`) and cached on the disk for the same IP. Task-20 verifies the issuance time and the client.
   - Fallback: a domain name with a Cloud DNS A record updated at boot (owner question 1).
+  - **Owner's answer (2026-12-05):** the owner has a domain, so ADR-0007 uses a hostname on it, and the IP certificate becomes the fallback.
 - **Who starts it:** the standard pool's service account, with a custom role limited to `compute.instances.get` and `compute.instances.start` on this VM.
   - The Starting state waits for the supervisor's health check.
   - The start timeout comes from task-20's boot measurements (expected 60–90 s, unverified).
@@ -699,7 +700,7 @@ Each item, if refuted, changes ADR-0007:
 5. **The 60-minute cut** is absorbed by resume.
 6. **VM start.** Time from start call to a healthy server, which sets the Starting timeout. Suspend/resume is tried too.
 7. **Two builds on the VM** side by side, with migration at a safe point; WebRTC inside the container.
-8. **TLS by Let's Encrypt IP certificate:** issuance time and client support. If it fails, owner question 1 picks a domain.
+8. **TLS:** ~~by Let's Encrypt IP certificate~~ by a hostname on the owner's domain (owner, 2026-12-05): the A record update at boot and the certificate kept on disk.
 9. **CPU of one 8-bot room** on the candidate machine type.
 10. **Standard against Premium tier:** the round trip from the owner's PC.
 
@@ -712,6 +713,8 @@ Each item, if refuted, changes ADR-0007:
 3. **Two projects** (nonprod for staging and previews, prod for production and the identity pool): agree?
 4. **Region:** stay in Warsaw (recommended), or Belgium for under $1 a month in savings and +5 ms?
 5. **Accept the direction of ADR-0007 for task-20 to test?** It is accepted only after the spike, as you decided.
+
+**Owner's answers (2026-12-05):** 1 — a domain the owner already has; 2 — pending, explained again; 3 — yes, with nonprod kept cheap (left in place, about $0.5 a month idle); 4 — Warsaw; 5 — pending. Costs stay as modelled; the tick rate or snapshot size may be lowered later if realtime play gets expensive.
 
 ## Sources
 

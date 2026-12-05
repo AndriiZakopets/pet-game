@@ -46,7 +46,7 @@ Facts that shape it (research → "Facts"):
 - **Firebase Hosting** is free at our scale. It has preview channels and rollback, but a release serves only its own files.
 - **Containers on VMs:** the "container on a VM" feature (konlet) is deprecated in favour of `docker run` from a startup script.
 - **Federation:** Cloud Run does not support direct workload identity federation.
-- **TLS on a VM without a domain:** Let's Encrypt issues 160-hour IP address certificates since 2026-01-15. An HTTPS page cannot open `ws://`, so the realtime VM needs TLS.
+- **TLS on the VM:** an HTTPS page cannot open `ws://`, so the realtime VM needs TLS. A reserved static IP costs about $8.76 a month while the VM is stopped, so the VM keeps an ephemeral IP that changes on every start. The owner already has a domain (2026-12-05). Let's Encrypt also issues 160-hour IP address certificates since 2026-01-15, which is the fallback.
 - **Latency:** Kyiv → Warsaw is about 37 ms, Kyiv → Brussels about 42 ms. The owner measured 39 ms to a Warsaw VM.
 
 ## Options considered
@@ -107,7 +107,11 @@ Everything in `europe-central2` (Warsaw), except Firebase Hosting's global CDN. 
   - stops the VM after 15 idle minutes.
 - **One TLS reverse proxy** on 443 routes `/b/<build>/` to each container. Each container has its own UDP range inside 40000–40099.
 - **Network:** an ephemeral IP ($0 while stopped) and the **Standard network tier** (200 GiB of free egress a month).
-- **TLS:** a Let's Encrypt IP address certificate fetched at boot and cached for the same IP. If task-20 refutes it, or the owner prefers it, a domain with a Cloud DNS record updated at boot.
+- **TLS: a hostname on the owner's domain** (owner, 2026-12-05).
+  - One subdomain per environment project (names picked in task-20, for example `rt.<domain>` and `rt.nonprod.<domain>`), delegated by NS records at the owner's DNS host to a Cloud DNS zone in that project (about $0.20 a month per zone).
+  - At boot the VM reads its ephemeral IP from the metadata server and upserts its A record (TTL 60 s). Its service account can change only that zone.
+  - The proxy gets a regular Let's Encrypt certificate for the hostname (90 days, DNS-01 through the Cloud DNS zone) and keeps it on the disk, so a boot does not wait for issuance.
+  - Fallback, if the domain path fails in task-20: a Let's Encrypt IP address certificate fetched at boot.
 - **Starting the VM:** the standard pool starts it with a custom role (`compute.instances.get`, `compute.instances.start` on this VM).
   - The Starting state waits for the supervisor's health check.
   - The start timeout is set from task-20's boot measurements.
@@ -216,7 +220,7 @@ On PR close, a job removes the tag, the channel and the PR manifest. Preview ima
 5. The 60-minute cut is absorbed by resume.
 6. VM start time, which sets the start timeout.
 7. Two builds side by side on the VM, with WebRTC in a container.
-8. TLS with a Let's Encrypt IP certificate.
+8. TLS with a hostname on the owner's domain: the A record update at boot, the certificate on disk, and the time both add to the start.
 9. CPU of one 8-bot room, which sets the machine type.
 10. Standard against Premium network tier round trip.
 
@@ -280,3 +284,9 @@ If an item fails, this ADR is revised before acceptance.
 - **2026-12-05:**
   - The task is split: the live spike moves to task-20.
   - This ADR is accepted only after task-20's results.
+- **2026-12-05, first review of the open questions:**
+  - Costs stay as modelled; if realtime play gets expensive, lower the tick rate or the snapshot size later.
+  - TLS: the owner has a domain; use a hostname on it instead of an IP certificate.
+  - Two projects, nonprod and prod. Nonprod must stay cheap: it is left in place, because it costs about $0.5 a month idle (the stopped VM's disk, images and buckets) and tearing it down after each test would save cents for a slower, riskier setup.
+  - Region: Warsaw stays.
+  - Pending: Standard network tier (explained again to the owner) and the direction of this ADR for task-20.

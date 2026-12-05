@@ -34,7 +34,7 @@ Prove on real Google Cloud resources that the deploy strategy proposed in ADR-00
 - [ ] The 60-minute request timeout: a bot connected for over an hour is cut and resumes; the gap is recorded.
 - [ ] **Realtime pool (VM):** the VM starts from stopped on request; time from the start call to a healthy room server, over at least 5 starts (and suspend/resume if tried), gives the start timeout for the Starting state.
 - [ ] Two builds side by side on the VM: with a bot in a room on N, N+1 starts next to it, new rooms go to N+1, and the room on N migrates to N+1 at its safe point; the bot's experience is logged as above. UDP (WebRTC DataChannel) is used if `node-datachannel` runs in the container; otherwise WebSocket, and that is recorded.
-- [ ] TLS on the VM: a `wss://` control channel works from an HTTPS page using the approach chosen in ADR-0007 (Let's Encrypt IP certificate or a domain); the time it adds to the VM start is recorded.
+- [ ] TLS on the VM: a `wss://` control channel works from an HTTPS page through a hostname on the owner's domain (ADR-0007): the VM upserts its A record at boot and the proxy serves a certificate kept on disk; the time this adds to the VM start is recorded.
 - [ ] CPU of one 8-bot room at the accepted 256 Hz tick on the candidate machine type, to size the realtime pool (and check task-16's trigger).
 - [ ] Teardown: every resource and the temporary project deleted, recorded in Notes with the commands' output.
 - [ ] ADR-0007 updated with the results; owner's verdict on ADR-0007 recorded.
@@ -42,5 +42,6 @@ Prove on real Google Cloud resources that the deploy strategy proposed in ADR-00
 ## Notes
 
 - Cloud resources only with the owner's explicit approval, stated per resource with its expected cost (expected total well under $1 for a few hours of testing: Cloud Run instance time, one small VM, Firestore within its free tier, Artifact Registry under 0.5 GB). Production changes ship only through CI/CD; this spike touches no production resources.
+- Before the spike: the owner names the domain and its DNS host, and adds the NS records that delegate the spike's subdomain to a Cloud DNS zone in the temporary project (about $0.20 a month, prorated). The VM's IP is ephemeral, so no fixed IP is given to the DNS host.
 - Optional, if cheap: measure the round trip from the owner's PC to `europe-west1` with a VM there for comparison (gcping.com is shut down; task-3 used WonderNetwork's Kyiv–Warsaw and Kyiv–Brussels data).
 - When ADR-0007 is accepted: copy its follow-ups into task-8, 9, 10, 11 and 12, and run the sweep listed at the end of task-3's Notes (`apps/room-server`, ADR-0017's `Amended by` marker, ROADMAP).
