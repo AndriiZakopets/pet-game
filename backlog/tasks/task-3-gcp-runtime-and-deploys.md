@@ -60,3 +60,11 @@ From task-1 (ADR-0005, Proposed):
 - Own lag grows by roughly one round trip, so region matters: measure the real round trip from Ukraine to `europe-central2` (for example with gcping.com). A server in Kyiv would save about 30 ms but needs a host outside Google Cloud (ADR-0016).
 - A room snapshot is a few hundred bytes to a few KB and carries `simVersion`. Rooms move between versions at safe points; mid-level moves are allowed only with the same `simVersion`.
 - Cloud Run has no UDP/QUIC ingress. The planned UDP transport (WebRTC DataChannel) needs a Compute Engine VM: ≈$0.70/month on demand at 20 room-hours, ≈$11/month always on (prices partly unverified). Compare it with Cloud Run plus WebSocket, including VM cold start in the lobby.
+
+From task-13 (ADR-0017, Proposed):
+
+- Two host pools from one `apps/room-server` image: **standard** on Cloud Run (WebSocket only; API, control channel, event-driven rooms, realtime fallback; the default) and **realtime** on an on-demand Compute Engine VM (WebRTC + WebSocket; opt-in per game).
+- Decide the **room directory** store (`code → pool, hostUrl, build, gameId`), expected Firestore free tier; it must span both pools and the old and new build during a drain.
+- Decide the **`RoomHandoff`** mechanism for safe-point migration (direct authenticated call vs short-lived stored snapshot).
+- Cloud Run facts (sourced 2026-12-05): any open WebSocket makes the instance billed instance-based; connections are cut at the request timeout (max 60 min); session affinity is best effort. Measure how long an instance stays billed after the last socket closes, and confirm whether `europe-central2` is a Tier 1 or Tier 2 price region.
+- Measure the realtime VM boot time; the platform may pre-start it when a realtime game's page opens.

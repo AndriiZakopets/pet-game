@@ -7,7 +7,7 @@ See ADR-0014.
 1. **Functional core**: all business and game logic is pure functions over plain data — `(state, input) → newState (+ effects as data)`. No I/O, no clock, no randomness without a seeded RNG passed in, no mutation of inputs, no framework imports.
 2. **Imperative shell**: thin code that does I/O — network, timers, storage, rendering, logging — and calls the core. Shell code makes decisions only about *how* to perform effects, never *what* the rules are.
 3. **Ports and adapters at the shell edge**: the shell talks to the outside world through small interfaces (ports) with swappable implementations (adapters), so real infrastructure can be replaced by in-memory fakes in tests.
-4. **Platform core is game-agnostic.** It knows rooms, players, identity, lobby, i18n, settings — nothing about any specific game. Games are packages implementing the game contract (defined in Phase C).
+4. **Platform core is game-agnostic.** It knows rooms, players, identity, lobby, i18n, settings — nothing about any specific game. Games are packages implementing the game contract (shape in ADR-0017, implemented in Phase C) and opt into one sync kit (event-driven or realtime tick); realtime-only infrastructure is never a platform requirement.
 5. **Game simulation is deterministic**: fixed timestep, same inputs ⇒ same state, on server, client and in tests.
 6. **Input is read as actions** (jump, left, interact), mapped from devices in one place, so new devices plug in without touching game logic.
 7. Dependencies point inward: shell → core, never core → shell.

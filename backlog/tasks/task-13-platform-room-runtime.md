@@ -1,7 +1,7 @@
 ---
 id: task-13
 title: Design the platform room runtime and per-game sync models
-status: To Do
+status: In Progress
 phase: A
 labels: [research, architecture]
 dependencies: [task-1]
@@ -30,13 +30,30 @@ The catalog will hold two kinds of games (`docs/VISION.md` → "Game categories"
 
 ## Acceptance criteria
 
-- [ ] Defines the **platform room runtime** shared by all games: room lifecycle, join by code, identity, transport, reconnect, protocol and simulation versioning, safe-point snapshots and migration between versions, persistence.
-- [ ] Defines **sync models** as reusable kits a game opts into, at least: event-driven (pure `reduce(state, action) → state`, broadcast of events or state patches) and realtime tick (pure `step(state, inputs) → state`, ADR-0005). Both keep the game logic in the functional core; only the shell's clock and transport differ.
-- [ ] Sketches the game contract: how a game declares its sync model, player limits, settings, messages and safe points.
-- [ ] States which infrastructure the platform needs by default (expected: WebSocket on Cloud Run) and which is opt-in per game (e.g. a UDP/WebRTC game server on a VM), with the cost of each.
-- [ ] Walks through two examples end to end: the platformer and a Codenames-like game.
-- [ ] Proposed ADR drafted; owner's verdict recorded.
+- [x] Defines the **platform room runtime** shared by all games: room lifecycle, join by code, identity, transport, reconnect, protocol and simulation versioning, safe-point snapshots and migration between versions, persistence.
+- [x] Defines **sync models** as reusable kits a game opts into, at least: event-driven (pure `reduce(state, action) → state`, broadcast of events or state patches) and realtime tick (pure `step(state, inputs) → state`, ADR-0005). Both keep the game logic in the functional core; only the shell's clock and transport differ.
+- [x] Sketches the game contract: how a game declares its sync model, player limits, settings, messages and safe points.
+- [x] States which infrastructure the platform needs by default (expected: WebSocket on Cloud Run) and which is opt-in per game (e.g. a UDP/WebRTC game server on a VM), with the cost of each.
+- [x] Walks through two examples end to end: the platformer and a Codenames-like game.
+- [ ] Proposed ADR drafted; owner's verdict recorded. *(ADR-0017 drafted as Proposed; verdict pending)*
 
 ## Notes
 
 Starting hypothesis: a shared room runtime and WebSocket transport for every game; the realtime kit (tick loop, prediction, delta snapshots, optional UDP) is a separate package that only realtime games depend on. Event-driven games run on the cheapest default infrastructure.
+
+### Evidence (2026-12-05)
+
+- **Room runtime:** research → "Recommendation" section 2 (lifecycle, join by code, identity, transport, reconnect, versioning, safe points and migration, persistence); ADR-0017 → "Room runtime".
+- **Sync models:** research section 3 (`sync-event` with pure `reduce`/`view`/`timers`, per-player view broadcast; `sync-realtime` with pure `step`, ADR-0005); ADR-0017 → "Sync kits".
+- **Game contract:** research section 4 (`GameDefinition` sketch: sync model, player limits, settings, messages, safe points, hosting); ADR-0017 → "Game contract".
+- **Infrastructure and cost:** research section 5 and "Cost by host pool": standard pool on Cloud Run (WebSocket, default, ≈ $0–1.7 at 20 room-hours), realtime pool on an on-demand VM (opt-in, ≈ $1.5–4.7). Cloud Run facts sourced from Google docs (websockets, timeout, session affinity, container contract, free tier); price tables marked unverified.
+- **Walkthroughs:** research sections 6 (platformer) and 7 (Codenames-like `clue-grid`).
+- **Options:** five options compared (research → "Options", "Comparison table").
+
+### Decisions made while working
+
+- Per-player views, not an event stream, for the event kit: hidden information makes a shared event stream unsafe, and resume becomes "send the latest view".
+- The control channel is always a WebSocket for every game; WebRTC only upgrades the realtime game channel.
+- One server image for both pools; the realtime pool is a config switch, not a separate app.
+- Seat tokens are room-scoped random values checked by the room's own process, so no signing secret is needed.
+- Firestore-backed event shell (option C) kept as a later alternative shell, not built.

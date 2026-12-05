@@ -17,5 +17,6 @@ Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
 | [0014](0014-functional-core-imperative-shell.md) | Functional core, imperative shell, and the testing bar | Proposed |
 | [0015](0015-monorepo.md) | One monorepo | Accepted |
 | [0016](0016-google-cloud.md) | Google Cloud is the only hosting platform | Accepted |
+| [0017](0017-platform-room-runtime.md) | Platform room runtime with opt-in sync kits and host pools | Proposed |
 
 ADRs 0005–0013 are reserved for foundation tasks 1–10 (see each task file).
