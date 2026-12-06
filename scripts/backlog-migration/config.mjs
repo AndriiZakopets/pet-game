@@ -1,8 +1,9 @@
 // Static decisions for the task-107 migration (ADR-0009 revision 1, task-107 step 3).
 // Everything here is data; plan.mjs turns it and the snapshot into the plan.
 
-export const OWNER = 'AndriiZakopets';
-export const REPO = 'pet-game';
+// Overridable for the apply tests (test/apply.test.mjs); the real run uses the defaults.
+export const OWNER = process.env.BACKLOG_MIGRATION_OWNER ?? 'AndriiZakopets';
+export const REPO = process.env.BACKLOG_MIGRATION_REPO ?? 'pet-game';
 export const BLOB = `https://github.com/${OWNER}/${REPO}/blob/main/`;
 export const PROJECT_TITLE = 'pet-game';
 
@@ -19,8 +20,8 @@ export const LABEL_ALIASES = { accessibility: 'a11y', documentation: 'docs' };
 // Default-label reconciliation (task-107 step 3.1).
 export const DEFAULT_LABELS = {
   rename: [
-    { from: 'accessibility', to: 'a11y', description: 'Accessibility: WCAG 2.2 AA and the game accessibility baseline' },
-    { from: 'documentation', to: 'docs', description: 'Documentation' },
+    { from: 'accessibility', to: 'a11y', color: 'f143ab', description: 'Accessibility: WCAG 2.2 AA and the game accessibility baseline' },
+    { from: 'documentation', to: 'docs', color: '0075ca', description: 'Documentation' },
   ],
   delete: ['bug', 'enhancement'],
   keep: ['duplicate', 'invalid', 'wontfix', 'question', 'good first issue', 'help wanted'],
@@ -176,6 +177,8 @@ export const ADDED_EDGES = [
   { from: 'task-40', to: 'refine:platform', reason: 'refine before building (owner)' },
   { from: 'task-45', to: 'refine:platform', reason: 'refine before building (owner)' },
   { from: 'task-62', to: 'refine:first-game', reason: 'refine before building (owner)' },
+  { from: 'task-66', to: 'refine:first-game', reason: 'refine before building (owner); also gates task-67, which depends only on task-66 (review r1, owner to approve)' },
+  { from: 'task-108', to: 'refine:platform', reason: 'refine before building (owner): the Spec Kit trial runs on the first platform feature (review r1, owner to approve)' },
   { from: 'task-85', to: 'refine:second-game', reason: 'refine before building (owner)' },
   { from: 'refine:platform', to: 'refine:global', reason: 'detailed refinement after the global one' },
   { from: 'refine:first-game', to: 'refine:global', reason: 'detailed refinement after the global one' },
@@ -183,14 +186,14 @@ export const ADDED_EDGES = [
 ];
 
 // ── Project views (ADR-0009 §5) ──────────────────────────────────────────
-// The API sets name, layout and visible fields only; grouping and the
-// roadmap's date field are set in the UI (CreateProjectV2ViewInput, schema
-// introspection 2026-12-06).
+// The API sets name, layout, filter and visible fields only (create/update
+// ProjectV2View inputs, schema introspection 2026-12-06); grouping, the board
+// column field and the roadmap's date field are set in the UI.
 export const PROJECT_VIEWS = [
   { name: 'Board', layout: 'BOARD_LAYOUT', ui: 'column field: Status' },
   { name: 'By epic', layout: 'TABLE_LAYOUT', ui: 'group by: Parent issue' },
   { name: 'Roadmap', layout: 'ROADMAP_LAYOUT', ui: 'dates and markers: Milestone' },
-  { name: 'In flight', layout: 'TABLE_LAYOUT', fields: ['Title', 'Assignees', 'Linked pull requests', 'Status'], ui: 'group by: Assignees; filter: is:open assignee:*' },
+  { name: 'In flight', layout: 'TABLE_LAYOUT', fields: ['Title', 'Assignees', 'Linked pull requests', 'Status'], filter: 'is:open assignee:*', ui: 'group by: Assignees (filter is:open assignee:* set by the run)' },
 ];
 
 // ── Limits checked by the dry run (task-107 step 3.8) ────────────────────

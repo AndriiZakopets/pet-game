@@ -23,8 +23,10 @@ test('open-task mentions become placeholders, completed ones links', () => {
   assert.equal(rw('waits for task-12 and task-11.').text, `waits for {{issue:task-12}} and [task-11](${B}backlog/completed/task-11-ai-rules-standards.md).`);
 });
 
-test('ranges rewrite both ends', () => {
-  assert.equal(rw('task-100…106 are blocked').text, '{{issue:task-100}}…{{issue:task-106}} are blocked');
+test('ranges become explicit lists', () => {
+  const open = new Map([...ctx.open, ...[101, 102, 103, 104, 105].map((n) => [`task-${n}`, 'x'])]);
+  const want = [100, 101, 102, 103, 104, 105, 106].map((n) => `{{issue:task-${n}}}`).join(', ');
+  assert.equal(rewriteBody('task-100…106 wait', { ...ctx, open }).text, `${want} wait`);
 });
 
 test('paths, slugs and code are left alone', () => {

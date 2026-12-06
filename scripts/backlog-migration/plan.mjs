@@ -65,7 +65,7 @@ export function parseRoadmap(text) {
 // ── Body rewriting ───────────────────────────────────────────────────────
 
 const MENTION = /(?<![\w/.-])task-(\d+)(?![\w-]|\.\w)/g;
-const RANGE = /(?<![\w/.-])(task-\d+)(\s*(?:…|\.\.\.|–)\s*)(\d+)(?![\w-]|\.\w)/g;
+const RANGE = /(?<![\w/.-])task-(\d+)\s*(?:…|\.\.\.|–)\s*(\d+)(?![\w-]|\.\w)/g;
 const LINK = /\[([^\]]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/g;
 
 function pathExists(p, repoPaths) {
@@ -108,9 +108,15 @@ export function rewriteBody(body, ctx) {
   return { text: out.join('\n'), warnings };
 }
 
-// "task-100…106" names both ends, so both become issue references.
+// "task-21…27" becomes an explicit list, since issue numbers need not be consecutive.
+const expandRanges = (seg) => seg.replace(RANGE, (whole, a, b) => {
+  const [lo, hi] = [Number(a), Number(b)];
+  if (!(hi > lo && hi - lo <= 100)) return whole;
+  return Array.from({ length: hi - lo + 1 }, (_, i) => `task-${lo + i}`).join(', ');
+});
+
 function rewriteMentions(seg, { open, completed, sourcePath }, warnings) {
-  return seg.replace(RANGE, '$1$2task-$3').replace(MENTION, (whole, n) => {
+  return expandRanges(seg).replace(MENTION, (whole, n) => {
     const id = `task-${n}`;
     if (open.has(id)) return `{{issue:${id}}}`;
     if (completed.has(id)) return `[${id}](${cfg.BLOB}${completed.get(id)})`;
@@ -425,7 +431,7 @@ export function renderMarkdown(plan) {
   for (const [f, ts] of byFrom) L.push(`- ${f} → ${ts.join(', ')}`);
   L.push('', `### From frontmatter (${plan.edges.original.length})`, '', 'Listed per issue in the Issues table above (non-italic entries).', '');
 
-  L.push('## Project', '', `User-level Project "${plan.project.title}", linked to the repository; every created issue added with \`gh project item-add\`. Views (the API sets name and layout only; the owner sets the rest in the UI):`, '');
+  L.push('## Project', '', `User-level Project "${plan.project.title}", linked to the repository; every created issue added with \`gh project item-add\`. Views: the run renames the default "View 1" to the first view, creates the others and sets name, layout, filter and visible fields; the API cannot set grouping, so the owner sets the rest in the UI:`, '');
   for (const v of plan.project.views) L.push(`- **${v.name}** (${v.layout.replace('_LAYOUT', '').toLowerCase()}): ${v.ui}`);
   L.push('');
   return L.join('\n');
