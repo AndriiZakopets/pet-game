@@ -57,7 +57,8 @@ All accessed 2026-12-06. Source keys refer to "Sources".
 
 ### Tests
 
-- **StrykerJS incremental mode** stores the previous result in an incremental file and re-tests only changed mutants; `--force` re-runs all. It detects changes in mutated code, **not** in tests. `thresholds.break` makes the run exit 1 below the score (default: never) [stryker-incremental], [stryker-config].
+- **StrykerJS incremental mode** stores the previous result in an incremental file and re-tests only changed mutants; `--force` re-runs all. It tracks changes to source and test files; with the Vitest runner, test locations are reported in full, so a changed test re-runs the mutants it covers. Changes it does not see include configuration, dependency versions, files the tests read (fixtures) and static mutants, so a periodic `--force` run is still needed. `thresholds.break` makes the run exit 1 below the score (default: never) [stryker-incremental], [stryker-config].
+- **GitHub Actions `concurrency`** keeps at most one running and one pending job or run per group. A newer pending job cancels the older pending one even with `cancel-in-progress: false` [gh-concurrency]. A concurrency group is therefore not a queue: with three or more contenders the middle ones are dropped silently.
 - **Vitest coverage** (V8 provider) supports per-glob `thresholds` that fail the run [vitest-coverage].
 - **Playwright `webServer`** starts the app under test before the run and waits for a URL [playwright-webserver].
 - **FormatJS CLI**: `formatjs verify` checks missing and extra keys and structural equality between locales; `formatjs compile --pseudo-locale <id>` builds a pseudo catalog. The ids include `xx-LS` (lengthened) and `en-XA` (accented, bracketed) [formatjs-cli].
@@ -133,7 +134,10 @@ ADR-0007's mechanism is **confirmed**, with these refinements:
    - Unaffected deployables use staging's entries.
 3. **Data:** synthetic only (bots, agents, the owner). Firestore `lineages/pr-<n>/rooms/*` in the nonprod `(default)` database, with the 24-hour TTL. Production data is never copied down (GDPR, `security-privacy.md`).
 4. **URLs:** web at the channel's generated URL (`https://<nonprod-site>--pr-<n>-<hash>.web.app`); standard pool at `https://pr-<n>---room-standard-<project number>.europe-central2.run.app`; realtime at `https://rt.<nonprod zone>/b/<build>/`. The `preview` job posts them in one PR comment that it updates on each push, and writes them to the job summary.
-5. **Shared VM capacity:** staging and every preview share 4 realtime rooms. Each automated realtime test uses at most one room of at most 8 bots, and realtime test jobs share one Actions `concurrency` group (`nonprod-realtime`, no cancellation), so they queue instead of hitting the "busy" state.
+5. **Shared VM capacity:** staging and every preview share 4 realtime rooms. Each automated realtime test uses at most one room of at most 8 bots. An Actions `concurrency` group cannot serialise these tests: it keeps one running and one pending job, and a newer pending job cancels the older one [gh-concurrency], so with three contenders a test (or a staging release) would vanish silently. Instead:
+   - **The platform's own capacity check is the lock.** Creating a realtime room already checks free capacity (ADR-0007). A test that gets the "busy" answer retries with backoff for up to 10 minutes, then fails with a distinct `nonprod realtime capacity busy` error, reported as an infrastructure failure, not as a test failure.
+   - **One room is reserved for staging.** Nonprod's capacity configuration gives `pr-*` lineages together at most 3 of the 4 rooms, so a preview test can never block a release.
+   - **Concurrency groups only cancel superseded work:** `preview-pr-<n>` with `cancel-in-progress: true` (a new push replaces the old run of the same PR), and `release.yml` in its own group, never shared with previews.
 6. **Realtime only when relevant:** the preview e2e run starts a realtime game only when the realtime deployable, the `sync-realtime` kit, `transport-webrtc` or a realtime game's `client`/`definition` is affected. Otherwise it tests the standard pool only, and the VM stays stopped.
 7. **Destroyed:** on PR close (merged or not), a job deletes the channel, removes the `pr-<n>` tag, deletes `manifests/pr-<n>.json` and the `lineages/pr-<n>` documents. Missed cleanups expire anyway: the channel after 7 days, the images through the 7-day cleanup policy, the records through TTL.
 8. **Who deploys:** only `ci.yml` on `pull_request` events, as `deploy-preview` (ADR-0007). Agents never deploy by hand.
@@ -202,7 +206,7 @@ Platform tests must not depend on a real game's rules. Recommended: a tiny test-
 - **Coverage (Vitest V8):** core paths at **100% lines, functions and statements, ≥ 95% branches** to start; an ignore comment is allowed only with a reason (`/* v8 ignore next -- <reason> */`), checked by lint. Shell code is measured and reported, not gated; it is covered by levels 5–8.
 - **Mutation (StrykerJS):**
   - PRs: incremental, only when a core path is affected, scoped to the affected core packages; `thresholds.break: 80`, `high: 90`. The incremental file lives in the Actions cache (ADR-0008).
-  - Because incremental mode ignores changes to tests alone [stryker-incremental], the weekly full run uses `--force`, also with `break: 80`, and posts the score trend in the run summary.
+  - Incremental mode tracks source and test changes but not configuration, dependency upgrades, fixture files or static mutants [stryker-incremental], so the weekly full run uses `--force`, also with `break: 80`, and posts the score trend in the run summary.
   - Task-11 may raise the numbers once the first real packages exist.
 
 ## Deploy-during-game test
@@ -215,10 +219,10 @@ Purpose: prove `live-compatibility.md` rule 1 and the runbook's drain on every c
 - **Builds:** build A is the commit that `production.json` names for the affected room server (the live N-1); before the first production release, the merge base with `main`. Build B is the PR head. Each runs from its own `git worktree` with a cached `pnpm install`.
 - **Setup:** Firestore emulator; a manifest file with lineage `ci`; both pools on localhost.
 - **Script:**
-  1. Manifest names A. 8 bots create and join one `probe-realtime` room (handed off from the standard pool at start, so the cross-pool hand-off is covered), and 4 bots one `probe-event` room.
+  1. Manifest names A. 7 bots create and join one `probe-realtime` room (handed off from the standard pool at start, so the cross-pool hand-off is covered), and 4 bots one `probe-event` room.
   2. Start B (dark). Bots play for 10 s.
   3. Switch the manifest to B (the drain signal).
-  4. A ninth bot joins the realtime room during the drain.
+  4. An eighth bot joins the realtime room during the drain, so the room never exceeds 8 players (ADR-0007's capacity limit).
   5. Wait for both rooms to reach B (deadline 60 s), then play 10 s more.
 
 ### Form B: staging, on every release that contains a room server
@@ -366,26 +370,26 @@ Busy month, ADR-0008's assumption: 60 PRs × 3 pushes, 40% docs-only (108 code r
 
 This is above ADR-0008's 80% watch line in a busy month; a quieter month (30 PRs) is about half. Turborepo cache hits are not counted. Levers, in order, each switchable by a repository variable without code changes:
 
-1. **e2e once per PR:** on `ready_for_review` and on a `e2e` label, not on every push (−$0.9).
+1. **e2e once per PR:** on `opened` (for PRs opened as ready), `ready_for_review` and an `e2e` label, not on every push: about 54 → 18 runs, −$1.30 gross, ≈ −$1.10 after the `cancel-in-progress` adjustment.
 2. **Firefox + WebKit weekly on staging** instead of per release (−$0.7).
 3. **`compat` only in `release.yml`** before staging, keeping layer 1 on PRs (−$0.4).
 4. ADR-0008's revisit: GitHub Pro or a public repository.
 
-With levers 1 and 2 the busy month is about $9.3 (≈ 78%).
+With levers 1 and 2 the busy month is about $9.1 (≈ 76%).
 
 ## Comparison of the e2e placement options
 
 | Option | Real environment per PR | CI cost (busy month) | Flakiness risk | Fit |
 |---|---|---|---|---|
 | **P1. Three browsers on the CI stack per push** (ADR-0008's baseline) | no (localhost) | e2e ≈ $2.6 + preview still needed for agents | low | misses TLS, Firebase config, Cloud Run and VM behaviour |
-| **P2. Chromium on the preview per push; Firefox + WebKit on staging** (recommended) | yes | e2e ≈ $1.9 + $0.8 | medium (network, shared VM; mitigated by the concurrency group and thin bots) | answers ADR-0007's "e2e on preview channels"; one deploy serves both agents and tests |
+| **P2. Chromium on the preview per push; Firefox + WebKit on staging** (recommended) | yes | e2e ≈ $1.9 + $0.8 | medium (network, shared VM; mitigated by the capacity retry, the staging room reservation and thin bots) | answers ADR-0007's "e2e on preview channels"; one deploy serves both agents and tests |
 | **P3. Everything on staging only** | no per PR | lowest | medium | regressions found after merge; blocks the release queue |
 
 ## Recommendation
 
 1. **Environments:** local, `pr-<n>`, `staging`, `production` as ADR-0007 has them, plus the in-runner CI stack; two projects and the lineage names confirmed; hostnames as proposed above.
 2. **Local development:** native toolchain on Windows and Linux; one `pnpm run setup` for every machine and sandbox; an optional thin Dev Container; Java only for the optional Firestore emulator.
-3. **Previews:** ADR-0007's mechanism, only for ready PRs, with a URL comment, a realtime concurrency group, realtime tests only when relevant, and cleanup on close.
+3. **Previews:** ADR-0007's mechanism, only for ready PRs, with a URL comment, capacity-checked realtime tests (one room reserved for staging), realtime tests only when relevant, and cleanup on close.
 4. **Test levels and gates** as in the tables above, with the coverage and mutation scope handed to task-11.
 5. **e2e placement P2**, the deploy-during-game test in two forms, the N-1 test in two layers, the probe game.
 6. **Accessibility and i18n checks** as tabled, including two pseudo-locales.
@@ -394,7 +398,7 @@ With levers 1 and 2 the busy month is about $9.3 (≈ 78%).
 ## Open questions for the owner
 
 1. **e2e placement (P1/P2/P3).** Recommended P2: Chromium e2e on every ready PR's preview, Firefox and WebKit on staging before production.
-2. **CI budget levers.** Start with the full set (≈ 91% of the allowance in a busy month) and switch levers 1–2 at the 80% alert, or start lean (≈ 78%)? Recommended: start full; activity is low now.
+2. **CI budget levers.** Start with the full set (≈ 91% of the allowance in a busy month) and switch levers 1–2 at the 80% alert, or start lean (≈ 76%)? Recommended: start full; activity is low now.
 3. **Hostnames.** `game.snailz3.com` and `staging.game.snailz3.com` as Cloudflare records (owner, once) and delegated zones `prod.` / `nonprod.game.snailz3.com` for the VMs? Recommended: yes.
 4. **Probe game in production**, hidden from the catalog, used by production smoke? Recommended: yes.
 5. **Claude Code cloud environment network.** Allow Playwright's browser download domain (or choose the "full" network level) so sandboxes can run e2e, or keep sandboxes to unit and integration tests and rely on CI for browsers? Recommended: allow the one domain, once verified which host it is.
@@ -423,5 +427,6 @@ All accessed 2026-12-06.
 - [stryker-config]: StrykerJS configuration (`thresholds`): https://stryker-mutator.io/docs/stryker-js/configuration/
 - [vitest-coverage]: Vitest coverage thresholds: https://vitest.dev/config/#coverage-thresholds
 - [formatjs-cli]: FormatJS CLI (`verify`, `compile --pseudo-locale`): https://formatjs.github.io/docs/tooling/cli
+- [gh-concurrency]: GitHub Docs, control the concurrency of workflows and jobs: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
 - [firebase-channels]: Firebase Hosting, manage live and preview channels: https://firebase.google.com/docs/hosting/manage-hosting-resources
 - Internal: ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0014, ADR-0017; research 003 (spike results) and 004 (CI-minute estimate); `docs/standards/*`; `docs/runbooks/release-and-rollback.md`.

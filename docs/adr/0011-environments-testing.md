@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-12-06
 - **Research:** [docs/research/008-environments-testing.md](../research/008-environments-testing.md)
-- **Changes:** none overruled. It confirms ADR-0007's projects, lineages and preview mechanism and refines how previews run (only for ready PRs, cleanup, realtime concurrency). It settles ADR-0008's open "e2e scope per PR" and ADR-0006's WebKit follow-up. On acceptance, the runbook's canary example (30 min) becomes 5 minutes on staging.
+- **Changes:** none overruled. It confirms ADR-0007's projects, lineages and preview mechanism and refines how previews run (only for ready PRs, cleanup, shared realtime capacity). It settles ADR-0008's open "e2e scope per PR" and ADR-0006's WebKit follow-up. On acceptance, the runbook's canary example (30 min) becomes 5 minutes on staging.
 
 ## Context
 
@@ -17,7 +17,7 @@ Task-8 defines the environments and a test strategy that lets AI agents verify e
 - **Budget:** ≤ $30/month in total; infrastructure ≈ $0–10.
 - **People:** the owner develops on Windows; agents also work in cloud sandboxes; production changes only through CI/CD.
 
-Facts from the research: node-datachannel has Windows prebuilds; the Firestore emulator needs Java (21 soon); Playwright's `--with-deps` or its official image provides WebKit's Linux libraries; Playwright MCP and Chrome DevTools MCP are maintained official servers; Stryker's incremental mode ignores test-only changes; GitHub runners sit far from Warsaw (about 100–130 ms, unverified), above ADR-0005's 100 ms input-delay cap.
+Facts from the research: node-datachannel has Windows prebuilds; the Firestore emulator needs Java (21 soon); Playwright's `--with-deps` or its official image provides WebKit's Linux libraries; Playwright MCP and Chrome DevTools MCP are maintained official servers; Stryker's incremental mode tracks source and test changes but not configuration, dependencies, fixtures or static mutants; an Actions concurrency group keeps only one pending job and cancels older pending ones, so it cannot queue; GitHub runners sit far from Warsaw (about 100–130 ms, unverified), above ADR-0005's 100 ms input-delay cap.
 
 ## Options considered
 
@@ -63,7 +63,10 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
   - Only affected deployables are deployed (ADR-0007); unaffected ones use staging's entries.
   - The Cloud Run tag `pr-<n>` moves on every push. Reconnects recover through the room record; previews give no drain guarantee.
   - The `preview` job posts the URLs in one PR comment, updated on each push, and in the job summary.
-  - Realtime tests use at most one room of at most 8 bots and share the Actions concurrency group `nonprod-realtime` (queue, no cancel), because staging and all previews share 4 realtime rooms.
+  - Realtime tests use at most one room of at most 8 bots; staging and all previews share 4 realtime rooms. Access is serialised by the platform's capacity check, not by an Actions concurrency group (a group keeps one pending job and silently cancels older pending ones):
+    - a test that gets "busy" retries with backoff for up to 10 minutes, then fails as an infrastructure error (`nonprod realtime capacity busy`), not a test failure;
+    - nonprod's capacity configuration lets `pr-*` lineages use at most 3 rooms together, keeping 1 for staging, so previews never block a release;
+    - concurrency groups only cancel superseded runs: `preview-pr-<n>` with `cancel-in-progress: true`; `release.yml` has its own group, never shared with previews.
   - A preview starts a realtime game only when the realtime server, `sync-realtime`, `transport-webrtc` or a realtime game's `client`/`definition` is affected.
   - On PR close a job deletes the channel, the tag, `manifests/pr-<n>.json` and the `lineages/pr-<n>` documents.
 - **Branching (ADR-0003):** staging is the first stage of every release from `main`. If task-7 keeps `next`, it gets its own lineage `next` in nonprod rather than taking over `staging`.
@@ -96,11 +99,11 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
 | — | Mutation | StrykerJS 10 (vitest runner) | functional core |
 
 - **Probe game:** `games/probe` with `probe-event` (standard pool) and `probe-realtime` (realtime pool): a counter, a state hash and a configurable safe point (default every 5 s). It is deployed to every environment and hidden from the catalog by a manifest flag. Platform tests and production smoke use it, never a real game's rules.
-- **Core paths** (scope of the coverage and mutation gates): `packages/room-core`, `packages/room-protocol`, the pure parts of `packages/game-contract`, `packages/sync-*/src/core/**`, `games/*/core`, pure codecs in `games/*/definition`. Task-11 turns this into globs and a lint rule.
+- **Core paths** (scope of the coverage and mutation gates): `packages/room-core`, `packages/room-protocol`, the pure parts of `packages/game-contract`, `packages/sync-*/src/core/**`, `games/*/core`, pure codecs in `games/*/definition`, and pure utility packages (`packages/*-utils` or whatever task-12 names them), matching `engineering.md` → Testing 3 ("functional core and utilities"). Task-11 turns this into globs and a lint rule.
 - **Coverage (Vitest V8):** core paths 100% lines, functions and statements, ≥ 95% branches to start; ignore comments only with a reason. Shell code is reported, not gated.
 - **Mutation (StrykerJS):**
   - PRs: incremental on affected core packages, `thresholds.break: 80`, `high: 90`; the incremental file is kept in the Actions cache.
-  - Weekly: a full `--force` run with the same break (incremental mode misses test-only changes).
+  - Weekly: a full `--force` run with the same break. Incremental mode tracks source and test changes but not configuration, dependency upgrades, fixture files or static mutants.
   - Task-11 may raise the thresholds.
 - **Flakiness:**
   - Playwright `retries: 1` in CI only; a pass on retry is reported as flaky and gets a task.
@@ -136,7 +139,7 @@ One harness (`tests/release`) in two forms.
 - **Form A (CI stack, `compat` job, ready PRs; locally `pnpm test:release`):**
   - Build A is the commit `production.json` names for the affected room server (the live N-1); before the first production release, the merge base with `main`. Build B is the PR head. Each runs from its own `git worktree`.
   - Setup: Firestore emulator, a manifest file, both pools on localhost.
-  - Script: 8 bots in one `probe-realtime` room (created on the standard pool, handed off at start) and 4 in one `probe-event` room on A; start B dark; switch the manifest to B; a ninth bot joins during the drain; wait for both rooms to reach B (deadline 60 s), play 10 s more.
+  - Script: 7 bots in one `probe-realtime` room (created on the standard pool, handed off at start) and 4 in one `probe-event` room on A; start B dark; switch the manifest to B; an eighth bot joins the realtime room during the drain (the room never exceeds 8 players); wait for both rooms to reach B (deadline 60 s), play 10 s more.
 - **Form B (staging, `release.yml`, every release containing a room server):** bots start on staging's N before the deploy, so the real release is the test. The realtime part runs only when the release contains the realtime server or a realtime game changed.
 - **Assertions:**
   1. Every bot ends in the same room code with the same `playerId` and seat.
@@ -191,8 +194,8 @@ N-1 is what production runs for that deployable (`production.json`); before the 
 - **Google Cloud:** ≈ $0–1/month on top of ADR-0007's numbers, all in resources ADR-0007 already plans: the nonprod VM for about 50 realtime test windows a month (≈ $0.8 worst case) and the weekly drill. No new resource.
 - **GitHub Actions:**
   - A busy month (ADR-0008's assumptions) is ≈ $10.9 of the $12 allowance (≈ 91%); a quiet one about half.
-  - Levers, each a repository variable: (1) e2e once per PR (`ready_for_review` or an `e2e` label); (2) Firefox and WebKit weekly instead of per release; (3) `compat` only in `release.yml`. Then ADR-0008's Pro-or-public revisit.
-  - Recommended: start with everything on and flip levers 1–2 when task-10's 80% alert fires (≈ 78% with both).
+  - Levers, each a repository variable: (1) e2e once per PR (`opened`, `ready_for_review` or an `e2e` label; ≈ −$1.1); (2) Firefox and WebKit weekly instead of per release; (3) `compat` only in `release.yml`. Then ADR-0008's Pro-or-public revisit.
+  - Recommended: start with everything on and flip levers 1–2 when task-10's 80% alert fires (≈ 76% with both).
 
 ## Consequences
 
@@ -208,7 +211,7 @@ N-1 is what production runs for that deployable (`production.json`); before the 
 
 - **CI minutes are tight** in a busy month; usage must be watched and the levers used.
 - **A WebKit or Firefox-only bug** is found on staging, after merge, and blocks the release until fixed.
-- **Shared nonprod capacity:** realtime test jobs queue behind each other.
+- **Shared nonprod capacity:** previews share 3 realtime rooms; when they are full, realtime tests wait (retry up to 10 minutes) and then fail as an infrastructure error, to be re-run.
 - **More to build in task-12:** the probe game, the release harness, golden fixtures, the bot CLI's thin mode, the preview comment and cleanup jobs, log artifacts.
 - **Java** is needed for the Firestore emulator in CI and for optional local use.
 
@@ -238,7 +241,7 @@ N-1 is what production runs for that deployable (`production.json`); before the 
   - the `tests/release` harness (Forms A and B, rollback drill);
   - golden fixtures and their generation;
   - the `compat` job;
-  - the preview comment, the realtime concurrency group and PR-close cleanup;
+  - the preview comment, the capacity retry and the staging room reservation in nonprod, the `preview-pr-<n>` and release concurrency groups, and PR-close cleanup;
   - log and trace artifacts;
   - the staging e2e job with WebKit dependencies;
   - the hostnames, with the owner's Cloudflare records;
@@ -250,7 +253,7 @@ N-1 is what production runs for that deployable (`production.json`); before the 
 **Revisit if**
 
 - Actions usage stays above 80% with levers 1–2 on (ADR-0008's revisit).
-- Realtime test jobs queue for more than 10 minutes regularly (a second nonprod VM or a bigger machine; cost first).
+- Realtime tests regularly wait for a free room or hit the 10-minute capacity timeout (a second nonprod VM or a bigger machine; cost first).
 - WebKit-only regressions reach staging often (move WebKit into PR e2e).
 - Preview flakiness from the network or the shared VM makes PR e2e unreliable (fall back to the CI stack for PR e2e, keep previews for agents).
 

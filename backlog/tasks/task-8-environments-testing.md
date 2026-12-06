@@ -49,7 +49,7 @@ Define local, preview, staging and production environments and a test strategy t
 
 - Lineage names `local` and `ci` for the developer machine and the in-runner stack (no cloud).
 - A test-only probe game `games/probe` (`probe-event`, `probe-realtime`) for platform tests; its deployment to production is an owner question below.
-- Previews only for non-draft PRs; tag `pr-<n>` moves per push with no drain guarantee; a PR comment with the URLs; Actions concurrency group `nonprod-realtime`; realtime preview tests only when realtime code is affected.
+- Previews only for non-draft PRs; tag `pr-<n>` moves per push with no drain guarantee; a PR comment with the URLs; realtime test access serialised by the platform's capacity check (retry up to 10 minutes, then an infrastructure failure), 1 of nonprod's 4 realtime rooms reserved for staging, concurrency groups only for superseded runs (review round 1 replaced the `nonprod-realtime` group: a group keeps only one pending job); realtime preview tests only when realtime code is affected.
 - `pnpm run setup` as the single setup entry point; the Dev Container optional; command names (`pnpm verify`, `pnpm test:release`, `pnpm e2e --target`, `pnpm bots`, `pnpm env:urls`), final in task-12.
 - Core-path list and starting thresholds proposed to task-11 (coverage 100/100/100, branches ≥ 95%; Stryker break 80, high 90).
 - Deploy-during-game assertions and thresholds (resume gap ≤ 1 s locally, ≤ 2 s on staging; drain deadline 60 s locally, ≤ 5 min on staging).
@@ -58,7 +58,7 @@ Define local, preview, staging and production environments and a test strategy t
 **Owner questions (in research 008 → Open questions and ADR-0011):**
 
 1. e2e placement: P2 (Chromium on every ready PR's preview, Firefox and WebKit on staging) recommended, vs P1 (three browsers on the CI stack) or P3 (staging only).
-2. CI budget: start with everything on (≈ 91% of the Actions allowance in a busy month) and flip levers 1–2 at task-10's 80% alert (recommended), or start lean (≈ 78%).
+2. CI budget: start with everything on (≈ 91% of the Actions allowance in a busy month) and flip levers 1–2 at task-10's 80% alert (recommended), or start lean (≈ 76%).
 3. Hostnames: `game.snailz3.com` and `staging.game.snailz3.com` as Cloudflare records added once by the owner; delegated zones `prod.` / `nonprod.game.snailz3.com` for the VMs (recommended).
 4. The probe game deployed to production, hidden from the catalog, for production smoke (recommended: yes).
 5. Claude Code cloud environment: allow Playwright's browser download domain once verified (recommended), or keep sandboxes to unit and integration tests.
@@ -71,3 +71,14 @@ Define local, preview, staging and production environments and a test strategy t
 - `git grep -n -i "e2e"`, `"pseudo"`, `"preview channel"`, `"staging"`, `"devcontainer"`: standards (`engineering.md` test levels, `i18n.md` pseudo-locale, `accessibility.md` axe, `live-compatibility.md` verification) agree with ADR-0011; nothing contradicts a Proposed ADR. Changes that apply only on acceptance are listed in ADR-0011's follow-ups (for example `docs/runbooks/release-and-rollback.md`'s canary example "30 min" → 5 minutes, found by `git grep -n "30 min"`).
 - Task-11 got a pointer to ADR-0011 (Proposed), because it builds on this ADR next; the full follow-ups go to task-7, 9, 10, 11 and 12 on acceptance.
 - After rebasing onto `main` (task-18 added `docs/GLOSSARY.md`): `git grep -n -i "lineage" docs/GLOSSARY.md` lists `production`, `staging`, `pr-<n>`; adding `local`, `ci`, "probe game" and "CI stack" waits for acceptance and is listed in ADR-0011 → Follow-ups → On acceptance.
+
+**Review round 1 (2026-12-06), fixed:**
+
+1. Concurrency: a GitHub concurrency group keeps one running and one pending job and cancels older pending ones, so `nonprod-realtime` was replaced by the capacity check with retry, a staging reservation, and per-PR / release groups only for superseded runs (ADR-0011 → Previews; research 008 → Preview item 5).
+2. Stryker incremental tracks test changes too; the weekly `--force` run is now justified by what it does not track (configuration, dependencies, fixtures, static mutants).
+3. Deploy-during-game Form A/B: 7 bots plus 1 joining during the drain, never more than 8 in a room.
+5. Core paths now include pure utility packages, matching `engineering.md` → Testing 3.
+6. Lever 1: ≈ −$1.1 after the cancel adjustment, triggers `opened` + `ready_for_review` + label; levers 1–2 bring a busy month to ≈ $9.1 (≈ 76%).
+
+Finding 4 (ROADMAP wording) kept, per the orchestrator.
+
