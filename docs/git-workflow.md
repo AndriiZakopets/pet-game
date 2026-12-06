@@ -16,7 +16,7 @@ git config rerere.enabled true        # replays conflict resolutions on repeated
 ```sh
 git switch main
 git pull --ff-only
-git switch -c feat/task-12-walking-skeleton   # <type>/<slug>: feat, fix, docs, chore, refactor, test, ci
+git switch -c feat/task-12-walking-skeleton   # <type>/<slug>: feat, fix, docs, chore, refactor, test, ci, revert
 # ... commit (Conventional Commits) ...
 git push -u origin HEAD
 gh pr create --base main --draft --title "feat(web): show the room code"   # the title becomes the squash commit
@@ -39,7 +39,8 @@ To test two unmerged topics together (throw-away integration branch, never merge
 ```sh
 git fetch origin
 git switch -c try/room-code+lobby origin/main
-git merge --no-ff origin/feat/room-code origin/feat/lobby
+git merge --no-ff origin/feat/room-code   # one topic at a time: a multi-branch (octopus) merge aborts on conflicts
+git merge --no-ff origin/feat/lobby
 git push -u origin HEAD
 gh pr create --base main --draft --label do-not-merge --title "try: room code + lobby (do not merge)"
 # ... test on its preview ...
@@ -66,7 +67,7 @@ gh pr list --label "autorelease: pending"
 gh pr merge <number> --squash
 ```
 
-That creates tag `vX.Y.Z` and a GitHub Release, and `release.yml` promotes the staged builds to production.
+That creates tag `vX.Y.Z` and a GitHub Release; the same push-to-`main` run of `release.yml` sees release-please's `release_created` output and promotes the staged builds to production.
 
 ## Hotfix
 

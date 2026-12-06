@@ -36,9 +36,9 @@ Review and finalize the proposed git.git-inspired workflow so it supports releas
 - From task-4 (ADR-0008, Accepted): GitHub Free has no branch protection for private repositories. `main` is guarded by local hooks in `.githooks/` and, later, a CI-side release gate. If ADR-0003 keeps `next`, add it to the hooks; label-driven merges into `next` must then run in CI, not from a local clone.
 - ADR-0008 (Accepted) follow-ups for task-7: choose merge methods (a GitHub repository setting); protect `next` with the same hooks if ADR-0003 keeps it; versioning and tags.
 
-## Work log (2026-12-06, research agent)
+### Work log (2026-12-06, research agent)
 
-### Evidence
+#### Evidence
 
 - Criterion 1: `docs/research/007-git-workflow.md` → "Checking the proposal" (against `gitworkflows(7)`, against trunk-based development, trade-offs for a solo developer with AI agents).
 - Criterion 2: same report → "Scenarios end to end" (six scenarios, each under options A, B and C).
@@ -47,11 +47,11 @@ Review and finalize the proposed git.git-inspired workflow so it supports releas
 - Deliverables: `docs/research/007-git-workflow.md`, `docs/adr/0003-git-workflow.md` (final draft, Proposed), `docs/git-workflow.md`.
 - Repository facts: `gh api repos/AndriiZakopets/pet-game` (2026-12-06): `allow_merge_commit`, `allow_squash_merge`, `allow_rebase_merge` all true; `delete_branch_on_merge: true`; `allow_auto_merge: false`; `squash_merge_commit_title: COMMIT_OR_PR_TITLE`. `git log --first-parent main`: PRs #1–#5 merged with merge commits. Latest releases via `gh api repos/<repo>/releases/latest`: release-please v17.12.0 (2026-12-03), release-please-action v5.0.0 (2026-04-22), semantic-release v26.0.1 (2026-11-16), changesets `@changesets/changelog-github@2.0.1` (2026-12-03), git-cliff v2.14.2 (2026-09-18), commitlint v21.3.0 (2026-11-28).
 
-### Recommendation in the final draft
+#### Recommendation in the final draft
 
 Option C: short-lived topic branches from `main`, squash merges, per-PR previews, `main` on staging, release-please Release PR as the production gate; no long-lived `next` (throw-away `try/*` branches instead). Key finding: ADR-0007 (Accepted) already puts staging between `main` and production with build-once promotion, so a `next` on staging would need an ADR-0007 amendment, a token secret, `next` hooks and conflicts resolved twice in CI.
 
-### Decided by agent (2026-12-06), owner to confirm
+#### Decided by agent (2026-12-06), owner to confirm
 
 - Topic branch naming `<type>/<slug>` with Conventional Commit types, optional `task-N-` prefix; throw-away branches `try/<slug>`.
 - `rerere` recommended per clone, not relied on in CI.
@@ -59,7 +59,7 @@ Option C: short-lived topic branches from `main`, squash merges, per-PR previews
 - Check names `pr-title` and `do-not-merge` (task-12 may rename).
 - `.githooks/` unchanged: the recommendation adds no long-lived branch.
 
-### Owner questions (in the ADR and report)
+#### Owner questions (in the ADR and report)
 
 1. Keep `next` (option A) or drop it (C/B)? Recommended: drop.
 2. Production gate: Release PR (C) or every merge (B)? Recommended: C until launch.
@@ -67,17 +67,26 @@ Option C: short-lived topic branches from `main`, squash merges, per-PR previews
 4. Start at `0.1.0`, `1.0.0` at public launch? Recommended: yes.
 5. CI on Release PRs: accept no PR CI run (gate checks CI on the push to `main`) or create a GitHub App token (secret)? Recommended: accept.
 
-### Owner actions (not done by the agent)
+#### Owner actions (not done by the agent)
 
 - Merge-method settings (squash only, `squash_merge_commit_title: PR_TITLE`, `squash_merge_commit_message: PR_BODY`), after accepting ADR-0003.
 - If option A is chosen: a GitHub App or PAT secret for CI merges into `next`.
 
-### Follow-ups
+#### Follow-ups
 
-ADR-0003's follow-ups (owner, task-12, task-8, task-5, task-11, ADR-0007 status line, glossary terms) are copied into those tasks in the PR that accepts it (`docs/standards/engineering.md` rule 4).
+ADR-0003's follow-ups (owner, task-12, task-8, task-5, task-11, ADR-0007 and ADR-0008 status lines, glossary terms) are copied into those tasks in the PR that accepts it (`docs/standards/engineering.md` rule 4).
 
-### Docs sweep
+#### Docs sweep
 
 - `git grep -n "ADR-0003\|0003-git\|\bnext\b\|task-7\|rerere\|semver\|changelog\|merge method\|squash"` over living docs (excluding completed tasks, research 001–004/013, prototypes): hits in AGENTS.md (branching line, updated), `docs/ROADMAP.md` A7 row (updated to "In review — ADR-0003 final draft (Proposed)"), `docs/adr/README.md` 0003 row (title and status updated), ADR-0008 lines 81/113/139 (Accepted, history; the final draft answers them), task-5/task-8 context links to ADR-0003 (still valid), runbook "ADR-0003 hotfix flow" (still exists: Flow step 5). Other `next` hits are the English word.
 - `git grep -n -i "hotfix/\|topic/\*\|\`next\`\|merge commit\|squash\|semver\|rerere\|cook\|release tag\|CHANGELOG"` over AGENTS.md, README, VISION, ROADMAP, standards, runbooks, ADR index, open tasks, prototype READMEs, ADR-0007/0008: no stale hits besides ADR-0008 (Accepted; its "merge commit of a pull request" gate wording is interpreted in ADR-0003 as "the commit a PR merge produced", squash included).
 - AGENTS.md Map: added `docs/git-workflow.md`.
+
+#### Review round 1 (2026-12-06)
+
+- Blocker: production promotion moved into the push-to-`main` run of `release.yml`, gated on release-please's `release_created` output (release-please-action README, accessed 2026-12-06); no `release` event, which the default token would not trigger and which would run on a tag ref outside ADR-0008's identity binding. ADR-0003 Changes/Flow/follow-ups, research 007 option C and the release-please fact row, `docs/git-workflow.md` Release.
+- ADR-0003 Changes names ADR-0008 (release gate narrowed) with a status-line follow-up.
+- task-12 follow-up: release-please files do not mark anything affected; the release commit skips build and staging; promotion uses the previous commit's staging manifest.
+- "Production runs the latest tag, except for deployables rolled back by digest until the next release."
+- Runbook scenario D: "as a new build". How-to: `revert` branch type; one topic per merge into `try/*`. Work log moved under Notes.
+- Sweep: `git grep -n "release created\|as a new version\|exactly the latest tag"` → no hits left in living docs.

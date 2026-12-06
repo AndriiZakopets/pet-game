@@ -3,7 +3,9 @@
 - **Status:** Proposed (final draft from task-7, 2026-12-06)
 - **Date:** 2026-12-05 (first draft); 2026-12-06 (final draft)
 - **Research:** [docs/research/007-git-workflow.md](../research/007-git-workflow.md)
-- **Changes:** [ADR-0007](0007-runtime-and-deploys.md) → "Build once, promote": promotion to production happens when a release is cut (Release PR merged), not in the same run as the staging deploy. Build once and same-digest promotion still hold. Applies only if the owner picks the Release PR gate (decision 2 below); ADR-0007's status line gets `Amended by ADR-0003` when this is accepted with it.
+- **Changes:**
+  - [ADR-0007](0007-runtime-and-deploys.md) → "Build once, promote": production promotion no longer follows every staging deploy. It runs only in the push-to-`main` run of `release.yml` that merges a Release PR (release-please's `release_created` output), and promotes the digests already on staging. Build once and same-digest promotion still hold. Applies only if the owner picks the Release PR gate (decision 2 below); ADR-0007's status line gets `Amended by ADR-0003` when this is accepted with it.
+  - [ADR-0008](0008-code-hosting-ci.md) → release gate: nothing is overruled; the gate is narrowed. "The merge commit of a pull request" includes a squash commit, and a Release PR commit, which has no PR CI run (default token), is gated on the `ci.yml` run of its push to `main`. Production credentials stay bound to `release.yml` on `refs/heads/main`. ADR-0008's status line gets `Amended by ADR-0003: release gate for squash and Release PR commits` when this is accepted.
 
 ## Context
 
@@ -53,7 +55,7 @@ Mapping to git.git: per-PR previews and `try/*` play `seen`; `main` on staging p
 1. **Start:** branch from up-to-date `main`; open a PR into `main` early (draft while unfinished). The PR gets a preview.
 2. **Cook:** fixes go to the topic branch; the preview redeploys. To test with another unmerged topic, build `try/<slug>` from `main`, merge both topics into it, push, open a draft PR labelled `do-not-merge`; delete it afterwards.
 3. **Graduate:** rebase onto `main` (`git rebase origin/main`), CI green, owner merges the PR with **squash**. `release.yml` builds the affected deployables once and deploys staging (smoke, canary with bots).
-4. **Release:** release-please keeps the Release PR up to date with the next version and changelog. The owner merges it when staging is good: a tag `vX.Y.Z` and a GitHub Release are created, and `release.yml` promotes the staged digests to production (stages of `docs/runbooks/release-and-rollback.md`).
+4. **Release:** release-please keeps the Release PR up to date with the next version and changelog. The owner merges it when staging is good: a tag `vX.Y.Z` and a GitHub Release are created, and the same push-to-`main` run of `release.yml` (gated on release-please's `release_created` output) promotes the staged digests to production (stages of `docs/runbooks/release-and-rollback.md`).
 5. **Hotfix:** `fix/<slug>` from `main` → preview → squash merge → staging → owner merges the Release PR at once (patch). It ships what is cooking on `main` too, which rule 7 makes safe; a suspect cooking change is reverted or flagged off first. A broken production is rolled back by digest first (runbook), not by waiting for a fix.
 6. **Abandon:** unmerged → close the PR. Merged, unreleased → revert PR (`git revert <sha>`) or flag off.
 7. **Revert a released feature:** revert PR → staging → Release PR (patch). Check expand/contract and protocol N-1 before reverting code that wrote a new shape.
@@ -72,7 +74,7 @@ Mapping to git.git: per-PR previews and `try/*` play `seen`; `main` on staging p
 | Rule | Enforced by |
 |---|---|
 | No commits, local merges, pushes, force-pushes or deletion on `main` | `.githooks/` (ADR-0008); unchanged, because no new long-lived branch is added |
-| Only PR-merged, green commits deploy | `release.yml` release gate (ADR-0008). A squash commit counts as the commit a PR merge produced (`GET /repos/{owner}/{repo}/commits/{sha}/pulls`). The Release PR gets no PR CI run (default token), so the gate checks the `ci.yml` run on the push to `main` for it. |
+| Only PR-merged, green commits deploy | `release.yml` release gate (ADR-0008, narrowed, see Changes). A squash commit counts as the commit a PR merge produced (`GET /repos/{owner}/{repo}/commits/{sha}/pulls`). The Release PR gets no PR CI run (default token), so the gate checks the `ci.yml` run on the push to `main` for it. |
 | PR checks pass before merge | Advisory: the `ci.yml` jobs `affected`, `checks`, `mutation`, `e2e`, `preview`, plus `pr-title` (Conventional Commit title) and `do-not-merge` (fails while the label is set). Skipped jobs pass. |
 | Linear history | Squash-only merge setting |
 
@@ -87,7 +89,7 @@ If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the sam
 ### Versions, tags, changelog
 
 - **One product version**, SemVer, starting at `0.1.0`, managed by **release-please** at the repository root from the Conventional Commit subjects on `main`. While on `0.y.z`, a breaking change bumps the minor. `1.0.0` at public launch.
-- **Tags** `vX.Y.Z` with a GitHub Release, created when the Release PR merges. Production runs exactly the latest tag.
+- **Tags** `vX.Y.Z` with a GitHub Release, created when the Release PR merges. Production runs the latest tag, except for deployables rolled back by digest until the next release.
 - **Changelog:** `CHANGELOG.md` at the root, maintained by release-please, plus the GitHub Release notes.
 - **Build identity stays per deployable** (ADR-0007: deployable + commit + run, e.g. `std-1a2b3c4-r57`); the production release manifest records which builds a version promoted. A digest rollback (runbook scenario D) is a new build, not a new version.
 
@@ -116,11 +118,12 @@ If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the sam
 **Follow-ups** (copied into the named tasks when this ADR is accepted)
 
 - **Owner:** set the merge-method settings above (GitHub repository settings).
-- **task-12:** release-please config (root component, `0.1.0`, minor bump for breaking changes before 1.0), `release.yml` split (push to `main` → build + staging; release created → promote staged digests), release gate handling of Release PR commits, `pr-title` and `do-not-merge` checks, `CHANGELOG.md`.
+- **task-12:** release-please config (root component, `0.1.0`, minor bump for breaking changes before 1.0), `release.yml` split by job inside the one push-to-`main` run (release-please runs there; when the push is a Release PR merge its `release_created` output is `true` and a promote job promotes the staged digests to production, still `release.yml` on `refs/heads/main`, so ADR-0008's production identity binding holds; a release event is not used, because releases made with the default token start no workflow and would run on `refs/tags/vX.Y.Z`); release-please's own files (`CHANGELOG.md`, `.release-please-manifest.json`, `release-please-config.json`, the root `package.json` version) do not mark anything affected, so the Release PR commit skips build and staging, and promotion uses the staging release manifest as of the previous commit; release gate handling of Release PR commits, `pr-title` and `do-not-merge` checks, `CHANGELOG.md`.
 - **task-8:** staging holds `main`'s tip continuously and production the latest tag; previews for `try/*` draft PRs.
 - **task-5:** task ↔ branch/PR link uses the branch slug `<type>/task-N-<slug>` and the PR title.
 - **task-11:** agent rules: rebase before merge, PR title as Conventional Commit, never merge `try/*`, one release per migration step.
 - **ADR-0007:** status line `Amended by ADR-0003: production promotion on release` (if the Release PR gate is chosen).
+- **ADR-0008:** status line `Amended by ADR-0003: release gate for squash and Release PR commits`.
 - **docs/GLOSSARY.md** (on acceptance): add topic branch, Release PR and product version (`vX.Y.Z`, distinct from a deployable's `build`).
 
 **Revisit**
