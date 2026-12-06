@@ -61,3 +61,6 @@ Docs sweep (2026-12-06):
 - `git grep -n -i "skills\|subagent\|hook runner"` → only AGENTS.md and ADR-0008/task-12 mention the git hook runner, unaffected. AGENTS.md not changed: the ADR is Proposed; the skills map line is task-11's follow-up.
 - `git grep -n "\$30\|subscription"` → VISION and AGENTS.md budget lines unchanged (the ADR recommends a plan within the existing budget).
 - Task-11 Notes: pointer to ADR-0010 section 4 added so task-11 can start before acceptance.
+
+From ADR-0013 (Accepted 2026-12-06):
+- C = $30 − AI subscription = $10 with Claude Pro billed monthly (owner); G = C − GitHub spend. If 20 % VAT applies, recompute ADR-0013's budgets and caps (research 010 → open question 2).

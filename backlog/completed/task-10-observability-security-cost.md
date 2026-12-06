@@ -1,7 +1,7 @@
 ---
 id: task-10
 title: Plan observability, security hardening and cost guards
-status: In Progress
+status: Done
 phase: A
 labels: [research, infra, security]
 dependencies: [task-3]
@@ -20,7 +20,7 @@ Make sure problems are visible, abuse is contained and the cloud bill can never 
 ## Deliverables
 
 - `docs/research/010-observability-security-cost.md`
-- `docs/adr/0013-observability-security-cost.md` (Proposed)
+- `docs/adr/0013-observability-security-cost.md` (Accepted 2026-12-06)
 
 ## Acceptance criteria
 
@@ -29,7 +29,7 @@ Make sure problems are visible, abuse is contained and the cloud bill can never 
 - [x] Abuse protection: rate limiting placement and limits (room codes are decided in ADR-0017: 6 characters, ≈ 29.7 bits, rate-limited joins), Cloud Armor or cheaper alternative, cost of each.
 - [x] Domain/DNS/TLS options with cost (custom domain vs free hosting subdomain).
 - [x] Privacy: analytics approach without consent banners if possible; privacy page requirements.
-- [ ] Proposed ADR drafted; owner's verdict recorded. (Drafted; the verdict is pending.)
+- [x] Proposed ADR drafted; owner's verdict recorded. (ADR-0013 → Owner's verdict, 2026-12-06: accepted.)
 
 ## Notes
 
@@ -45,7 +45,7 @@ Evidence for the criteria (research 010 = `docs/research/010-observability-secur
 - Abuse protection: research 010 → section 3 (five options with costs: in-app $0, Cloud Armor Standard + ALB ≈ $26+, Enterprise ≈ $200+, Cloudflare $0, App Check $0 to 10k; limits table; enumeration estimate for ADR-0017's codes).
 - Domain/DNS/TLS: research 010 → section 4 (four options with costs).
 - Privacy: research 010 → section 5 (five analytics options; ePrivacy Art. 5(3) exemption; ten privacy-page requirements).
-- ADR-0008 follow-up (Actions usage): research 010 → section 6 and ADR-0013 → Decision → Cost guards item 6: ADR-0008's 80 % Revisit-if trigger is unchanged; GitHub's 90/100 % included-usage email is an extra signal.
+- ADR-0008 follow-up (Actions usage): research 010 → section 6 and ADR-0013 → Decision → Cost guards item 6: ADR-0008's 80 % Revisit-if trigger is unchanged; GitHub's 90/100 % included-usage email is an extra signal; CI is not limited by the budget (owner).
 
 Nothing was created in any cloud or GitHub account. Budgets, alerts, spend caps, quotas, the guard function and the GitHub usage alert are owner actions or task-12 work (ADR-0013 → Follow-ups).
 
@@ -94,3 +94,25 @@ Review round 3 (2026-12-06), fixed:
 - ADR-0013 gets a `Changes` line amending ADR-0017's lifecycle (wind-down close cause); task-12 and Phase C follow-ups name the `room-core` close cause, the i18n strings and the ARIA live-region countdown; added to "On acceptance" above.
 - Enumeration with 800 guesses/hour: ≈ 2.5 years.
 - "Cloud Run reaches the prod brake at $0.68" qualified as from 2027-09; before that the $1 spend cap fires first ($1.73 of room).
+
+### Acceptance (2026-12-06)
+
+Owner's verdict (ADR-0013 → Owner's verdict): kill switch kept (tested in nonprod in simulation mode first); `snailz3.com` is the owner's personal domain, so its renewal is out of the budget and G = C − GitHub spend = $10; C = $10 (Claude Pro monthly, VAT unverified); caps 80 h / 12 h and budgets $7 / $1.50; brake lifted only by the owner; GitHub 90/100 % email next to ADR-0008's 80 % Revisit-if, and CI is not limited by the budget (public repository or GitHub Pro if the allowance runs out); privacy page as recommended; the 30-minute wind-down accepted.
+
+Done on acceptance:
+
+- ADR-0013 → Accepted with the owner's verdict; G recomputed to $10 (headroom brakes → kill switch $1.50; new spend $0 now, ≤ $1.05 from 2027-09; VAT case C = G ≈ $6: prod $4.25 / nonprod $1.00, prod cap ≈ 37 h). Research 010 updated to the same figures, with the owner's answers.
+- ADR-0017 status line: `Amended by ADR-0013: wind-down as a room close cause`; `docs/adr/README.md`: 0013 Accepted, 0017 "amended by 0007, 0013".
+- Follow-ups copied into task-12, task-50, task-51, task-53, task-40, task-8, task-6, task-9, task-11 Notes. Conflicting text fixed: task-51 (IP hashes in memory only, never logged), task-40 (privacy-page IP wording), task-8 item 2 (80 % mark, not a task-10 alert).
+- Proposed ADR-0011 and ADR-0012 follow-ups that named task-10 now say they go to task-12 (also noted in task-8, task-9 and task-12).
+- Standards: `security-privacy.md` (rate limits, wind-down close cause, no analytics/cookies, IP handling and 30-day logs, privacy page parts) and `engineering.md` → Observability (stack, log rules, metric labels, alert budget, cost guards).
+- `docs/GLOSSARY.md`: new "Cost guards" section (cost brake, kill switch, VM-hour cap, egress guard, wind-down).
+- ROADMAP A10 → "Done — ADR-0013 Accepted"; this file moved to `backlog/completed/`.
+
+Acceptance sweep (2026-12-06):
+
+- `git grep -n "task-10"` outside completed tasks and research: hits in ADR-0007/0008 (accepted history, follow-ups fulfilled by ADR-0013), ADR-0011/0012 (redirected to task-12), task-8 (fixed), task-12 dependencies (kept), ADR-0017 consequence line (history), ROADMAP (updated).
+- `git grep -n "0013.*Proposed\|ADR-0013 Proposed"`: none left in living docs.
+- `git grep -n "G = \$9\|0\.87\|non-Google"` in research 010 and ADR-0013: only the domain-price fact kept for reference in research 010.
+- `git grep -n -i "hashed IP\|IP only hashed\|short retention"` in open tasks: task-51 and task-40 fixed.
+- VISION unchanged (budget constraint and infrastructure target still hold).

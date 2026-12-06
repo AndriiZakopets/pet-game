@@ -1,8 +1,8 @@
 # 010: Observability, security hardening and cost guards
 
-- Task: [task-10](../../backlog/tasks/task-10-observability-security-cost.md)
+- Task: [task-10](../../backlog/completed/task-10-observability-security-cost.md)
 - Date: 2026-12-06
-- Outcome: [ADR-0013](../adr/0013-observability-security-cost.md) **Proposed**
+- Outcome: [ADR-0013](../adr/0013-observability-security-cost.md) **Accepted** (2026-12-06). The owner kept the kill switch, set C = $10 (Claude Pro monthly), and excluded the domain renewal from the budget (`snailz3.com` is the owner's personal domain), so G = C − GitHub spend = $10. The figures below use those values; the owner's answers are under "Open questions for the owner".
 
 ## Question
 
@@ -19,7 +19,7 @@ How do we see problems, contain abuse, and make sure the cloud bill never pushes
 
 | Constraint | Source | What it means here |
 |---|---|---|
-| ≤ $30/month in total, AI subscription included; infrastructure ≈ $0–10 | VISION | The infrastructure ceiling is **C = $30 − the AI subscription** (task-6 picks the subscription; examples use **C = $10**, a $20 plan). Part of C is paid outside Google Cloud (the domain renewal, any GitHub spend), so the Google Cloud budget is **G = C − non-Google spend** (G = $9 in examples). |
+| ≤ $30/month in total, AI subscription included; infrastructure ≈ $0–10 | VISION | The infrastructure ceiling is **C = $30 − the AI subscription** (**C = $10** with Claude Pro billed monthly at $20, owner 2026-12-06). Part of C could be paid outside Google Cloud (GitHub, if the owner ever buys Pro), so the Google Cloud budget is **G = C − GitHub spend** (**G = $10** today). The domain is the owner's personal one and not a project cost. |
 | Google Cloud is the only hosting platform; "monitoring in one place" | ADR-0016 | Third-party SaaS for monitoring, error tracking or analytics would need the owner to amend ADR-0016. |
 | Runtime: Firebase Hosting, Cloud Run `room-standard` (max 1 instance per revision), one on-demand VM `room-realtime` per project, Firestore, two projects (`…-nonprod`, `…-prod`) under one billing account | ADR-0007 | Guards and metrics are per project; free tiers are partly per billing account (shared by both projects). |
 | Releases never drop a game in progress | `live-compatibility.md` | A cost guard should stop **new** rooms, not running ones, wherever possible. |
@@ -75,7 +75,7 @@ All accessed **2026-12-06**. Google's pricing pages render their tables with Jav
 - **Cloud DNS:** a managed zone $0.000274/h ≈ **$0.20/month** (first 25); queries $0.40 per million [dns-pricing].
 - **Firebase Hosting:** "Custom domain & SSL" is included on both plans [fb-pricing]; it "provisions an SSL certificate for each of your domains" and renews it automatically [fb-domain]. Limits: one Hosting site per custom domain, 20 subdomains per apex. Free hosting allowance: 10 GB storage, **360 MB/day** transfer, then $0.026/GB storage and $0.15/GB transfer [fb-pricing]. Default `*.web.app` / `*.firebaseapp.com` names are free.
 - **Cloud Run domain mapping** is "Limited availability and Preview", "not recommended for production", and **`europe-central2` is not on its region list** [run-domains]. Alternatives: a load balancer (recommended by Google) or Firebase Hosting rewrites.
-- **Domain renewal:** Cloudflare Registrar charges registry cost with no markup [cf-registrar]; a third-party tracker lists `.com` at **$10.46/year** ≈ $0.87/month (2026-12-05) [cf-price]. Where `snailz3.com` is registered is **unverified** (ADR-0007 says only that its DNS is at Cloudflare).
+- **Domain renewal** (not a project cost after the owner's decision, kept for reference): Cloudflare Registrar charges registry cost with no markup [cf-registrar]; a third-party tracker lists `.com` at **$10.46/year** ≈ $0.87/month (2026-12-05) [cf-price]. Where `snailz3.com` is registered is **unverified** (ADR-0007 says only that its DNS is at Cloudflare).
 - **Let's Encrypt:** the realtime VM gets a 90-day certificate by `http-01` and keeps it on disk; renewal happens on a boot inside the renewal window (ADR-0007, task-20).
 
 ### Privacy law [eprivacy], [edpb-5-3], [gdpr]
@@ -157,7 +157,7 @@ Ending a room this way is a budget stop announced in advance, not a release drop
 - **CPU quota:** lower the project's `europe-central2` CPU quota to 4 vCPUs in prod and 2 in nonprod (quota changes are free), so a leaked deploy credential cannot start large machines (**unverified**: exact quota names to adjust; task-12 checks).
 - **Logs:** no per-tick lines (section 1); a log-volume metric on `logging.googleapis.com/byte_count` would cost an alert reference, so the budget alert covers it instead.
 
-**Cost model** (C = $10, G = $9; the VM is ADR-0007's t2d-standard-1 at $0.0511/h + $0.005/h for its IP = **$0.0561 per VM-hour**):
+**Cost model** (C = G = $10; the VM is ADR-0007's t2d-standard-1 at $0.0511/h + $0.005/h for its IP = **$0.0561 per VM-hour**):
 
 | Item | Prod | Nonprod |
 |---|---|---|
@@ -167,17 +167,17 @@ Ending a room this way is a budget stop announced in advance, not a release drop
 | **At the VM-hour cap** (80 h prod, 12 h nonprod), from 2027-09 | 0.78 + 4.49 + 0.32 + 1.05 = **$6.64** | 0.70 + 0.67 = **$1.37** |
 | Project budget = brake point | **$7.00** | **$1.50** |
 
-Both projects together: $5.87 in the reference busy month ($6.92 from 2027-09), $8.01 at both caps, against G = $9.
+Both projects together: $5.87 in the reference busy month ($6.92 from 2027-09), $8.01 at both caps, against G = $10.
 
 Research 003's "$6.4 busy month" is its 5-rooms scenario on an **e2-standard-2**, costed before ADR-0007 fixed the machine at t2d-standard-1 (4 rooms of 8; a fifth room sees "busy"). A bigger machine for evening peaks ($0.0811/h) would cost 80 h × $0.0861 = $6.89 on its own and push prod past its budget, so moving to one needs a lower VM-hour cap or a higher C (a revisit trigger in the ADR).
 
-With C = $10 the margins are thin but positive: the brake fires only above the reference busy month **and** above both VM-hour caps, i.e. when something other than ordinary play is spending (Cloud Run past ≈ $0.68, about 2× its reference, egress past the free tier, a leaked credential). From 2027-09, at the VM-hour cap, Cloud Run reaches the prod brake at $0.68, **before** its own $1 spend cap, so in that case the brake, not the spend cap, is what stops it; before 2027-09 there is $7 − $5.27 = $1.73 of room for Cloud Run under the brake, so the $1 spend cap fires first. The margin between cap cost and brake is $0.36 in prod (≈ 6.4 VM-hours) and $0.13 in nonprod (≈ 2.3 VM-hours); it covers the VM-hour cap case, whose tail is already inside the cap. A brake-triggered wind-down tail (≤ $0.08 per event) lands above the brake point, so it is paid from the brakes-to-kill-switch headroom, G − $8.50 = $0.50, which both projects and billing lag share: two events (≤ $0.16) fit. If the owner raises the caps or task-6 picks a dearer plan, these numbers are recomputed with the same rule: **cap cost < project budget, and the sum of project budgets < G**.
+With C = $10 the margins are thin but positive: the brake fires only above the reference busy month **and** above both VM-hour caps, i.e. when something other than ordinary play is spending (Cloud Run past ≈ $0.68, about 2× its reference, egress past the free tier, a leaked credential). From 2027-09, at the VM-hour cap, Cloud Run reaches the prod brake at $0.68, **before** its own $1 spend cap, so in that case the brake, not the spend cap, is what stops it; before 2027-09 there is $7 − $5.27 = $1.73 of room for Cloud Run under the brake, so the $1 spend cap fires first. The margin between cap cost and brake is $0.36 in prod (≈ 6.4 VM-hours) and $0.13 in nonprod (≈ 2.3 VM-hours); it covers the VM-hour cap case, whose tail is already inside the cap. A brake-triggered wind-down tail (≤ $0.08 per event) lands above the brake point, so it is paid from the brakes-to-kill-switch headroom, G − $8.50 = $1.50, which both projects and billing lag share: many events fit (≤ $0.08 each). If the owner raises the caps or the AI plan or GitHub spend changes, these numbers are recomputed with the same rule: **cap cost < project budget, and the sum of project budgets < G**.
 
 **Budgets proposed:**
 
 | Budget | Scope | Amount | Thresholds | Action |
 |---|---|---|---|---|
-| `infra-total` | billing account | **G = C − non-Google spend** ($9 with C = $10 and the domain at ≈ $0.87) | 50 %, 90 %, 100 % actual; 100 % forecast | email; kill switch at 100 % actual (option, see ADR) |
+| `infra-total` | billing account | **G = C − GitHub spend** ($10 with C = $10) | 50 %, 90 %, 100 % actual; 100 % forecast | email; kill switch at 100 % actual |
 | `prod` | prod project | $7 | 50 %, 90 % actual; **100 % → brake prod** | email; Pub/Sub → guard |
 | `nonprod` | nonprod project | $1.50 | 50 %, 90 % actual; **100 % → brake nonprod** | email; Pub/Sub → guard |
 | `run-cap-prod`, `run-cap-nonprod` | Cloud Run, per project | $1 and $0.50 | spend cap | native pause of new Cloud Run usage (≈ 3× the reference; from 2027-09, with the VM at its cap, the prod brake fires first, at $0.68 of Cloud Run) |
@@ -187,7 +187,7 @@ The project budgets sum to $8.50, $0.50 under G, so both brakes fire before the 
 
 The guard function is one small Cloud Run function in the prod project subscribed to the budget topic. It is idempotent (notifications repeat and arrive out of order), it logs every decision, and it never lifts a brake by itself: the owner lifts it (or it lifts at the start of the next budget month, if the owner prefers; open question 4). Its identity needs Firestore write in both projects, and for the kill switch the permission to detach billing. Google's example uses `roles/billing.admin`; a narrower role is preferred (**unverified**: whether `roles/billing.projectManager` on the projects alone can unlink billing; task-12 tests it with `SIMULATE_DEACTIVATION`).
 
-**Brake vs. kill switch, and live rooms.** The brake is the main stop: it ends games only after an announced 30-minute wind-down, never abruptly, and nothing is deleted. The kill switch is the backstop for spend the brake cannot stop (a leaked credential creating resources, a runaway outside the room servers). Firing it drops every room and may delete Firestore data, disks, images and the IaC state bucket, so it is placed where reaching it means something is already badly wrong: brakes at the project budgets ($7 + $1.50), kill at G ($9). The reference busy month is $5.87 ($6.92 from 2027-09), so the kill switch needs about $2 of spend beyond an ordinary busy month, at least $0.50 of it after both brakes. Whether to have it at all is the owner's call (ADR open question 1).
+**Brake vs. kill switch, and live rooms.** The brake is the main stop: it ends games only after an announced 30-minute wind-down, never abruptly, and nothing is deleted. The kill switch is the backstop for spend the brake cannot stop (a leaked credential creating resources, a runaway outside the room servers). Firing it drops every room and may delete Firestore data, disks, images and the IaC state bucket, so it is placed where reaching it means something is already badly wrong: brakes at the project budgets ($7 + $1.50), kill at G ($10). The reference busy month is $5.87 ($6.92 from 2027-09), so the kill switch needs about $3–4 of spend beyond an ordinary busy month, at least $1.50 of it after both brakes. The owner kept it (2026-12-06).
 
 ### 3. Abuse protection
 
@@ -240,7 +240,7 @@ The price is a denial-of-service lever: a flood of bad codes blocks joins by cod
 | Option | What | Monthly cost | Fit |
 |---|---|---|---|
 | A. Free names only | `<site>.web.app`, `*.run.app`; the VM uses a Let's Encrypt IP certificate fetched at every boot (ADR-0007's fallback) | $0 | Works; the address is not memorable, and IP certificates add issuance to every VM start |
-| **B. The owner's domain, as ADR-0007 already decided** | `game.snailz3.com` (and environment subdomains) on Firebase Hosting with its free managed certificate; the API stays on its `run.app` URL (the web reads it from `config.json`); the VM at `rt.<env>.game.snailz3.com` through Cloud DNS | Cloud DNS 2 zones **$0.40** + queries ≈ $0 + domain renewal ≈ **$0.87** if at Cloudflare Registrar | Memorable address; no load balancer; the domain is already owned |
+| **B. The owner's domain, as ADR-0007 already decided** | `game.snailz3.com` (and environment subdomains) on Firebase Hosting with its free managed certificate; the API stays on its `run.app` URL (the web reads it from `config.json`); the VM at `rt.<env>.game.snailz3.com` through Cloud DNS | Cloud DNS 2 zones **$0.40** + queries ≈ $0 (the domain renewal is the owner's personal cost, not the project's) | Memorable address; no load balancer; the domain is already owned |
 | C. Global external ALB with a Google-managed certificate for everything | one hostname for web and API, Cloud Armor possible | ≈ **$18.25+** | Over budget |
 | D. Cloud Run domain mapping | API on a custom hostname | $0 | Preview, not recommended for production, and not offered in `europe-central2` |
 
@@ -248,7 +248,7 @@ The price is a denial-of-service lever: a flood of bad codes blocks joins by cod
 
 - Production web at `game.snailz3.com` (apex of the platform), non-production at a name under `nonprod.game.snailz3.com` (final names in task-8 / task-12). Firebase Hosting needs a DNS record in Cloudflare for the production hostname, or inside the delegated zone.
 - The API stays on `run.app`: a custom API hostname needs the $18 load balancer, and players never type it. The cost is CORS (already required) and that the API URL shows in the browser's network tab, which is harmless.
-- Count the domain's renewal in the budget: about $0.87/month if `.com` at Cloudflare Registrar (**unverified**: the registrar and price the owner pays).
+- The domain's renewal is not a project cost: `snailz3.com` is the owner's personal domain (owner, 2026-12-06).
 - Certificates: Firebase renews its own. The VM's renewal failure is watched (section 1). A Let's Encrypt IP certificate stays the fallback.
 
 ### 5. Privacy and analytics
@@ -304,16 +304,16 @@ ADR-0008 says the CI allowance is tight and "usage must be watched (task-10)". I
 | Budgets, Pub/Sub, guard function, Firestore guard documents (`ops/brake`, `ops/egress-<yyyy-mm>`, `ops/vm-hours-<yyyy-mm>`, `ops/lookup-failures-<hour>`) | $0 (inside free tiers). The lookup counter writes only while failures happen: ≤ 6 writes and 6 reads a minute per process, so ≤ 8,640 writes a day under an attack lasting all day, inside Firestore's 20,000 free writes a day per project alongside the room records (research 003: ≈ 36,000 a month in the 300 room-hour month); a few writes a day otherwise |
 | Rate limiting in code; no Cloud Armor, no load balancer | $0 |
 | Cloud DNS, 2 zones (already in ADR-0007) | $0.40 |
-| Domain renewal (already owned; first time counted) | ≈ $0.87 (**unverified**) |
+| Domain renewal | not a project cost (owner's personal domain) |
 | Analytics (first-party counts) | $0 |
-| **New spend from this ADR** | **≈ $0.87 now; ≈ $1.92 from 2027-09** (DNS already counted in ADR-0007) |
+| **New spend from this ADR** | **$0 now; ≤ $1.05 from 2027-09** (DNS already counted in ADR-0007) |
 
-Budget picture with C = $10 (AI plan $20, task-6 to confirm): Google Cloud ≈ $1.5 idle for both projects (ADR-0007's ≈ $0.6 prod + ≈ $0.5 nonprod, plus $0.40 DNS), **$5.87 in the reference busy month ($6.92 from 2027-09)** and at most **$8.01 at both VM-hour caps**, against G = $9; plus ≈ $0.87 for the domain outside Google Cloud. Total infrastructure ≈ $2.4–8.9, inside C (section 2 → Cost model).
+Budget picture with C = $10 (Claude Pro monthly, $20): Google Cloud ≈ $1.5 idle for both projects (ADR-0007's ≈ $0.6 prod + ≈ $0.5 nonprod, plus $0.40 DNS), **$5.87 in the reference busy month ($6.92 from 2027-09)** and at most **$8.01 at both VM-hour caps**, against G = C = $10 (section 2 → Cost model).
 
 ## Recommendation
 
 1. **Observability:** Google Cloud only — Cloud Logging (30-day retention, request logs reduced to errors, no per-tick lines), Cloud Monitoring (free system metrics + ≤ 150 MiB custom metrics), Error Reporting for server and browser (through our own endpoint), Cloud Run auto-traces only; ≤ 3 alert metric references; Error Reporting emails as the main alarm.
-2. **Cost guards, in layers:** structural caps first (VM-hour cap, egress guard, Cloud Run instance caps, CPU quota), then budget alerts (50/90/100 % actual, 100 % forecast; billing account and per project), then an automatic **cost brake** at each project's budget that stops new rooms and winds running ones down over 30 announced minutes, then native Cloud Run **spend caps**, and a **kill switch** (disable billing) at G = C − non-Google spend as the last resort if the owner wants it. Caps sit below the brakes, brakes below the kill switch.
+2. **Cost guards, in layers:** structural caps first (VM-hour cap, egress guard, Cloud Run instance caps, CPU quota), then budget alerts (50/90/100 % actual, 100 % forecast; billing account and per project), then an automatic **cost brake** at each project's budget that stops new rooms and winds running ones down over 30 announced minutes, then native Cloud Run **spend caps**, and a **kill switch** (disable billing) at G = C − GitHub spend as the last resort. Caps sit below the brakes, brakes below the kill switch.
 3. **Abuse:** in-app rate limits (table above), Google's front-end DoS protection, no Cloud Armor (≈ $26+ a month); App Check later on a trigger.
 4. **Domain:** complete ADR-0007's plan on `game.snailz3.com`; API on `run.app`; no load balancer.
 5. **Privacy:** first-party server-side counts, no analytics script, no cookies, no banner; a privacy page with the ten required parts.
@@ -321,13 +321,15 @@ Budget picture with C = $10 (AI plan $20, task-6 to confirm): Google Cloud ≈ $
 
 ## Open questions for the owner
 
-1. **Kill switch:** keep it (disable billing at G = C − non-Google spend, $9 in the example; all rooms drop, data may be deleted) or rely on caps + brake + Cloud Run spend caps only? Recommended: keep it, at 100 %, tested in nonprod with simulation first.
-2. **The infrastructure ceiling C:** $30 minus the AI subscription from task-6. Until task-6 decides, budgets use C = $10 (G = $9, prod $7, nonprod $1.50)? With C = $10 the margins are thin (reference busy month $5.87–6.92 against brakes at $8.50 total); a cheaper AI plan widens them. ADR-0010 (Proposed) recommends Claude Pro at $20 and notes that 20 % Ukrainian VAT may apply (**unverified**): then C ≈ $6, G ≈ $5, and the same rule gives roughly prod $3.75 / nonprod $1.00 with a prod VM-hour cap of about 28 h (≈ 1 h an evening; about 47 h before 2027-09) and 5 h in nonprod — below ADR-0007's 67.5 h busy scenario.
+1. **Kill switch:** keep it (disable billing at G = C − GitHub spend, $10; all rooms drop, data may be deleted) or rely on caps + brake + Cloud Run spend caps only? Recommended: keep it, at 100 %, tested in nonprod with simulation first.
+2. **The infrastructure ceiling C:** $30 minus the AI subscription from task-6. Until task-6 decides, budgets use C = $10 (G = $10 without GitHub spend, prod $7, nonprod $1.50)? With C = $10 the margins are thin (reference busy month $5.87–6.92 against brakes at $8.50 total); a cheaper AI plan widens them. ADR-0010 (Proposed) recommends Claude Pro at $20 and notes that 20 % Ukrainian VAT may apply (**unverified**): then C = G ≈ $6, and the same rule gives roughly prod $4.25 / nonprod $1.00 with a prod VM-hour cap of about 37 h (≈ 1.2 h an evening; about 56 h before 2027-09) and 5 h in nonprod — below ADR-0007's 67.5 h busy scenario.
 3. **VM-hour cap:** 80 h a month in prod (≈ 2.7 h every evening; ADR-0007's busy scenario is 67.5 h) and 12 h in nonprod? With C = $10 a higher cap would put the cap above the brake point, so the brake (not the cap) would end a heavy month; raising it needs a higher C.
 4. **Brake release:** only by the owner (recommended), or automatically at the start of the next budget month?
 5. **GitHub usage:** the native 90/100 % email plus a monthly look against ADR-0008's 80 % trigger (recommended), or a scheduled workflow that checks 80 % automatically (needs a billing-read token from the owner)?
 6. **Privacy page:** which contact address to publish; intended audience (age); the legal-basis wording (contract vs legitimate interest). A lawyer's review is not budgeted; is the owner comfortable publishing without one?
 7. **Domain registrar and renewal price** of `snailz3.com`, so the budget counts the right number.
+
+**Owner's answers (2026-12-06):** 1 — yes, keep the kill switch (warnings can be missed), tested in nonprod in simulation mode first; 2 — C = $10 (Claude Pro monthly; VAT unverified); 3 — 80 h / 12 h; 4 — only the owner lifts the brake; 5 — the native email plus a monthly look; CI is not limited by the budget: if the allowance runs out, the repository goes public or GitHub Pro is bought; 6 — the required parts as recommended, wording in task-40; 7 — not a project cost: `snailz3.com` is the owner's personal domain.
 
 ## Sources
 

@@ -129,6 +129,10 @@ Latest two versions of Chrome, Edge, Firefox, Safari (desktop).
 
 - Structured JSON logs with `roomId`, `playerId`, `build`, `env` on every room-related line. Never log the `identityToken`.
 - Key metrics: active rooms, players, tick duration, message rate, reconnects, client RTT.
+- Google Cloud Observability only (ADR-0013): Cloud Logging (30-day retention), Cloud Monitoring, Error Reporting (server and browser via `/api/client-errors`), Cloud Run auto-traces.
+- No log line per tick or per message; invalid input is logged as a summary (at most one line per connection per 10 s).
+- Metric labels only `env`, `pool`, `build`, `game` (never `roomId` or `playerId`); custom metrics stay under 150 MiB a month; at most 3 alert metric references.
+- Cost guards (VM-hour cap, egress guard, cost brake, kill switch) follow ADR-0013.
 - Times in UTC, ISO 8601.
 
 ## Change management

@@ -58,7 +58,7 @@ Define local, preview, staging and production environments and a test strategy t
 **Owner questions (in research 008 → Open questions and ADR-0011):**
 
 1. e2e placement: P2 (Chromium on every ready PR's preview, Firefox and WebKit on staging) recommended, vs P1 (three browsers on the CI stack) or P3 (staging only).
-2. CI budget: start with everything on (≈ 91% of the Actions allowance in a busy month) and flip levers 1–2 at task-10's 80% alert (recommended), or start lean (≈ 76%).
+2. CI budget: start with everything on (≈ 91% of the Actions allowance in a busy month) and flip levers 1–2 at ADR-0008's 80 % mark (ADR-0013: monthly look, GitHub email at 90 %) (recommended), or start lean (≈ 76%).
 3. Hostnames: `game.snailz3.com` and `staging.game.snailz3.com` as Cloudflare records added once by the owner; delegated zones `prod.` / `nonprod.game.snailz3.com` for the VMs (recommended).
 4. The probe game deployed to production, hidden from the catalog, for production smoke (recommended: yes).
 5. Claude Code cloud environment: allow Playwright's browser download domain once verified (recommended), or keep sandboxes to unit and integration tests.
@@ -96,3 +96,7 @@ Finding 4 (ROADMAP wording) kept, per the orchestrator.
 - ADR-0003 (final draft) check: no contradiction with the release flow (staging on every merge, production at the release tag). One gap fixed: ADR-0003 gives `try/*` draft PRs (label `do-not-merge`) a preview, while ADR-0011 skipped drafts; drafts now get a preview when labelled `preview` or `do-not-merge`. ADR-0011 → Environments (table, Branching), task-7 follow-up; research 008 → Preview item 1, Staging, Production, "Which checks run where" notes.
 - Nits: the drill's skip condition now lists in progress, queued, waiting, pending everywhere; the task-12 follow-up says how `release.yml` waits (first step polls `gh run list --workflow rollback-drill.yml --status in_progress` until none) and gives the drill `timeout-minutes: 20`.
 
+From ADR-0013 (Accepted 2026-12-06):
+- Final environment hostnames under `game.snailz3.com`.
+- There is no native 80 % Actions alert: ADR-0008's 80 % mark is checked by a monthly look at the usage page, and GitHub's included-usage email arrives at 90 % and 100 %. CI is not limited by the budget: if the allowance runs out, the owner makes the repository public or buys GitHub Pro.
+- ADR-0011's follow-ups that name task-10 (production health watching, nonprod VM test windows in the cost report) go to task-12 when ADR-0011 is accepted.

@@ -33,7 +33,7 @@ Every platform page after the walking skeleton is built from the same small set 
 - [ ] WHEN a page calls `announce` THE SYSTEM SHALL put the localized message in a live region that a screen reader reads (checked by an e2e assertion on the live region's text).
 - [ ] Text tokens meet 4.5:1 and UI component tokens 3:1 contrast in both themes (a unit test computes the ratios from the tokens).
 - [ ] At 320 CSS px width and 200% zoom no content is lost and nothing scrolls horizontally (Playwright viewport test).
-- [ ] The privacy page states what is stored (nickname, `playerId`, token hash in room records, 24-hour deletion, hashed IP addresses kept briefly for rate limits (task-51)) in uk and en; no string is hard-coded (`formatjs verify` passes).
+- [ ] The privacy page states what is stored (nickname, `playerId`, token hash in room records, 24-hour deletion, IP addresses used only in memory, as a daily-salted hash, for rate limits (task-51, ADR-0013)) in uk and en; no string is hard-coded (`formatjs verify` passes).
 - [ ] axe reports zero AA violations on every page touched.
 
 ## Notes
@@ -41,3 +41,6 @@ Every platform page after the walking skeleton is built from the same small set 
 - Keep the kit small: add a component when a second page needs it.
 - Toasts must not steal focus and must stay long enough to read (or until dismissed).
 - If task-12 already delivered part of this (layout, switcher), check those criteria off with evidence instead of rebuilding.
+
+From ADR-0013 (Accepted 2026-12-06):
+- The privacy page has the ten required parts of research 010 → section 5 (operator and contact, data collected, device storage, purposes and legal basis, retention, processor and location, rights, no analytics/ads/sale/automated decisions, audience, change history). Contact address, audience and legal-basis wording are chosen when the page is drafted. No cookies, no analytics script; IPs are used only in memory for rate limits.
