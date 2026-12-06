@@ -51,18 +51,28 @@ Nothing was created in any cloud or GitHub account. Budgets, alerts, spend caps,
 
 Decided by agent (2026-12-06), owner to confirm:
 
-- The research uses C = $30 − AI subscription as the infrastructure ceiling and C = $10 in examples, until task-6 picks the subscription.
-- Proposed rate-limit numbers, budget splits (prod 0.7 C, nonprod 0.3 C), egress shares (160/20 GiB) and Cloud Run spend caps ($3/$1) are starting values for task-12 to tune, not final.
+- The research uses C = $30 − AI subscription as the infrastructure ceiling, G = C − spend outside Google Cloud as the Google Cloud budget, and C = $10 / G = $9 in examples, until task-6 picks the subscription.
+- Proposed rate-limit numbers, project budgets (prod $7, nonprod $1.50 at C = $10), egress shares (160/20 GiB) and Cloud Run spend caps ($1/$0.50) are starting values for task-12 to tune, not final. The rule they follow (cap cost < project budget, sum of project budgets < G) is part of the ADR.
 - The ADR is titled "Observability, abuse protection and cost guards".
 
-Owner questions (ADR-0013 → Owner's verdict): kill switch; C until task-6; VM-hour cap; brake release; GitHub 90 % vs 80 %; privacy-page contact, audience, legal basis, lawyer review; registrar and renewal price.
+Owner questions (ADR-0013 → Owner's verdict): kill switch; C until task-6; VM-hour cap; brake release; GitHub usage check (native 90 % email + monthly look vs a scheduled 80 % workflow); privacy-page contact, audience, legal basis, lawyer review; registrar and renewal price.
 
 Unverified items are marked in research 010 (exclusions not billed, spend-cap launch stage, narrower role for the kill switch, Firebase Hosting cookies and transfer wording, Cloudflare UDP, GitHub scanning on a private Free repo, Plausible price, registrar).
 
-On acceptance: copy ADR-0013 follow-ups into task-12, task-8, task-6, task-9, task-11 Notes; update `docs/standards/security-privacy.md` (rate limits, IP hashing, no analytics script, privacy-page contents) and `docs/standards/engineering.md` → Observability (log rules, metric labels, alert budget); add `Amended by ADR-0013` to ADR-0008 if question 5 is accepted; update `docs/adr/README.md` and `docs/ROADMAP.md`.
+On acceptance: copy ADR-0013 follow-ups into task-12, task-8, task-6, task-9, task-11 Notes; update `docs/standards/security-privacy.md` (rate limits, IP hashing, no analytics script, privacy-page contents) and `docs/standards/engineering.md` → Observability (log rules, metric labels, alert budget); update `docs/adr/README.md` and `docs/ROADMAP.md`.
 
 Docs sweep (2026-12-06):
 
 - `git grep -n -i "cloud armor\|budget alert\|0013\|task-10\|privacy page\|analytics\|error reporting\|sentry"` (excluding completed tasks and research reports): hits in ADR-0007/0008/0016/0017, task-12, standards and prototypes all describe the open follow-up or are history; none contradicts a Proposed ADR. Changed: `docs/adr/README.md` (row 0013 Proposed), `docs/ROADMAP.md` (A10 "In review — ADR-0013 Proposed").
 - The reserved-numbers lines (`docs/ROADMAP.md`, `docs/adr/README.md`, ADR-0014) stay true: 0013 is used by this task as reserved.
 - Standards, VISION and `docs/GLOSSARY.md` unchanged until the owner accepts ADR-0013 (on acceptance add "cost brake", "kill switch", "VM-hour cap", "egress guard" to the glossary).
+
+Review round 1 (2026-12-06), fixed:
+
+- Cost numbers redone for one scenario (research 010 → section 2 → Cost model): t2d-standard-1 at $0.0561 per VM-hour; reference busy month $5.87 ($6.92 from 2027-09); VM-hour caps lowered to 80 h prod / 12 h nonprod so that cap cost ($6.64 / $1.37) stays under the project budgets ($7 / $1.50), which are the brake points; project budgets sum to $8.50 < G = $9, the kill switch. Alert references cut from 6 to 3 (≤ $1.05 from 2027-09). Research 003's $6.4 is explained as its pre-decision e2-standard-2 scenario.
+- `infra-total` is G = C − non-Google spend (domain), not C.
+- Failed-lookup cap is per lineage (Firestore counter flushed every 10 s) and refuses lookups (429) until the hour ends; estimate restated; tag URLs: code resolution only on the main URL and a preview's own tag.
+- ADR-0008 amendment dropped: its 80 % Revisit-if trigger stays; GitHub's 90 % email is an extra signal.
+- Idle cost written as ≈ $1.1 for both projects (≈ $1.5 with DNS).
+- CAA for `game.snailz3.com` goes in Cloudflare DNS.
+- Sweep: `git grep -n "6 metric\|2\.10\|2\.97\|120 h\|80 % of C\|0\.7 C\|Amended by ADR-0013"` over research 010, ADR-0013 and this task: no stale hits left.

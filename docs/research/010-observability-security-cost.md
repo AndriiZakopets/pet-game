@@ -19,7 +19,7 @@ How do we see problems, contain abuse, and make sure the cloud bill never pushes
 
 | Constraint | Source | What it means here |
 |---|---|---|
-| ≤ $30/month in total, AI subscription included; infrastructure ≈ $0–10 | VISION | The infrastructure ceiling is **$30 − the AI subscription**. Task-6 picks the subscription. This report writes the ceiling as **C** and uses **C = $10** (a $20 plan) in examples. |
+| ≤ $30/month in total, AI subscription included; infrastructure ≈ $0–10 | VISION | The infrastructure ceiling is **C = $30 − the AI subscription** (task-6 picks the subscription; examples use **C = $10**, a $20 plan). Part of C is paid outside Google Cloud (the domain renewal, any GitHub spend), so the Google Cloud budget is **G = C − non-Google spend** (G = $9 in examples). |
 | Google Cloud is the only hosting platform; "monitoring in one place" | ADR-0016 | Third-party SaaS for monitoring, error tracking or analytics would need the owner to amend ADR-0016. |
 | Runtime: Firebase Hosting, Cloud Run `room-standard` (max 1 instance per revision), one on-demand VM `room-realtime` per project, Firestore, two projects (`…-nonprod`, `…-prod`) under one billing account | ADR-0007 | Guards and metrics are per project; free tiers are partly per billing account (shared by both projects). |
 | Releases never drop a game in progress | `live-compatibility.md` | A cost guard should stop **new** rooms, not running ones, wherever possible. |
@@ -114,7 +114,7 @@ All accessed **2026-12-06**. Google's pricing pages render their tables with Jav
   - browser: the client posts errors to the standard pool's `/api/client-errors` (size-capped at 4 KB, sampled, rate-limited, no IP stored), which logs them as `ReportedErrorEvent`. Source maps stay private; stack frames point at hashed bundle names, resolved locally when needed.
   - Error Reporting emails on a new error group; this replaces most alert policies.
 - **Traces:** Cloud Run's free auto-traces only. Manual spans only for HTTP API calls if a latency question comes up; never inside the tick loop.
-- **Alert policies:** at most **6 metric references** in total, so they cost ≤ $2.10/month from 2027-09-01. Everything else goes through budget alerts (free) and Error Reporting notifications (free).
+- **Alert policies:** at most **3 metric references** in total (tick-duration p99, uptime of the web URL, uptime of `/health`), so they cost ≤ $1.05/month from 2027-09-01. Everything else goes through budget alerts (free) and Error Reporting notifications (free).
 
 **Signals to watch** (the ADR-0007 follow-ups included):
 
@@ -125,13 +125,13 @@ All accessed **2026-12-06**. Google's pricing pages render their tables with Jav
 | Cloud Run free-tier use and billable instance time (task-20: 20–30 s after the last socket) | free metric `run.googleapis.com/container/billable_instance_time` | $0 | dashboard; per-project budget; ADR-0007's $3/month revisit trigger |
 | VM hours this month | supervisor counter `ops/vm-hours-<yyyy-mm>` | $0 | warning at 80 % of the VM-hour cap (section 2) |
 | Certificate renewal failure on the VM | supervisor logs `ERROR` with stack on issuance failure, and `cert_days_left` at each boot | $0 | Error Reporting email; `cert_days_left < 14` with a failed renewal is an error |
-| Capacity-limit hits (the lobby's "busy" state) | log-based counter `lobby_busy_total{pool,reason}` | inside 150 MiB | daily look; a log-match alert if it fires for real players (1 reference) |
+| Capacity-limit hits (the lobby's "busy" state) | log-based counter `lobby_busy_total{pool,reason}` | inside 150 MiB | dashboard, weekly look; when a cost guard (VM-hour cap, egress guard, brake) causes the "busy" state, the guard logs an `ERROR` → Error Reporting email (no alert reference) |
 | Site and API up | uptime checks on the web URL and `room-standard` `/health`, every 5 min from 3 regions ≈ 26k executions/month | $0 (1 million free per project) | 2 references. Never on the VM: it is stopped most of the time. |
 | Guard actions (brake on, spend cap hit, kill switch) | guard function logs `ERROR` | $0 | Error Reporting email plus budget emails |
 
 ### 2. Budget alerts and the hard stop
 
-The cost model (ADR-0007, research 003) is about $0.6 idle and $4–7 in an ordinary busy month. The danger is not ordinary use; it is a bug, abuse or a leaked credential. Four kinds of guard exist, and they differ in what they do to live rooms:
+The danger is not ordinary use; it is a bug, abuse or a leaked credential. The guards must therefore stay silent in an ordinary busy month and act beyond it. Five kinds of guard exist, and they differ in what they do to live rooms:
 
 | Guard | What it stops | Live rooms | Data | Lag | Cost |
 |---|---|---|---|---|---|
@@ -143,25 +143,43 @@ The cost model (ADR-0007, research 003) is about $0.6 idle and $4–7 in an ordi
 
 Why structural caps come first: billing data lags by hours, so anything driven by budgets can overshoot. Caps in code act at once. They also bound the worst case on their own:
 
-- **Realtime VM hours:** the lobby-time start (ADR-0007) lets anyone who can create a realtime lobby start the VM. A script that creates one lobby every 14 minutes keeps it running all month: 730 h × $0.0511 + IP ≈ **$41**. So the standard pool keeps a **monthly VM-hour cap** (proposed: 120 h in prod ≈ $6.1 + $0.6 IP; 20 h in nonprod ≈ $1.1) and a **lobby-only start limit** (a VM start without a started game counts double). At the cap, realtime games show "busy"; running rooms finish. 120 h is about 2 h every evening of a 30-day month (ADR-0007's busy scenario is 67.5 h).
+- **Realtime VM hours:** the lobby-time start (ADR-0007) lets anyone who can create a realtime lobby start the VM. A script that creates one lobby every 14 minutes keeps it running all month: 730 h × $0.0511 + IP ≈ **$41**. So the standard pool keeps a **monthly VM-hour cap** (proposed: **80 h in prod**, **12 h in nonprod**) and a **lobby-only start limit** (a VM start without a started game counts double). At the cap, realtime games show "busy"; running rooms finish. 80 h is about 2.7 h every evening of a 30-day month; ADR-0007's busy scenario is 67.5 h. The cap is set **below the brake point** (cost model below), so in practice the cap, not the brake, ends a heavy month.
 - **Egress guard:** prod and nonprod share the account's 200 GiB. Proposed shares: prod 160 GiB, nonprod 20 GiB, 20 GiB margin for Cloud Run and lobby traffic. At its share, a VM refuses new realtime rooms ("busy"). Cloud Run egress is Premium ($0.12/GiB, no free allowance) but lobby traffic is small.
 - **Cloud Run:** `max-instances = 1` per revision (ADR-0007) plus a service-level `--max` (proposed 5) bounds instance-hours; the spend cap backs it up.
 - **CPU quota:** lower the project's `europe-central2` CPU quota to 4 vCPUs in prod and 2 in nonprod (quota changes are free), so a leaked deploy credential cannot start large machines (**unverified**: exact quota names to adjust; task-12 checks).
 - **Logs:** no per-tick lines (section 1); a log-volume metric on `logging.googleapis.com/byte_count` would cost an alert reference, so the budget alert covers it instead.
 
-**Budgets proposed** (C = infra ceiling = $30 − AI subscription):
+**Cost model** (C = $10, G = $9; the VM is ADR-0007's t2d-standard-1 at $0.0511/h + $0.005/h for its IP = **$0.0561 per VM-hour**):
+
+| Item | Prod | Nonprod |
+|---|---|---|
+| Fixed: disk $0.48, images and buckets ≈ $0.10, Cloud DNS zone $0.20 (nonprod: ≈ $0.50 idle per ADR-0007's owner verdict + DNS) | $0.78 | $0.70 |
+| **Reference busy month** (ADR-0007's busy scenario: 67.5 VM-hours in prod, Cloud Run event-driven rooms $0.32 after the free tier; nonprod 5 VM-hours of preview games) | 0.78 + 3.79 + 0.32 = **$4.89** | 0.70 + 0.28 = **$0.98** |
+| Same month from 2027-09 (alert policies ≤ $1.05 in prod) | **$5.94** | $0.98 |
+| **At the VM-hour cap** (80 h prod, 12 h nonprod), from 2027-09 | 0.78 + 4.49 + 0.32 + 1.05 = **$6.64** | 0.70 + 0.67 = **$1.37** |
+| Project budget = brake point | **$7.00** | **$1.50** |
+
+Both projects together: $5.87 in the reference busy month ($6.92 from 2027-09), $8.01 at both caps, against G = $9.
+
+Research 003's "$6.4 busy month" is its 5-rooms scenario on an **e2-standard-2**, costed before ADR-0007 fixed the machine at t2d-standard-1 (4 rooms of 8; a fifth room sees "busy"). A bigger machine for evening peaks ($0.0811/h) would cost 80 h × $0.0861 = $6.89 on its own and push prod past its budget, so moving to one needs a lower VM-hour cap or a higher C (a revisit trigger in the ADR).
+
+With C = $10 the margins are thin but positive: the brake fires only above the reference busy month **and** above both VM-hour caps, i.e. when something other than ordinary play is spending (Cloud Run past ~3× its reference, egress past the free tier, a leaked credential). If the owner raises the caps or task-6 picks a dearer plan, these numbers are recomputed with the same rule: **cap cost < project budget, and the sum of project budgets < G**.
+
+**Budgets proposed:**
 
 | Budget | Scope | Amount | Thresholds | Action |
 |---|---|---|---|---|
-| `infra-total` | billing account | **C** ($10 with a $20 plan) | 50 %, 90 %, 100 % actual; 100 % forecast | email; Pub/Sub → guard: brake both projects at 80 % actual; kill switch at 100 % actual (option, see ADR) |
-| `prod` | prod project | 0.7 C ($7) | 50/90/100 % actual | email; brake prod at 90 % |
-| `nonprod` | nonprod project | 0.3 C ($3) | 50/90/100 % actual | email; brake nonprod at 90 % |
-| `run-cap-prod`, `run-cap-nonprod` | Cloud Run, per project | $3 and $1 | spend cap | native pause of new Cloud Run usage |
+| `infra-total` | billing account | **G = C − non-Google spend** ($9 with C = $10 and the domain at ≈ $0.87) | 50 %, 90 %, 100 % actual; 100 % forecast | email; kill switch at 100 % actual (option, see ADR) |
+| `prod` | prod project | $7 | 50 %, 90 % actual; **100 % → brake prod** | email; Pub/Sub → guard |
+| `nonprod` | nonprod project | $1.50 | 50 %, 90 % actual; **100 % → brake nonprod** | email; Pub/Sub → guard |
+| `run-cap-prod`, `run-cap-nonprod` | Cloud Run, per project | $1 and $0.50 | spend cap | native pause of new Cloud Run usage (3× and more the reference) |
 | GitHub | owner account | $0 budget with "Stop usage", or no payment method (ADR-0008) | included-usage email at 90 %, 100 % | Actions stops at the allowance |
+
+The project budgets sum to $8.50, $0.50 under G, so both brakes fire before the kill switch can; the kill switch is reached only by spend that continues after the brakes (billing lag, or something the brake cannot stop).
 
 The guard function is one small Cloud Run function in the prod project subscribed to the budget topic. It is idempotent (notifications repeat and arrive out of order), it logs every decision, and it never lifts a brake by itself: the owner lifts it (or it lifts at the start of the next budget month, if the owner prefers; open question 4). Its identity needs Firestore write in both projects, and for the kill switch the permission to detach billing. Google's example uses `roles/billing.admin`; a narrower role is preferred (**unverified**: whether `roles/billing.projectManager` on the projects alone can unlink billing; task-12 tests it with `SIMULATE_DEACTIVATION`).
 
-**Brake vs. kill switch, and live rooms.** The brake is the main stop: it keeps the promise "a deploy never drops a game in progress" even under a cost incident. The kill switch is the backstop for spend the brake cannot stop (a leaked credential creating resources, a runaway outside the room servers). Firing it drops every room and may delete Firestore data, disks, images and the IaC state bucket, so it is placed where reaching it means something is already badly wrong: brake at 80 % of C, kill at 100 %. With ordinary use around $5 of $10, the kill switch needs $2+ of spend after the brake, within billing lag. Whether to have it at all is the owner's call (ADR open question 1).
+**Brake vs. kill switch, and live rooms.** The brake is the main stop: it keeps the promise "a deploy never drops a game in progress" even under a cost incident. The kill switch is the backstop for spend the brake cannot stop (a leaked credential creating resources, a runaway outside the room servers). Firing it drops every room and may delete Firestore data, disks, images and the IaC state bucket, so it is placed where reaching it means something is already badly wrong: brakes at the project budgets ($7 + $1.50), kill at G ($9). The reference busy month is $5.87 ($6.92 from 2027-09), so the kill switch needs about $2 of spend beyond an ordinary busy month, at least $0.50 of it after both brakes. Whether to have it at all is the owner's call (ADR open question 1).
 
 ### 3. Abuse protection
 
@@ -175,7 +193,7 @@ The guard function is one small Cloud Run function in the prod project subscribe
 
 **Recommendation: A**, with E as the next step if scripted abuse appears.
 
-**Limits proposed** (per process; constants live in one config module; task-12 tunes them with tests):
+**Limits proposed** (per process unless the key says otherwise; constants live in one config module; task-12 tunes them with tests):
 
 | Action | Key | Limit | When exceeded |
 |---|---|---|---|
@@ -183,7 +201,7 @@ The guard function is one small Cloud Run function in the prod project subscribe
 | Create room | `playerId` | 3 open rooms at once | 429 |
 | Create realtime lobby (starts the VM) | IP hash | 3/hour; counts against the VM-hour cap | "busy" |
 | Resolve a code / join | IP hash | 10/min, 60/hour | 429, back-off shown |
-| Failed code lookups | whole process | 600/hour | all lookups slowed to 1/s for the rest of the hour; logged as `WARNING` |
+| Failed code lookups | whole lineage (all processes and revisions: counted in memory, added to a Firestore counter `ops/lookup-failures-<hour>` every 10 s) | 600/hour | **every** code lookup in that lineage answers 429 ("try again in a few minutes") until the hour ends; `resume` by existing members does not use lookups and keeps working; logged as `ERROR` → Error Reporting email |
 | WebSocket connections | IP hash | 20 open per process; 4 per room | upgrade refused |
 | Event-driven messages | connection | 20/s, burst 40; ≤ 4 KB | dropped and counted; 10 s over the limit closes the socket |
 | Realtime inputs | connection | 300/s (256 Hz + slack); fixed size from the input codec | dropped and counted; oversize closes the socket |
@@ -191,7 +209,11 @@ The guard function is one small Cloud Run function in the prod project subscribe
 | `POST /api/rooms/{code}/recover` | room | 6/min | 429 |
 | `/api/client-errors` | IP hash | 10/min; 4 KB | dropped |
 
-**Room-code enumeration with these limits.** The code space is 31⁶ = 887,503,681. With 50 live rooms (well above VISION's "handful"), one guess hits with probability 50 / 887.5 M ≈ 5.6 × 10⁻⁸. The per-process cap of 600 failed lookups an hour gives 14,400 guesses a day however many IPs an attacker uses: about **8 × 10⁻⁴ expected hits a day**, one every 3.4 years. A hit lets a stranger into a lobby, where the host can kick them (ADR-0017). This is enough.
+**Room-code enumeration with these limits.** The code space is 31⁶ = 887,503,681. With 50 live rooms (well above VISION's "handful"), one guess hits with probability 50 / 887.5 M ≈ 5.6 × 10⁻⁸. The cap of 600 failed lookups an hour is counted **per lineage**, across every process and revision, and past it lookups are refused, not slowed. That bounds an attacker at 14,400 guesses a day however many IPs, processes or tag URLs they use: about **8 × 10⁻⁴ expected hits a day**, one every 3.4 years. (Merely slowing lookups to 1/s would allow ~86,400 guesses a day: a hit about every 7 months per process.) The flush every 10 s lets a burst overshoot by a few seconds of lookups, which does not change the estimate. A hit lets a stranger into a lobby, where the host can kick them (ADR-0017).
+
+The price is a denial-of-service lever: a flood of bad codes blocks joins by code for the rest of the hour. Members already in a room are not affected, the owner gets an email, and the hour resets. For a friends' site that trade is acceptable.
+
+**Tag URLs.** ADR-0007 has code resolution and `POST /api/rooms` on the service's main URL; tag URLs (`b-<build>`, `pr-<n>`) exist so clients of a pinned room reach its revision. A revision answers code resolution only when the request's `Host` is the main URL or, for previews, its own `pr-<n>` lineage; on a `b-<build>` tag it refuses (task-12). Since the failure counter is per lineage, a tag URL could not add guesses anyway; preview lineages have their own rooms and their own counter.
 
 **IP addresses.** The shell hashes the client IP (from `X-Forwarded-For` as set by Google's front end) with a salt that rotates daily and lives only in memory. Neither the IP nor its hash is logged or stored. Rate-limit keys vanish with the process.
 
@@ -201,7 +223,7 @@ The guard function is one small Cloud Run function in the prod project subscribe
 - The API's CORS allows only our own origins. WebSocket upgrades check `Origin` against the same list (cross-site WebSocket hijacking).
 - VM firewall: only 80/tcp (`http-01`), 443/tcp and 40000–40099/udp from the internet; SSH only through IAP TCP forwarding (free), OS Login on.
 - Dedicated service accounts per workload; the Compute Engine default service account unused.
-- CAA records on the environment zones allow only Let's Encrypt (VM) and Google's CA (Firebase Hosting) to issue for the domain.
+- CAA records allow only Let's Encrypt (VM) and Google's CA (Firebase Hosting) to issue. The production hostname `game.snailz3.com` lives in **Cloudflare DNS**, so its CAA record goes there (owner action, or task-12 if Cloudflare is managed as code); the delegated environment zones in Cloud DNS get their own (task-12).
 - Dependency and secret scanning in CI (`security-privacy.md`); which GitHub scanning features a private repository on GitHub Free gets is **unverified** (task-11 or task-12).
 
 ### 4. Domain, DNS, TLS
@@ -255,46 +277,46 @@ Ukrainian personal-data law also applies to the owner as the operator (**unverif
 
 ### 6. GitHub Actions usage (from ADR-0008)
 
-ADR-0008 asks for an alert at 80 % of the 2,000-minute allowance. GitHub's own options are a dollar budget (75/90/100 %) and "Included usage alerts" at **90 % and 100 %** [gh-budgets].
+ADR-0008 says the CI allowance is tight and "usage must be watched (task-10)". Its **Revisit if** has the 80 % line: "Actions usage stays above 80 % after the mitigations (including e2e once per PR)" → choose GitHub Pro or a public repository. The mitigations themselves (cancel-in-progress, 1-core runners, e2e once per PR) are in research 004 → section 2. GitHub's own signals are a dollar budget (75/90/100 %) and "Included usage alerts" at **90 % and 100 %** [gh-budgets]; there is no native 80 % alert on included minutes.
 
 | Option | Cost | Effort |
 |---|---|---|
-| **A. GitHub's included-usage email at 90/100 %** and ADR-0008's mitigations triggered at 90 % instead of 80 % | $0 | owner toggles a setting |
+| **A. GitHub's included-usage email at 90/100 % as an early warning, plus a monthly look at the usage page against ADR-0008's 80 % trigger** | $0 | owner toggles a setting; a monthly glance |
 | B. A weekly scheduled workflow reads the billing usage API and opens an issue at 80 % | ≈ 5 runner-minutes/month; needs a fine-grained token with billing read (owner creates a secret) | small; the endpoint and token scope are **unverified** |
 
-**Recommendation: A.** The 10-point difference costs little because the account stops at the allowance instead of billing (no payment method, or a $0 budget with "Stop usage"). Accepting A amends ADR-0008's "alert at 80 %".
+**Recommendation: A.** ADR-0008 is not changed: its 80 % Revisit-if trigger stays as written, and the 90 % email is an extra signal. Missing 80 % by a few days costs nothing, because the account stops at the allowance instead of billing (no payment method, or a $0 budget with "Stop usage"). B is the upgrade if the monthly look gets forgotten.
 
 ## Total cost of this decision
 
 | Item | Monthly |
 |---|---|
 | Cloud Logging, Monitoring (system + ≤ 150 MiB custom), Error Reporting, Trace auto-traces, uptime checks | $0 |
-| Alert policies (≤ 6 metric references) | $0 until 2027-09-01, then ≤ **$2.10** |
+| Alert policies (≤ 3 metric references) | $0 until 2027-09-01, then ≤ **$1.05** |
 | Budgets, Pub/Sub, guard function, Firestore guard documents | $0 (inside free tiers) |
 | Rate limiting in code; no Cloud Armor, no load balancer | $0 |
 | Cloud DNS, 2 zones (already in ADR-0007) | $0.40 |
 | Domain renewal (already owned; first time counted) | ≈ $0.87 (**unverified**) |
 | Analytics (first-party counts) | $0 |
-| **New spend from this ADR** | **≈ $0.87 now; ≈ $2.97 from 2027-09** (DNS already counted in ADR-0007) |
+| **New spend from this ADR** | **≈ $0.87 now; ≈ $1.92 from 2027-09** (DNS already counted in ADR-0007) |
 
-Budget picture with C = $10 (AI plan $20, task-6 to confirm): ADR-0007's infrastructure ≈ $0.6 idle to ≈ $6.4 in a busy month, plus ≈ $1.3–3.4 from this table → **≈ $2–10**, inside C. The VM-hour cap (≈ $6.7 including IP in prod) and the egress guard keep the busy case from growing past it.
+Budget picture with C = $10 (AI plan $20, task-6 to confirm): Google Cloud ≈ $1.5 idle for both projects (ADR-0007's ≈ $0.6 prod + ≈ $0.5 nonprod, plus $0.40 DNS), **$5.87 in the reference busy month ($6.92 from 2027-09)** and at most **$8.01 at both VM-hour caps**, against G = $9; plus ≈ $0.87 for the domain outside Google Cloud. Total infrastructure ≈ $2.4–8.9, inside C (section 2 → Cost model).
 
 ## Recommendation
 
-1. **Observability:** Google Cloud only — Cloud Logging (30-day retention, request logs reduced to errors, no per-tick lines), Cloud Monitoring (free system metrics + ≤ 150 MiB custom metrics), Error Reporting for server and browser (through our own endpoint), Cloud Run auto-traces only; ≤ 6 alert metric references; Error Reporting emails as the main alarm.
-2. **Cost guards, in layers:** structural caps first (VM-hour cap, egress guard, Cloud Run instance caps, CPU quota), then budget alerts (50/90/100 % actual, 100 % forecast; billing account and per project), then an automatic **cost brake** that stops new rooms and lets live ones finish, then native Cloud Run **spend caps**, and a **kill switch** (disable billing) at 100 % of C as the last resort if the owner wants it.
+1. **Observability:** Google Cloud only — Cloud Logging (30-day retention, request logs reduced to errors, no per-tick lines), Cloud Monitoring (free system metrics + ≤ 150 MiB custom metrics), Error Reporting for server and browser (through our own endpoint), Cloud Run auto-traces only; ≤ 3 alert metric references; Error Reporting emails as the main alarm.
+2. **Cost guards, in layers:** structural caps first (VM-hour cap, egress guard, Cloud Run instance caps, CPU quota), then budget alerts (50/90/100 % actual, 100 % forecast; billing account and per project), then an automatic **cost brake** at each project's budget that stops new rooms and lets live ones finish, then native Cloud Run **spend caps**, and a **kill switch** (disable billing) at G = C − non-Google spend as the last resort if the owner wants it. Caps sit below the brakes, brakes below the kill switch.
 3. **Abuse:** in-app rate limits (table above), Google's front-end DoS protection, no Cloud Armor (≈ $26+ a month); App Check later on a trigger.
 4. **Domain:** complete ADR-0007's plan on `game.snailz3.com`; API on `run.app`; no load balancer.
 5. **Privacy:** first-party server-side counts, no analytics script, no cookies, no banner; a privacy page with the ten required parts.
-6. **GitHub:** native 90/100 % included-usage alerts (amends ADR-0008's 80 %).
+6. **GitHub:** native 90/100 % included-usage alerts as an extra signal; ADR-0008's 80 % Revisit-if trigger unchanged.
 
 ## Open questions for the owner
 
-1. **Kill switch:** keep it (disable billing at 100 % of C; all rooms drop, data may be deleted) or rely on caps + brake + Cloud Run spend caps only? Recommended: keep it, at 100 %, tested in nonprod with simulation first.
-2. **The infrastructure ceiling C:** $30 minus the AI subscription from task-6. Until task-6 decides, budgets use C = $10?
-3. **VM-hour cap:** 120 h a month in prod (≈ 2 h every evening) and 20 h in nonprod? Higher caps allow more play and more spend.
+1. **Kill switch:** keep it (disable billing at G = C − non-Google spend, $9 in the example; all rooms drop, data may be deleted) or rely on caps + brake + Cloud Run spend caps only? Recommended: keep it, at 100 %, tested in nonprod with simulation first.
+2. **The infrastructure ceiling C:** $30 minus the AI subscription from task-6. Until task-6 decides, budgets use C = $10 (G = $9, prod $7, nonprod $1.50)? With C = $10 the margins are thin (reference busy month $5.87–6.92 against brakes at $8.50 total); a cheaper AI plan widens them.
+3. **VM-hour cap:** 80 h a month in prod (≈ 2.7 h every evening; ADR-0007's busy scenario is 67.5 h) and 12 h in nonprod? With C = $10 a higher cap would put the cap above the brake point, so the brake (not the cap) would end a heavy month; raising it needs a higher C.
 4. **Brake release:** only by the owner (recommended), or automatically at the start of the next budget month?
-5. **GitHub alert at 90 % instead of 80 %** (amends ADR-0008)? Recommended: yes.
+5. **GitHub usage:** the native 90/100 % email plus a monthly look against ADR-0008's 80 % trigger (recommended), or a scheduled workflow that checks 80 % automatically (needs a billing-read token from the owner)?
 6. **Privacy page:** which contact address to publish; intended audience (age); the legal-basis wording (contract vs legitimate interest). A lawyer's review is not budgeted; is the owner comfortable publishing without one?
 7. **Domain registrar and renewal price** of `snailz3.com`, so the budget counts the right number.
 
