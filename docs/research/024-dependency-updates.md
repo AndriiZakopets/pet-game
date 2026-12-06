@@ -36,7 +36,7 @@ All accessed 2026-12-06 unless marked. The source keys point to the [Sources](#s
 
 - **Ecosystems:** `npm` (covers pnpm), `github-actions`, `docker`, `terraform`, and a separate **`opentofu`** ecosystem "maintained by the OpenTofu community" [dbot-ecosystems].
 - **pnpm:** supported versions v7 through v12 [dbot-ecosystems]. A changelog entry announces support for pnpm 11 and 12 [dbot-pnpm12]. Its URL slug says 2025-01-09 but the page shows October 20, 2026. The date is unresolved; the support itself is confirmed by the docs table.
-- **pnpm catalogs:** generally available since 2025-02-04. Dependabot updates catalog entries in `pnpm-workspace.yaml` with scoped updates per workspace [dbot-catalogs].
+- **pnpm catalogs:** generally available since 2025-02-04. Dependabot updates catalog entries (`catalog:` and `catalogs:` in `pnpm-workspace.yaml` [pnpm-catalogs]) with scoped updates per workspace [dbot-catalogs].
 - **pnpm 12 lockfile caveat:** when `pnpm-lock.yaml` is written as two YAML documents, the **dependency graph does not detect its dependencies**. Version updates still work, but **Dependabot alerts and security updates are not created** for them. The docs call this "the default format for pnpm 12 projects that pin a pnpm version" [dbot-ecosystems]. ADR-0006's skeleton pins pnpm, so we should expect this format.
 - **Grouping:** `groups` with `patterns`, `exclude-patterns`, `dependency-type`, `update-types` and `applies-to` (`version-updates` or `security-updates`). A dependency goes into the first group it matches [dbot-options]. Multi-ecosystem groups exist (one PR across ecosystems), but their setup details are **unverified**.
 - **`cooldown`:** delays version updates for a set number of days after a release. `default-days` is "3 days if unset". Per-bump options (`semver-major-days`, `-minor-`, `-patch-`) exist for npm but not for Docker, GitHub Actions, Terraform or OpenTofu. **Security updates ignore cooldown** [dbot-options]. Whether Dependabot reads pnpm's own `minimumReleaseAge` is **unverified**; the docs do not mention it. We therefore set `cooldown` at least as long as pnpm's setting.
@@ -67,11 +67,11 @@ All accessed 2026-12-06 unless marked. The source keys point to the [Sources](#s
 
 - **`pnpm audit`:** queries the registry's `/-/npm/v1/security/advisories/bulk` endpoint, with advisories identified by GHSA ID. It offers `--audit-level`, `--fix` and `--ignore` [pnpm-audit]. It reads pnpm's own lockfile, so the two-document format is not a problem. No account and no cost. Whether npm plans to retire the endpoint is **unverified** (not searched).
 - **OSV-Scanner:** Google, Apache-2.0, v2.7.1 released 09 Nov [osv-releases]. It supports `pnpm-lock.yaml`; whether it parses pnpm 12's two-document format is **unverified** [osv-lockfiles]. It can also scan container images (`scan image`). `google/osv-scanner-action` provides a PR workflow that reports only new findings and a scheduled full scan [osv-action]. It runs on our Actions minutes.
-- **Dependency review action:** available on public repositories, and on private ones only with GitHub Code Security or Advanced Security [dep-review]. GitHub Code Security costs **$30 per active committer per month** [gh-security-plans]. **Not available to us.**
+- **Dependency review action:** available on public repositories, and on private ones only with GitHub Code Security or Advanced Security [dep-review]. GitHub Code Security costs **$30 per active committer per month** [gh-security-plans]. **Not available to us.** The action itself is maintained: v5.0.1 released 17 Nov [dep-review-releases].
 
 ### GitHub Free: auto-merge and minutes
 
-- Auto-merge merges "after all required reviews and status checks pass" and must be enabled in the repository settings. The button appears only on PRs that cannot be merged yet, for example under branch protection [automerge], [automerge-settings]. The docs state no plan limit (**unverified**). A private Free repository has no protected branches or rulesets: research 004 got a 403 from this repository's API, and the docs list protected branches for private repositories only under Pro [gh-plans]. So auto-merge has nothing to wait for. Either way, ADR-0003 keeps it off and ADR-0012 has the owner merge every PR.
+- **Auto-merge is not available on a private repository on GitHub Free.** GitHub's gated-features text says it is available "in public repositories with GitHub Free … and in public and private repositories with GitHub Pro, GitHub Team, GitHub Enterprise Cloud" [gh-gated-automerge] (accessed 2026-12-07; research 009 cites the same source). It also merges only "after all required reviews and status checks pass", and the button appears only on PRs that cannot be merged yet [automerge], [automerge-settings]. A private Free repository has no protected branches or rulesets either: research 004 got a 403 from this repository's API, and the docs list protected branches for private repositories only under Pro [gh-plans]. Apart from that, ADR-0003 keeps auto-merge off and ADR-0012 has the owner merge every PR.
 - Actions: Free includes $12 of compute a month. The pricing page still says "2,000 CI/CD minutes". Linux 2-core x64 costs $0.006 per minute [actions-billing], [gh-pricing]. The platform charge on self-hosted runners in private repositories, announced for 2026-03-01, is postponed with no new date [actions-2026].
 
 ## Options
@@ -84,7 +84,7 @@ What it is: `.github/dependabot.yml` with one block per ecosystem, grouped and s
   - Covers all four ecosystems, including OpenTofu with its lock file and pnpm catalogs.
   - Updates SHA-pinned actions and their comments.
   - `groups` gives one PR per ecosystem per run.
-  - `cooldown` covers the release-age rule if set to at least pnpm's `minimumReleaseAge` (pnpm default 1,440 minutes = 1 day; Dependabot default 3 days).
+  - `cooldown` covers the release-age rule if set to at least pnpm's `minimumReleaseAge` (pnpm default 1,440 minutes = 1 day [pnpm-settings]; Dependabot default 3 days [dbot-options]).
   - Weaker than Renovate: no reading of pnpm's setting, no dashboard, and less flexible grouping and scheduling.
   - Security updates ignore `cooldown`, so a security PR can name a version pnpm refuses. The fix is a versioned `minimumReleaseAgeExclude` entry in that PR.
 - **Setup:** one file, no app, no token, no secret.
@@ -92,7 +92,8 @@ What it is: `.github/dependabot.yml` with one block per ecosystem, grouped and s
 - **Monthly cost:** $0. Its own jobs do not use Actions minutes.
 - **Risks:**
   - Its branches (`dependabot/npm_and_yarn/...`) and PR bodies do not follow `<type>/<N>-<slug>` or the PR template. ADR-0020 states that exception.
-  - Workflows triggered by Dependabot get a read-only `GITHUB_TOKEN` and no Actions secrets. Whether the preview job's OIDC federation works for them is **unverified** (#28 checks).
+  - Workflows triggered by Dependabot get a read-only `GITHUB_TOKEN`, and only the separate Dependabot secrets store instead of Actions secrets (from memory of GitHub's docs: **unverified**, the page was not fetched). Whether the preview job's OIDC federation (`id-token: write`) works for them is **unverified**. ADR-0020 sets a fallback: the preview job is skipped for `dependabot[bot]`, and a run whose jobs were skipped by `if:` still concludes as a success, so ADR-0008's release gate is not blocked.
+  - Two planned CI checks must accept bot PRs: #100's `pr-body` job (template headings) must skip PRs authored by `dependabot[bot]`, and #101's `pr-title` commitlint config must accept Dependabot's titles (for example `chore(deps): bump the npm-minor-patch group across 1 directory with 5 updates`, under commitlint's default 100-character header limit).
 
 ### Updates B: Renovate through the Mend GitHub App
 
@@ -126,7 +127,7 @@ What it is: a recurring issue each week or month. An agent runs `pnpm outdated -
 
 ### Scanning 2: `pnpm audit` in CI
 
-- **Fit:** reads our lockfile natively and uses the GHSA advisory data through the registry. It runs as one step in the existing `checks` job (when the lockfile changed) and in a weekly scheduled job, so new advisories against an unchanged lockfile are found too. npm only.
+- **Fit:** reads our lockfile natively and uses the GHSA advisory data through the registry. It runs as one step in the existing `checks` job (when the lockfile changed) and in a small weekly workflow of its own (`audit.yml`, one job), so new advisories against an unchanged lockfile are found too. It is not a `schedule:` trigger on `ci.yml`, which would start every job. npm only.
 - **Cost:** $0. About 4–5 minutes a month for the weekly job (1 minute each, rounded up).
 - **Risk:** depends on the npm registry endpoint staying available (**unverified**).
 
@@ -162,39 +163,43 @@ Requires GitHub Code Security on a private repository: $30 per committer per mon
 |---|---|---|---|---|
 | Sees pnpm 12 npm dependencies | ✗ (two-document lockfile) | ✓ | unverified | n/a |
 | Other ecosystems | what the dependency graph sees | ✗ | images, many lockfiles | — |
-| Where it runs | GitHub, no minutes | CI `checks` + weekly | CI | CI |
+| Where it runs | GitHub, no minutes | CI `checks` + weekly `audit.yml` | CI | CI |
 | Cost on private Free | $0 | $0 (~5 min/month) | $0 (minutes) | $30/committer/month (Code Security) |
 
 ## Update PR flow and merging
 
 - **Branches:** Dependabot pushes `dependabot/<ecosystem>/<...>` branches from `main` and opens PRs into `main`. They are short-lived topic branches in ADR-0003's sense, with bot-generated names.
 - **Titles:** `commit-message.prefix: chore` with `include: scope` makes titles like `chore(deps): bump the npm-minor-patch group ...`, a valid Conventional Commit. The owner's squash merge keeps it as the commit on `main`. Actions updates use `ci`.
-- **Bodies:** Dependabot writes its own body. It has no template sections and no `Closes #N`, because update PRs have no issue. The ADR records this as an allowed exception to AGENTS.md's PR rules for bot PRs.
+- **Bodies:** Dependabot writes its own body. It has no template sections and no `Closes #N`, because update PRs have no issue. The ADR records this as an allowed exception to the branch and PR-body rules in ADR-0003, ADR-0009, AGENTS.md and `docs/standards/ai-agents.md` → Branches and pull requests, for bot PRs only.
 - **CI:** an update PR runs the full PR pipeline, because the lockfile or CI config is a root file. A merged update PR runs `release.yml` for every deployable on staging; it reaches production with the next Release PR (ADR-0003), with drains and hand-offs in every pool. The live-compatibility tests gate it as they gate any release.
 - **Changelog:** `chore(deps)` and `ci(deps)` commits do not create a release by themselves under release-please (ADR-0003); they ship with the next one.
 - **Merging without the owner:** **no.**
   - ADR-0012 (Accepted 2026-12-06) has the owner merge every PR, with no merge bot.
   - ADR-0003 keeps auto-merge off.
-  - On a private Free repository auto-merge has nothing to wait for anyway (no required checks).
+  - Auto-merge is not available on a private Free repository anyway [gh-gated-automerge].
   - Update PRs therefore wait for the owner, who can merge the weekly group PR in one click once CI is green.
 - **When CI fails on an update PR:** the owner (or an agent asked to) pushes a fix to the Dependabot branch, or closes the PR and ignores that version (`@dependabot ignore this minor version`).
 
 ## CI minutes
 
-Per update PR, using research 004's per-job figures without mitigations, everything is affected:
+Per update PR, everything is affected. The per-job figures come from research 004 (2-core minutes). To compare like with like, the same mitigations as ADR-0008's 1,450–1,700 baseline apply: `cancel-in-progress`, 1-core runners for light jobs, and e2e once per PR.
 
-- `affected` 1 + `checks` 4 + `mutation` 4 + `e2e` 8 + `preview` 6 = **23 minutes per run**.
-- Assume 2 runs per PR: the first, and one after Dependabot rebases it when `main` moves.
-- A merge adds the staging `release` run: **10 minutes**. Production promotion runs only with the next Release PR (ADR-0003), shared with other changes, so it is not counted here.
+- **First run:** `affected` 1 + `checks` 4 + `mutation` 4 + `e2e` 8 + `preview` 6 = **23 minutes**.
+- **Second run**, after Dependabot rebases the PR when `main` moves: the same without e2e = **15 minutes**.
+- Without the mitigations, the second run would be 23 minutes too (46 per PR instead of 38).
+- **A merge** adds the staging `release` run: **10 minutes**. Production promotion runs only with the next Release PR (ADR-0003) and is shared with other changes, so it is not counted here.
+- **Grouped npm security-update PRs:** about one a month is assumed. Today the two-document lockfile suppresses them, so this is an upper bound.
 
-| Cadence (decided below) | Update PRs per month | PR runs | Minutes |
-|---|---|---|---|
-| **Proposed:** npm minor and patch weekly (≈ 4.3), npm major weekly when any exist (≈ 1), Actions, Docker and OpenTofu monthly (3) | ≈ 8 | 16 × 23 = 368 | + 8 × 10 = 80 → **≈ 450** |
-| Everything monthly | ≈ 4 | 8 × 23 = 184 | + 4 × 10 = 40 → **≈ 225** |
-| Weekly `pnpm audit` scheduled job | 4 | — | **≈ 4** |
-| Dependabot's own jobs | — | — | **0** |
+| Item | PRs or runs per month | Minutes |
+|---|---|---|
+| **Proposed cadence:** npm minor and patch weekly (≈ 4.3), npm major weekly when any exist (≈ 1), Actions, Docker and OpenTofu monthly (3) | ≈ 8 PRs | 8 × 38 + 8 × 10 = **≈ 385** |
+| Security-update PRs | ≈ 1 PR | 38 + 10 = **≈ 50** |
+| Weekly `audit.yml` (one job, 1-core runner) | 4 runs | **≈ 4** |
+| Dependabot's own jobs | — | **0** |
+| **Total, proposed cadence** | | **≈ 440** |
+| Alternative: everything monthly | ≈ 4 + 1 PRs | 5 × 48 + 4 = **≈ 245** |
 
-**Total against the allowance.** ADR-0008's active month (1,450–1,700) plus ≈ 455 comes to **≈ 1,905–2,155 minutes**, which is 95–108 % of 2,000. With monthly cadence everywhere it is ≈ 1,680–1,930 (84–96 %).
+**Total against the allowance.** ADR-0008's active month (1,450–1,700) plus ≈ 440 comes to **≈ 1,890–2,140 minutes**, which is 95–107 % of 2,000. With monthly cadence everywhere it is ≈ 1,695–1,945 (85–97 %).
 
 - This is a worst case: an *active* code month, every job running on every update PR, and no Turborepo cache hits.
 - During Phase B the code-PR volume is lower and there is headroom.
@@ -205,11 +210,11 @@ Per update PR, using research 004's per-job figures without mitigations, everyth
 
 1. **Updates: Dependabot version updates (A).** It covers all four ecosystems, including pnpm 12 catalogs, SHA-pinned actions and the OpenTofu lock file. It costs no money and no minutes for its own jobs, and needs no app, no token and no secret.
    - Renovate's real advantages are reading pnpm's `minimumReleaseAge` and richer grouping. They do not outweigh giving a third party write access to the repository (B), or keeping a write-scoped token in Actions secrets (C), under ADR-0012's least-privilege model. `cooldown` covers release age if it is set at least as long as pnpm's setting.
-   - This **reverses the issue's starting hypothesis** (Renovate). That hypothesis predates Dependabot's catalog support, pnpm 12 support, `cooldown` and the `opentofu` ecosystem.
+   - This **reverses the issue's starting hypothesis** (Renovate). That hypothesis did not account for Dependabot's pnpm catalog support (GA 2025-02-04), its pnpm 12 support, `cooldown`, or the `opentofu` ecosystem.
 2. **Scanning: `pnpm audit` in CI as the npm scanner, plus Dependabot alerts.**
-   - `pnpm audit --audit-level=high` runs in the `checks` job when `pnpm-lock.yaml` changed, and in a weekly scheduled job. A failing scheduled run emails the owner.
+   - `pnpm audit --audit-level=high` runs in the `checks` job when `pnpm-lock.yaml` changed, and weekly in its own `audit.yml`. A failing scheduled run notifies by email. GitHub sends that to the user who last changed the cron line, not necessarily the owner (**unverified**; #28 checks it, and may instead open an issue on failure).
    - Dependabot alerts are switched on for everything the dependency graph does see (owner action, $0).
-   - Dependabot security updates are switched on with #28. They only work for npm if the lockfile is single-document.
+   - Dependabot security updates are switched on with #28. They only work for npm if the lockfile is single-document. Otherwise a failing `pnpm audit` is the signal, and an agent opens the fix PR (bump the catalog entry, or add a pnpm `overrides` entry for a transitive dependency).
    - OSV-Scanner is the follow-up when container images exist (image scanning), or if the npm audit endpoint goes away.
    - Dependency review action: rejected, because it needs paid Code Security.
 3. **Cadence:** npm minor and patch in one weekly group PR; npm majors in a second weekly group; Actions, Docker and OpenTofu monthly, one group each. `cooldown` 3 days, 7 for majors.
@@ -295,18 +300,51 @@ updates:
         patterns: ["*"]
 ```
 
-`pnpm audit` step for `ci.yml` (#28), plus a weekly `schedule:` trigger:
+`pnpm audit` step in `ci.yml`'s `checks` job (#28). It needs a `lockfile_changed` output on the `affected` job, which #28 adds:
 
 ```yaml
 - name: Audit dependencies
-  if: needs.affected.outputs.lockfile_changed == 'true' || github.event_name == 'schedule'
+  if: needs.affected.outputs.lockfile_changed == 'true'
   run: pnpm audit --audit-level=high
 ```
+
+Weekly `.github/workflows/audit.yml` (#28; actions pinned by SHA when written):
+
+```yaml
+name: audit
+on:
+  schedule:
+    - cron: "0 5 * * 1"   # Monday 05:00 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-slim   # 1-core label per ADR-0008; #28 confirms it
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@<sha> # vX
+      - uses: pnpm/action-setup@<sha> # vX
+      - run: pnpm audit --audit-level=high
+```
+
+## Owner actions
+
+None of these is needed before the ADR is accepted, and all are $0. Click paths are as of 2026-12-07; GitHub renames the settings pages from time to time. #33's `docs/runbooks/github-settings.md` will hold the full settings baseline once it exists.
+
+| # | Action | When | Click path | Cost |
+|---|---|---|---|---|
+| 1 | Turn on the dependency graph and **Dependabot alerts** | after accepting ADR-0020 | Repository → Settings → Security: "Advanced Security" (older UI: "Code security and analysis") → Dependency graph: Enable; Dependabot alerts: Enable | $0 |
+| 2 | Turn on **Dependabot security updates** and **grouped security updates** | when #28 merges `dependabot.yml` | same page → Dependabot security updates: Enable; Grouped security updates: Enable | $0 |
+| 3 | Keep **Allow auto-merge** off | — (already off; on private Free it is not offered) | Settings → General → Pull Requests | $0 |
+| 4 | Do **not** install the Renovate app, and create no token for a bot | — | — | $0 |
+| 5 | Merge the update PRs: about 2 a week (one npm group, sometimes a majors group), plus 3 monthly | ongoing | the PR page → "Squash and merge" once CI is green | time only |
+| 6 | Give the verdict on ADR-0020 and the open questions below | now | PR comment or chat | — |
 
 ## Open questions for the owner
 
 1. **Update bot:** Dependabot (recommended: $0, no third-party access, no token), the Renovate app (better pnpm fit, but Mend gets write access), or self-hosted Renovate (needs a write-scoped token in Actions secrets)?
-2. **Cadence:** npm weekly with Actions, Docker and OpenTofu monthly (recommended, ≈ 450 minutes a month), or everything monthly (≈ 225 minutes; slower fixes for non-security bugs)? Security updates are immediate either way.
+2. **Cadence:** npm weekly with Actions, Docker and OpenTofu monthly (recommended, ≈ 440 minutes a month), or everything monthly (≈ 245 minutes; slower fixes for non-security bugs)? Security fixes do not wait for the cadence: Dependabot security updates open at once where the dependency graph sees the dependency; for npm under the two-document lockfile, the weekly or PR `pnpm audit` flags the problem and an agent opens the fix PR.
 3. **Severity that fails `pnpm audit`:** `high` (recommended; fewer false alarms) or `moderate`?
 
 ## Sources
@@ -341,6 +379,7 @@ All accessed 2026-12-06.
 - [pnpm-audit]: `pnpm audit`: https://pnpm.io/cli/audit
 - [pnpm-settings]: pnpm `minimumReleaseAge` (minutes, default 1440) and `minimumReleaseAgeExclude`: https://pnpm.io/settings/dependency-resolution
 - [pnpm-catalogs]: pnpm catalogs: https://pnpm.io/catalogs
+- [gh-gated-automerge]: auto-merge availability by plan (GitHub docs source, accessed 2026-12-07): https://raw.githubusercontent.com/github/docs/main/data/reusables/gated-features/auto-merge.md
 - [osv-lockfiles]: OSV-Scanner supported lockfiles: https://google.github.io/osv-scanner/supported-languages-and-lockfiles/
 - [osv-releases]: OSV-Scanner releases: https://github.com/google/osv-scanner/releases
 - [osv-action]: google/osv-scanner-action: https://github.com/google/osv-scanner-action

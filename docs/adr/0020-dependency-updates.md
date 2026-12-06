@@ -3,7 +3,9 @@
 - **Status:** Proposed
 - **Date:** 2026-12-07
 - **Research:** [docs/research/024-dependency-updates.md](../research/024-dependency-updates.md)
-- **Changes:** [ADR-0003](0003-git-workflow.md) → branch and PR naming: Dependabot's own branches (`dependabot/<ecosystem>/...`) and PR bodies are an allowed exception to `<type>/<N>-<slug>`, the PR template and `Closes #N`; their titles are still Conventional Commits. On acceptance ADR-0003's status line gets `Amended by ADR-0020: bot branch and PR-body exception`.
+- **Changes:**
+  - [ADR-0003](0003-git-workflow.md) and [ADR-0009](0009-backlog-tooling.md) → branch and PR naming. Dependabot's own branches (`dependabot/<ecosystem>/...`) and PR bodies are an allowed exception to `<type>/<N>-<slug>`, the PR template and `Closes #N`/`Refs #N`. Their titles are still Conventional Commits.
+  - On acceptance, both status lines get `Amended by ADR-0020: bot branch and PR-body exception`.
 
 ## Context
 
@@ -75,8 +77,10 @@ For scanning, the options were Dependabot alerts (blind to pnpm 12's npm depende
 ### Vulnerability scanning
 
 - **`pnpm audit --audit-level=high`** runs in two places:
-  - in CI `checks` when `pnpm-lock.yaml` changed;
-  - in a weekly scheduled run, so new advisories against an unchanged lockfile are caught. A failing run emails the owner.
+  - in CI `checks` when `pnpm-lock.yaml` changed (the `affected` job exposes `lockfile_changed`);
+  - weekly in its own one-job workflow, `audit.yml` (not a `schedule:` on `ci.yml`, which would start every job), so new advisories against an unchanged lockfile are caught.
+- **How a failure reaches the owner:** GitHub notifies whoever last changed the cron line (**unverified**). If that is not the owner, `audit.yml` opens an issue instead.
+- **When the fix cannot come from Dependabot:** for npm under the two-document lockfile, a failing audit is the signal, and an agent opens the fix PR (bump the catalog entry, or add a pnpm `overrides` entry).
 - **Dependabot alerts on**, for whatever the dependency graph detects. **Dependabot security updates on** from #28, grouped. Both are owner settings, $0. They cover npm only if the lockfile is single-document.
 - **Not used:**
   - the dependency review action (paid Code Security);
@@ -84,9 +88,14 @@ For scanning, the options were Dependabot alerts (blind to pnpm 12's npm depende
 
 ### Flow and merging
 
-- Dependabot branches are `dependabot/<ecosystem>/...` from `main`, and PRs go into `main`. They are exempt from `<type>/<N>-<slug>`, the PR template and `Closes #N`. Their titles are Conventional Commits.
+- Dependabot branches are `dependabot/<ecosystem>/...` from `main`, and PRs go into `main`.
+  - They are exempt from `<type>/<N>-<slug>`, the PR template and `Closes #N`. Their titles are Conventional Commits.
+  - #100's `pr-body` check skips PRs authored by `dependabot[bot]`. #101's `pr-title` check accepts Dependabot's titles.
 - Update PRs run the full PR pipeline, because a root file changed. CI is not trimmed for them (ADR-0011).
-- **The owner merges** every update PR (squash), as every other PR (ADR-0012). No auto-merge (ADR-0003); on a private Free repository it would have nothing to wait for anyway.
+- **Preview fallback:** if Dependabot-triggered runs cannot authenticate to Google Cloud (read-only `GITHUB_TOKEN`; OIDC for `dependabot[bot]` is unverified), the `preview` job is skipped for `github.actor == 'dependabot[bot]'`.
+  - A run whose jobs were skipped by `if:` concludes as a success, so ADR-0008's release gate (the merged PR's CI run passed) still holds.
+  - The update is then exercised by `checks`, `mutation`, the CI stack and the staging release.
+- **The owner merges** every update PR (squash), as every other PR (ADR-0012). No auto-merge (ADR-0003); GitHub does not offer it on a private Free repository anyway (research 024 → Facts).
 - A merged update reaches staging with that merge's `release.yml` run, and production with the next Release PR.
 
 ## Consequences
@@ -99,8 +108,8 @@ For scanning, the options were Dependabot alerts (blind to pnpm 12's npm depende
 
 **Harder**
 
-- **CI minutes:** about **450 minutes a month** with this cadence (estimate: ≈ 8 update PRs, 2 runs each at 23 minutes, plus 10 minutes of staging release per merge). An active month then totals ≈ 1,905–2,155 minutes, 95–108 % of the allowance.
-  - The lever is cadence (everything monthly ≈ 225 minutes), not skipping CI.
+- **CI minutes:** about **440 minutes a month** with this cadence (estimate, with ADR-0008's mitigations: ≈ 8 version-update PRs and 1 security PR, 38 minutes of PR runs each, plus 10 minutes of staging release per merge, plus the weekly audit). An active month then totals ≈ 1,890–2,140 minutes, 95–107 % of the allowance.
+  - The lever is cadence (everything monthly ≈ 245 minutes), not skipping CI.
   - If the allowance still runs out, ADR-0011 applies: a public repository or GitHub Pro.
 - **npm vulnerability notices come from CI**, not from GitHub's Security tab, while the lockfile is two-document.
 - **Release age is enforced twice:** Dependabot's `cooldown` and pnpm's `minimumReleaseAge` must be kept consistent by hand.
@@ -110,14 +119,20 @@ For scanning, the options were Dependabot alerts (blind to pnpm 12's npm depende
 
 - **#28:**
   - commit `.github/dependabot.yml` from the draft, with paths checked against the real layout;
-  - add the `pnpm audit` step and its weekly schedule to `ci.yml`;
+  - add the `pnpm audit` step to `ci.yml` `checks` (with a `lockfile_changed` output on `affected`), and add `audit.yml`;
+  - check who receives the scheduled-run failure email; if not the owner, make `audit.yml` open an issue;
   - check whether `pnpm-lock.yaml` is two-document and whether Insights → Dependency graph lists the npm dependencies;
-  - check that Dependabot-triggered workflows can run the preview job (read-only `GITHUB_TOKEN`, no Actions secrets; OIDC federation for `dependabot[bot]` is unverified);
+  - check whether Dependabot-triggered workflows can run the preview job (read-only `GITHUB_TOKEN`, Dependabot secrets store; OIDC federation for `dependabot[bot]` is unverified); if they cannot, apply the preview fallback above;
   - check whether the `opentofu` ecosystem resolves providers from `registry.opentofu.org`;
   - update `security-privacy.md` → Verification "Secrets 4" row with the tools.
+- **#100:** the `pr-body` job skips PRs authored by `dependabot[bot]`.
+- **#101:** the `pr-title` commitlint config accepts Dependabot titles, for example `chore(deps): bump the npm-minor-patch group across 1 directory with 5 updates`.
 - **#37:** optionally commit `dependabot.yml` with the `github-actions` block only, once its workflow exists.
+- **Owner actions** (research 024 → Owner actions, all $0): turn on the dependency graph and Dependabot alerts after acceptance; turn on Dependabot security updates and grouped security updates when #28 merges `dependabot.yml`; keep auto-merge off; install no Renovate app.
 - **#33:** the settings runbook lists dependency graph, Dependabot alerts, Dependabot security updates and grouped security updates (on, $0), and "Allow auto-merge" (off).
-- **AGENTS.md and `docs/git-workflow.md`** (in the PR that accepts this ADR): the bot-PR exception to the branch and PR-body rules.
+- **#34**, in the PR that accepts this ADR (`accept-adr`):
+  - add the bot-PR exception to `AGENTS.md` → Conventions, `docs/git-workflow.md` and `docs/standards/ai-agents.md` → Branches and pull requests;
+  - add the `Amended by ADR-0020` status lines to ADR-0003 and ADR-0009.
 - **#28's issue:** list #34 as a dependency (orchestrator's call, per the issue).
 
 **Revisit if**
