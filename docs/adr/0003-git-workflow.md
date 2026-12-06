@@ -121,6 +121,7 @@ If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the sam
 - **task-5:** task ↔ branch/PR link uses the branch slug `<type>/task-N-<slug>` and the PR title.
 - **task-11:** agent rules: rebase before merge, PR title as Conventional Commit, never merge `try/*`, one release per migration step.
 - **ADR-0007:** status line `Amended by ADR-0003: production promotion on release` (if the Release PR gate is chosen).
+- **docs/GLOSSARY.md** (on acceptance): add topic branch, Release PR and product version (`vX.Y.Z`, distinct from a deployable's `build`).
 
 **Revisit**
 
