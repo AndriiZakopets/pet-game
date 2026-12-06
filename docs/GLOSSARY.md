@@ -31,6 +31,14 @@ One line per domain term: the preferred word, what it means here, the words to a
 - **game definition** — what a game package gives the platform (`GameDefinition`: id, versions, players, settings, messages, sync kit, snapshot codec, hosting pool, i18n, client, catalog); split into a lobby-facing **manifest** and a runtime **definition**. Avoid: plugin, game module. → [ADR-0017](adr/0017-platform-room-runtime.md), [ADR-0007](adr/0007-runtime-and-deploys.md)
 - **lineage** — one environment's release line: `production`, `staging`, `pr-<n>`, each with one **release manifest** naming the build per deployable. → [ADR-0007](adr/0007-runtime-and-deploys.md)
 
+## Cost guards
+
+- **cost brake** — the `ops/brake` flag a guard function sets when a project reaches its budget: no new rooms ("busy"), running rooms wind down; only the owner lifts it. Avoid: kill switch (that disables billing). → [ADR-0013](adr/0013-observability-security-cost.md)
+- **kill switch** — the guard that detaches billing from both projects at the Google Cloud budget G; every room drops. Avoid: brake. → [ADR-0013](adr/0013-observability-security-cost.md)
+- **VM-hour cap** — the monthly limit on realtime VM hours per project (80 h prod, 12 h nonprod); "busy" and wind-down start 0.75 h before it. → [ADR-0013](adr/0013-observability-security-cost.md)
+- **egress guard** — the realtime supervisor's monthly sent-bytes counter; at its share of the 200 GiB free tier the VM takes no new rooms. → [ADR-0013](adr/0013-observability-security-cost.md)
+- **wind-down** — the 30-minute announced end of running rooms after a cap or brake: the room ends at its next safe point after 20 minutes, at 30 at the latest (Ended, reason `server-limit`). Avoid: shutdown, drain (that is a release). → [ADR-0013](adr/0013-observability-security-cost.md)
+
 ## Identity and versions
 
 - **`playerId`** — the random public ID a browser keeps in `localStorage`; every tab and room in that browser is the same player; lasts 30 days from last use. Avoid: userId, session ID. → [ADR-0017](adr/0017-platform-room-runtime.md)

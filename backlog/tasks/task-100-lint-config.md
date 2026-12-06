@@ -49,4 +49,4 @@ Turn the lint rules in the standards into one root oxlint configuration and an o
 - Unverified: the exact list of implementation-approximated `Math` functions was written from the ECMAScript spec's "Function Properties of the Math Object" (21.3.2) without a successful fetch; re-check it there. `**` (Number::exponentiate) is implementation-approximated (verified, spec 6.1.6.1.3).
 - If `no-restricted-imports` patterns cannot express a boundary, use dependency-cruiser for boundaries (ADR-0006 named it as optional).
 - Rests on ADR-0011 (Proposed) for the core-path list; revisit if the owner changes it.
-- ADR-0013 (Proposed, task-10) asks task-11 for a lint or review rule against log calls in tick and message hot paths; add it here (for example `no-console` plus a logger ban on hot-path globs) if that ADR is accepted.
+- ADR-0013 (Accepted 2026-12-06) asks task-11 for a lint or review rule against log calls in tick and message hot paths; add it here (for example `no-console` plus a logger ban on hot-path globs) if that ADR is accepted.

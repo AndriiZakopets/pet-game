@@ -67,3 +67,6 @@ Docs sweep (`git grep`, skipping lockfiles):
 - `Cloud Run MCP`, `MCP server`, `token scopes`, `repo, workflow`: hits in ADR-0007/0008 follow-up lists and research 003/004 are history. ADR-0007's follow-up asked for Cloud Run MCP "within the deploy identities"; ADR-0012's Changes line records why agents use a read-only identity instead. No living document needed a change.
 - `.mcp.json`: AGENTS.md → Commands and README → Setup now point to it.
 - ADR follow-ups are not copied into task-5, -6, -8, -10, -11, -12 yet: that happens in the PR that accepts ADR-0012.
+
+From ADR-0013 (Accepted 2026-12-06):
+- The Cloud Monitoring / Logging MCP access stays read-only for agents. ADR-0012's follow-up for task-10 (MCP and log-read usage against free quotas) goes to task-12's dashboard when ADR-0012 is accepted.

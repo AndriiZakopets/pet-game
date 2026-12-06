@@ -131,7 +131,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
 
 - **e2e scope per PR (ADR-0008 follow-up):** Chromium only, on every push of a ready PR, against its preview. Firefox and WebKit gate production on staging.
 - **WebKit on Linux (ADR-0006 follow-up):** the staging e2e job runs `pnpm exec playwright install --with-deps firefox webkit`, or runs in `mcr.microsoft.com/playwright:v<version>-noble` pinned to the lockfile's version; task-12 picks the faster one.
-- **Production health watching** after promotion without a waiting runner (for example an alert that dispatches the rollback workflow) is task-10's.
+- **Production health watching** after promotion without a waiting runner (for example an alert that dispatches the rollback workflow) is task-10's (task-10 closed with ADR-0013; this goes to task-12).
 
 ### Deploy-during-game test
 
@@ -196,7 +196,7 @@ N-1 is what production runs for that deployable (`production.json`); before the 
 - **GitHub Actions:**
   - A busy month (ADR-0008's assumptions) is ≈ $10.9 of the $12 allowance (≈ 91%); a quiet one about half.
   - Levers, each a repository variable: (1) e2e once per PR (`opened`, `ready_for_review` or an `e2e` label; ≈ −$1.1); (2) Firefox and WebKit weekly instead of per release; (3) `compat` only in `release.yml`. Then ADR-0008's Pro-or-public revisit.
-  - Recommended: start with everything on and flip levers 1–2 when task-10's 80% alert fires (≈ 76% with both).
+  - Recommended: start with everything on and flip levers 1–2 at ADR-0008's 80 % mark (≈ 76% with both); ADR-0013 checks it by a monthly look, with GitHub's email at 90 %.
 
 ## Consequences
 
@@ -224,9 +224,9 @@ N-1 is what production runs for that deployable (`production.json`); before the 
   - read-only log access per environment;
   - the setup command in each agent platform;
   - the Claude Code cloud environment's network level for Playwright downloads.
-- **task-10:**
+- **task-10** (closed with ADR-0013 on 2026-12-06; these go to task-12):
   - watching production health after promotion without a waiting runner;
-  - the 80% Actions alert that triggers the CI levers;
+  - the 80% Actions check that triggers the CI levers (a monthly look, GitHub email at 90 %);
   - the nonprod VM's test windows in the cost report.
 - **task-11:**
   - core-path globs and the I/O lint rule;

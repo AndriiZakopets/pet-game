@@ -35,3 +35,7 @@ Capacity limits are shown, never hit as errors (owner, 2026-12-06). Creating a r
 ## Notes
 
 - More room processes per build are a task-12 follow-up ("if a VM needs more than about four 8-player rooms"); this task only enforces the configured limit.
+
+From ADR-0013 (Accepted 2026-12-06):
+- "Busy" also has guard reasons: VM-hour cap (from cap − 0.75 h), egress guard, cost brake (`lobby_busy_total{pool,reason}`); a guard-caused "busy" logs an `ERROR`.
+- The wind-down banner: a countdown announced through an ARIA live region; i18n strings in uk and en — "The game servers are pausing to stay within budget. This game ends in N minutes." and "ended: server limit reached".

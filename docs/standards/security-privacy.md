@@ -11,9 +11,9 @@ Reference baseline: OWASP ASVS level 1 and the OWASP Top 10, applied proportiona
 ## Anonymous access and abuse
 
 1. Room codes are random, short-lived and not guessable by enumeration (enough entropy plus join rate limits per IP/session).
-2. Rate limits on room creation, joins and messages.
+2. Rate limits on room creation, joins and messages, in the room-server shell (no Cloud Armor; ADR-0013, limits in research 010 → section 3). Failed code lookups are capped at 600 an hour per lineage; past the cap, code lookups are refused until the hour ends.
 3. Nicknames: length limit, Unicode normalization, profanity filter, rendered as text (never as HTML).
-4. Rooms close when empty or idle; resource caps per room and per instance protect the budget.
+4. Rooms close when empty or idle, or when a cost guard's 30-minute wind-down ends them (ADR-0013); resource caps per room and per instance protect the budget.
 5. Tokens are random, sent over TLS only, never put in URLs or logs, and expire. The anonymous browser identity token (ADR-0017) lives in `localStorage`, is replaced after 30 days without use, carries no nickname (that is a separate field, so renaming keeps the identity), and rooms store only its hash.
 
 ## Secrets and supply chain
@@ -26,10 +26,10 @@ Reference baseline: OWASP ASVS level 1 and the OWASP Top 10, applied proportiona
 ## Personal data (GDPR applies: EU players)
 
 1. Collect the minimum: a nickname and an anonymous browser identity (`playerId` plus a secret `identityToken`, ADR-0017). No email, no real names unless accounts are added later.
-2. No third-party tracking or analytics cookies without consent. Prefer cookieless, privacy-friendly metrics.
+2. No third-party tracking or analytics cookies without consent. ADR-0013: no analytics script and no cookies at all; product numbers come from server-side counters, so no consent banner is needed (the `localStorage` identity is strictly necessary).
 3. Room records (ADR-0017) keep nicknames only while the room lives and are deleted 24 hours after it closes.
-4. Logs carry `playerId`, never the `identityToken`, never IP addresses beyond what abuse protection needs, with short retention.
-5. A short privacy page in both locales.
+4. Logs carry `playerId`, never the `identityToken`, never IP addresses, with 30-day retention. Rate limits key on a daily-salted IP hash held only in memory, never logged or stored; Cloud Run request logs are excluded except errors (ADR-0013).
+5. A short privacy page in both locales, with the required parts listed in research 010 → section 5 (ADR-0013).
 
 ## Verification
 

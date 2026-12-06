@@ -35,3 +35,6 @@ Rooms never linger: an empty room closes after a short timeout, an idle room aft
 ## Notes
 
 - An Intermission or Ended room with connected members is not idle while players are on the results screen; use member actions and connections, not ticks, for activity.
+
+From ADR-0013 (Accepted 2026-12-06):
+- A third close cause: a cost guard's **wind-down** (VM-hour cap or cost brake) ends running rooms — a localized notice, the room ends at its next safe point after 20 minutes and at 30 minutes at the latest (Ended, reason `server-limit`). Pure state-machine rule in `room-core` with tests; ADR-0017 is amended accordingly.

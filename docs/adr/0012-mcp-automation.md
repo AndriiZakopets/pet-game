@@ -131,7 +131,7 @@ Automatic gates: hooks (client-side), CI jobs, preview deploy restricted to PR e
 - **task-6:** the AI review job that the merge-bot checklist requires.
 - **task-8:** use Playwright MCP and Chrome DevTools MCP in the "agent tests on a real environment" procedure.
 - **Backlog.md migration task (ADR-0009, if it runs):** decide between its CLI and its MCP server.
-- **task-10:** watch Google MCP and log-read usage against free quotas.
+- **task-10:** watch Google MCP and log-read usage against free quotas (task-10 closed with ADR-0013; this goes to task-12's dashboard).
 - **Owner, outside the repository:** create the fine-grained PAT and put it in `GITHUB_MCP_PAT` (and `gh auth login --with-token`); create the agent Google account.
 
 **Revisit when** a collaborator joins (GitHub Pro or a public repository, ADR-0008), Google's managed Cloud CLI MCP server leaves preview, the OpenTofu endpoint goes away, or a cloud agent sandbox supports workload identity federation.
