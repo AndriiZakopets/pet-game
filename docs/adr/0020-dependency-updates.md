@@ -2,7 +2,7 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-07
-- **Research:** [docs/research/024-dependency-updates.md](../research/024-dependency-updates.md)
+- **Research:** [docs/research/014-dependency-updates.md](../research/014-dependency-updates.md)
 - **Changes:**
   - [ADR-0003](0003-git-workflow.md) and [ADR-0009](0009-backlog-tooling.md) → branch and PR naming. Dependabot's own branches (`dependabot/<ecosystem>/...`) and PR bodies are an allowed exception to `<type>/<N>-<slug>`, the PR template and `Closes #N`/`Refs #N`. Their titles are still Conventional Commits.
   - On acceptance, both status lines get `Amended by ADR-0020: bot branch and PR-body exception`.
@@ -58,7 +58,7 @@ For scanning, the options were Dependabot alerts (blind to pnpm 12's npm depende
 
 ### Updates
 
-- **Dependabot version updates**, configured in `.github/dependabot.yml`. The draft is in research 024 → "Draft `.github/dependabot.yml`".
+- **Dependabot version updates**, configured in `.github/dependabot.yml`. The draft is in research 014 → "Draft `.github/dependabot.yml`".
 - **Ecosystems:** `npm` (root directory; covers workspaces and catalogs), `github-actions`, `docker` (`/apps/*`) and `opentofu` (`infra/`).
 - **Grouping and cadence:**
   - npm minor and patch: one weekly group PR, Monday 06:00 Europe/Kyiv.
@@ -95,7 +95,7 @@ For scanning, the options were Dependabot alerts (blind to pnpm 12's npm depende
 - **Preview fallback:** if Dependabot-triggered runs cannot authenticate to Google Cloud (read-only `GITHUB_TOKEN`; OIDC for `dependabot[bot]` is unverified), the `preview` job is skipped for `github.actor == 'dependabot[bot]'`.
   - A run whose jobs were skipped by `if:` concludes as a success, so ADR-0008's release gate (the merged PR's CI run passed) still holds.
   - The update is then exercised by `checks`, `mutation`, the CI stack and the staging release.
-- **The owner merges** every update PR (squash), as every other PR (ADR-0012). No auto-merge (ADR-0003); GitHub does not offer it on a private Free repository anyway (research 024 → Facts).
+- **The owner merges** every update PR (squash), as every other PR (ADR-0012). No auto-merge (ADR-0003); GitHub does not offer it on a private Free repository anyway (research 014 → Facts).
 - A merged update reaches staging with that merge's `release.yml` run, and production with the next Release PR.
 
 ## Consequences
@@ -128,7 +128,7 @@ For scanning, the options were Dependabot alerts (blind to pnpm 12's npm depende
 - **#100:** the `pr-body` job skips PRs authored by `dependabot[bot]`.
 - **#101:** the `pr-title` commitlint config accepts Dependabot titles, for example `chore(deps): bump the npm-minor-patch group across 1 directory with 5 updates`.
 - **#37:** optionally commit `dependabot.yml` with the `github-actions` block only, once its workflow exists.
-- **Owner actions** (research 024 → Owner actions, all $0): turn on the dependency graph and Dependabot alerts after acceptance; turn on Dependabot security updates and grouped security updates when #28 merges `dependabot.yml`; keep auto-merge off; install no Renovate app.
+- **Owner actions** (research 014 → Owner actions, all $0): turn on the dependency graph and Dependabot alerts after acceptance; turn on Dependabot security updates and grouped security updates when #28 merges `dependabot.yml`; keep auto-merge off; install no Renovate app.
 - **#33:** the settings runbook lists dependency graph, Dependabot alerts, Dependabot security updates and grouped security updates (on, $0), and "Allow auto-merge" (off).
 - **#34**, in the PR that accepts this ADR (`accept-adr`):
   - add the bot-PR exception to `AGENTS.md` → Conventions, `docs/git-workflow.md` and `docs/standards/ai-agents.md` → Branches and pull requests;

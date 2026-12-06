@@ -1,4 +1,4 @@
-# 024: Dependency updates and vulnerability scanning
+# 014: Dependency updates and vulnerability scanning
 
 - Issue: #34
 - Date: 2026-12-07
