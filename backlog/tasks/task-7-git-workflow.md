@@ -90,3 +90,9 @@ ADR-0003's follow-ups (owner, task-12, task-8, task-5, task-11, ADR-0007 and ADR
 - "Production runs the latest tag, except for deployables rolled back by digest until the next release."
 - Runbook scenario D: "as a new build". How-to: `revert` branch type; one topic per merge into `try/*`. Work log moved under Notes.
 - Sweep: `git grep -n "release created\|as a new version\|exactly the latest tag"` → no hits left in living docs.
+
+#### Review round 2 (2026-12-06)
+
+- ADR-0003 Changes → ADR-0008 entry now states the exemption of release-please's files from the root-file "everything affected" rule; status-line follow-up widened; research 007 option C matches.
+- task-12 follow-up: the promote job checks the parent commit's staging jobs succeeded and promotes exactly that run's staging manifest generation, else fails loudly; one non-cancelling concurrency group on `main`; dropped pending runs caught up by the next run (affected against the staging manifest's commit); failed promotion retried with `workflow_dispatch` on `main`. Flow step 4 says promotion needs the parent's staging to pass.
+- ADR-0007 status-line text in Changes now matches the follow-up.
