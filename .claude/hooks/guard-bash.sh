@@ -5,6 +5,9 @@
 #   - setting or unsetting core.hooksPath to anything but .githooks
 #     (`git -c`, `--config-env`, `git config`, GIT_CONFIG_KEY_<n> environment
 #     variables; keys are case-insensitive);
+#   - setting GITLEAKS_BIN or SECRET_SCAN_ALLOW_MISSING, which would skip the
+#     secret scan in .githooks/ (#32); a sandbox without gitleaks sets the
+#     latter in its environment settings, never on a command line;
 #   - `git push` to main: a refspec naming main (quoted or not, with +, :,
 #     refs/heads/), --all/--mirror/--branches, and, while the current branch
 #     is main, a push without refspec or to HEAD or @ (unless an earlier part
@@ -121,10 +124,12 @@ function redir(t) {
 }
 
 # GIT_CONFIG_KEY_<n>=core.hooksPath anywhere in the command (POSIX
-# assignments, `export`, or PowerShell `$env:GIT_CONFIG_KEY_0 = "..."`).
+# assignments, `export`, or PowerShell `$env:GIT_CONFIG_KEY_0 = "..."`), and
+# the same forms for the secret-scan variables of .githooks/lib/secret-scan.sh.
 function envcfg(   k, t) {
   for (k = 1; k <= nt; k++) {
     t = tolower(tok[k])
+    if (t ~ /(^|:)(gitleaks_bin|secret_scan_allow_missing)=/ || (t ~ /(^|:)(gitleaks_bin|secret_scan_allow_missing)$/ && tok[k + 1] == "=")) block("GITLEAKS_BIN and SECRET_SCAN_ALLOW_MISSING would skip the secret scan in the git hooks.")
     if (t ~ /git_config_key_[0-9]+=core\.hookspath$/) block("core.hooksPath must stay .githooks (GIT_CONFIG_KEY_<n>).")
     if (t ~ /git_config_key_[0-9]+$/ && tok[k + 1] == "=" && tolower(tok[k + 2]) == "core.hookspath") block("core.hooksPath must stay .githooks (GIT_CONFIG_KEY_<n>).")
   }

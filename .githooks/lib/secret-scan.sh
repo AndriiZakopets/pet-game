@@ -11,6 +11,9 @@
 #                              installed. Only for sandboxes that cannot
 #                              install it; the CI scan (#37) is the backstop.
 #                              Has no effect when the scanner is installed.
+#                              Set it in the sandbox's environment settings;
+#                              .claude/hooks/guard-bash.sh blocks setting either
+#                              variable on a command line.
 
 secret_scan_missing() {
   if [ "${SECRET_SCAN_ALLOW_MISSING:-}" = 1 ]; then
@@ -22,9 +25,10 @@ BLOCKED: gitleaks is not installed, so this change cannot be scanned for secrets
 Install it once (8.19 or later, no admin rights needed), then retry:
   Windows: winget install --id Gitleaks.Gitleaks -e   (then open a new terminal)
   macOS:   brew install gitleaks
-  Linux:   curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz -C ~/.local/bin gitleaks
-Only in a sandbox that cannot install it: export SECRET_SCAN_ALLOW_MISSING=1
-(warns and continues; CI scans later). Never use --no-verify.
+  Linux:   mkdir -p ~/.local/bin && curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz -C ~/.local/bin gitleaks
+           (compare with gitleaks_8.30.1_checksums.txt on the same release page)
+Only in a sandbox that cannot install it: SECRET_SCAN_ALLOW_MISSING=1 in the sandbox's
+environment settings (warns and continues; CI scans later). Never use --no-verify.
 EOF
   return 1
 }
@@ -45,7 +49,8 @@ EOF
 BLOCKED: gitleaks found a possible secret in the commits being pushed (findings above, value redacted).
 Nothing was pushed. Remove the value from every commit that has it:
   last commit only:  edit the file, git add <file>, git commit --amend
-  older commit:      git rebase -i <commit>^   (mark it "edit", fix, git commit --amend, git rebase --continue)
+  older commit:      edit the file, git add <file>, git commit --fixup=<commit>,
+                     then GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <commit>^
 If the secret is real and has left this machine in any other way, revoke and replace it.
 False positive? Add the Fingerprint to .gitleaksignore with a comment saying why.
 Never use --no-verify.

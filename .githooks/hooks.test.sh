@@ -121,8 +121,12 @@ if have_gitleaks; then
   (cd "$tmp/work" && git reset -q --hard origin/feat/scan)
   expect "12 push of known commits under a new name" 0 "" git push -q origin HEAD:refs/heads/feat/copy
   expect "13 deleting a topic branch" 0 "" git push -q origin --delete feat/copy
+  (cd "$tmp/work" && echo "k = \"$fake_key\"" >url.txt && raw add url.txt && raw commit -q -m "feat: url leak")
+  expect "17 push to a path instead of a remote name is scanned" 1 "in the commits being pushed" git push "$tmp/origin.git" HEAD:refs/heads/feat/by-path
+  (cd "$tmp/work" && git reset -q --hard origin/feat/scan)
+  expect "17 clean push to a path passes" 0 "" git push -q "$tmp/origin.git" HEAD:refs/heads/feat/by-path
 else
-  for c in 6 7 8 9 10 11 12 13; do skip "scan case $c"; done
+  for c in 6 7 8 9 10 11 12 13 17; do skip "scan case $c"; done
 fi
 
 # --- scanner not installed ---
