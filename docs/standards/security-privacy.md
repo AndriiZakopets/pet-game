@@ -45,8 +45,8 @@ Reference baseline: OWASP ASVS level 1 and the OWASP Top 10, applied proportiona
 | Abuse 2, 4: rate limits, resource caps | integration tests | CI `checks` | task-12 |
 | Abuse 3: nicknames rendered as text | oxlint `react/no-danger` (no `dangerouslySetInnerHTML`) anywhere in `apps/web` and game clients; unit tests of normalization and limits | CI `checks` | [task-100](../../backlog/tasks/task-100-lint-config.md), task-12 |
 | Abuse 5, Personal data 4: tokens never in URLs or logs | a log test asserts no line contains a test `identityToken`; review | CI `checks` | task-12; otherwise review-only |
-| Secrets 1: no secrets in the repository | gitleaks in `pre-commit` and `pre-push`, and in CI | git, CI | task-22 (PR #7, not yet merged) |
+| Secrets 1: no secrets in the repository | gitleaks in `pre-commit` and `pre-push`, and in CI | git, CI | [task-22](../../backlog/tasks/task-22-secret-scanning.md) |
 | Secrets 1: no literal tokens in `.mcp.json` | check that every credential value is an `${ENV}` reference | CI | [task-102](../../backlog/tasks/task-102-docs-drift-checks.md) (if ADR-0012 is accepted) |
 | Secrets 2–3: keyless CI, least privilege, no agent production writes | — (IaC review) | — | review-only |
-| Secrets 4: lockfile, scanning, updates | `pnpm install --frozen-lockfile` in CI; dependency updates and vulnerability scan | CI | task-12; task-24 (PR #7) |
+| Secrets 4: lockfile, scanning, updates | `pnpm install --frozen-lockfile` in CI; dependency updates and vulnerability scan | CI | task-12; [task-24](../../backlog/tasks/task-24-dependency-updates.md) |
 | Personal data 1–3, 5 | room record TTL integration test; the rest | CI | task-12; otherwise review-only |

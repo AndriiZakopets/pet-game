@@ -10,14 +10,14 @@ created: 2026-12-06
 
 ## Goal
 
-Doc drift is the most frequent defect class in this repository. Implement the drift checks in `engineering.md` → Documentation stays current (rule 7) and the instruction and skill checks in `ai-agents.md`, as one set of small scripts that run locally and in CI. Builds on task-27's minimal docs workflow (planned in PR #7: links, task and ADR consistency, secrets) and folds it into `ci.yml` in Phase B.
+Doc drift is the most frequent defect class in this repository. Implement the drift checks in `engineering.md` → Documentation stays current (rule 7) and the instruction and skill checks in `ai-agents.md`, as one set of small scripts that run locally and in CI. Builds on task-27's minimal docs workflow (links, task and ADR consistency, secrets) and folds it into `ci.yml` in Phase B.
 
 ## Context
 
 - `docs/standards/engineering.md` → Documentation stays current, Enforcement; `docs/standards/ai-agents.md` → Instruction layers, Branches and pull requests, Enforcement.
 - `backlog/README.md` (task format; task-5 / ADR-0009 may change it), `docs/adr/README.md` (index and statuses).
 - `.github/pull_request_template.md` (headings the PR body must contain).
-- task-27 (PR #7, not yet merged): its scripts and workflow are the starting point if it lands first; do not duplicate them.
+- [task-27](task-27-docs-ci.md): its scripts and `.github/workflows/docs.yml` are the starting point if it lands first; do not duplicate them.
 - lychee: https://github.com/lycheeverse/lychee; Agent Skills spec: https://agentskills.io/specification
 
 ## Deliverables
@@ -48,5 +48,5 @@ Scripts under one folder (for example `tools/checks/`), each a Node script with 
 
 ## Notes
 
-- Specified by task-11 (2026-12-06). Coordinate with task-27 (PR #7): whichever lands first owns links, task and ADR consistency; the other extends it.
+- Specified by task-11 (2026-12-06). Coordinate with task-27: whichever lands first owns links, task and ADR consistency; the other extends it.
 - Item 3 excludes history: completed tasks, research reports and ADR revision logs.

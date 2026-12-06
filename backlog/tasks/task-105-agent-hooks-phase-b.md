@@ -14,7 +14,7 @@ Give agents fast feedback once the toolchain exists: format and lint each edited
 
 ## Context
 
-- ADR-0010 (PR #9, Proposed) section 4: Phase B hooks and `tdd-core`; `docs/standards/ai-agents.md` → Enforcement.
+- ADR-0010 (Proposed) section 4: Phase B hooks and `tdd-core`; `docs/standards/ai-agents.md` → Enforcement.
 - `.claude/settings.json`, `.claude/hooks/` (the "Now" hooks from task-11).
 - ADR-0014, ADR-0006 test stack; `engineering.md` → Testing.
 - Claude Code hooks: https://code.claude.com/docs/en/hooks; best practices (a `Stop` hook is overridden after eight consecutive blocks): https://code.claude.com/docs/en/best-practices

@@ -2,7 +2,7 @@
 
 How agents (and humans) work in this repository: which instructions load when, the skills and subagents, the hooks, and the rules for branches and pull requests.
 
-> **Rests on Proposed ADRs.** This standard implements [ADR-0010](../adr/0010-ai-dev-framework.md) (AI development framework, task-6) and the agent rules of ADR-0003's final draft (git workflow, task-7). Both are **Proposed**; revisit this file if the owner changes them. The links resolve once their PRs merge.
+> **Rests on Proposed ADRs.** This standard implements [ADR-0010](../adr/0010-ai-dev-framework.md) (AI development framework, task-6) and the agent rules of ADR-0003's final draft (git workflow, task-7). Both are **Proposed**; revisit this file if the owner changes them.
 
 ## Instruction layers
 
@@ -98,4 +98,4 @@ Accessed 2026-12-06.
 - Conventional Commits 1.0.0: https://www.conventionalcommits.org/en/v1.0.0/
 - GitHub, pull request templates (`.github/pull_request_template.md`): https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository
 - `gh pr create` (`--template`; `--body` skips the template): https://cli.github.com/manual/gh_pr_create
-- Research behind ADR-0010, with further sources: [docs/research/006-ai-dev-framework.md](../research/006-ai-dev-framework.md) (PR #9).
+- Research behind ADR-0010, with further sources: [docs/research/006-ai-dev-framework.md](../research/006-ai-dev-framework.md).

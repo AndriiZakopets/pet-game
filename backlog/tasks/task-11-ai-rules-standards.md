@@ -40,7 +40,7 @@ Turn the principles in `AGENTS.md` and `docs/standards/` into concrete, stack-sp
 
 ### Rests on Proposed ADRs (2026-12-06)
 
-**This work rests on drafts the owner has not accepted:** ADR-0010 (AI dev framework, PR #9), ADR-0011 (environments and testing, PR #13) and ADR-0003's final draft (git workflow, PR #10). Every standard section derived from them says so ("rests on ADR-0010/0011, Proposed; revisit if the owner changes them"). Links to `docs/adr/0010-…` and `0011-…` resolve only after PR #9 and PR #13 merge, so this PR merges after #9 and #13 (and after #10, whose agent rules `ai-agents.md` uses). Also relied on, read only: PR #7 (task-22 gitleaks, task-26, task-27), PR #8 (ADR-0009 branch naming), PR #11 (ADR-0012), PR #12 (ADR-0013). When the owner gives a verdict on any of them, re-check the matching section here (skill `accept-adr`, step 4).
+**This work rests on drafts the owner has not accepted:** ADR-0010 (AI dev framework, PR #9), ADR-0011 (environments and testing, PR #13) and ADR-0003's final draft (git workflow, PR #10). Every standard section derived from them says so ("rests on ADR-0010/0011, Proposed; revisit if the owner changes them"). PR #9 merged on 2026-12-06 with ADR-0010 still Proposed, so its links resolve; links to `0011-…` resolve only after PR #13 merges, so this PR merges after #13 (and after #10, whose agent rules `ai-agents.md` uses). Also relied on, read only: PR #7 (task-22 gitleaks, task-26, task-27), PR #8 (ADR-0009 branch naming), PR #11 (ADR-0012), PR #12 (ADR-0013). When the owner gives a verdict on any of them, re-check the matching section here (skill `accept-adr`, step 4).
 
 ### What was done
 
@@ -73,9 +73,9 @@ Turn the principles in `AGENTS.md` and `docs/standards/` into concrete, stack-sp
 
 ### Coordination
 
-- **task-26 (PR #7) should drop or adapt its PR template deliverable:** task-11 now owns `.github/pull_request_template.md` (it already has task-26's sections). task-26 keeps `CONTRIBUTING.md`, `SECURITY.md` and issue templates, and its "template section per engineering.md requirement" mapping can point at this file. Not edited here, since PR #7 is open.
-- **task-27 (PR #7):** its docs workflow is the first slice of task-102; task-102 says whichever lands first owns links and task/ADR consistency.
-- **Merge conflicts expected** in this file's Notes and the ROADMAP A11 row with PR #9 and PR #13, which add the two "From …" lines above; this file already contains both lines verbatim, so keep this version.
+- **task-26:** PR #7 merged with task-26 already adapted: task-11 owns `.github/pull_request_template.md` (it has task-26's sections); task-26 keeps `CONTRIBUTING.md`, `SECURITY.md` and issue templates and links to the template.
+- **task-27:** its `.github/workflows/docs.yml` (links, task and ADR consistency, secret scan) is the starting point for task-102; whichever lands first owns those checks and the other extends it.
+- **Merge conflicts expected** in this file's Notes with PR #13, which adds the ADR-0011 "From …" line above; this file already contains it verbatim, so keep this version. (The same conflict with PR #9 was resolved this way on rebase, 2026-12-06.)
 
 ### Sources verified (2026-12-06)
 
