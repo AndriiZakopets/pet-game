@@ -10,7 +10,7 @@ Tasks live in `backlog/` as one hand-written Markdown file each (`backlog/README
 
 ## Options considered
 
-1. **Backlog.md** — Markdown files in the repo, CLI, terminal and local web board, MCP server; MIT, very active. Our files are readable as-is, but its edit commands rewrite them into its own layout and its views hide our Goal/Context/Deliverables/Notes sections until migrated; MCP tool list ≈5,300 tokens per session. $0.
+1. **Backlog.md** — Markdown files in the repo, CLI, terminal and local web board, MCP server; MIT, actively released (in bursts). Our files are readable as-is, but its edit commands rewrite them into its own layout and its views hide our Goal/Context/Deliverables/Notes sections until migrated; MCP tool list ≈5,300 tokens per session. $0.
 2. **Task Master** — AI-driven tasks in one JSON file per tag; conflict-prone across parallel branches, no local board, last release March 2026, MIT + Commons Clause. $0 (hosted board from $40/creator/month).
 3. **Plain Markdown convention** (current) — no dependency, cheapest for agents, minimal diffs; no board. $0.
 4. **GitHub Issues and Projects** — best board and native close-on-merge (default branch only); no offline, tasks leave the PR and the docs sweep, needs a token for agents. $0.
@@ -23,7 +23,7 @@ Tasks live in `backlog/` as one hand-written Markdown file each (`backlog/README
 
 ### 2. A task links to its branch and PR
 
-- Branch: `<type>/task-N-short-slug`, `<type>` from the topic prefixes in ADR-0003 (for example `docs/task-5-backlog-tooling`). One task per branch; a task split across PRs uses `-partK`.
+- Branch: `<type>/task-N-short-slug`, `<type>` the Conventional Commits type of the change (`feat`, `fix`, `docs`, `chore`, …), for example `docs/task-5-backlog-tooling`; this is ADR-0003's `<type>/<slug>` topic branch with the slug starting `task-N-`. One task per branch; a task split across PRs uses `-partK`.
 - PR title or body names the task (`Task: task-N`); the task's Notes record the PR URL.
 
 ### 3. Status changes travel inside the PR
@@ -35,7 +35,7 @@ Tasks live in `backlog/` as one hand-written Markdown file each (`backlog/README
 
 ### 4. Task IDs under parallel work
 
-Before creating a task, take the next free N above the highest number on `origin/main` and in every open PR; when one chat orchestrates parallel agents, it hands out task numbers the way ADR numbers are reserved today. Task-11 adds a CI check for duplicate task IDs.
+Before creating a task, take the next free N above the highest number on `origin/main` and in every open PR; when one chat orchestrates parallel agents, it hands out task numbers the way ADR numbers are reserved today. task-11 specifies a CI check for duplicate task IDs (implemented in Phase B).
 
 ### 5. Board: owner's choice (open question)
 
@@ -52,8 +52,8 @@ Recommended path if the owner wants a board: a follow-up task migrates the backl
 
 ### Follow-ups (copied into the named tasks' Notes when this ADR is accepted)
 
-- **New task (file when accepted): migrate the backlog to Backlog.md's native layout** — only if the owner chooses the board. Scope: add `backlog/config.yml` (`task_prefix: task`, statuses as today, `remote_operations` and `auto_commit` per owner, `check_active_branches: true`); map `## Goal` + `## Context` + `## Deliverables` into `## Description`, `## Notes` into implementation notes, wrap acceptance criteria in `<!-- AC:BEGIN/END -->` with `#N` numbering, `created` → `created_date`; move `completed/` to `archive/tasks/` with `backlog doctor --fix`; keep the `phase` key; update `backlog/README.md`, AGENTS.md (do not let `backlog init` overwrite it), the docs-sweep rule's paths, ROADMAP links and every link to `backlog/completed/`. Run when no other branch has open task edits.
-- **task-7**: confirm the `<type>/task-N-slug` branch naming in the final ADR-0003.
+- **task-5 (acceptance PR) files a new task: migrate the backlog to Backlog.md's native layout** — only if the owner chooses the board. Scope: add `backlog/config.yml` (`task_prefix: task`, statuses as today, `remote_operations` and `auto_commit` per owner, `check_active_branches: true`); map `## Goal` + `## Context` + `## Deliverables` into `## Description`, `## Notes` into implementation notes, wrap acceptance criteria in `<!-- AC:BEGIN/END -->` with `#N` numbering, `created` → `created_date`; move `completed/` to `archive/tasks/` with `backlog doctor --fix`; keep the `phase` key; update `backlog/README.md`, AGENTS.md (do not let `backlog init` overwrite it), the docs-sweep rule's paths, ROADMAP links and every link to `backlog/completed/`. Run when no other branch has open task edits.
+- **task-7**: in the final ADR-0003, `<type>` is the Conventional Commits type and topic branches for backlog work use the optional `task-N-` slug prefix (`<type>/task-N-slug`).
 - **task-9**: no backlog MCP server is adopted by default; evaluate the Backlog.md MCP server only if the migration task runs.
-- **task-11**: CI check for duplicate task IDs, valid frontmatter, and branch/PR naming that carries the task ID.
-- **backlog/README.md**: add the linking, status and numbering rules of sections 2–4.
+- **task-11**: specify a CI check (implemented in Phase B) for duplicate task IDs, valid frontmatter, and branch/PR naming that carries the task ID.
+- **task-5 (acceptance PR)**: add the linking, status and numbering rules of sections 2–4 to `backlog/README.md`.

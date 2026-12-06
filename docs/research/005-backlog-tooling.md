@@ -41,7 +41,7 @@ Measured on `main` at e8154c9 (2026-12-06): 11 open task files, 1.1–4.5 KB eac
 
 **What it is.** A local-first, MIT-licensed task manager that keeps every task as a Markdown file with YAML frontmatter in the repository: "no server, no account, no telemetry" [bl-readme]. Installed from npm, Bun, Homebrew or Nix (`npm i -g backlog.md`) [bl-readme]. Has a terminal Kanban board (`backlog board`), a local web UI (`backlog browser`, bound to 127.0.0.1) and a static board export [bl-readme], plus an MCP server (`backlog mcp start`) [bl-readme].
 
-**Maintenance.** v1.57.4, 22 Nov 2026; several releases a week in November [bl-releases]. 7.6k stars, 95 open issues [bl-readme]. Free.
+**Maintenance.** v1.57.4, 22 Nov 2026; six releases (v1.56.0–v1.57.4) on 21–22 Nov after a month without one (previous: v1.55.3, 23 Oct) [bl-releases]. 7.6k stars, 95 open issues [bl-readme]. Free.
 
 **On-disk format** (read from the project's own dogfooded backlog and source [bl-task-example], [bl-parser], [bl-ops], [bl-constants]):
 
@@ -70,7 +70,7 @@ Measured on `main` at e8154c9 (2026-12-06): 11 open task files, 1.1–4.5 KB eac
 - Merges: same per-file model as today, so different tasks never conflict. Two risks: tool edits rewrite whole frontmatter blocks, so two branches touching the same task conflict more often than with hand edits; and two branches creating a task in parallel still pick the same next ID. Backlog.md detects this (cross-branch ID check, `backlog doctor --fix` renumbers) [bl-cli]; it does not prevent it.
 - Cross-branch status: `checkActiveBranches` shows what other branches say about a task, which addresses "In Progress lives only on the topic branch" (see Linking below). It needs `git fetch` (`remoteOperations: true`) [bl-config].
 - Our format is **not** "a rename at most" away (as `backlog/README.md` claimed): Goal/Context/Deliverables/Notes must move into Backlog.md's sections to be visible through the tool, acceptance criteria need the markers, `created` becomes `created_date`, `completed/` becomes `archive/tasks/`. Agents that read files directly see everything either way.
-- Risks: a new tool dependency moving fast (four releases in two days in November) [bl-releases]; filenames with spaces (quoting in shell commands); `backlog init` offers to write its own instructions into AGENTS.md, which would collide with our rules [bl-cli].
+- Risks: a new tool dependency that ships in bursts (six releases in two days in November, after a month without one), so pin the version and expect format or CLI changes between bursts [bl-releases]; filenames with spaces (quoting in shell commands); `backlog init` offers to write its own instructions into AGENTS.md, which would collide with our rules [bl-cli].
 
 ### B. Task Master (`task-master-ai`)
 
@@ -123,7 +123,7 @@ Measured on `main` at e8154c9 (2026-12-06): 11 open task files, 1.1–4.5 KB eac
 | Offline | Yes | Partly (AI commands no) | Yes | No |
 | Merges across branches | Per file; tool rewrites inflate diffs; detects duplicate IDs | One JSON file per tag: conflict-prone | Per file, minimal diffs; no duplicate-ID check | No git merges; no atomic PRs |
 | MCP | Yes, 24 tools | Yes, 7–36 tools | Not needed | Yes (official, toolsets) |
-| Maintenance | Very active (v1.57.4, Nov 2026) | Last release Mar 2026 | Ours | GitHub |
+| Maintenance | Active, releases in bursts (v1.57.4, 22 Nov 2026) | Last release Mar 2026 | Ours | GitHub |
 | Fits docs-in-PR rule | Yes | Weakly (JSON) | Yes | No |
 | Migration from today | Scripted, ~20 files | Full rewrite to JSON | None | Full move out of repo |
 | License / lock-in | MIT, files stay Markdown | MIT + Commons Clause, JSON | None | GitHub |
@@ -132,7 +132,7 @@ Measured on `main` at e8154c9 (2026-12-06): 11 open task files, 1.1–4.5 KB eac
 
 Whatever the tool, the PR is the unit that changes `main` (AGENTS.md, ADR-0008), so the task file changes in the same PR as the work:
 
-1. **Branch name carries the task ID**: `<type>/task-N-short-slug` (for example `docs/task-5-backlog-tooling`), with `<type>` from the topic prefixes of ADR-0003. One task per branch; a task split across PRs gets `-partK`.
+1. **Branch name carries the task ID**: `<type>/task-N-short-slug` (for example `docs/task-5-backlog-tooling`), with `<type>` the Conventional Commits type of the change (`feat`, `fix`, `docs`, `chore`, …), consistent with the `<type>/<slug>` topic branches proposed for ADR-0003 in task-7. One task per branch; a task split across PRs gets `-partK`.
 2. **PR title or body names the task** (`Task: task-N`), and the task's Notes record the PR URL once it exists.
 3. **Status on merge is the file content of the PR.** The PR that completes a task sets `status: Done`, checks its criteria, and moves the file to `completed/` (or Backlog.md's archive folder). Merging the PR is what makes it Done on `main`; nothing runs after the merge, so no bot needs to push to `main`.
 4. **Research tasks** whose ADR awaits the owner: the agent's PR leaves the task `In Progress`; the owner's acceptance PR checks the last criterion, sets `Done` and moves the file.
