@@ -55,22 +55,34 @@ Gaps in the repository itself, found in a review on 2026-12-06 and not covered b
 
 [Task-12](../backlog/tasks/task-12-walking-skeleton.md). Monorepo skeleton, tooling, CI, infrastructure as code, environments, and a **walking skeleton**: a room where two squares jump on each other, shipped PR → preview → staging → production, with an automated "deploy mid-game, game continues" test passing.
 
-## Phase C — Platform core (ideas)
+## Phase C — Platform core
 
-- Game catalog page.
-- Anonymous browser identity: `playerId` + `identityToken` and a nickname (ADR-0017); account abstraction for later.
-- Create room, join by code or link, lobby, ready-check, host controls.
-- Reconnect after network loss or release; seat hold, then absent players become spectators (ADR-0017).
-- Game contract: how a game package registers, receives players, starts/ends rounds, and picks its sync model (designed in task-13, ADR-0017).
-- Language switcher, accessibility settings (reduced motion, remappable keys).
+Vertical slices on top of the walking skeleton, each one task and one focused chat. Dependencies inside a milestone are in each task's front matter. Tasks 21–39 are reserved for the task-12 breakdown.
 
-## Phase D — First game (ideas)
+| Milestone | Delivers | Tasks | Depends on | Status |
+|---|---|---|---|---|
+| C1 | Platform shell and identity: UI kit, locale routing, browser identity and nickname, catalog, player settings | [task-40](../backlog/tasks/task-40-platform-ui-kit-and-layout.md), [task-41](../backlog/tasks/task-41-locale-routing-and-i18n-checks.md), [task-42](../backlog/tasks/task-42-anonymous-identity-and-nickname.md), [task-43](../backlog/tasks/task-43-game-catalog.md), [task-44](../backlog/tasks/task-44-player-settings.md) | task-12; task-45 (catalog) | To Do |
+| C2 | Game contract and rooms: contract v1 and conformance kit, create, join by code or link, lobby, ready-check and host controls, closing, abuse protection | [task-45](../backlog/tasks/task-45-game-contract-v1.md), [task-46](../backlog/tasks/task-46-create-room.md), [task-47](../backlog/tasks/task-47-join-by-code-and-link.md), [task-48](../backlog/tasks/task-48-lobby-view.md), [task-49](../backlog/tasks/task-49-ready-check-and-host-controls.md), [task-50](../backlog/tasks/task-50-room-closing-and-record-ttl.md), [task-51](../backlog/tasks/task-51-abuse-protection.md) | task-12, C1 | To Do |
+| C3 | Starting and capacity: VM pre-start on realtime lobby create, Starting with the 90 s timeout, "all game servers are busy" | [task-52](../backlog/tasks/task-52-realtime-lobby-and-starting.md), [task-53](../backlog/tasks/task-53-capacity-busy-state.md) | C2 | To Do |
+| C4 | Reconnect and seat hold: resume in every state, second-tab takeover, spectators after the seat hold, crash recovery | [task-54](../backlog/tasks/task-54-reconnect-and-tab-takeover.md), [task-55](../backlog/tasks/task-55-seat-hold-and-spectators.md), [task-56](../backlog/tasks/task-56-crash-recovery.md) | C2 (lobby) | To Do |
+| C5 | Releases never drop a game: version negotiation, lobbies and joiners during a drain, N-1 suite and rollback drill | [task-57](../backlog/tasks/task-57-version-negotiation-ux.md), [task-58](../backlog/tasks/task-58-lobbies-survive-drain.md), [task-59](../backlog/tasks/task-59-compat-suite-and-rollback-drill.md) | C4 | To Do |
+| C6 | Round flow and the second sync kit: results, rematch, back to lobby; `sync-event` with a hidden fixture game | [task-60](../backlog/tasks/task-60-round-end-results-rematch.md), [task-61](../backlog/tasks/task-61-sync-event-kit.md) | C2 | To Do |
 
-- Platformer engine: deterministic fixed-step physics, player stacking, pushing.
-- Mechanics: shared key, doors, buttons, moving platforms, "everyone must be at the exit".
-- Level format and maybe a simple level editor.
-- Keyboard and gamepad input via input actions.
-- Original art, audio, name.
+Accounts, friends and spectating as a feature stay in Phase E.
+
+## Phase D — First game
+
+The original co-op puzzle platformer (working id `skyline` until task-63 names it), on the `sync-realtime` kit and the realtime pool. D1 needs no code and can run while task-12 is built; D2 can run in parallel with Phase C.
+
+| Milestone | Delivers | Tasks | Depends on | Status |
+|---|---|---|---|---|
+| D1 | Design decisions with the owner: design document, name, art and audio direction, level authoring | [task-62](../backlog/tasks/task-62-game-design-doc.md), [task-63](../backlog/tasks/task-63-game-name.md), [task-64](../backlog/tasks/task-64-art-audio-direction.md), [task-65](../backlog/tasks/task-65-level-authoring-decision.md) | none (can run during task-12) | To Do |
+| D2 | Engine: determinism harness, level format and tiles, movement and assists, stacking, codecs within the wire budget, crates | [task-66](../backlog/tasks/task-66-determinism-harness.md), [task-67](../backlog/tasks/task-67-level-format-and-tiles.md), [task-68](../backlog/tasks/task-68-movement-and-assists.md), [task-69](../backlog/tasks/task-69-player-stacking.md), [task-71](../backlog/tasks/task-71-game-codecs-and-egress.md), [task-70](../backlog/tasks/task-70-crates-and-pushing.md) | task-12; task-62 for movement rules | To Do |
+| D3 | Mechanics: buttons, plates and gates; key and door; moving platforms; all-at-exit, respawn and level sequence | [task-72](../backlog/tasks/task-72-buttons-plates-gates.md), [task-73](../backlog/tasks/task-73-key-and-door.md), [task-74](../backlog/tasks/task-74-moving-platforms.md), [task-75](../backlog/tasks/task-75-exit-and-level-flow.md) | D2 | To Do |
+| D4 | Client and platform integration: game on the realtime pool, renderer and camera, input actions, HUD and menu, audio and visual cues | [task-76](../backlog/tasks/task-76-game-definition-realtime-pool.md), [task-77](../backlog/tasks/task-77-renderer-and-camera.md), [task-78](../backlog/tasks/task-78-input-actions.md), [task-79](../backlog/tasks/task-79-hud-and-game-menu.md), [task-80](../backlog/tasks/task-80-audio-and-visual-cues.md) | D3, task-45, task-55, task-60, task-44 | To Do |
+| D5 | Content and launch: art and sound, launch levels, bots in release tests, accessibility audit, play test, launch | [task-81](../backlog/tasks/task-81-content-pass-art-audio.md), [task-82](../backlog/tasks/task-82-launch-levels.md), [task-83](../backlog/tasks/task-83-game-bots-and-release-smoke.md), [task-84](../backlog/tasks/task-84-game-launch.md) | D1, D3, D4 | To Do |
+
+Suggested order after task-12, two tracks at once: platform C1 → C2 → C4 → C3 → C5 → C6, and game D1 (with the owner) → D2 → D3; they meet in D4 (needs task-45, task-55, task-60), then D5. task-45 (game contract) goes first in Phase C because the catalog and the game build on it.
 
 ## Phase E — Later (ideas)
 
