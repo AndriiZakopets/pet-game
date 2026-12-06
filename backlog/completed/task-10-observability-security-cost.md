@@ -116,3 +116,4 @@ Acceptance sweep (2026-12-06):
 - `git grep -n "G = \$9\|0\.87\|non-Google"` in research 010 and ADR-0013: only the domain-price fact kept for reference in research 010.
 - `git grep -n -i "hashed IP\|IP only hashed\|short retention"` in open tasks: task-51 and task-40 fixed.
 - VISION unchanged (budget constraint and infrastructure target still hold).
+- After rebasing onto main (2026-12-06): `git grep -n "ADR-0013\|task-10"` found task-100's "ADR-0013 (Proposed, task-10)", now "Accepted 2026-12-06"; the task-11 and task-12 follow-ups were re-applied after the rebase conflict resolution.

@@ -55,3 +55,14 @@ From ADR-0007 (Accepted 2026-12-06): `packages/room-server` plus `apps/room-serv
   - delete `prototypes/deploy-spike/` once the real room servers and pipelines exist.
 
 From task-11 (2026-12-06; rests on ADR-0010 and ADR-0011, both Proposed): the checks and agent tooling the standards name are specified as Phase B tasks under this epic: task-100 (lint config), task-101 (coverage and mutation gates), task-102 (docs drift checks), task-103 (commit and PR checks, hook runner), task-104 (size budgets), task-105 (Phase B agent hooks, `tdd-core`), task-106 (i18n and accessibility checks). AGENTS.md → Commands gets the real commands as they land.
+
+From ADR-0013 (Accepted 2026-12-06):
+  - `infra/bootstrap/`: budgets `infra-total` (G = C − GitHub spend = $10), `prod` ($7), `nonprod` ($1.50), thresholds 50/90/100 % actual (+ 100 % forecast on `infra-total`), Pub/Sub topic `budget-alerts`; Cloud Run spend-cap budgets ($1 prod, $0.50 nonprod); CPU quota 4 vCPUs prod / 2 nonprod in `europe-central2`;
+  - the guard function (Cloud Run function in prod, idempotent): cost brake (`ops/brake`) at each project budget, lifted only by the owner; kill switch (detach billing from both projects) at G, built with `SIMULATE_DEACTIVATION` on and tested in nonprod before it is armed, with the narrowest role that can unlink billing;
+  - logging: `_Default` exclusion for Cloud Run request logs except `status >= 500` and failed upgrades, 30-day retention, Docker `gcplogs` on the VM; no log line per tick or message;
+  - custom metrics (labels `env`, `pool`, `build`, `game` only, ≤ 150 MiB/month), dashboards (egress, billable instance time, VM hours, busy counts), ≤ 3 alert metric references (tick p99, uptime of web and `/health`);
+  - Error Reporting: server errors with stacks; `/api/client-errors` (≤ 4 KB, sampled, rate-limited, no IP);
+  - VM-hour cap (80 h prod / 12 h nonprod; "busy" and wind-down from cap − 0.75 h) and egress guard (160 / 20 GiB) in the standard pool and supervisor, counters `ops/vm-hours-<yyyy-mm>`, `ops/egress-<yyyy-mm>`;
+  - supervisor: `cert_days_left` at boot, `ERROR` on renewal failure;
+  - hardening: CSP, HSTS, `nosniff`, `no-referrer`, `frame-ancestors 'none'` in `firebase.json`; CORS and WebSocket `Origin` allowlists; VM firewall 80/tcp, 443/tcp, 40000–40099/udp, SSH via IAP with OS Login; per-workload service accounts; CAA records in the Cloud DNS zones; confirm Firebase Hosting sets no cookies.
+  - Pending homes from Proposed ADRs that named task-10 (now Done): production health watching after promotion (ADR-0011), the nonprod VM's test windows in the cost dashboard (ADR-0011), and Google MCP / log-read usage against free quotas on the dashboard (ADR-0012) land here when those ADRs are accepted.

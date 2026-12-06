@@ -102,3 +102,6 @@ Fixed in `.claude/hooks/guard-bash.sh`, every case added to `guard-bash.test.sh`
 ### Owner decision (2026-12-06)
 
 An agent verifies its change by running it in a real environment (local stack or PR preview; a browser through Playwright or Chrome DevTools MCP where UI is involved) whenever automated tests do not cover the behaviour, and records what it checked under "How it was tested". Added as `docs/standards/ai-agents.md` → Verifying a change (review-only; the template section's presence is checked by task-102's `pr-body` job), with matching guidance in the PR template and the `open-pr` skill.
+
+From ADR-0013 (Accepted 2026-12-06):
+- Lint or review rule against log calls in tick and message hot paths; a metric label allowlist (`env`, `pool`, `build`, `game`).
