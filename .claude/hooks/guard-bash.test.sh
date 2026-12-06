@@ -28,6 +28,8 @@ check 2 'git push --force origin main'
 check 2 'git push origin :main'
 check 2 'git push origin +main'
 check 2 'git push origin refs/heads/main'
+check 2 'git fetch origin && git push origin main'
+check 2 'cd repo; git push --force origin HEAD:main | tail -1'
 
 check 0 'git commit -am \"fix: thing\"'
 check 0 'git commit -m \"docs: mention main\"'
@@ -39,6 +41,10 @@ check 0 'git config --get core.hooksPath'
 check 0 'git log --oneline main'
 check 0 'gh pr create --base main --title \"docs: x\"'
 check 0 'git rebase origin/main'
+check 0 'git push -u origin HEAD; gh pr create --base main'
+check 0 'git push -u origin HEAD && gh pr create --base main --title \"x\"'
+check 0 'git push -u origin HEAD\ngh pr create --base main'
+check 0 'printf \"`git push` chained with `gh pr create --base main`\"'
 
 if [ "$fail" -eq 0 ]; then
   echo "guard-bash: all cases pass"

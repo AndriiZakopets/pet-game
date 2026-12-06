@@ -35,13 +35,17 @@ if printf '%s' "$input" | grep -Eq 'core\.hooksPath'; then
   fi
 fi
 
-if printf '%s' "$input" | grep -Eq 'git([[:space:]]+-[^[:space:]]+)*[[:space:]]+push'; then
-  if printf '%s' "$input" | grep -Eq '([[:space:]:+]|refs/heads/)main([^A-Za-z0-9._/-]|$)'; then
+# Only the `git push ...` segment counts, up to the next ; & | quote, backtick
+# or backslash (a JSON-escaped newline), so
+# `git push -u origin HEAD && gh pr create --base main` is allowed.
+pushes=$(printf '%s' "$input" | grep -oE 'git([[:space:]]+-[^[:space:]]+)*[[:space:]]+push[^;&|"`\\]*')
+if [ -n "$pushes" ]; then
+  if printf '%s\n' "$pushes" | grep -Eq '([[:space:]:+]|refs/heads/)main([^A-Za-z0-9._/-]|$)'; then
     block "pushing to main."
   fi
   dir=${CLAUDE_PROJECT_DIR:-.}
   branch=$(git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null)
-  if [ "$branch" = "main" ] && ! printf '%s' "$input" | grep -Eq 'push[^"]*[[:space:]](origin|-u|--set-upstream)[[:space:]]+[A-Za-z0-9._/-]+'; then
+  if [ "$branch" = "main" ] && ! printf '%s\n' "$pushes" | grep -Eq 'push.*[[:space:]](origin|-u|--set-upstream)[[:space:]]+[A-Za-z0-9._/-]+'; then
     block "a bare git push while on main."
   fi
 fi
