@@ -210,10 +210,10 @@ Read-only checks were run on 2026-12-06 with the owner's `gh` token (scopes `gis
 | Sub-issues (parent / child) | **Works** (documented and in `gh`) | Up to 100 sub-issues per parent, 8 levels of nesting [gh-subissues]. GraphQL has `Issue.subIssues`, `addSubIssue`, `reprioritizeSubIssue`. Plan restriction: none stated [gh-subissues]. |
 | Issue dependencies (blocked by / blocking) | **Works** (documented and in `gh`) | GA 2025-08-21; up to 50 issues per relationship type; filters `is:blocked`, `is:blocking`, `blocked-by:`, `blocking:` [gh-cl-deps]. GraphQL `Issue.blockedBy`, `blocking`, `addBlockedBy`. |
 | Issue fields (e.g. Priority) | **Exists, not set up here** | Defaults per docs: Priority (Urgent, High, Medium, Low), Effort, Start date, Target date; search `field.priority:high`; shown in any project of the owner [gh-fields]. But this repository's `issueFields` returns **0 fields** (`viewerCanSeeIssueFields: true`), so the owner must create or enable them. `gh` has **no flag** to set a field and `gh issue list --json` has **no field-value output**; setting needs GraphQL `setIssueFieldValue` with field and option IDs. |
-| Search: type, parent, blocked, boolean | **Documented**; semantics on real data **unverified** | `type:"Bug"`, `field.priority:high`, `AND`/`OR` with parentheses up to five levels, `linked:pr` [gh-search]; `is:blocked`, `blocked-by:` [gh-cl-deps]. `parent-issue:`, `has:sub-issues` are accepted by `gh issue list --search` without error, but so is `type:Epic`, which does not exist yet: the API does not reject unknown values, so acceptance proves nothing. Whether `is:blocked` drops an issue once all its blockers are closed is **unverified**; the migration task checks it. |
+| Search: type, parent, blocked, boolean | **Documented**; semantics on real data **unverified** | `type:"Bug"`, `field.priority:high`, `AND`/`OR` with parentheses up to five levels, `linked:pr` [gh-search]; `is:blocked`, `blocked-by:` [gh-cl-deps]. `parent-issue:` and `has:sub-issues` are **not documented** on these pages; they are accepted by `gh issue list --search` without error, but so is `type:Epic`, which does not exist yet: the API does not reject unknown values, so acceptance proves nothing. Whether `is:blocked` drops an issue once all its blockers are closed is **unverified**; the migration task checks it. |
 | Milestones | **Works** | Standard repository feature; `gh issue create -m`. |
 | Issue forms / templates | **Available**, none present | Repository `issueTemplates` → `[]`. task-26 had planned `.github/ISSUE_TEMPLATE/`; it now belongs to the migration. |
-| Projects (v2) | **Works** on Free (no plan restriction stated) | User-level projects; up to 50 fields; field types text, number, date, single select, iteration [gh-projects]. Default workflows on a new project: item closed → Done, PR merged → Done; auto-add from a repository is optional and configured per project [gh-automation]. How many auto-add workflows Free allows is **unverified**. User projects: `projectsV2.totalCount` = 0. |
+| Projects (v2) | **Works** on Free (no plan restriction stated) | User-level projects; up to 50 fields; field types text, number, date, single select, iteration [gh-projects]. Default workflows on a new project: item closed → Done, PR merged → Done; auto-add from a repository is optional and configured per project [gh-automation]. GitHub Free allows **one auto-add workflow per project** (Pro and Team 5) [gh-autoadd]; auto-add picks up issues created or updated after it is enabled, not existing ones [gh-autoadd]. The GraphQL API has `createProjectV2View` but **no mutation to create or enable a workflow** (only `deleteProjectV2Workflow`; schema introspection 2026-12-06), so auto-add is turned on in the UI. User projects: `projectsV2.totalCount` = 0. |
 | Projects through `gh` | **Needs the `project` scope** | "The minimum required scope for the token is: `project`" [gh-cli-project]; the current token lacks it (owner: `gh auth refresh -s project`). Fine-grained PATs (ADR-0012) and user-owned projects: **unverified**; the design below keeps agents away from the project, so it does not matter. |
 | Closing on merge | **Works**, default branch only | `Closes #N` closes on merge into the default branch; keywords are ignored for other base branches; up to 10 issues per PR [gh-closing]. |
 | GitHub MCP server | **Covers issues fully** | `issues` toolset (in ADR-0012's set): `issue_read` (with `get_sub_issues`, `get_parent`), `issue_write` (takes `type` and `issue_fields`), `sub_issue_write`, `list_issue_types`, `list_issue_fields`, `list_issues` (with `field_filters`), `search_issues`; dependency tools `issue_dependency_read` / `issue_dependency_write` exist, toolset **unverified**. `projects` (`projects_get`, `projects_list`, `projects_write`) is not a default toolset [gh-mcp]. The README was read partly in summary (page truncated). |
@@ -225,11 +225,11 @@ Read-only checks were run on 2026-12-06 with the owner's `gh` token (scopes `gis
 
 | Today (frontmatter) | In GitHub |
 |---|---|
-| `id: task-N` | the issue number `#N` (assigned by GitHub; issues share the number sequence with PRs, so the first issue is #17 or later) |
+| `id: task-N` | the issue number `#N` (assigned by GitHub; issues share the number sequence with PRs, so the first issue is #19 or later: PRs #1…#18 exist) |
 | `title` | issue title |
 | `status` | open / closed, plus assignee for "in progress" (below) |
 | `phase` | milestone (roadmap step: `A`, `A12+`, `B`, `C1`…`C6`, `D1`…`D5`, `F1`…`F5`) |
-| `labels` | labels for cross-cutting topics (`research`, `owner-decision`, `owner-action`, `a11y`, `i18n`, `security`, `live-compat`, `testing`, `ci`, …); area labels (`platform`, `game`, `word-game`, `bootstrap`, `epic`) are dropped because the epic carries the area |
+| `labels` | labels for cross-cutting topics (`research`, `owner-decision`, `owner-action`, `a11y`, `i18n`, `security`, `live-compat`, `testing`, `ci`, …); area labels (`platform`, `game`, `word-game`, `bootstrap`, `epic`) are dropped because the epic carries the area. The repository's 10 default labels are reconciled: `accessibility` → `a11y`, `documentation` → `docs`; `bug` and `enhancement` deleted (types `Bug`, `Feature` replace them); `duplicate`, `invalid`, `wontfix`, `question`, `good first issue`, `help wanted` kept (decided by agent, owner to confirm) |
 | `dependencies` | native "blocked by" relations; dependencies on completed tasks are dropped (already satisfied) |
 | `created` | issue creation date (original date kept in the migration footer) |
 | — (new) | issue type, parent epic, priority |
@@ -239,13 +239,13 @@ Read-only checks were run on 2026-12-06 with the owner's `gh` token (scopes `gis
 **Epics** (type `Epic`, one level: each task is a direct sub-issue of exactly one epic):
 
 1. Foundation and repository readiness — open Phase A tasks (task-5…11, 15, 16, 18) and A12+ (task-21…27).
-2. Bootstrap (Phase B) — task-12 and the Phase B tasks under it.
+2. Bootstrap (Phase B) — task-12 (walking skeleton) as a `Task` under the epic, not the epic itself; the Phase B tasks task-100…106 as siblings, each blocked by task-12 because they need its pnpm toolchain and `ci.yml`. task-102 and task-103 keep p1 but do not show as next until task-12 closes (decided by agent, owner to confirm).
 3. Platform and site — C1 (task-40…45).
 4. Room platform — C2…C6 (task-46…61).
 5. First game — Phase D (task-62…84).
 6. Second game — Phase F (task-85…99).
 
-One level keeps `parent-issue:` a complete area filter; milestones give the roadmap steps inside an epic. A large task may get its own sub-issues later.
+One level would make `parent-issue:` (undocumented, unverified) a complete area filter; milestones give the roadmap steps inside an epic. A large task may get its own sub-issues later.
 
 **Priority: labels `priority:p0` … `priority:p3`.** Compared with the Priority issue field:
 
@@ -264,17 +264,17 @@ Labels are cheaper for agents and verified today; the field is nicer on the boar
 - *In Progress*: open and assigned (`gh issue edit N --add-assignee @me` when an agent starts); a draft or open PR that says `Closes #N` (or `Refs #N` for research awaiting the owner) shows up on the issue.
 - *Done*: closed as completed by merging a PR with `Closes #N` into `main` (default-branch rule [gh-closing]). A research task's PR says `Refs #N`; the owner's acceptance PR says `Closes #N`.
 
-**One Project** ("pet-game", user level) as the owner's view, kept current by automation only: auto-add issues from this repository; built-in workflows set Done on close and merge [gh-automation]. Views: board by Status, table grouped by parent issue (epics), roadmap by milestone. **Agents never write to the project**, so they need no `project` scope and no project IDs. The owner can drag cards to "In Progress"; agents signal it through the assignee and the linked PR.
+**One Project** ("pet-game", user level) as the owner's view. The owner creates it in the UI and turns on its one auto-add workflow for this repository **before** the migration creates issues, because the API cannot enable workflows and auto-add does not backfill [gh-autoadd]. Built-in workflows set Done on close and merge [gh-automation]; nothing sets In Progress, so the board's Status is only partly automatic. Views (owner in the UI, or `createProjectV2View` with the `project` scope): board by Status, table grouped by parent issue (epics), roadmap by milestone, and an "in flight" table grouped by assignee with linked pull requests as the owner's in-progress signal. **Agents never write to the project** in normal work, so they need no `project` scope and no project IDs. If the owner grants the scope to the migration run, `gh project item-add` backfills or verifies membership.
 
 **Next task in one command:**
 
 ```sh
-gh issue list --search "is:open -is:blocked no:assignee -type:Epic" --limit 100 \
+gh issue list --search "is:open -is:blocked no:assignee -type:Epic" --limit 1000 \
   --json number,title,labels \
   --jq 'map({n: .number, t: .title, p: ([.labels[].name | select(startswith("priority:"))][0] // "priority:p9")}) | sort_by(.p, .n) | .[:5][] | "#\(.n) \(.p) \(.t)"'
 ```
 
-It returns the five highest-priority open, unblocked, unclaimed tasks (about 5 lines). Inside one epic, add `parent-issue:AndriiZakopets/pet-game#<epic>`.
+`--limit 1000` fetches every candidate and `jq` trims to five rows, so the output is the five highest-priority open, unblocked, unclaimed tasks. Narrowing to one epic with `parent-issue:AndriiZakopets/pet-game#<epic>` is expected to work but the qualifier is undocumented (unverified).
 
 **Branch and PR link:** branch `<type>/<N>-short-slug` (ADR-0003's `<type>/<slug>` with the issue number as prefix), PR body `Closes #N` or `Refs #N`. Task numbers come from GitHub, so the numbering rule and the duplicate-ID CI check of the first round are no longer needed.
 
@@ -306,15 +306,15 @@ The official Google Cloud skills (`google/skills`, including a gcloud skill) exi
 
 ### Migration outline
 
-Filed as task-107 (step-by-step plan there). In order: owner actions (add the `Epic` type; `gh auth refresh -s project` or create the project in the UI; answer the open questions); a dry-run script that reads `backlog/tasks/` and prints the full plan without API calls; owner review; apply (labels, milestones, epics, issues in task-number order with rewritten links, sub-issue links, blockers, priorities, project); verification (counts, every dependency mapped, every epic's children); then switch the docs and skills to issues and freeze `backlog/` in the same PR. Run it when no open PR edits task files.
+Filed as task-107 (step-by-step plan there). In order: owner actions (add the `Epic` type; create the project in the UI and turn on auto-add for this repository; optionally `gh auth refresh -s project` for view creation and backfill; answer the open questions); a dry-run script that reads `backlog/tasks/` and prints the full plan without API calls; owner review; apply (labels, milestones, epics, issues in task-number order with rewritten links, sub-issue links, blockers, priorities, project); verification (counts, every dependency mapped, every epic's children); then switch the docs and skills to issues and freeze `backlog/` in the same PR. Run it when no open PR edits task files.
 
 Suggested initial priorities:
 
 | Priority | Issues |
 |---|---|
 | P0 | the migration (task-107) |
-| P1 | repository readiness task-21…27; CI and PR checks (task-103 commit and PR checks, task-102 docs-drift checks); open foundation tasks task-5…9 and task-11 (they block Phase B) and task-18 |
-| P2 | Phase B: task-12 and its remaining Phase B tasks (task-100, 101, 104, 105, 106); refinement sessions: one global refinement across the platform and both games first, then a detailed one each for platform and site (C1…C6), the first game and the second game, blocked by the global one |
+| P1 | repository readiness task-21…27; CI and PR checks (task-103 commit and PR checks, task-102 docs-drift checks; both blocked by task-12, so they come up right after it); open foundation tasks task-5, 6, 7 and 11 (they block Phase B; task-8, 9, 10 and 18 are done) |
+| P2 | Phase B: task-12 and its remaining Phase B tasks (task-100, 101, 104, 105, 106); refinement sessions: one global refinement across the platform and both games first, then a detailed one each for platform and site (C1…C6), the first game and the second game, blocked by the global one; the area root tasks (task-40 and task-45, task-62, task-85) are blocked by their detailed refinement, so game and site work waits for it (owner's rule: refine before building) |
 | P3 | platform features (task-40…61), first game (task-62…84), second game (task-85…99), experiments task-15 and task-16 |
 
 ### Trade-offs accepted
@@ -330,7 +330,7 @@ Suggested initial priorities:
 2. **Epics:** one combined "Foundation and repository readiness" epic as you listed (recommended), or two?
 3. **Issue types:** add only `Epic` (recommended), or also `Research`?
 4. **Open task files after migration:** delete, with `backlog/MIGRATED.md` as the map (recommended), or keep frozen copies with a banner so old links keep working?
-5. **Project:** you create it in the UI (no new token scope for agents; recommended) or run `gh auth refresh -s project` so the migration script creates it?
+5. **Project:** you create it and turn on auto-add in the UI in any case (the API cannot). Also grant the `project` scope to the migration run so it can create the views and backfill or verify membership with `gh project item-add` (recommended for one run), or set the views up yourself in the UI?
 6. **Google Cloud skill:** file a task to evaluate `google/skills` (gcloud) for the agent setup in task-12?
 
 ### Sources (revision 1)
@@ -345,6 +345,7 @@ All accessed 2026-12-06.
 - [gh-search] Filtering and searching issues and pull requests: https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/filtering-and-searching-issues-and-pull-requests
 - [gh-projects] About Projects: https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/about-projects
 - [gh-automation] Using the built-in automations: https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-built-in-automations
+- [gh-autoadd] Adding items automatically (auto-add limits per plan): https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/adding-items-automatically
 - [gh-closing] Linking a pull request to an issue: https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue
 - [gh-cli-project] `gh project`: https://cli.github.com/manual/gh_project
 - [gh-cli-create] `gh issue create`: https://cli.github.com/manual/gh_issue_create ; local `gh --version` → 2.106.1 (2026-12-04) and `--help` of `gh issue create`, `edit`, `list`, `view`

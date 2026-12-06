@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-12-06 (revision 1)
 - **Research:** [docs/research/005-backlog-tooling.md](../research/005-backlog-tooling.md) (first round, then "Revision 1")
-- **Changes:** none accepted. It changes Proposed decisions that cite the backlog: [ADR-0003](0003-git-workflow.md) (topic branch slug `task-N-` → issue number), [ADR-0010](0010-ai-dev-framework.md) (task lint, "task file") and [ADR-0012](0012-mcp-automation.md) (its follow-up about a Backlog.md migration task lapses). Those ADRs are updated by the tasks named under Follow-ups, not here.
+- **Changes:** none accepted. It changes Proposed decisions that cite the backlog: [ADR-0003](0003-git-workflow.md) (topic branch slug `task-N-` → issue number), [ADR-0010](0010-ai-dev-framework.md) (task lint, "task file", Phase B tasks "under task-12"). Those ADRs are updated by the tasks named under Follow-ups, not here. Accepted [ADR-0012](0012-mcp-automation.md) needs no amendment: its Backlog.md lines are conditional on a migration that will not run, and "no backlog server" stays true.
 
 ## Context
 
@@ -30,13 +30,13 @@ Verified on 2026-12-06 (research 005 → Revision 1 → Verified capabilities): 
 - **Issue types:** `Epic`, `Feature` (player-visible behaviour), `Task` (research, decisions, process, docs, infrastructure, content), `Bug`. The owner adds `Epic` in account settings → Planning. Research is a label.
 - **Epics:** one parent issue per area, each task a direct sub-issue of exactly one epic:
   1. Foundation and repository readiness
-  2. Bootstrap (Phase B)
+  2. Bootstrap (Phase B): task-12 (walking skeleton) is a `Task` under this epic, not the epic itself; the Phase B tasks task-100…106 are siblings under the same epic, each blocked by task-12 (they need its pnpm toolchain and `ci.yml`)
   3. Platform and site (C1)
   4. Room platform (C2–C6)
   5. First game (Phase D)
   6. Second game (Phase F)
 - **Milestones** are the roadmap steps: `A`, `A12+`, `B`, `C1`…`C6`, `D1`…`D5`, `F1`…`F5`.
-- **Labels:** `priority:p0`…`priority:p3` (exactly one per open task; p0 highest) and cross-cutting topics (`research`, `owner-decision`, `owner-action`, `a11y`, `i18n`, `security`, `live-compat`, `testing`, `ci`, …). No area or phase labels: the epic and the milestone carry them.
+- **Labels:** `priority:p0`…`priority:p3` (exactly one per open task; p0 highest) and cross-cutting topics (`research`, `owner-decision`, `owner-action`, `a11y`, `i18n`, `security`, `live-compat`, `testing`, `ci`, …). No area or phase labels: the epic and the milestone carry them. GitHub's default labels are reconciled once by the migration: `accessibility` merges into `a11y`, `documentation` into `docs`, `bug` and `enhancement` are deleted (the `Bug` and `Feature` types replace them), `duplicate`, `invalid`, `wontfix`, `question`, `good first issue` and `help wanted` stay (decided by agent, owner to confirm).
 - **Dependencies:** native "blocked by" relations. Dependencies on completed work are not recorded.
 
 ### 2. Status
@@ -58,18 +58,18 @@ Verified on 2026-12-06 (research 005 → Revision 1 → Verified capabilities): 
 - **Next task, one command:**
 
   ```sh
-  gh issue list --search "is:open -is:blocked no:assignee -type:Epic" --limit 100 \
+  gh issue list --search "is:open -is:blocked no:assignee -type:Epic" --limit 1000 \
     --json number,title,labels \
     --jq 'map({n: .number, t: .title, p: ([.labels[].name | select(startswith("priority:"))][0] // "priority:p9")}) | sort_by(.p, .n) | .[:5][] | "#\(.n) \(.p) \(.t)"'
   ```
 
-  Inside one epic, add `parent-issue:AndriiZakopets/pet-game#<epic>` to the search.
+  `--limit 1000` fetches every candidate; `jq` trims the output to five rows. To narrow to one epic, the `parent-issue:AndriiZakopets/pet-game#<epic>` qualifier is expected to work but is not documented (unverified; task-107 checks it).
 - **New work found while working** becomes a new issue with type, parent epic, priority label, milestone and blockers in one `gh issue create`.
-- **Agents never write to the Project**, so they need no `project` scope.
+- **Agents never write to the Project** in normal work, so they need no `project` scope.
 
 ### 5. One Project as the owner's view
 
-A user-level Project "pet-game", kept current by automation: auto-add issues from this repository; built-in workflows set Done when an item closes or its PR merges. Views: board by Status, table grouped by parent issue, roadmap by milestone. The owner creates it (or grants the `project` scope to the migration run).
+A user-level Project "pet-game", **created by the owner in the UI before the migration applies anything**, with its one auto-add workflow (the GitHub Free limit is one per project) turned on for this repository's issues. The API cannot create or enable a project workflow (only `deleteProjectV2Workflow` exists), and auto-add does not backfill existing issues, so it must be on before the issues are created. Built-in workflows set Done when an item closes or its PR merges. Views (owner in the UI, or `createProjectV2View` if the owner grants the `project` scope): board by Status, table grouped by parent issue, roadmap by milestone, and an "in flight" table grouped by assignee showing linked pull requests — the owner's in-progress signal, because nothing moves a card to In Progress automatically. If the owner grants the `project` scope to the migration run, `gh project item-add` backfills or verifies membership; agents still never write to the Project afterwards.
 
 ### 6. What stays in files
 
@@ -80,7 +80,7 @@ A user-level Project "pet-game", kept current by automation: auto-add issues fro
 
 ### 7. Migration
 
-task-107 migrates the open backlog in one PR: owner actions, a dry-run plan, apply, verification, then the docs and skills switch to issues and `backlog/` is frozen. Initial priorities: P0 the migration; P1 repository readiness (task-21…27), CI and PR checks, and the foundation tasks that block Phase B; P2 Phase B and the refinement sessions (one global, then one detailed per area); P3 platform and game features and the experiments.
+task-107 migrates the open backlog in one PR: owner actions, a dry-run plan, apply, verification, then the docs and skills switch to issues and `backlog/` is frozen. Initial priorities: P0 the migration; P1 repository readiness (task-21…27), CI and PR checks, and the foundation tasks that block Phase B; P2 Phase B and the refinement sessions (one global, then one detailed per area); P3 platform and game features and the experiments. The owner's rule "refine before building" becomes blocked-by links: each detailed refinement is blocked by the global one, and the area root tasks (task-40 and task-45 for the platform, task-62 for the first game, task-85 for the second game) are blocked by their detailed refinement, so no game or site work shows up as next before its refinement closes.
 
 ## Consequences
 
@@ -98,7 +98,9 @@ task-107 migrates the open backlog in one PR: owner actions, a dry-run plan, app
 - Issue text is outside `git grep` and the checkout; skills and the sweep call `gh`.
 - More GitHub lock-in (already the code host); `gh issue list --json` exports everything.
 - Priority labels are not an ordered field on the board (owner question 1 offers the issue field).
-- Unverified until the migration checks it: whether `is:blocked` drops an issue once every blocker is closed; how many auto-add workflows a Free project allows; whether a fine-grained PAT reaches a user-owned project (agents do not need it).
+- The board's Status is only partly automatic: auto-add sets new items, built-in workflows set Done; nothing sets In Progress. The owner reads in-progress work from the "in flight" view (assignee and linked PR) or drags cards by hand.
+- The Project setup is manual: the owner creates it and turns on auto-add in the UI, since the API cannot create workflows. GitHub Free allows one auto-add workflow per project, enough for one repository.
+- Unverified until the migration checks it: whether `is:blocked` drops an issue once every blocker is closed; whether the undocumented `parent-issue:` search qualifier filters by epic; whether a fine-grained PAT reaches a user-owned project (agents do not need it).
 
 **Revisit when** `gh` can set and print issue fields (then consider the Priority field instead of labels), a collaborator joins, or GitHub changes what Free personal accounts get for issues or projects.
 
@@ -106,15 +108,14 @@ task-107 migrates the open backlog in one PR: owner actions, a dry-run plan, app
 
 - **task-107:** run the migration as specified there.
 - **task-7 / ADR-0003:** topic branch slug carries the issue number (`<type>/<N>-slug`) instead of `task-N-`; replace ADR-0003's task-5 follow-up line.
-- **task-6 / ADR-0010:** "task file" becomes "task issue"; the Phase B "task lint" row becomes an issue-structure check (every open non-epic issue has one parent epic, one priority label and a milestone) or is dropped.
-- **task-9 / ADR-0012:** drop the "Backlog.md migration task" follow-up and the Backlog.md line under "Not used"; the `issues` toolset already covers sub-issues, types and fields; `projects` stays off for agents. Consider Google's official `google/skills` (gcloud skill) for the agent's Google Cloud setup.
+- **task-6 / ADR-0010:** "task file" becomes "task issue"; the Phase B "task lint" row becomes an issue-structure check (every open non-epic issue has one parent epic, one priority label and a milestone) or is dropped; Phase B tasks sit "under the Bootstrap epic, blocked by task-12" instead of "under task-12".
 - **task-102:** its task-lint check (item 5) becomes the issue-structure check above. The skills, the reviewer agent, the PR template and `docs/standards/ai-agents.md` that task-11 added switch to issues in task-107.
 - **task-26:** issue forms and `.github/ISSUE_TEMPLATE/config.yml` are done by task-107; the contributing guide points to `backlog/README.md` for issue conventions.
-- **task-12:** decide whether to install `google/skills` (gcloud) when the Google Cloud agent setup lands.
+- **task-12:** decide whether to install Google's official `google/skills` (gcloud skill) when the Google Cloud agent setup from ADR-0012 lands; ADR-0012's `issues` toolset already covers sub-issues, types and fields, and `projects` stays off for agents.
 
 ## Owner's verdict
 
-- **2026-12-06, first round:** the owner rejected the plain-Markdown recommendation and chose GitHub Issues (quoted in research 005 → Revision 1). Final acceptance of this revision pending, with the questions in research 005 → "Open questions for the owner (revision 1)": priority as labels or issue field; one or two foundation epics; `Epic` only or also `Research` type; delete or freeze open task files; who creates the Project; whether to evaluate the Google Cloud skill.
+- **2026-12-06, first round:** the owner rejected the plain-Markdown recommendation and chose GitHub Issues (quoted in research 005 → Revision 1). Final acceptance of this revision pending, with the questions in research 005 → "Open questions for the owner (revision 1)": priority as labels or issue field; one or two foundation epics; `Epic` only or also `Research` type; delete or freeze open task files; whether the migration run gets the `project` scope for views and backfill (the owner creates the Project and its auto-add in the UI either way); whether to evaluate the Google Cloud skill.
 
 ## Revision log
 
