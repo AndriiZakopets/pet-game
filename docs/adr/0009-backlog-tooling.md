@@ -63,7 +63,7 @@ Verified on 2026-12-06 (research 005 → Revision 1 → Verified capabilities): 
     --jq 'map({n: .number, t: .title, p: ([.labels[].name | select(startswith("priority:"))][0] // "priority:p9")}) | sort_by(.p, .n) | .[:5][] | "#\(.n) \(.p) \(.t)"'
   ```
 
-  `--limit 1000` fetches every candidate; `jq` trims the output to five rows. To narrow to one epic, list its sub-issues: `gh issue view <epic> --json subIssues --jq '.subIssues.nodes[] | select(.state == "OPEN") | "#(.number) (.title)"'`. The undocumented `parent-issue:` search qualifier does not filter (checked by the migration, 2026-12-06: no results in any spelling).
+  `--limit 1000` fetches every candidate; `jq` trims the output to five rows. To narrow to one epic, list its sub-issues: `gh issue view <epic> --json subIssues --jq '.subIssues.nodes[] | select(.state == "OPEN") | "#\(.number) \(.title)"'`. The undocumented `parent-issue:` search qualifier does not filter (checked by the migration, 2026-12-06: no results in any spelling).
 - **New work found while working** becomes a new issue with type, parent epic, priority label, milestone and blockers in one `gh issue create`.
 - **Agents never write to the Project** in normal work, so they need no `project` scope.
 

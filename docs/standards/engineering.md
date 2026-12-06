@@ -153,7 +153,7 @@ Latest two versions of Chrome, Edge, Firefox, Safari (desktop).
 | Architecture 5: determinism | replay tests with golden state hashes, in Node and three browsers | CI `checks`, e2e | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) (ADR-0011) |
 | Package boundaries | oxlint `no-restricted-imports` overrides per path | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
 | Lint and format | `oxfmt --check`, `oxlint --type-aware` | pre-commit (staged), CI | [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#101](https://github.com/AndriiZakopets/pet-game/issues/101) |
-| Inline disable has a reason; no `.only`; skip names a task | oxlint (`no-focused-tests`, disable-directive check) + a grep check | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
+| Inline disable has a reason; no `.only`; skip names an issue (`#N`) | oxlint (`no-focused-tests`, disable-directive check) + a grep check | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
 | Testing 3: coverage | Vitest `coverage.thresholds` per core glob | CI `checks` | [#99](https://github.com/AndriiZakopets/pet-game/issues/99) |
 | Testing 4: mutation | StrykerJS `thresholds.break` | CI `mutation`, weekly | [#99](https://github.com/AndriiZakopets/pet-game/issues/99) |
 | Testing 5: flaky tests | Playwright `retries: 1`, `forbidOnly`; flaky list in the job summary | CI e2e | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) (ADR-0011) |
