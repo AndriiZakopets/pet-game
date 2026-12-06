@@ -15,7 +15,7 @@ Automate what can be automated in `i18n.md` and `accessibility.md`: catalog cons
 ## Context
 
 - `docs/standards/i18n.md` → Tools, Verification; `docs/standards/accessibility.md` → Verification.
-- ADR-0011 (Proposed): e2e Chromium on the PR preview, Firefox and WebKit on staging, `en-XA` and `xx-LS`, the axe tag set, the keyboard walkthrough, the probe game.
+- ADR-0011 (Accepted 2026-12-06): e2e Chromium on the PR preview, Firefox and WebKit on staging, `en-XA` and `xx-LS`, the axe tag set, the keyboard walkthrough, the probe game.
 - ADR-0006: FormatJS, `formatjs verify`, `@axe-core/playwright`.
 - axe-core tags: https://github.com/dequelabs/axe-core/blob/develop/doc/API.md
 
@@ -37,5 +37,5 @@ Automate what can be automated in `i18n.md` and `accessibility.md`: catalog cons
 
 ## Notes
 
-- Rests on ADR-0011 (Proposed); revisit if the owner changes where e2e runs.
+- Where e2e runs comes from ADR-0011 (Accepted 2026-12-06).
 - The `translate="no"` allowlist was decided by task-11 (decided by agent, 2026-12-06, owner to confirm).

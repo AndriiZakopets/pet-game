@@ -36,9 +36,11 @@ Turn the principles in `AGENTS.md` and `docs/standards/` into concrete, stack-sp
 
 - From ADR-0007 (Accepted 2026-12-06): lint rule: a game's `manifest` never imports its `core`; only `apps/room-server-realtime` imports `transport-webrtc`. Wire-size budget checks for `sync-realtime` (`engineering.md` → Netcode).
 - From task-6 (ADR-0010, Proposed 2026-12-06): the skills, subagents, hooks and checks to create are listed in ADR-0010 section 4, split into "Now" (create here) and "Phase B" (specify as tasks under task-12). Recheck against the owner's verdict before closing.
-- From ADR-0011 (Proposed 2026-12-06, task-8; final follow-ups are copied on acceptance): core-path globs for the coverage and mutation gates and the I/O lint rule; proposed starting thresholds (core: 100% lines, functions, statements, ≥ 95% branches; Stryker `break: 80`, `high: 90`, incremental on PRs, full `--force` weekly); jsx-a11y and formatjs rule lists; the pseudo-locale (`en-XA`, `xx-LS`) allowlist; the flaky-test rule (Playwright `retries: 1` in CI only); which checks run where (ADR-0011 → "Which checks run where").
+- From ADR-0011 (Accepted 2026-12-06, task-8): core-path globs and the I/O lint rule; coverage (core: 100% lines, functions, statements, branches ≥ 95%) and mutation (Stryker `break: 80`, `high: 90`, incremental on PRs, full `--force` weekly) thresholds, which task-11 may raise; the jsx-a11y and formatjs rule lists; the pseudo-locale (`en-XA`, `xx-LS`) allowlist; the flaky-test rule (Playwright `retries: 1` in CI only, a pass on retry gets a task); review-only marking of the game accessibility baseline. Where each check runs: ADR-0011 → "Which checks run where". These are already written into the standards and task-100, task-101 and task-106 with the same values; ADR-0011 is no longer Proposed, so the "rests on ADR-0011 (Proposed)" marks were updated in the acceptance PR.
 
 ### Rests on Proposed ADRs (2026-12-06)
+
+(Update 2026-12-06: ADR-0011 is now Accepted; its "Proposed" marks in the standards and task-100, task-101, task-106 were updated in the acceptance PR. ADR-0010 and ADR-0003 are still Proposed.)
 
 **This work rests on drafts the owner has not accepted:** ADR-0010 (AI dev framework, PR #9), ADR-0011 (environments and testing, PR #13) and ADR-0003's final draft (git workflow, PR #10). Every standard section derived from them says so ("rests on ADR-0010/0011, Proposed; revisit if the owner changes them"). All three PRs (#9, #13, #10) merged on 2026-12-06 with their ADRs still **Proposed**, so every link resolves and this PR has no merge-order dependency left. Also relied on: PR #7 (task-22, task-26, task-27) and PR #8 (ADR-0009, Proposed) and PR #11 (ADR-0012, Proposed), all merged; PR #12 (ADR-0013, Proposed) is still open. When the owner gives a verdict on any of them, re-check the matching section here (skill `accept-adr`, step 4).
 
@@ -88,7 +90,7 @@ Two `source-fetcher`-style subagents read: Claude Code hooks, subagents, skills 
 - `git grep -n -i "KB budget"` → ADR-0006 lines 196, 213, 226 (accepted ADR, history, left); new hits are this task's.
 - `git grep -n -i "pull_request_template\|PR template"` → AGENTS.md, `engineering.md` rules 2 and 6, Change management: all point at the new file.
 - `git grep -n "\.claude/"` → `.gitignore` ignores only `settings.local.json`, so `.claude/settings.json` is tracked as intended.
-- ADR-0014 lines 24 and 29 still say thresholds and lint rules are "made in task-11": ADR-0014 is Proposed and its wording belongs to task-18's owner decision; left.
+- ADR-0014 lines 24 and 29 still say thresholds and lint rules are "made in task-11": ADR-0014 is Proposed and its wording belongs to task-18's owner decision; left. (Fixed later on 2026-12-06: ADR-0014 amended and Accepted, task-18 closed.)
 - Root `README.md`: no change needed (points to AGENTS.md).
 
 ### Review round 1 (2026-12-06)
@@ -105,3 +107,4 @@ An agent verifies its change by running it in a real environment (local stack or
 
 From ADR-0013 (Accepted 2026-12-06):
 - Lint or review rule against log calls in tick and message hot paths; a metric label allowlist (`env`, `pool`, `build`, `game`).
+- From ADR-0012 (Accepted 2026-12-06, task-9): Claude Code permission rules that deny the branch-writing GitHub MCP tools (`mcp__github__merge_pull_request` and the rest of ADR-0012's excluded list) and any `gcloud` command that impersonates `deploy-*`; document `disabledMcpjsonServers` for collaborators; a check that `.mcp.json` contains no literal tokens.

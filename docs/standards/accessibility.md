@@ -26,7 +26,7 @@ Canvas games cannot meet WCAG wholesale; each game meets this baseline instead:
 
 ## Verification
 
-Rests on ADR-0011 (Proposed) for where each check runs; revisit if the owner changes it.
+Where each check runs: ADR-0011 (Accepted 2026-12-06).
 
 - **Lint:** every `jsx-a11y` rule oxlint implements, at error, on `apps/web` and game `client` packages. Disabling one needs a reason comment (`engineering.md` → Lint and format).
 - **axe** (`@axe-core/playwright`) with tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` on every platform route × `uk`, `en` × light, dark. Zero violations; no global rule disables; a single-element exclusion names a backlog task.

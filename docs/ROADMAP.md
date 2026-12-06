@@ -16,7 +16,7 @@ Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b 
 |---|---|---|---|
 | A0 | Vision and constraints | — ([VISION.md](VISION.md)) | Done |
 | A0a | Private GitHub repository and first push | [task-17](../backlog/completed/task-17-github-remote.md) | Done — private repo `AndriiZakopets/pet-game`, `main` pushed |
-| A0b | Repository hygiene for agents: glossary, ADR-0014 status, stale branches | [task-18](../backlog/tasks/task-18-repo-hygiene-for-agents.md) | In Progress — glossary done (`docs/GLOSSARY.md`); ADR-0014 status awaits the owner |
+| A0b | Repository hygiene for agents: glossary, ADR-0014 status, stale branches | [task-18](../backlog/completed/task-18-repo-hygiene-for-agents.md) | Done — glossary (`docs/GLOSSARY.md`); ADR-0014 Accepted |
 | A0c | Sync living docs with accepted ADRs; make the docs-current rule concrete | [task-19](../backlog/completed/task-19-docs-sync.md) | Done |
 | A1 | Multiplayer architecture and netcode (+ throwaway prototype) | [task-1](../backlog/completed/task-1-netcode-architecture.md) | Done — ADR-0005 Accepted |
 | A1a | Live netcode test on a real server, WebSocket vs UDP (temporary VM) | [task-14](../backlog/completed/task-14-live-netcode-spike.md) | Done — verdict given, temporary cloud resources removed (re-creatable with `prototypes/netcode/deploy/gcp.sh setup`) |
@@ -30,10 +30,10 @@ Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b 
 | A5 | Backlog tooling | [task-5](../backlog/tasks/task-5-backlog-tooling.md) | In review — ADR-0009 Proposed |
 | A6 | AI development framework | [task-6](../backlog/tasks/task-6-ai-dev-framework.md) | In review — ADR-0010 Proposed |
 | A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/tasks/task-7-git-workflow.md) | In review — ADR-0003 final draft (Proposed) |
-| A8 | Environments and testing strategy (incl. agent testing on real envs) | [task-8](../backlog/tasks/task-8-environments-testing.md) | In review — ADR-0011 Proposed |
-| A9 | MCP servers and automation security model | [task-9](../backlog/tasks/task-9-mcp-automation.md) | In review — ADR-0012 Proposed |
+| A8 | Environments and testing strategy (incl. agent testing on real envs) | [task-8](../backlog/completed/task-8-environments-testing.md) | Done — ADR-0011 Accepted |
+| A9 | MCP servers and automation security model | [task-9](../backlog/completed/task-9-mcp-automation.md) | Done — ADR-0012 Accepted; the owner merges every PR, no merge bot |
 | A10 | Observability, security hardening, cost guards | [task-10](../backlog/completed/task-10-observability-security-cost.md) | Done — ADR-0013 Accepted |
-| A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/tasks/task-11-ai-rules-standards.md) | In review — rests on Proposed ADR-0010/0011; standards, skills, subagents, agent hooks and PR template drafted; Phase B checks specified as task-100–106 |
+| A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/tasks/task-11-ai-rules-standards.md) | In review — rests on Proposed ADR-0010 (ADR-0011 Accepted); standards, skills, subagents, agent hooks and PR template drafted; Phase B checks specified as task-100–106 |
 
 ADR numbers named in the open tasks (0009–0013, and 0018–0019 for task-64 and task-65) are reserved for those tasks, so parallel chats never collide.
 

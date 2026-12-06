@@ -22,7 +22,7 @@ The game's network messages are as small as the state allows. Write the bounded 
 ## Deliverables
 
 - Input codec: one message per display frame, bit-packed actions, bounded size, bounds-checked decode
-- Snapshot codec: keyframe and delta forms over the game state (bodies, assist timers; later mechanics extend it), quantized where exactness allows, field-presence bitmaps
+- Snapshot codec: keyframe and delta forms over the game state (bodies, assist timers, the shared camera; later mechanics extend it), quantized where exactness allows, field-presence bitmaps
 - fast-check fuzzing of both decoders with random and hostile bytes; `decode(encode(x)) = x` properties
 - Egress test: an 8-bot, 60-second scripted run in a test level, bytes counted per channel and extrapolated to a room-hour; result printed in CI and asserted ≤ 0.5 GB
 - README section: how a mechanic adds fields without breaking N-1

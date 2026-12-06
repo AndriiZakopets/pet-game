@@ -52,3 +52,10 @@ The budget implies: scale-to-zero services, free tiers, no always-on clusters or
 ## Quality bar
 
 Stability first: tests at every level, reproducible environments, automated deploys with rollback, live sessions surviving releases.
+
+## References
+
+Products the owner named as references (2026-12-06). We take mechanics and flow from them, never their names, wording, art, audio, levels, word lists or branding (AGENTS.md → Original content only).
+
+- **First game — PICO PARK (TECOPARK):** the reference for co-op puzzle platformer mechanics. That includes a **shared camera**: every player sees the same view, the same as the server; the camera's state is part of the authoritative simulation, not only the players' positions; players cannot leave the camera's bounds. Our game keeps its own name, art, audio and levels. Details in task-62's design document.
+- **Platform UX and the word game — [pidval-bgames.com.ua](https://pidval-bgames.com.ua/):** the site's flow (catalog, rooms, joining) is the reference for our platform UX, and its Alias-style game is the reference for the word game's flow (task-85). Our site and game use their own name, wording, word lists and look; copy no content or branding.

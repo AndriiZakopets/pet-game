@@ -6,7 +6,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 
 ## Map
 
-- `docs/VISION.md` — scope, non-goals, budget, region. Read when scoping work or weighing a trade-off.
+- `docs/VISION.md` — scope, non-goals, budget, region, and the reference products for the games and the platform UX (References). Read when scoping work or weighing a trade-off.
 - `docs/ROADMAP.md` — phases and foundation steps with their tasks.
 - `docs/GLOSSARY.md` — domain terms, one line each, with the preferred word and words to avoid. Read before naming anything in code or docs.
 - `backlog/` — tasks. Read `backlog/README.md` before creating or editing a task.
@@ -53,5 +53,5 @@ Each has a full standard in `docs/standards/`.
 ## Commands
 
 - **One-time setup per clone:** `git config core.hooksPath .githooks`. The hooks in `.githooks/` block commits, local merge commits and pushes (including force-push and deletion) on `main`; `git pull --ff-only` still works (ADR-0008). Never bypass them with `--no-verify`. Phase B (task-12) may move them into the chosen hook runner.
-- **Project MCP servers** are listed in `.mcp.json` (ADR-0012, Proposed). It holds no secrets: the GitHub server reads its token from the `GITHUB_MCP_PAT` environment variable; if it is unset, only the `github` server fails to connect ("Authorization header is badly formatted"), so set it before starting the agent. Branch writes go through `git` so the hooks run, never through the GitHub API.
+- **Project MCP servers** are listed in `.mcp.json` (ADR-0012). It holds no secrets: the GitHub server reads its token from the `GITHUB_MCP_PAT` environment variable; if it is unset, only the `github` server fails to connect ("Authorization header is badly formatted"), so set it before starting the agent. Branch writes go through `git` so the hooks run, never through the GitHub API.
 - Build, test and run commands are added in Phase B (bootstrap).

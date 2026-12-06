@@ -31,7 +31,7 @@ created: 2026-12-06
 - [ ] Compares at least Dependabot (version and security updates), Renovate (GitHub App and self-hosted in Actions), and manual updates on a schedule, against: pnpm 12 catalogs and workspaces support, respect for `minimumReleaseAge`, grouping (one PR per week, not one per package), ecosystems covered (npm, GitHub Actions with SHA pins, Docker base images, OpenTofu providers), CI minutes per month, setup and maintenance effort, cost.
 - [ ] Decides vulnerability scanning: GitHub Dependabot alerts, `pnpm audit`, OSV-Scanner, or the dependency review action, with what each costs on a private Free repository (primary sources, access dates).
 - [ ] States how update PRs flow through ADR-0003's branches and whether they can merge without the owner (auto-merge availability on private Free, verified).
-- [ ] Estimates the monthly CI minutes the update PRs add and shows the total stays under ADR-0008's 80 % alarm line, or names the mitigation.
+- [ ] Estimates the monthly CI minutes the update PRs add and compares the total with the Actions allowance (CI is not cut for budget, ADR-0011; if the allowance runs out, the owner makes the repository public or buys GitHub Pro).
 - [ ] Lists the **owner actions** (enable Dependabot alerts or install the Renovate app; any setting in `docs/runbooks/github-settings.md` from task-23) with cost.
 - [ ] Proposed ADR drafted; owner's verdict recorded.
 

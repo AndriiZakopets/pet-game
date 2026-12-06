@@ -23,7 +23,7 @@ How a release and a rollback are actually executed: [docs/runbooks/release-and-r
 - An automated rollback drill runs on staging: release a deliberately failing canary, assert the pipeline rolls it back and the bots are unaffected.
 - Protocol compatibility tests run the previous client against the new server; snapshot tests load N+1 snapshots on version N.
 
-How and where they run is ADR-0011 (Proposed; revisit if the owner changes it), all built in task-12:
+How and where they run is ADR-0011 (Accepted 2026-12-06), all built in task-12:
 
 | Rule | Check | Runs in |
 |---|---|---|

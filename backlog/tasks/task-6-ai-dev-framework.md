@@ -64,3 +64,5 @@ Docs sweep (2026-12-06):
 
 From ADR-0013 (Accepted 2026-12-06):
 - C = $30 − AI subscription = $10 with Claude Pro billed monthly (owner); G = C − GitHub spend. If 20 % VAT applies, recompute ADR-0013's budgets and caps (research 010 → open question 2).
+
+From ADR-0012 (Accepted 2026-12-06, task-9): the AI review job was named as a requirement of the merge-bot checklist; the owner deferred the merge bot (not planned; the owner merges every PR), so no merge bot needs that job now.

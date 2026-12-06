@@ -59,3 +59,12 @@ Recommendations to put to the owner (decided by agent (2026-12-06), owner to con
 - **Rematch:** a rematch is a new game with a new deck draw (task-60), so words may repeat across rematches. Carrying used words into the next game would need the platform to pass the previous game's state to `init`; not planned for v1.
 - **Trust model (starting point):** server-validated — only the current explainer (or, with the setting, a teammate) can mark; a mark names an opaque per-turn reference to the word it applies to (never the pack's word id, which guessers must not learn), so a duplicate or late message cannot score twice or score the next word; marks after the final-word window are rejected; the turn clock lives on the server; words come from the room's seeded deck without repeats within a game; the word and its reference go only to the explainer and to seated players of other teams, never to the guessing team or any spectator; scores are computed by the reducer, never sent by clients. Honor-based — whether the word was really guessed aloud, whether the explainer broke the explaining rules (said the word, a same-root word, a translation, spelled it), and voice itself: the platform never hears the players.
 - **Possible later mode** (owner question, not v1): typed guesses matched by the server, which also helps players who cannot use voice.
+
+**Owner decision (2026-12-06), room settings:** the room settings include:
+
+- maximum number of rounds;
+- play to N points (a target score);
+- time per turn and per round;
+- free skips: on or off, and how many per round.
+
+Detailed refinement (defaults, ranges, how the settings combine) comes later in a separate session with the owner. The flow reference is in `docs/VISION.md` → References. This overrides two recommendations above: a target-score mode is now a v1 setting, and free skips get a per-round limit.

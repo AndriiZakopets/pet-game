@@ -1,6 +1,6 @@
 # ADR-0012: MCP servers and the automation security model
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-06)
 - **Date:** 2026-12-06
 - **Research:** [docs/research/009-mcp-automation.md](../research/009-mcp-automation.md)
 - **Changes:** none to a decision. It builds on [ADR-0007](0007-runtime-and-deploys.md) (`deploy-preview` / `deploy-release`, two projects) and [ADR-0008](0008-code-hosting-ci.md) (local hooks, release gate). One follow-up of ADR-0007 is answered differently than it was phrased: ADR-0007 asked for a Cloud Run MCP server "within the `deploy-preview` / `deploy-release` identities"; here those identities stay CI-only, and agents reach Cloud Run through Google's managed MCP endpoint as a read-only identity (`agent-reader`), so no MCP server ever holds deploy rights. ADR-0007 also named the "Terraform MCP server (provider docs)"; the IaC docs server here is OpenTofu's, matching ADR-0007's chosen tool, with Terraform MCP as fallback. [ADR-0010](0010-ai-dev-framework.md) (Proposed) says "No MCP server unless task-9 adopts it; prefer CLIs (`gh`, `gcloud`)": this ADR is that adoption, limited to the servers listed below, and CLIs stay preferred where they do the same job (`gh` for PR work, `gcloud` for anything the remote servers do not cover).
@@ -42,7 +42,7 @@ Details, versions and sources in research 009 → Options.
 
 ## Decision
 
-Recommended; the owner decides the points listed under "Owner's verdict".
+Accepted by the owner on 2026-12-06 with the recommendations (see Owner's verdict), except the merge bot: it is deferred and not planned; the owner merges every PR.
 
 ### MCP servers
 
@@ -72,10 +72,10 @@ Rules for every server:
 | Identity | Used by | GitHub | nonprod (staging, previews) | prod |
 |---|---|---|---|---|
 | owner | the owner: bootstrap, emergencies | admin | owner | owner |
-| agent | local agents (`git`, `gh`, MCP) | fine-grained PAT, this repository only: Contents, Pull requests, Issues read/write; Actions, Metadata read; Workflows off by default | `agent-reader@…-nonprod`: read-only, no writes | `agent-reader@…-prod`: observability and status only |
+| agent | local agents (`git`, `gh`, MCP) | fine-grained PAT, this repository only: Contents, Pull requests, Issues read/write; Actions, Metadata read; Workflows off | `agent-reader@…-nonprod`: read-only, no writes | `agent-reader@…-prod`: observability and status only |
 | `deploy-preview` | `ci.yml` on PRs (WIF) | — | preview deploys (ADR-0007) | read for `tofu plan` |
 | `deploy-release` | `release.yml` on `main` (WIF) | — | deploys, `tofu apply` | deploys, `tofu apply` |
-| merge bot (from stage 2) | `automerge.yml` (`GITHUB_TOKEN`) | merges PRs that pass the checklist, dispatches `release.yml` | — | — |
+| merge bot (deferred, not planned) | `automerge.yml` (`GITHUB_TOKEN`), only if the owner later asks for it | would merge PRs that pass the checklist and dispatch `release.yml` | — | — |
 
 - **Agent Google principal:** a dedicated Google account whose only permission is `roles/iam.serviceAccountTokenCreator` on the two `agent-reader` service accounts. No keys. The owner's own Google account is not left logged in on the agent machine; it logs in for bootstrap and is revoked afterwards.
 - **`agent-reader@…-nonprod` roles:** `roles/mcp.toolUser`, `roles/logging.viewer`, `roles/monitoring.viewer`, `roles/cloudtrace.user`, `roles/errorreporting.viewer`, `roles/run.viewer`, `roles/compute.viewer`, `roles/datastore.viewer`, `roles/storage.objectViewer` on the releases bucket.
@@ -95,11 +95,11 @@ Rules for every server:
 1. Agent works on a topic branch, pushes it (hooks run) and opens a PR with the agent PAT.
 2. `ci.yml`: affected, checks, mutation, e2e with axe, preview deploy as `deploy-preview`. Each job blocks on failure.
 3. Agent verifies the preview with Playwright MCP and reads nonprod logs and errors through remote MCP, and posts the evidence on the PR.
-4. Merge: **stage 1 (now until task-12 proves the pipeline): the owner merges (M1).** **Stage 2: merge bot (M3).** `automerge.yml` runs on `workflow_run` of a successful `ci.yml` for PRs labelled `automerge`. It merges only if every job is green, the PR is not a draft, no file under `.github/workflows/` or `infra/bootstrap/` changed, and the AI review job (task-6) approved. Then it dispatches `release.yml` (a `GITHUB_TOKEN` merge does not trigger push workflows).
+4. Merge: **the owner merges every PR (M1).** Merge gating stays the local git hooks only; no merge bot or merge checks now (owner, 2026-12-06). **Deferred, not planned: a merge bot (M3)**, kept here only as the design if the owner asks for it: `automerge.yml` would run on `workflow_run` of a successful `ci.yml` for PRs labelled `automerge`, merge only if every job is green, the PR is not a draft, no file under `.github/workflows/` or `infra/bootstrap/` changed, and the AI review job (task-6) approved, then dispatch `release.yml` (a `GITHUB_TOKEN` merge does not trigger push workflows).
 5. `release.yml` as `deploy-release`: release gate (merge commit of a green PR), build once, staging dark, smoke, canary, promote, drain; automatic rollback on SLI breach.
 6. Agent watches production through read-only MCP and closes the task or opens a bug task.
 
-Automatic gates: hooks (client-side), CI jobs, preview deploy restricted to PR events, the merge-bot checklist (stage 2), the release gate, smoke, canary SLIs, automatic rollback. The owner's only gate in stage 2 is any PR that changes workflows or the bootstrap IaC.
+Automatic gates: hooks (client-side), CI jobs, preview deploy restricted to PR events, the release gate, smoke, canary SLIs, automatic rollback. The owner's gate is the merge of every PR; it is the one manual step from task to production.
 
 ## Consequences
 
@@ -126,19 +126,30 @@ Automatic gates: hooks (client-side), CI jobs, preview deploy restricted to PR e
   - Check that `npx` stdio servers start from `.mcp.json` on Windows without a `cmd /c` wrapper.
   - Move the stdio MCP servers (`@playwright/mcp`, `chrome-devtools-mcp`) into root `devDependencies` under the pnpm lockfile and start them from there (e.g. `pnpm exec`), so transitive dependencies are locked too.
   - `release.yml` accepts `workflow_dispatch` on `main`; confirm the `deploy_role = release` mapping holds for a dispatch.
-  - Stage 2: write `automerge.yml` with the checklist above once the deploy-during-game test and the rollback drill pass; the owner turns it on.
+  - Deferred, not planned (owner, 2026-12-06): `automerge.yml` with the checklist above. Written only if the owner later asks for a merge bot.
 - **task-11:** Claude Code permission rules that deny the branch-writing GitHub tools (`mcp__github__merge_pull_request` and the rest) and any `gcloud` command that impersonates `deploy-*`; document `disabledMcpjsonServers` for collaborators; a check that `.mcp.json` contains no literal tokens.
-- **task-6:** the AI review job that the merge-bot checklist requires.
+- **task-6:** the AI review job that the merge-bot checklist would require; no longer required while the merge bot is deferred (owner, 2026-12-06).
 - **task-8:** use Playwright MCP and Chrome DevTools MCP in the "agent tests on a real environment" procedure.
 - **Backlog.md migration task (ADR-0009, if it runs):** decide between its CLI and its MCP server.
 - **task-10:** watch Google MCP and log-read usage against free quotas (task-10 closed with ADR-0013; this goes to task-12's dashboard).
 - **Owner, outside the repository:** create the fine-grained PAT and put it in `GITHUB_MCP_PAT` (and `gh auth login --with-token`); create the agent Google account.
+- **task-12 (owner wish, 2026-12-06: "connect more free tools for maximum quality"):** evaluate more free MCP servers and agent skills for development (for example the GitHub server's `projects` toolset, Google Cloud's agent skills). None is added by this ADR; each one adopted needs its own amendment of this ADR (see Rules for every server).
 
-**Revisit when** a collaborator joins (GitHub Pro or a public repository, ADR-0008), Google's managed Cloud CLI MCP server leaves preview, the OpenTofu endpoint goes away, or a cloud agent sandbox supports workload identity federation.
+**Revisit when** the owner asks for merge automation (the deferred merge bot), a collaborator joins (GitHub Pro or a public repository, ADR-0008), Google's managed Cloud CLI MCP server leaves preview, the OpenTofu endpoint goes away, or a cloud agent sandbox supports workload identity federation.
 
 ## Owner's verdict
 
-Pending. Questions (research 009 → Open questions):
+- **2026-12-06: accepted** with the recommendations:
+  1. Agent GitHub identity: a fine-grained PAT for this repository only.
+  2. Workflows permission on the agent PAT: off.
+  3. Merge gate: the owner merges (M1). Merge gating stays the local git hooks only; the owner does not want merge bots or merge checks now, so the merge bot (M3) is deferred and not planned.
+  4. Agent Google principal: a dedicated agent Google account that can only impersonate the read-only `agent-reader` service accounts.
+  5. Production read scope: observability and status only.
+  6. Docs lookup: Context7 free tier.
+  7. Cloud agent sandboxes: GitHub only for now.
+- **Owner wish:** "connect more free tools for maximum quality". No server is added now; task-12 evaluates more free MCP servers and skills (Follow-ups), each needing its own amendment of this ADR.
+
+Questions as put to the owner (research 009 → Open questions):
 
 1. Agent GitHub identity: fine-grained PAT (recommended), machine user, GitHub App, or the classic token.
 2. Workflows permission on the agent PAT: off (recommended) or on.

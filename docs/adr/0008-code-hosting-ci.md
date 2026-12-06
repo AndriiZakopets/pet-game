@@ -1,6 +1,6 @@
 # ADR-0008: Code hosting and CI/CD — GitHub Free, GitHub Actions, local guard for `main`
 
-- **Status:** Accepted (2026-12-05)
+- **Status:** Accepted (2026-12-05). Amended by [ADR-0011](0011-environments-testing.md) (Accepted 2026-12-06): CI scope is not cut to save Actions minutes; when the free allowance runs out, the owner makes the repository public or buys GitHub Pro, without the "e2e once per PR" mitigation step first.
 - **Date:** 2026-12-05
 - **Research:** [docs/research/004-code-hosting-ci.md](../research/004-code-hosting-ci.md)
 - **Changes:** none. The per-pool image split under "Deploy only what changed" is a proposal for task-3; if task-3 adopts it, its ADR-0007 amends [ADR-0017](0017-platform-room-runtime.md) ("same image" in both pools). Takes over the task-4 follow-ups of [ADR-0006](0006-stack.md): Turborepo cache in CI and persisting Stryker's incremental file (see Pipeline shape).

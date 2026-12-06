@@ -56,3 +56,5 @@ Owner questions (also in the report and ADR): board via Backlog.md migration or 
 Docs sweep:
 
 - `git grep -n -i -e "backlog\.md" -e "rename at most" -e "backlog tooling" -e "0009" -e "task-5\b"`: fixed `backlog/README.md` line 3 (tool claim) and the ROADMAP A5 row; added the ADR index row. Other hits need no change: `task-12` dependency list, `task-9` criterion "backlog (if task-5 adopts a tool)" (ADR-0009 follow-up for task-9 says no tool is adopted by default; copy on acceptance), completed task-3 (history), reserved-range lines (see above).
+
+From ADR-0012 (Accepted 2026-12-06, task-9): if the Backlog.md migration task (ADR-0009) runs, it decides between Backlog.md's CLI and its MCP server; ADR-0012 adds no backlog server.
