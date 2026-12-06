@@ -22,3 +22,5 @@ git config core.hooksPath .githooks
 ```
 
 They block commits, local merges and pushes on `main`, so every change goes through a topic branch and a pull request (`gh pr create`). See [ADR-0008](docs/adr/0008-code-hosting-ci.md).
+
+AI agents get their MCP servers from [`.mcp.json`](.mcp.json) (proposed in [ADR-0012](docs/adr/0012-mcp-automation.md)). The GitHub server needs a fine-grained token for this repository in the `GITHUB_MCP_PAT` environment variable; nothing secret is committed.

@@ -31,7 +31,7 @@ Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b 
 | A6 | AI development framework | [task-6](../backlog/tasks/task-6-ai-dev-framework.md) | In review — ADR-0010 Proposed |
 | A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/tasks/task-7-git-workflow.md) | To Do |
 | A8 | Environments and testing strategy (incl. agent testing on real envs) | [task-8](../backlog/tasks/task-8-environments-testing.md) | To Do |
-| A9 | MCP servers and automation security model | [task-9](../backlog/tasks/task-9-mcp-automation.md) | To Do |
+| A9 | MCP servers and automation security model | [task-9](../backlog/tasks/task-9-mcp-automation.md) | In review — ADR-0012 Proposed |
 | A10 | Observability, security hardening, cost guards | [task-10](../backlog/tasks/task-10-observability-security-cost.md) | To Do |
 | A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/tasks/task-11-ai-rules-standards.md) | To Do |
 
