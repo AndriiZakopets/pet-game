@@ -138,6 +138,7 @@ ADR-0007's mechanism is **confirmed**, with these refinements:
    - **The platform's own capacity check is the lock.** Creating a realtime room already checks free capacity (ADR-0007). A test that gets the "busy" answer retries with backoff for up to 10 minutes, then fails with a distinct `nonprod realtime capacity busy` error, reported as an infrastructure failure, not as a test failure.
    - **One room is reserved for staging.** Nonprod's capacity configuration gives `pr-*` lineages together at most 3 of the 4 rooms, so a preview test can never block a release.
    - **Concurrency groups only cancel superseded work:** `preview-pr-<n>` with `cancel-in-progress: true` (a new push replaces the old run of the same PR), and `release.yml` in its own group, never shared with previews.
+   - **The rollback drill never competes with a release.** Both write staging's manifest and traffic and need staging's reserved realtime room, but the drill is not put in the release group (a pending drill would cancel a pending release). Instead the drill runs as its own scheduled workflow whose first step checks `gh run list --workflow release.yml` for runs that are `in_progress`, `queued`, `waiting` or `pending`; if there is one, it exits without doing anything and the next scheduled slot tries again (it is scheduled several times a week and exits early once a drill has passed that week). `release.yml` in turn waits (never cancels) while a drill run is in progress, which lasts about 10 minutes.
 6. **Realtime only when relevant:** the preview e2e run starts a realtime game only when the realtime deployable, the `sync-realtime` kit, `transport-webrtc` or a realtime game's `client`/`definition` is affected. Otherwise it tests the standard pool only, and the VM stays stopped.
 7. **Destroyed:** on PR close (merged or not), a job deletes the channel, removes the `pr-<n>` tag, deletes `manifests/pr-<n>.json` and the `lineages/pr-<n>` documents. Missed cleanups expire anyway: the channel after 7 days, the images through the 7-day cleanup policy, the records through TTL.
 8. **Who deploys:** only `ci.yml` on `pull_request` events, as `deploy-preview` (ADR-0007). Agents never deploy by hand.
@@ -202,7 +203,7 @@ Platform tests must not depend on a real game's rules. Recommended: a tiny test-
 
 ### Coverage and mutation scope (proposal for task-11)
 
-- **Core paths** (the scope of both gates): `packages/room-core`, `packages/room-protocol`, the pure parts of `packages/game-contract`, `packages/sync-event/src/core/**`, `packages/sync-realtime/src/core/**`, `games/*/core`, and the pure codecs in `games/*/definition`. Task-11 turns this into a glob list plus a lint rule that keeps these paths free of I/O.
+- **Core paths** (the scope of both gates): `packages/room-core`, `packages/room-protocol`, the pure parts of `packages/game-contract`, `packages/sync-event/src/core/**`, `packages/sync-realtime/src/core/**`, `games/*/core`, the pure codecs in `games/*/definition`, and pure utility packages (`packages/*-utils` or whatever task-12 names them), matching `engineering.md` → Testing 3 ("functional core and utilities"). Task-11 turns this into a glob list plus a lint rule that keeps these paths free of I/O.
 - **Coverage (Vitest V8):** core paths at **100% lines, functions and statements, ≥ 95% branches** to start; an ignore comment is allowed only with a reason (`/* v8 ignore next -- <reason> */`), checked by lint. Shell code is measured and reported, not gated; it is covered by levels 5–8.
 - **Mutation (StrykerJS):**
   - PRs: incremental, only when a core path is affected, scoped to the affected core packages; `thresholds.break: 80`, `high: 90`. The incremental file lives in the Actions cache (ADR-0008).
@@ -241,7 +242,7 @@ Purpose: prove `live-compatibility.md` rule 1 and the runbook's drain on every c
 
 ### Rollback drill (scheduled, staging)
 
-Weekly: release the current staging digest again with the probe's fault-injection flag on (a `config.json` / environment setting that makes the canary's health check fail), assert that the pipeline rolls it back (runbook scenario B) and that bots playing during the drill on N keep assertions 1–3. No special build is needed.
+Weekly: release the current staging digest again with the probe's fault-injection flag on (a `config.json` / environment setting that makes the canary's health check fail), assert that the pipeline rolls it back (runbook scenario B) and that bots playing during the drill on N keep assertions 1–3. No special build is needed. The drill skips while a `release.yml` run is in progress or queued and retries at its next scheduled slot; a release waits for a running drill and is never cancelled by it (see Preview item 5).
 
 ## Protocol N-1 compatibility test
 
@@ -367,6 +368,8 @@ Busy month, ADR-0008's assumption: 60 PRs × 3 pushes, 40% docs-only (108 code r
 | production promotion + smoke | 20 | 4 | 1-core | $0.16 |
 | weekly: full mutation, rollback drill | 4 + 4 | 20 + 10 | 2-core | $0.72 |
 | **Total** | | | | **≈ $10.9 (≈ 91%)** |
+
+Not in the table: a realtime test that waits for a free room holds its 2-core runner for up to 10 minutes (≤ $0.06 per wait). Waits should be rare (previews share 3 rooms, each test takes 1); if they become regular, ADR-0011's revisit condition applies.
 
 This is above ADR-0008's 80% watch line in a busy month; a quieter month (30 PRs) is about half. Turborepo cache hits are not counted. Levers, in order, each switchable by a repository variable without code changes:
 

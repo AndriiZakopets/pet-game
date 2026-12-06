@@ -82,3 +82,10 @@ Define local, preview, staging and production environments and a test strategy t
 
 Finding 4 (ROADMAP wording) kept, per the orchestrator.
 
+**Review round 2 (2026-12-06), fixed:**
+
+- S1: research 008's core-path list now includes pure utility packages, like ADR-0011.
+- S2: the weekly rollback drill skips while a `release.yml` run is in progress or queued and retries at its next scheduled slot; `release.yml` waits for a running drill; neither shares a concurrency group (ADR-0011 → Previews, Rollback drill, task-12 follow-up; research 008 → Preview item 5, Rollback drill).
+- N1: capacity waits (≤ 10 minutes of a 2-core runner, ≤ $0.06 each) noted under the Actions table and in Revisit if.
+- N2: the `compat` trigger in ADR-0011 → "Which checks run where" now lists `room-core` (and `room-protocol`).
+

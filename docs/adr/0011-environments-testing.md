@@ -66,7 +66,8 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
   - Realtime tests use at most one room of at most 8 bots; staging and all previews share 4 realtime rooms. Access is serialised by the platform's capacity check, not by an Actions concurrency group (a group keeps one pending job and silently cancels older pending ones):
     - a test that gets "busy" retries with backoff for up to 10 minutes, then fails as an infrastructure error (`nonprod realtime capacity busy`), not a test failure;
     - nonprod's capacity configuration lets `pr-*` lineages use at most 3 rooms together, keeping 1 for staging, so previews never block a release;
-    - concurrency groups only cancel superseded runs: `preview-pr-<n>` with `cancel-in-progress: true`; `release.yml` has its own group, never shared with previews.
+    - concurrency groups only cancel superseded runs: `preview-pr-<n>` with `cancel-in-progress: true`; `release.yml` has its own group, never shared with previews;
+    - the weekly rollback drill (its own scheduled workflow) never cancels or overlaps a release: it first checks `gh run list --workflow release.yml` and, if a run is in progress, queued, waiting or pending, exits and tries again at its next scheduled slot; `release.yml` waits (never cancels) while a drill is running.
   - A preview starts a realtime game only when the realtime server, `sync-realtime`, `transport-webrtc` or a realtime game's `client`/`definition` is affected.
   - On PR close a job deletes the channel, the tag, `manifests/pr-<n>.json` and the `lineages/pr-<n>` documents.
 - **Branching (ADR-0003):** staging is the first stage of every release from `main`. If task-7 keeps `next`, it gets its own lineage `next` in nonprod rather than taking over `staging`.
@@ -118,7 +119,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
 | Static, unit, property, replay, contract layer 1, core coverage gate | ✓ affected | | ✓ affected | ✓ affected | | | |
 | Integration (Firestore emulator) | optional | | ✓ affected | ✓ affected | | | |
 | Mutation | optional | | | incremental, core affected | | | full `--force` |
-| `compat`: live N-1 + deploy-during-game Form A | `pnpm test:release` | | | room server, sync kit, protocol, transport or game definition affected | | | |
+| `compat`: live N-1 + deploy-during-game Form A | `pnpm test:release` | | | room server, sync kit, `room-protocol`, `room-core`, transport or game definition affected | | | |
 | Preview deploy | | | | a deployable affected | | | |
 | e2e Chromium on the preview: flows, axe, keyboard, locale switch, pseudo-locales, browser replay, bot smoke, log artifact | against local | | | `web`, game client or room server affected | | | |
 | Deploy dark + bot smoke | | | | | ✓ | ✓ (realtime only if the VM is running) | |
@@ -148,7 +149,7 @@ One harness (`tests/release`) in two forms.
   4. Both rooms run on B by the drain deadline (Form B: at most 5 minutes).
   5. No new room starts on A after the switch; the joiner during the drain got `migrating` and joined after resolving again.
   6. No error-level log line with these `roomId`s from either build.
-- **Rollback drill (weekly, staging):** release staging's current digest again with the probe's fault-injection flag on, so the canary's health check fails. Assert the pipeline rolls back (runbook scenario B) and bots on N keep assertions 1–3.
+- **Rollback drill (weekly, staging):** release staging's current digest again with the probe's fault-injection flag on, so the canary's health check fails. Assert the pipeline rolls back (runbook scenario B) and bots on N keep assertions 1–3. It skips while a `release.yml` run is in progress or queued and retries at its next slot (see Previews), so a release is never cancelled or disturbed by it.
 - **Bots on GitHub runners** sit about 100–130 ms from Warsaw (unverified), so assertions check continuity and correctness, never latency.
 
 ### Protocol N-1 compatibility test
@@ -241,7 +242,7 @@ N-1 is what production runs for that deployable (`production.json`); before the 
   - the `tests/release` harness (Forms A and B, rollback drill);
   - golden fixtures and their generation;
   - the `compat` job;
-  - the preview comment, the capacity retry and the staging room reservation in nonprod, the `preview-pr-<n>` and release concurrency groups, and PR-close cleanup;
+  - the preview comment, the capacity retry and the staging room reservation in nonprod, the `preview-pr-<n>` and release concurrency groups, the rollback drill's release check (skip while `release.yml` is in progress or queued; `release.yml` waits for a running drill), and PR-close cleanup;
   - log and trace artifacts;
   - the staging e2e job with WebKit dependencies;
   - the hostnames, with the owner's Cloudflare records;
@@ -253,7 +254,7 @@ N-1 is what production runs for that deployable (`production.json`); before the 
 **Revisit if**
 
 - Actions usage stays above 80% with levers 1–2 on (ADR-0008's revisit).
-- Realtime tests regularly wait for a free room or hit the 10-minute capacity timeout (a second nonprod VM or a bigger machine; cost first).
+- Realtime tests regularly wait for a free room or hit the 10-minute capacity timeout (a second nonprod VM or a bigger machine; cost first). Each wait also holds a 2-core runner for up to 10 minutes (≤ $0.06), which the Actions estimate does not include.
 - WebKit-only regressions reach staging often (move WebKit into PR e2e).
 - Preview flakiness from the network or the shared VM makes PR e2e unreliable (fall back to the CI stack for PR e2e, keep previews for agents).
 
