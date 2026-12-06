@@ -1,8 +1,10 @@
 #!/bin/sh
-# Block commits on main. Work reaches main only through a GitHub pull request
-# (AGENTS.md, ADR-0008). Enable once per clone: git config core.hooksPath .githooks
+# 1. Block commits on main. Work reaches main only through a GitHub pull request
+#    (AGENTS.md, ADR-0008).
+# 2. Scan the staged changes for secrets with gitleaks (#32, .gitleaks.toml).
+# Enable once per clone: git config core.hooksPath .githooks
 
-branch=$(git symbolic-ref --short -q HEAD) || exit 0
+branch=$(git symbolic-ref --short -q HEAD)
 
 if [ "$branch" = "main" ]; then
   cat >&2 <<'EOF'
@@ -15,3 +17,6 @@ Work reaches main only through a GitHub pull request:
 EOF
   exit 1
 fi
+
+. "$(dirname "$0")/lib/secret-scan.sh"
+secret_scan commit git --pre-commit --staged .

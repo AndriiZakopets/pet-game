@@ -34,7 +34,7 @@ Reference baseline: OWASP ASVS level 1 and the OWASP Top 10, applied proportiona
 ## Verification
 
 - Fuzz/property tests feed malformed and hostile messages to the server.
-- Dependency and secret scanning run in CI.
+- Dependency and secret scanning run in CI; secret scanning also runs in the `pre-commit` and `pre-push` git hooks.
 
 | Rule | Check | Runs in | Status |
 |---|---|---|---|
@@ -45,7 +45,8 @@ Reference baseline: OWASP ASVS level 1 and the OWASP Top 10, applied proportiona
 | Abuse 2, 4: rate limits, resource caps | integration tests | CI `checks` | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) |
 | Abuse 3: nicknames rendered as text | oxlint `react/no-danger` (no `dangerouslySetInnerHTML`) anywhere in `apps/web` and game clients; unit tests of normalization and limits | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#28](https://github.com/AndriiZakopets/pet-game/issues/28) |
 | Abuse 5, Personal data 4: tokens never in URLs or logs | a log test asserts no line contains a test `identityToken`; review | CI `checks` | [#28](https://github.com/AndriiZakopets/pet-game/issues/28); otherwise review-only |
-| Secrets 1: no secrets in the repository | gitleaks in `pre-commit` and `pre-push`, and in CI | git, CI | [#32](https://github.com/AndriiZakopets/pet-game/issues/32) |
+| Secrets 1: no secrets in the repository | gitleaks (`.gitleaks.toml`) in `.githooks/pre-commit` (staged changes) and `pre-push` (pushed commits); tests: `sh .githooks/hooks.test.sh` | git | Now ([#32](https://github.com/AndriiZakopets/pet-game/issues/32)) |
+| Secrets 1: no secrets in the repository | gitleaks in CI: pull request commits, full history on `main` (spec in [#32](https://github.com/AndriiZakopets/pet-game/issues/32) Notes) | CI | [#37](https://github.com/AndriiZakopets/pet-game/issues/37) |
 | Secrets 1: no literal tokens in `.mcp.json` | check that every credential value is an `${ENV}` reference | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
 | Secrets 2–3: keyless CI, least privilege, no agent production writes | — (IaC review) | — | review-only |
 | Secrets 4: lockfile, scanning, updates | `pnpm install --frozen-lockfile` in CI; dependency updates and vulnerability scan | CI | [#28](https://github.com/AndriiZakopets/pet-game/issues/28); [#34](https://github.com/AndriiZakopets/pet-game/issues/34) |
