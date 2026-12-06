@@ -1,0 +1,257 @@
+# ADR-0011: Environments and the testing strategy
+
+- **Status:** Proposed
+- **Date:** 2026-12-06
+- **Research:** [docs/research/008-environments-testing.md](../research/008-environments-testing.md)
+- **Changes:** none overruled. It confirms ADR-0007's projects, lineages and preview mechanism and refines how previews run (only for ready PRs, cleanup, realtime concurrency). It settles ADR-0008's open "e2e scope per PR" and ADR-0006's WebKit follow-up. On acceptance, the runbook's canary example (30 min) becomes 5 minutes on staging.
+
+## Context
+
+Task-8 defines the environments and a test strategy that lets AI agents verify every change on a real environment. The forces:
+
+- **Live sessions survive releases** (`live-compatibility.md`): the deploy-during-game test, protocol N-1, "N reads N+1 snapshots" and the rollback drill must be automated.
+- **FCIS and "everything tested, core exhaustively"** (ADR-0014, `engineering.md`).
+- **Stack** (ADR-0006): Vitest 5, fast-check 4, StrykerJS 10, Playwright with axe in three browsers, Node bots, FormatJS.
+- **Runtime** (ADR-0007, Accepted): two projects (`…-nonprod`, `…-prod`), lineages `production`, `staging`, `pr-<n>`, a release manifest per lineage, Firebase Hosting, Cloud Run revision tags, one on-demand realtime VM per project, Firestore room records.
+- **CI** (ADR-0008, Accepted): GitHub Actions only, inside the $12 free allowance that stops instead of billing.
+- **Budget:** ≤ $30/month in total; infrastructure ≈ $0–10.
+- **People:** the owner develops on Windows; agents also work in cloud sandboxes; production changes only through CI/CD.
+
+Facts from the research: node-datachannel has Windows prebuilds; the Firestore emulator needs Java (21 soon); Playwright's `--with-deps` or its official image provides WebKit's Linux libraries; Playwright MCP and Chrome DevTools MCP are maintained official servers; Stryker's incremental mode ignores test-only changes; GitHub runners sit far from Warsaw (about 100–130 ms, unverified), above ADR-0005's 100 ms input-delay cap.
+
+## Options considered
+
+**Environments**
+
+1. **ADR-0007's four environments plus an in-runner CI stack** (chosen). About $0.5/month idle for nonprod; previews free when idle.
+2. **No staging.** Saves nothing (nonprod stays for previews); loses the rehearsal of the exact production digests.
+3. **A Google Cloud project per PR.** Full isolation; slow, breaks Firestore's one free database per project, multiplies cleanup.
+
+**Local development**
+
+1. **Native toolchain on Windows and Linux, one setup script** (chosen). $0; no Docker or Java required.
+2. **WSL 2.** Linux parity; a personal option, not a requirement.
+3. **Dev Container required.** Reproducible, but Docker on Windows and slower bind mounts; kept as an optional extra.
+4. **Codespaces.** 120 core-hours free, then bills the owner's account.
+
+**Where e2e runs on PRs**
+
+1. **Three browsers on the CI stack per push** (ADR-0008's baseline). No real environment per PR.
+2. **Chromium on the PR's preview per push; Firefox and WebKit on staging before production** (chosen). Real environment per PR; one deploy serves agents and tests.
+3. **Everything on staging only.** Cheapest; regressions found after merge.
+
+## Decision
+
+### Environments
+
+| | Local | CI stack | Preview `pr-<n>` | Staging | Production |
+|---|---|---|---|---|---|
+| **Purpose** | development, agent work in sandboxes | integration, release simulation, N-1 live tests | verify a PR on real Google Cloud | release rehearsal with production's digests; deploy-during-game; rollback drill | players |
+| **Created / destroyed** | `pnpm run setup` / delete `.local/` | per CI job | `preview` job on a non-draft PR that affects a deployable, every push / PR close job; channel expires in 7 days, images in 7 days, records by TTL | OpenTofu `infra/envs/nonprod`, long-lived | OpenTofu `infra/envs/prod`, long-lived |
+| **Project** | none | none | `…-nonprod` | `…-nonprod` | `…-prod` |
+| **Lineage** | `local` (manifest file) | `ci` (manifest file) | `pr-<n>` | `staging` | `production` |
+| **Data** | file `RoomStore` (default) or the Firestore emulator | Firestore emulator | synthetic; `lineages/pr-<n>/rooms`, 24 h TTL | synthetic; `lineages/staging/rooms` | real, minimal (`security-privacy.md`); never copied to other environments |
+| **Web URL** | `http://localhost:<port>` | `localhost` | `https://<nonprod-site>--pr-<n>-<hash>.web.app` | `https://staging.game.snailz3.com` | `https://game.snailz3.com` |
+| **Standard pool** | `localhost` | `localhost` | tag URL `https://pr-<n>---room-standard-<project number>.europe-central2.run.app` | main `run.app` URL (nonprod) | main `run.app` URL (prod) |
+| **Realtime pool** | `localhost` (WebRTC on loopback, no TLS) | `localhost` | `https://rt.nonprod.game.snailz3.com/b/<build>/` on the shared nonprod VM | `rt.nonprod.game.snailz3.com` | `rt.prod.game.snailz3.com` |
+| **Cost** | $0 | Actions minutes | $0 idle; ≈ $0.02 per realtime test window | ≈ $0.5/month idle together with previews (ADR-0007) | ADR-0007's model |
+| **Who deploys** | anyone | the job itself | `ci.yml` as `deploy-preview` | `release.yml` on `main` as `deploy-release` | `release.yml` on `main` as `deploy-release`, PR-merged green commits only |
+
+- **Projects and lineages:** ADR-0007's two projects and its lineage names are confirmed; `local` and `ci` are added and never touch the cloud. Project IDs are the owner's choice in task-12's bootstrap.
+- **Hostnames (proposed, final in task-12):** `game.snailz3.com` and `staging.game.snailz3.com` are Cloudflare records (the owner adds them once) pointing at Firebase Hosting; `prod.game.snailz3.com` and `nonprod.game.snailz3.com` are delegated Cloud DNS zones holding only `rt.` (the VM's A record). APIs stay on `run.app`.
+- **Previews:**
+  - Only affected deployables are deployed (ADR-0007); unaffected ones use staging's entries.
+  - The Cloud Run tag `pr-<n>` moves on every push. Reconnects recover through the room record; previews give no drain guarantee.
+  - The `preview` job posts the URLs in one PR comment, updated on each push, and in the job summary.
+  - Realtime tests use at most one room of at most 8 bots and share the Actions concurrency group `nonprod-realtime` (queue, no cancel), because staging and all previews share 4 realtime rooms.
+  - A preview starts a realtime game only when the realtime server, `sync-realtime`, `transport-webrtc` or a realtime game's `client`/`definition` is affected.
+  - On PR close a job deletes the channel, the tag, `manifests/pr-<n>.json` and the `lineages/pr-<n>` documents.
+- **Branching (ADR-0003):** staging is the first stage of every release from `main`. If task-7 keeps `next`, it gets its own lineage `next` in nonprod rather than taking over `staging`.
+
+### Local development
+
+- **Native toolchain** (Node 26, pnpm) on Windows and Linux. All scripts are cross-platform Node; no Bash in `package.json`.
+- **`pnpm run setup`** is the single entry point on every machine, sandbox, Dev Container and CI job:
+  - checks Node;
+  - runs `pnpm install --frozen-lockfile`;
+  - installs Playwright browsers: Chromium by default, all three with `--all`, `--with-deps` on Linux with root;
+  - writes `.local/` config.
+- **The Claude Code cloud environment's setup script** is `pnpm run setup`.
+- **`pnpm dev`** runs web and both room servers on `localhost` with the file `RoomStore` and a manifest file. No Docker, Java or cloud credentials. `--store=emulator` uses the Firestore emulator (Java 21).
+- **An optional thin `.devcontainer/devcontainer.json`:** a Node 26 image, the Java 21 Feature, `postCreateCommand: pnpm run setup -- --all`. Never required.
+
+### Test levels
+
+| # | Level | Tool | Scope |
+|---|---|---|---|
+| 1 | Static | oxfmt, oxlint `--type-aware` (incl. jsx-a11y and formatjs rules), `tsc -b`, `formatjs verify` | all code and catalogs |
+| 2 | Unit + property | Vitest 5, fast-check 4 | functional core and utilities, exhaustively |
+| 3 | Deterministic simulation | Vitest replays with golden state hashes; the same replays in three browsers inside e2e | realtime game cores, `sync-realtime` |
+| 4 | Contract | Vitest with immutable golden fixtures per released protocol and snapshot version | `room-protocol`, game codecs |
+| 5 | Integration | Vitest: in-memory adapters, then the Firestore emulator and a manifest file | room servers, adapters, HTTP surface |
+| 6 | Release simulation + live N-1 | Node harness, two builds as processes, bots | room servers, sync kits, protocol, game definitions |
+| 7 | Bots | Node bot CLI over our client packages; *thin* mode (inputs and continuity checks, no re-simulation) for 1-core runners | any lineage by URL |
+| 8 | End-to-end | Playwright, a browser context per player, `@axe-core/playwright` | platform pages, game flows |
+| 9 | Release | `release.yml` with bots: deploy-during-game, rollback drill | staging |
+| — | Mutation | StrykerJS 10 (vitest runner) | functional core |
+
+- **Probe game:** `games/probe` with `probe-event` (standard pool) and `probe-realtime` (realtime pool): a counter, a state hash and a configurable safe point (default every 5 s). It is deployed to every environment and hidden from the catalog by a manifest flag. Platform tests and production smoke use it, never a real game's rules.
+- **Core paths** (scope of the coverage and mutation gates): `packages/room-core`, `packages/room-protocol`, the pure parts of `packages/game-contract`, `packages/sync-*/src/core/**`, `games/*/core`, pure codecs in `games/*/definition`. Task-11 turns this into globs and a lint rule.
+- **Coverage (Vitest V8):** core paths 100% lines, functions and statements, ≥ 95% branches to start; ignore comments only with a reason. Shell code is reported, not gated.
+- **Mutation (StrykerJS):**
+  - PRs: incremental on affected core packages, `thresholds.break: 80`, `high: 90`; the incremental file is kept in the Actions cache.
+  - Weekly: a full `--force` run with the same break (incremental mode misses test-only changes).
+  - Task-11 may raise the thresholds.
+- **Flakiness:**
+  - Playwright `retries: 1` in CI only; a pass on retry is reported as flaky and gets a task.
+  - Vitest never retries.
+  - Random tests print their seed.
+
+### Which checks run where
+
+| Check | Local `pnpm verify` | pre-commit | PR draft | PR ready | Staging | Production | Weekly |
+|---|---|---|---|---|---|---|---|
+| Format + lint, staged files | ✓ | ✓ | | | | | |
+| Static, unit, property, replay, contract layer 1, core coverage gate | ✓ affected | | ✓ affected | ✓ affected | | | |
+| Integration (Firestore emulator) | optional | | ✓ affected | ✓ affected | | | |
+| Mutation | optional | | | incremental, core affected | | | full `--force` |
+| `compat`: live N-1 + deploy-during-game Form A | `pnpm test:release` | | | room server, sync kit, protocol, transport or game definition affected | | | |
+| Preview deploy | | | | a deployable affected | | | |
+| e2e Chromium on the preview: flows, axe, keyboard, locale switch, pseudo-locales, browser replay, bot smoke, log artifact | against local | | | `web`, game client or room server affected | | | |
+| Deploy dark + bot smoke | | | | | ✓ | ✓ (realtime only if the VM is running) | |
+| Deploy-during-game Form B + 5-minute bot canary | | | | | room server in release | | |
+| e2e Firefox + WebKit | optional | | | | `web` or game client in release | | |
+| Web smoke + axe on the prepared release | | | | | | `web` in release | |
+| Rollback drill | | | | | | | ✓ on staging |
+| Dependency and secret scanning | | | ✓ | ✓ | | | ✓ |
+
+- **e2e scope per PR (ADR-0008 follow-up):** Chromium only, on every push of a ready PR, against its preview. Firefox and WebKit gate production on staging.
+- **WebKit on Linux (ADR-0006 follow-up):** the staging e2e job runs `pnpm exec playwright install --with-deps firefox webkit`, or runs in `mcr.microsoft.com/playwright:v<version>-noble` pinned to the lockfile's version; task-12 picks the faster one.
+- **Production health watching** after promotion without a waiting runner (for example an alert that dispatches the rollback workflow) is task-10's.
+
+### Deploy-during-game test
+
+One harness (`tests/release`) in two forms.
+
+- **Form A (CI stack, `compat` job, ready PRs; locally `pnpm test:release`):**
+  - Build A is the commit `production.json` names for the affected room server (the live N-1); before the first production release, the merge base with `main`. Build B is the PR head. Each runs from its own `git worktree`.
+  - Setup: Firestore emulator, a manifest file, both pools on localhost.
+  - Script: 8 bots in one `probe-realtime` room (created on the standard pool, handed off at start) and 4 in one `probe-event` room on A; start B dark; switch the manifest to B; a ninth bot joins during the drain; wait for both rooms to reach B (deadline 60 s), play 10 s more.
+- **Form B (staging, `release.yml`, every release containing a room server):** bots start on staging's N before the deploy, so the real release is the test. The realtime part runs only when the release contains the realtime server or a realtime game changed.
+- **Assertions:**
+  1. Every bot ends in the same room code with the same `playerId` and seat.
+  2. Every disconnect is a server-initiated `migrate` (or Cloud Run's connection cut) followed by a successful `resume`. Resume gap ≤ 1 s in Form A, ≤ 2 s in Form B.
+  3. No lost state: the probe counter is continuous, and the hand-off state hash matches on both sides.
+  4. Both rooms run on B by the drain deadline (Form B: at most 5 minutes).
+  5. No new room starts on A after the switch; the joiner during the drain got `migrating` and joined after resolving again.
+  6. No error-level log line with these `roomId`s from either build.
+- **Rollback drill (weekly, staging):** release staging's current digest again with the probe's fault-injection flag on, so the canary's health check fails. Assert the pipeline rolls back (runbook scenario B) and bots on N keep assertions 1–3.
+- **Bots on GitHub runners** sit about 100–130 ms from Warsaw (unverified), so assertions check continuity and correctness, never latency.
+
+### Protocol N-1 compatibility test
+
+N-1 is what production runs for that deployable (`production.json`); before the first production release, the merge base with `main`.
+
+- **Layer 1, every PR (`checks`):** immutable golden fixtures per released version, `fixtures/protocol/v<k>/` and `fixtures/snapshot/v<k>/`.
+  - The current decoder accepts the N and N-1 fixtures.
+  - The encoder in N-1 mode reproduces them byte for byte.
+  - Every released snapshot decodes and migrates to the current one.
+  - A version bump without new fixtures, or a changed released fixture, fails.
+- **Layer 2, live (`compat` job, same builds as Form A):**
+  1. An A client on a B server gets `welcome` and plays 30 s.
+  2. A B client on an A server gets `upgrade` or `reject` when B bumped the protocol, and handles it without crash or hang, with a localized message.
+  3. A restores a snapshot written by B (rollback); B restores one written by A.
+  4. The cross-pool start hand-off works B standard → A realtime and A standard → B realtime.
+
+### Accessibility and i18n checks
+
+- **Accessibility:**
+  - oxlint jsx-a11y rules (list in task-11).
+  - axe with `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa` on every platform route × `uk`, `en` × light, dark. Zero violations; no global disables; a single-element exclusion needs a task id.
+  - A keyboard-only walkthrough (create room, join by code, switch language, start a probe game) with visible focus at every step.
+  - Reflow at 320 CSS px and 200% zoom; reduced-motion emulation.
+  - The game baseline stays review-only until task-11 automates parts of it.
+- **i18n:**
+  - `formatjs verify --missing-keys --extra-keys --structural-equality`, an unused-key check and the formatjs lint rules in `checks`.
+  - A unit test renders every countable `uk` message for 1, 2, 5, 11, 21 and 1.5.
+  - Pseudo-locales `en-XA` and `xx-LS` (`formatjs compile --pseudo-locale`, from `en`) exist in dev and non-production builds only.
+  - e2e runs an `en-XA` pass (any visible text without pseudo markers, outside an allowlist, is a hard-coded string) and an `xx-LS` pass (no overflow, no horizontal scroll).
+  - A mid-lobby locale switch keeps the room and updates `<html lang>`.
+
+### How agents test on a real environment
+
+1. Read the preview URLs from the PR comment, or `pnpm env:urls <lineage>`.
+2. Run specs against the preview: `pnpm e2e --target pr-<n> --grep <spec>`. What exploration finds becomes a spec.
+3. Explore with Playwright MCP or the Playwright CLI (accessibility snapshots, headless) and Chrome DevTools MCP (console, network, WebSocket frames, performance traces). Which servers, versions and permissions agents get is task-9's.
+4. Play with bots: `pnpm bots --target pr-<n> --game probe-realtime --players 8 --duration 60s`; read the JSON summary.
+5. Read logs without cloud credentials: the e2e and release jobs attach their lineage's server log lines (filtered by `env` and `build`) and Playwright traces as run artifacts with 3-day retention; agents use `gh run download`. Direct log access is task-9's.
+
+### Cost
+
+- **Google Cloud:** ≈ $0–1/month on top of ADR-0007's numbers, all in resources ADR-0007 already plans: the nonprod VM for about 50 realtime test windows a month (≈ $0.8 worst case) and the weekly drill. No new resource.
+- **GitHub Actions:**
+  - A busy month (ADR-0008's assumptions) is ≈ $10.9 of the $12 allowance (≈ 91%); a quiet one about half.
+  - Levers, each a repository variable: (1) e2e once per PR (`ready_for_review` or an `e2e` label); (2) Firefox and WebKit weekly instead of per release; (3) `compat` only in `release.yml`. Then ADR-0008's Pro-or-public revisit.
+  - Recommended: start with everything on and flip levers 1–2 when task-10's 80% alert fires (≈ 78% with both).
+
+## Consequences
+
+**Easier**
+
+- **Every ready PR runs on real Google Cloud** before merge, and every release is rehearsed on staging with the exact production digests.
+- **The live-compatibility rules are tested automatically** at two levels: cheap and local on PRs, real on staging.
+- **Agents verify their own work** with URLs, bots, browser tools and log artifacts, without cloud credentials.
+- **One setup command** for Windows, Linux, sandboxes and CI.
+- **Platform tests are game-agnostic** through the probe game.
+
+**Harder**
+
+- **CI minutes are tight** in a busy month; usage must be watched and the levers used.
+- **A WebKit or Firefox-only bug** is found on staging, after merge, and blocks the release until fixed.
+- **Shared nonprod capacity:** realtime test jobs queue behind each other.
+- **More to build in task-12:** the probe game, the release harness, golden fixtures, the bot CLI's thin mode, the preview comment and cleanup jobs, log artifacts.
+- **Java** is needed for the Firestore emulator in CI and for optional local use.
+
+**Follow-ups**
+
+- **task-7:** staging stays the release gate for `main`; if `next` stays, give it its own lineage in nonprod.
+- **task-9:**
+  - Playwright MCP or the Playwright CLI, and Chrome DevTools MCP, for agents;
+  - read-only log access per environment;
+  - the setup command in each agent platform;
+  - the Claude Code cloud environment's network level for Playwright downloads.
+- **task-10:**
+  - watching production health after promotion without a waiting runner;
+  - the 80% Actions alert that triggers the CI levers;
+  - the nonprod VM's test windows in the cost report.
+- **task-11:**
+  - core-path globs and the I/O lint rule;
+  - coverage (100/100/100, branches ≥ 95%) and mutation (break 80, high 90) thresholds, which it may raise;
+  - the jsx-a11y and formatjs rule lists;
+  - the pseudo-locale allowlist;
+  - the flaky-test rule;
+  - review-only marking of the game accessibility baseline.
+- **task-12:**
+  - `pnpm run setup`, `pnpm dev`, `pnpm verify`, `pnpm test:release`, `pnpm e2e --target`, `pnpm bots`, `pnpm env:urls`;
+  - the optional Dev Container;
+  - `games/probe`;
+  - the `tests/release` harness (Forms A and B, rollback drill);
+  - golden fixtures and their generation;
+  - the `compat` job;
+  - the preview comment, the realtime concurrency group and PR-close cleanup;
+  - log and trace artifacts;
+  - the staging e2e job with WebKit dependencies;
+  - the hostnames, with the owner's Cloudflare records;
+  - the CI lever variables;
+  - the runbook's canary example → 5 minutes.
+
+**Revisit if**
+
+- Actions usage stays above 80% with levers 1–2 on (ADR-0008's revisit).
+- Realtime test jobs queue for more than 10 minutes regularly (a second nonprod VM or a bigger machine; cost first).
+- WebKit-only regressions reach staging often (move WebKit into PR e2e).
+- Preview flakiness from the network or the shared VM makes PR e2e unreliable (fall back to the CI stack for PR e2e, keep previews for agents).
+
+## Owner's verdict
+
+Pending.
