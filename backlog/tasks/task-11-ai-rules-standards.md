@@ -1,7 +1,7 @@
 ---
 id: task-11
 title: Finalize AI rules and stack-specific standards
-status: To Do
+status: In Progress
 phase: A
 labels: [ai, process]
 dependencies: [task-2, task-6, task-8]
@@ -25,11 +25,11 @@ Turn the principles in `AGENTS.md` and `docs/standards/` into concrete, stack-sp
 
 ## Acceptance criteria
 
-- [ ] Every rule is either enforced by a tool (lint, typecheck, test, CI check, hook) or explicitly marked as review-only.
-- [ ] Sources listed for the best-practice claims (official framework docs, style guides).
-- [ ] `AGENTS.md` stays lean: anything only some tasks need lives behind a pointer.
-- [ ] Coverage thresholds and mutation-testing scope set; lint forbids I/O and framework imports in core packages (ADR-0014).
-- [ ] Doc-drift checks defined: broken links, commands in docs that no longer exist, PR template with "docs touched" section.
+- [x] Every rule is either enforced by a tool (lint, typecheck, test, CI check, hook) or explicitly marked as review-only. — Each standard now ends in an enforcement table (rule → check → where → status): `docs/standards/ai-agents.md` → Enforcement, `engineering.md` → Enforcement, `i18n.md` → Verification, `accessibility.md` → Verification (platform UI and game baseline), `security-privacy.md` → Verification, `live-compatibility.md` → Verification. Checks that need the toolchain point at task-100–106 or task-12.
+- [x] Sources listed for the best-practice claims (official framework docs, style guides). — "Sources" sections with URLs and access date 2026-12-06 in `ai-agents.md`, `engineering.md`, `i18n.md`, `accessibility.md`; facts verified by two source-fetching subagents (list below). One item marked unverified (the ECMAScript `Math` list).
+- [x] `AGENTS.md` stays lean: anything only some tasks need lives behind a pointer. — `AGENTS.md`: 55 lines, 5,353 bytes (`wc -l -c AGENTS.md`), under the 120-line / 8 KB budget in `ai-agents.md`; added only a skills map line, a pointer to `ai-agents.md` and the PR title/body rule. Procedures live in `.claude/skills/`.
+- [x] Coverage thresholds and mutation-testing scope set; lint forbids I/O and framework imports in core packages (ADR-0014). — `engineering.md` → Core paths (globs), Purity rules, Package boundaries, Testing 3–4 (100/100/100, branches ≥ 95%, `perFile`; Stryker `high 90, low 80, break 80`, incremental on PRs, weekly `--force`). Lint config specified in `backlog/tasks/task-100-lint-config.md`, gates in `task-101-coverage-mutation-gates.md`.
+- [x] Doc-drift checks defined: broken links, commands in docs that no longer exist, PR template with "docs touched" section. — `engineering.md` → Documentation stays current rule 7; `backlog/tasks/task-102-docs-drift-checks.md`; `.github/pull_request_template.md` with "Docs touched" and "Sweep".
 - [ ] Owner has reviewed the result.
 
 ## Notes
@@ -37,3 +37,56 @@ Turn the principles in `AGENTS.md` and `docs/standards/` into concrete, stack-sp
 - From ADR-0007 (Accepted 2026-12-06): lint rule: a game's `manifest` never imports its `core`; only `apps/room-server-realtime` imports `transport-webrtc`. Wire-size budget checks for `sync-realtime` (`engineering.md` → Netcode).
 - From task-6 (ADR-0010, Proposed 2026-12-06): the skills, subagents, hooks and checks to create are listed in ADR-0010 section 4, split into "Now" (create here) and "Phase B" (specify as tasks under task-12). Recheck against the owner's verdict before closing.
 - From ADR-0011 (Proposed 2026-12-06, task-8; final follow-ups are copied on acceptance): core-path globs for the coverage and mutation gates and the I/O lint rule; proposed starting thresholds (core: 100% lines, functions, statements, ≥ 95% branches; Stryker `break: 80`, `high: 90`, incremental on PRs, full `--force` weekly); jsx-a11y and formatjs rule lists; the pseudo-locale (`en-XA`, `xx-LS`) allowlist; the flaky-test rule (Playwright `retries: 1` in CI only); which checks run where (ADR-0011 → "Which checks run where").
+
+### Rests on Proposed ADRs (2026-12-06)
+
+**This work rests on drafts the owner has not accepted:** ADR-0010 (AI dev framework, PR #9), ADR-0011 (environments and testing, PR #13) and ADR-0003's final draft (git workflow, PR #10). Every standard section derived from them says so ("rests on ADR-0010/0011, Proposed; revisit if the owner changes them"). Links to `docs/adr/0010-…` and `0011-…` resolve only after PR #9 and PR #13 merge, so this PR merges after #9 and #13 (and after #10, whose agent rules `ai-agents.md` uses). Also relied on, read only: PR #7 (task-22 gitleaks, task-26, task-27), PR #8 (ADR-0009 branch naming), PR #11 (ADR-0012), PR #12 (ADR-0013). When the owner gives a verdict on any of them, re-check the matching section here (skill `accept-adr`, step 4).
+
+### What was done
+
+- **Now items from ADR-0010 section 4:** skills `work-task`, `write-spec`, `research-report`, `docs-sweep`, `review-change`, `open-pr`, `accept-adr` (`.claude/skills/`); subagents `reviewer`, `source-fetcher` (`.claude/agents/`); Claude Code hooks in `.claude/settings.json`: `PreToolUse` guard (`.claude/hooks/guard-bash.sh`, with `guard-bash.test.sh`) and `SessionStart` (`session-start.sh`); PR template `.github/pull_request_template.md`; AGENTS.md map line for skills.
+- **Standards:** new `docs/standards/ai-agents.md`; `engineering.md` (core paths, purity rules, package boundaries, lint and format, thresholds, flaky rule, drift checks, wire-size check, KB budgets, enforcement, sources); `i18n.md` (tools, message IDs, pseudo-locale allowlist, verification table, sources); `accessibility.md` (jsx-a11y, axe tags, platform and game tables, sources); `security-privacy.md` and `live-compatibility.md` (enforcement tables); `standards/README.md`.
+- **Phase B items** specified as new tasks: task-100 (lint config), task-101 (coverage and mutation gates), task-102 (docs drift checks, instruction budget, skill lint, PR body), task-103 (commit-msg, PR title, pre-commit, hook runner), task-104 (shell KB and wire-size budgets), task-105 (Phase B agent hooks, `tdd-core`), task-106 (i18n catalog and accessibility e2e checks). Listed in ROADMAP → Phase B and task-12 Notes.
+- **Evidence:** `sh .claude/hooks/guard-bash.test.sh` → "guard-bash: all cases pass" (12 blocked and 10 allowed cases). `sh .claude/hooks/session-start.sh` → "Git branch: docs/task-11-ai-rules". The guard was live in this very session and blocked a heredoc whose text contained the bypass flag (a known, documented false positive).
+- **Not done here, and why:** no ADR drafted: every choice in this task is a reversible configuration value or rule wording inside decisions already taken by ADR-0006/0010/0011 (decided by agent, owner to confirm). No `.mcp.json` checks or permission deny rules from ADR-0012 (PR #11 Proposed): task-102 item 9 covers the token check if it is accepted; the deny rules wait for ADR-0012's verdict. No hot-path log rule from ADR-0013 (PR #12 Proposed): noted in task-100.
+
+### Decided by agent (2026-12-06), owner to confirm
+
+1. New standard file `docs/standards/ai-agents.md` for the agent rules instead of growing AGENTS.md.
+2. Pure code in a mixed package lives under `src/core/`; core-path globs as in `engineering.md` → Core paths.
+3. Core packages have no third-party runtime dependencies except allowlisted ones with a reason; `zod` is banned in core (it validates at the shell boundary, ADR-0006).
+4. Shell budget, gzip: JavaScript ≤ 130 KB, CSS ≤ 20 KB, critical path ≤ 170 KB; game client ≤ 250 KB. Basis: the spike's ≈ 86 KB shell, web.dev's 170 KB baseline.
+5. Wire-size check: an encoder-level egress projection with a 5% growth gate against a stored baseline.
+6. Message IDs `<namespace>.<area>.<name>`, text only in catalogs; the pseudo-locale allowlist is the HTML attribute `translate="no"`.
+7. Coverage and mutation thresholds kept at ADR-0011's starting values rather than raised.
+8. Skipped tests must name a task; inline lint disables need a reason.
+9. The `PreToolUse` guard also covers the PowerShell tool and blocks `git commit -n` and `core.hooksPath` changes (ADR-0010 named `--no-verify` and pushes to `main`).
+10. The PR template combines ADR-0010's sections with task-26's (Summary, Task, How tested, Live-compatibility impact) plus "Merge order".
+11. Hook runner hypothesis for task-103: lefthook.
+12. Task numbers task-100–106 (range assigned by the orchestrator).
+
+### Owner questions
+
+1. **Branch coverage 95% → 100%?** Options: (a) keep 95% (ADR-0011's start); (b) 100% from day one; (c) raise after the first month of Phase C. Recommendation: (c), with real numbers in hand (task-101 Notes).
+2. **`Stop` hook that runs affected checks before an agent ends its turn:** (a) ship it in task-105 if it stays under 60 s typical; (b) never, CI is enough; (c) always. Recommendation: (a); it costs subscription limits, so it is measured first.
+3. **Shell KB budget** (decision 4): accept 130/20/170 KB gzip, or set another. Recommendation: accept; ADR-0006's revisit to Preact applies if React cannot meet it.
+
+### Coordination
+
+- **task-26 (PR #7) should drop or adapt its PR template deliverable:** task-11 now owns `.github/pull_request_template.md` (it already has task-26's sections). task-26 keeps `CONTRIBUTING.md`, `SECURITY.md` and issue templates, and its "template section per engineering.md requirement" mapping can point at this file. Not edited here, since PR #7 is open.
+- **task-27 (PR #7):** its docs workflow is the first slice of task-102; task-102 says whichever lands first owns links and task/ADR consistency.
+- **Merge conflicts expected** in this file's Notes and the ROADMAP A11 row with PR #9 and PR #13, which add the two "From …" lines above; this file already contains both lines verbatim, so keep this version.
+
+### Sources verified (2026-12-06)
+
+Two `source-fetcher`-style subagents read: Claude Code hooks, subagents, skills and best-practices pages; agentskills.io specification; oxlint config and rules pages (incl. `no-restricted-imports`, `no-restricted-properties`); Vitest coverage; StrykerJS configuration; Conventional Commits 1.0.0; commitlint getting started; GitHub PR template docs; `gh pr create` manual; lychee; size-limit; axe-core API; FormatJS linter; web.dev performance budgets; infrequently.org 2026 edition; Playwright test config and retries; lefthook README; pnpm motivation and settings. Unverified: the ECMAScript list of implementation-approximated `Math` functions (page not readable by the fetcher); `gh pr create` using the repository template automatically (not stated; skills tell agents to write the headings).
+
+### Docs sweep
+
+- `git grep -n -i "task-11"` (excluding completed tasks and research) → ADR-0006/0007/0014/0015/0017 follow-up lines: history in ADRs, left; `standards/README.md` intro rewritten; `engineering.md` lines 28, 40, 63 ("set in task-11") replaced with the values; task-18 line 38 annotated (glossary check → task-102 item 10); ROADMAP A11 row updated.
+- `git grep -n -i "exact KB budget\|Exact thresholds\|defined in task-11"` → no hits left.
+- `git grep -n -i "KB budget"` → ADR-0006 lines 196, 213, 226 (accepted ADR, history, left); new hits are this task's.
+- `git grep -n -i "pull_request_template\|PR template"` → AGENTS.md, `engineering.md` rules 2 and 6, Change management: all point at the new file.
+- `git grep -n "\.claude/"` → `.gitignore` ignores only `settings.local.json`, so `.claude/settings.json` is tracked as intended.
+- ADR-0014 lines 24 and 29 still say thresholds and lint rules are "made in task-11": ADR-0014 is Proposed and its wording belongs to task-18's owner decision; left.
+- Root `README.md`: no change needed (points to AGENTS.md).

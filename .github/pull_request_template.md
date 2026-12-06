@@ -1,0 +1,39 @@
+## Summary
+
+<!-- What changes and why, in two to five lines. -->
+
+## Task
+
+<!-- backlog/tasks/task-N-*.md, or "none" with the reason. -->
+
+## How it was tested
+
+<!-- Commands and results, test names, preview URL checks; or "docs only". -->
+
+## Docs touched
+
+<!-- Every document this PR updates, or "no docs affected" with the reason (engineering.md → Documentation stays current, rule 6). -->
+
+## Sweep
+
+<!-- Each `git grep` for a replaced value and what it found. -->
+
+## Decided by agent
+
+<!-- Light, reversible choices made without the owner, each "owner to confirm"; or "none". -->
+
+## Owner questions
+
+<!-- Each with options and a recommendation; or "none". -->
+
+## Monthly cost
+
+<!-- Every new paid resource with its monthly cost, or "none" (budget: docs/VISION.md). -->
+
+## Live-compatibility impact
+
+<!-- Protocol, snapshot or deploy risk and how it is handled (docs/standards/live-compatibility.md), or "none". -->
+
+## Merge order
+
+<!-- PRs that must merge before this one, or "none". -->

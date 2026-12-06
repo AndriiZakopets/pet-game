@@ -33,7 +33,7 @@ Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b 
 | A8 | Environments and testing strategy (incl. agent testing on real envs) | [task-8](../backlog/tasks/task-8-environments-testing.md) | In review — ADR-0011 Proposed |
 | A9 | MCP servers and automation security model | [task-9](../backlog/tasks/task-9-mcp-automation.md) | In review — ADR-0012 Proposed |
 | A10 | Observability, security hardening, cost guards | [task-10](../backlog/tasks/task-10-observability-security-cost.md) | To Do |
-| A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/tasks/task-11-ai-rules-standards.md) | To Do |
+| A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/tasks/task-11-ai-rules-standards.md) | In review — rests on Proposed ADR-0010/0011; standards, skills, subagents, agent hooks and PR template drafted; Phase B checks specified as task-100–106 |
 
 ADR numbers named in the open tasks (0009–0013, and 0018–0019 for task-64 and task-65) are reserved for those tasks, so parallel chats never collide.
 
@@ -54,6 +54,18 @@ Gaps in the repository itself, found in a review on 2026-12-06 and not covered b
 ## Phase B — Bootstrap
 
 [Task-12](../backlog/tasks/task-12-walking-skeleton.md). Monorepo skeleton, tooling, CI, infrastructure as code, environments, and a **walking skeleton**: a room where two squares jump on each other, shipped PR → preview → staging → production, with an automated "deploy mid-game, game continues" test passing.
+
+Checks and agent tooling specified by task-11, built in Phase B as parts of the task-12 epic:
+
+| Task | Topic |
+|---|---|
+| [task-100](../backlog/tasks/task-100-lint-config.md) | oxlint and oxfmt: core purity, package boundaries, jsx-a11y, formatjs |
+| [task-101](../backlog/tasks/task-101-coverage-mutation-gates.md) | Coverage and mutation gates on the functional core |
+| [task-102](../backlog/tasks/task-102-docs-drift-checks.md) | Docs drift, task lint, instruction budgets, skill lint, PR body |
+| [task-103](../backlog/tasks/task-103-commit-and-pr-checks.md) | Conventional Commits, PR title, pre-commit format and lint, hook runner |
+| [task-104](../backlog/tasks/task-104-size-budgets.md) | Shell KB budget and realtime wire-size budget |
+| [task-105](../backlog/tasks/task-105-agent-hooks-phase-b.md) | Phase B agent hooks and the `tdd-core` skill |
+| [task-106](../backlog/tasks/task-106-i18n-a11y-checks.md) | i18n catalog checks; accessibility and pseudo-locale e2e checks |
 
 ## Phase C — Platform core
 

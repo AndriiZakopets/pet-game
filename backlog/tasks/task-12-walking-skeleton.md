@@ -53,3 +53,5 @@ From ADR-0007 (Accepted 2026-12-06): `packages/room-server` plus `apps/room-serv
   - measure delta-snapshot egress against the wire-size budget (`engineering.md` → Netcode: ≤ 0.5 GB per 8-player room-hour);
   - multiple room processes per build if a VM needs more than about four 8-player rooms;
   - delete `prototypes/deploy-spike/` once the real room servers and pipelines exist.
+
+From task-11 (2026-12-06; rests on ADR-0010 and ADR-0011, both Proposed): the checks and agent tooling the standards name are specified as Phase B tasks under this epic: task-100 (lint config), task-101 (coverage and mutation gates), task-102 (docs drift checks), task-103 (commit and PR checks, hook runner), task-104 (size budgets), task-105 (Phase B agent hooks, `tdd-core`), task-106 (i18n and accessibility checks). AGENTS.md → Commands gets the real commands as they land.

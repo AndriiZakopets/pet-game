@@ -22,3 +22,16 @@ How a release and a rollback are actually executed: [docs/runbooks/release-and-r
 - An automated test releases a new version while bots play, and asserts the room keeps running and the bots stay connected.
 - An automated rollback drill runs on staging: release a deliberately failing canary, assert the pipeline rolls it back and the bots are unaffected.
 - Protocol compatibility tests run the previous client against the new server; snapshot tests load N+1 snapshots on version N.
+
+How and where they run is ADR-0011 (Proposed; revisit if the owner changes it), all built in task-12:
+
+| Rule | Check | Runs in |
+|---|---|---|
+| 1: rooms pinned, drain, migrate at a safe point | release simulation (Form A) with bots; deploy-during-game on staging (Form B) | CI `compat` on ready PRs; `release.yml` |
+| 2: protocol N and N-1 | immutable golden fixtures per released version (`fixtures/protocol/v<k>/`); a version bump without new fixtures, or a changed released fixture, fails; live N-1 client and server pairs | CI `checks`; CI `compat` |
+| 3: negotiation on connect | live N-1: a client on a newer protocol gets `upgrade` or `reject` and shows a localized message | CI `compat` |
+| 4: hashed assets retained | release job carries forward the last 3 releases' assets; e2e loads a lazy chunk after a deploy | `release.yml` |
+| 5: reconnect | release harness assertions: same room, `playerId` and seat; resume gap ≤ 1 s (Form A), ≤ 2 s (Form B) | CI `compat`; `release.yml` |
+| 6: expand/contract | snapshot fixtures (`fixtures/snapshot/v<k>/`) decode and migrate; N restores a snapshot N+1 wrote | CI `checks`; CI `compat` |
+| 7: unfinished features behind flags | — | review-only |
+| 8: gradual, reversible releases | smoke, canary, automatic rollback; weekly rollback drill on staging | `release.yml`; weekly |

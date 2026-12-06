@@ -26,5 +26,44 @@ Canvas games cannot meet WCAG wholesale; each game meets this baseline instead:
 
 ## Verification
 
-- Automated axe checks in end-to-end tests of every platform page; zero violations at AA.
-- Keyboard-only walkthrough of the main flows (create room, join by code, switch language, start game) in e2e tests.
+Rests on ADR-0011 (Proposed) for where each check runs; revisit if the owner changes it.
+
+- **Lint:** every `jsx-a11y` rule oxlint implements, at error, on `apps/web` and game `client` packages. Disabling one needs a reason comment (`engineering.md` → Lint and format).
+- **axe** (`@axe-core/playwright`) with tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` on every platform route × `uk`, `en` × light, dark. Zero violations; no global rule disables; a single-element exclusion names a backlog task.
+- **Keyboard-only walkthrough** of the main flows (create room, join by code, switch language, start a probe game) in e2e, with a visible focus indicator at every step.
+
+### Platform UI
+
+| Rule | Check | Status |
+|---|---|---|
+| 1: keyboard, focus, no traps | e2e keyboard walkthrough; `jsx-a11y` interaction rules | task-12 (e2e), [task-100](../../backlog/tasks/task-100-lint-config.md) (lint) |
+| 2: semantic HTML, ARIA only where needed | `jsx-a11y` ARIA rules; axe ARIA rules | [task-100](../../backlog/tasks/task-100-lint-config.md), [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
+| 3: contrast | axe `color-contrast` in light and dark | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
+| 4: not color alone | — | review-only |
+| 5: accessible names, `alt` | axe; `jsx-a11y` `alt-text` and label rules | [task-100](../../backlog/tasks/task-100-lint-config.md), [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
+| 6: live-region announcements | e2e asserts the live region text for player joined, game starting and errors | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
+| 7: reduced motion, color scheme | e2e with `reducedMotion: 'reduce'` and both color schemes emulated | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
+| 8: 200% zoom, 320 CSS px | e2e at 320 CSS px width: no horizontal scroll, no clipped content | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
+| 9: target size ≥ 24×24 | axe `target-size` (in `wcag22aa`) | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
+
+### Game baseline
+
+Canvas content is invisible to axe and lint, so most of the baseline is **review-only**: each game's PR that touches visuals, audio or input states how it meets the affected items.
+
+| Rule | Check | Status |
+|---|---|---|
+| 1: no flashing more than 3 times per second | — | review-only |
+| 2: remappable controls, keyboard and gamepad | e2e: rebind an action in settings and play it with the new key | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) (keyboard); gamepad review-only |
+| 3: colorblind-safe, not color alone | — | review-only |
+| 4: reduced-motion option | e2e: the option exists and persists; its effect is review-only | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
+| 5: visual cue for important sounds | — | review-only |
+| 6: pause or step away without breaking the round | bot test where the game design allows (seat hold) | per game, Phase D |
+| 7: menus and HUD in HTML | axe and lint then apply to them | review-only (that they are HTML) |
+
+## Sources
+
+Accessed 2026-12-06.
+
+- axe-core tags (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`): https://github.com/dequelabs/axe-core/blob/develop/doc/API.md
+- oxlint rules, `jsx-a11y` plugin: https://oxc.rs/docs/guide/usage/linter/rules.html
+- WCAG 2.2: https://www.w3.org/TR/WCAG22/
