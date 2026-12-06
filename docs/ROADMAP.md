@@ -57,7 +57,7 @@ Gaps in the repository itself, found in a review on 2026-12-06 and not covered b
 
 ## Phase C — Platform core
 
-Vertical slices on top of the walking skeleton, each one task and one focused chat. Dependencies inside a milestone are in each task's front matter. Tasks 21–39 are reserved for the task-12 breakdown.
+Vertical slices on top of the walking skeleton, each one task and one focused chat. Dependencies inside a milestone are in each task's front matter. Tasks 21–39 are reserved for repository-readiness tasks (see Phase A).
 
 | Milestone | Delivers | Tasks | Depends on | Status |
 |---|---|---|---|---|
