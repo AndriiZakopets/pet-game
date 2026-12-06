@@ -23,7 +23,7 @@ The repository has no license. While it is private, that means "all rights reser
 ## Deliverables
 
 - `docs/research/025-license-policy.md`
-- A Proposed ADR (next free number in `docs/adr/` when the task starts; 0009–0013 are reserved, check open PRs for collisions).
+- A Proposed ADR (next free number in `docs/adr/` when the task starts; 0009–0013 and 0018–0019 are reserved, check open PRs for collisions).
 - After the owner decides: `LICENSE` (or an explicit "All rights reserved" notice in README), a short "Licensing" section in the contributing guide (task-26) or README, and the dependency license allow list written so task-12 can enforce it in CI.
 - A convention for crediting third-party assets (e.g. `games/<id>/assets/CREDITS.md` with source URL, author, license per file), for Phase D.
 

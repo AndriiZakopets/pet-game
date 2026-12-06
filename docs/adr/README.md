@@ -24,4 +24,4 @@ Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
 | [0016](0016-google-cloud.md) | Google Cloud is the only hosting platform | Accepted |
 | [0017](0017-platform-room-runtime.md) | Platform room runtime with opt-in sync kits and host pools | Accepted; amended by 0007 |
 
-ADRs 0009–0013 are reserved for foundation tasks 5–10 (see each task file).
+ADRs 0009–0013 are reserved for foundation tasks 5–10, ADR-0018 for task-64 and ADR-0019 for task-65 (see each task file). Other new ADRs take the next number after the highest existing or reserved one.
