@@ -1,7 +1,7 @@
 ---
 id: task-8
 title: Define environments and the testing strategy
-status: In Progress
+status: Done
 phase: A
 labels: [research, testing, infra]
 dependencies: [task-2, task-3, task-4]
@@ -20,7 +20,7 @@ Define local, preview, staging and production environments and a test strategy t
 ## Deliverables
 
 - `docs/research/008-environments-testing.md`
-- `docs/adr/0011-environments-testing.md` (Proposed)
+- `docs/adr/0011-environments-testing.md` (Accepted 2026-12-06)
 
 ## Acceptance criteria
 
@@ -30,7 +30,7 @@ Define local, preview, staging and production environments and a test strategy t
 - [x] How an agent tests on a real environment: browser automation (Playwright MCP / Chrome DevTools MCP), headless bot players, reading logs. Evidence: research 008 → "How an agent tests on a real environment"; ADR-0011 → same section.
 - [x] Specifies the deploy-during-game test and the protocol N-1 compatibility test. Evidence: research 008 and ADR-0011 → "Deploy-during-game test", "Protocol N-1 compatibility test".
 - [x] Includes accessibility (axe) and i18n (missing keys, pseudo-locale) checks in the pipeline. Evidence: research 008 → "Accessibility and i18n in the pipeline"; ADR-0011 → "Accessibility and i18n checks", "Which checks run where".
-- [ ] Proposed ADR drafted; owner's verdict recorded. Drafted: `docs/adr/0011-environments-testing.md` (Proposed). Owner's verdict pending.
+- [x] Proposed ADR drafted; owner's verdict recorded. Evidence: `docs/adr/0011-environments-testing.md` → Status `Accepted (2026-12-06)` and Owner's verdict (2026-12-06 entry).
 
 ## Notes
 
@@ -100,3 +100,28 @@ From ADR-0013 (Accepted 2026-12-06):
 - Final environment hostnames under `game.snailz3.com`.
 - There is no native 80 % Actions alert: ADR-0008's 80 % mark is checked by a monthly look at the usage page, and GitHub's included-usage email arrives at 90 % and 100 %. CI is not limited by the budget: if the allowance runs out, the owner makes the repository public or buys GitHub Pro.
 - ADR-0011's follow-ups that name task-10 (production health watching, nonprod VM test windows in the cost report) go to task-12 when ADR-0011 is accepted.
+
+### Owner's verdict and acceptance (2026-12-06)
+
+- ADR-0011 **Accepted** with the recommendation for all six owner questions above (e2e P2; every check on; hostnames and delegated zones; probe game hidden in production; Playwright download domain in the Claude Code cloud environment once confirmed; 5-minute staging canary).
+- **Owner change:** CI is not limited by budget; "flip the levers at 80%" is dropped as a cost rule. If the Actions allowance runs out, the owner makes the repository public or buys GitHub Pro; the levers stay as optional optimisations, off by default. This amends ADR-0008 (ADR-0011's Changes line; ADR-0008's status line now has `Amended by ADR-0011`).
+- **Owner addition:** during development an agent verifies its change in a real environment (local stack or PR preview) wherever automated tests do not cover it. Recorded in ADR-0011 → "How agents test on a real environment"; the rule itself is in `docs/standards/ai-agents.md` → "Verifying a change" (task-11, PR #16).
+- "On acceptance (same PR)" items done: `docs/GLOSSARY.md` (lineage adds `local` and `ci`; new entries **CI stack** and **probe game**), `docs/runbooks/release-and-rollback.md` (canary "e.g. 30 min" → "5 minutes on staging, ADR-0011"), `docs/standards/engineering.md` → Testing (points to ADR-0011 for where each level runs).
+- **Follow-ups copied:** task-7 (flow, draft previews, `next` lineage), task-11 (core paths, thresholds, rule lists, pseudo-locale allowlist, flaky rule, review-only baseline; open PR #16 maps these to task-100–106, which are not on `main` yet), task-12 (the full list, plus the items ADR-0011 named for task-10: production health watching and the VM test windows in the cost report; task-10 closed with ADR-0013, whose Actions-usage check already says CI is not limited by budget). The task-9 follow-ups: Playwright MCP / Chrome DevTools MCP and read-only log access are answered by ADR-0012 (accepted in the same PR); the setup command per agent platform and the Playwright download domain moved to task-12, because task-9 closes.
+- ADR-0013's follow-ups for task-8 (above): the hostnames are final in ADR-0011 (owner, 2026-12-06); "CI levers keyed to ADR-0008's 80 %" is answered by the owner change: the levers are optional optimisations, off by default, not keyed to any usage mark. Recorded as a full amendment (review r1): ADR-0011's Changes line names ADR-0013, ADR-0013's status line has `Amended by ADR-0011`, its task-8 follow-up line is reworded, and the `docs/adr/README.md` row says "Accepted; amended by 0011".
+- ADR-0012's follow-up for task-8 (Playwright MCP and Chrome DevTools MCP in the agent-testing procedure) is already in ADR-0011 → "How agents test on a real environment", step 3.
+
+**Docs sweep (acceptance PR, 2026-12-06):**
+
+- `git grep -n -E "0011|0012|0014" | grep -i proposed` (living docs): fixed `README.md` ("proposed in ADR-0012" → "chosen in"), `AGENTS.md` (`.mcp.json` line), task-11 Notes; the rest are task-8/9/18 history lines.
+- `git grep -n -i -E "80 ?%|lever|once per PR"`: fixed task-24's criterion (compares with the allowance instead of the 80 % line); ADR-0008 lines 83, 151, 161 are accepted text, covered by its new `Amended by` line; research 004/008 are history.
+- `git grep -n "30 min"`: runbook fixed; task-50's idle timeout is unrelated.
+- `git grep -n "task-8-environments-testing"`: links updated to `backlog/completed/` (ROADMAP A8).
+- ROADMAP A8 → "Done — ADR-0011 Accepted"; `docs/adr/README.md` rows 0008 (amended by 0011) and 0011 (Accepted).
+
+**Review r1 fixes (2026-12-06):** ADR-0013 amended by ADR-0011 (status line, task-8 follow-up line 153, README row, ADR-0011 Changes line); ADR-0008's amendment now says the 80 % Revisit-if mark stays as an early look and only the "e2e once per PR first" precondition is dropped; task-11 notes updated for ADR-0012; word-game settings carried into task-91 and task-92; nits in task-12, task-24, task-62, task-71, ADR-0014.
+
+**Docs sweep re-run (review r1):**
+
+- `git grep -n -i -E "(ADR-?0011|ADR-?0012|ADR-?0014)[^.|]{0,40}Proposed|Proposed[^.|]{0,20}(ADR-?0011|ADR-?0012|ADR-?0014)"` (living docs): remaining hits are task-11's work log (lines 45, 53, 93, each now annotated with the acceptance), task-12 line 57 and ROADMAP A11 (both name ADR-0011 as Accepted and only ADR-0010 as Proposed), and `engineering.md` rule 91's example. None stale.
+- `git grep -n -E "80 ?%"` (living docs): ADR-0008 lines 3 (amendment), 151 and 161 (accepted text, covered by the amendment); ADR-0011 lines 6 and 272 (the change itself); ADR-0013 lines 81, 153 and 177 (usage signals, consistent with the amendment). No rule keys the CI levers to a usage mark any more.

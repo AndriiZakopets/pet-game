@@ -15,7 +15,7 @@ Make "core exhaustively tested" a build failure, not a hope: Vitest coverage thr
 ## Context
 
 - `docs/standards/engineering.md` → Core paths, Testing 3–5, Enforcement.
-- ADR-0011 (Proposed): thresholds, incremental mutation on PRs, weekly `--force`, which checks run where. ADR-0008: `mutation` job, Stryker incremental file in the Actions cache. ADR-0006: StrykerJS 10 with the TS 6 API shim.
+- ADR-0011 (Accepted 2026-12-06): thresholds, incremental mutation on PRs, weekly `--force`, which checks run where. ADR-0008: `mutation` job, Stryker incremental file in the Actions cache. ADR-0006: StrykerJS 10 with the TS 6 API shim.
 - Vitest coverage: https://vitest.dev/config/coverage; StrykerJS configuration: https://stryker-mutator.io/docs/stryker-js/configuration/
 
 ## Deliverables
@@ -35,5 +35,5 @@ Make "core exhaustively tested" a build failure, not a hope: Vitest coverage thr
 
 ## Notes
 
-- Rests on ADR-0011 (Proposed); if the owner changes the thresholds there, use the accepted values.
+- Thresholds from ADR-0011 (Accepted 2026-12-06), as accepted; the branch-coverage question stays with the owner (task-11 → Owner questions).
 - Owner question carried from task-11: raise branch coverage from 95% to 100% once the first core packages are stable? Recommendation: revisit after the first month of Phase C with real numbers.

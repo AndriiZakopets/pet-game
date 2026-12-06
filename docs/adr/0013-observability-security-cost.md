@@ -1,6 +1,6 @@
 # ADR-0013: Observability, abuse protection and cost guards
 
-- **Status:** Accepted (2026-12-06, owner's verdict below)
+- **Status:** Accepted (2026-12-06, owner's verdict below). Amended by [ADR-0011](0011-environments-testing.md) (Accepted 2026-12-06): CI levers are optional optimisations, off by default, not keyed to any usage mark; CI is never cut for budget.
 - **Date:** 2026-12-06
 - **Research:** [docs/research/010-observability-security-cost.md](../research/010-observability-security-cost.md)
 - **Changes:** [ADR-0017](0017-platform-room-runtime.md) → a room also closes when a cost guard's wind-down ends it (Ended, reason `server-limit`, "server limit reached"), besides being empty or inactive. ADR-0017's status line says `Amended by ADR-0013: wind-down as a room close cause`.
@@ -150,7 +150,7 @@ Copied into each task's Notes on acceptance (2026-12-06).
 - **task-51:** the rate limits of research 010 → section 3; daily-salted IP hashes in memory only (never logged or stored); the per-lineage failed-lookup counter (`ops/lookup-failures-<hour>`) with refusal until the hour ends and the 20 lookups/s per-process cap; the `Host` check that keeps code resolution off `b-<build>` tags.
 - **task-53:** the guard reasons for "busy" (VM-hour cap, egress guard, brake) next to capacity; the wind-down banner with its countdown announced through an ARIA live region; i18n strings in uk and en ("The game servers are pausing to stay within budget. This game ends in N minutes.", "ended: server limit reached"); an `ERROR` log line when a guard causes "busy".
 - **task-40:** the privacy page with the ten required parts (research 010 → section 5); contact address, audience and legal-basis wording chosen when the page is drafted; no cookies, no analytics script; IPs used only in memory.
-- **task-8:** final environment hostnames under `game.snailz3.com`; CI levers keyed to ADR-0008's 80 % (monthly look) and GitHub's 90/100 % email.
+- **task-8:** final environment hostnames under `game.snailz3.com`; the Actions usage signals are ADR-0008's 80 % (monthly look) and GitHub's 90/100 % email. (Amended by ADR-0011: the CI levers are optional optimisations, off by default, not keyed to these marks; CI is never cut for budget.)
 - **task-6:** C = $10 with Claude Pro monthly; if VAT applies, recompute the budgets and caps here.
 - **task-9:** the Cloud Monitoring / Logging MCP access stays read-only for agents.
 - **task-11:** lint or review rule against log calls in tick and message hot paths; metric label allowlist.

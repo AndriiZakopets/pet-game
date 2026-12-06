@@ -1,7 +1,7 @@
 ---
 id: task-18
 title: Repository hygiene for AI agents — glossary, ADR-0014 status, stale branches
-status: In Progress
+status: Done
 phase: A
 labels: [chore, docs, ai]
 dependencies: []
@@ -29,7 +29,7 @@ Fix the small gaps found in a repository review on 2026-12-05 that make AI agent
 ## Acceptance criteria
 
 - [x] `docs/GLOSSARY.md` exists, every term links to its defining ADR, standard or report, and `AGENTS.md` points to it. (Evidence: `docs/GLOSSARY.md`, 28 entries covering every required term; each line ends with a link to ADR-0005, ADR-0007, ADR-0017, VISION, `live-compatibility.md` or `security-privacy.md`, all checked to exist; `AGENTS.md` → Map, `docs/GLOSSARY.md` line.)
-- [ ] ADR-0014's status reflects the owner's verdict, and `docs/adr/README.md` matches.
+- [x] ADR-0014's status reflects the owner's verdict, and `docs/adr/README.md` matches. (Evidence: `docs/adr/0014-functional-core-imperative-shell.md` → Status `Accepted (2026-12-06)`, Owner's verdict; `docs/adr/README.md` row 0014 `Accepted`.)
 - [x] `git branch --merged main` lists only `main`. (Done in task-17: the four merged branches were deleted before the first push.)
 
 ## Notes
@@ -60,3 +60,11 @@ Fix the small gaps found in a repository review on 2026-12-05 that make AI agent
 - `git grep -n -i -E "session|match|lobby"` in AGENTS.md, VISION and standards: VISION lines 5 and 11 say "session" for a room; `i18n.md` rule 5 and `security-privacy.md` rule 1 say "session" in its web sense. Left unchanged here: VISION is the owner's scope document and this PR adds no decisions. Candidate for the glossary drift check in task-11.
 - `git grep -n "GLOSSARY"`: AGENTS.md Map, this task, ROADMAP A0b row.
 - ROADMAP A0b row updated to "In Progress — glossary done; ADR-0014 awaits the owner". `docs/adr/README.md` unchanged (ADR-0014 status unchanged).
+
+### Owner's verdict and close (2026-12-06)
+
+- ADR-0014: option (b), amend then accept. Fixed before acceptance: the reservation note now points to `docs/adr/README.md` instead of "ADRs 0005–0013 are reserved for foundation tasks 1–10"; the tool line now names ADR-0006's choices (fast-check, StrykerJS, with Vitest), ADR-0011's placement and task-11 for thresholds and lint rules, instead of "made in task-2 and task-11". Status `Accepted (2026-12-06)`.
+- No follow-ups to copy: ADR-0014 has no follow-up list; its lint-rule note already points to task-11, which covers it.
+- Criteria: glossary and branches were already checked; the ADR-0014 criterion is now checked. Task closed and moved to `backlog/completed/`.
+
+**Docs sweep (2026-12-06):** `git grep -n -E "0014|ADR-0014"` → `docs/adr/README.md` row updated to Accepted; ROADMAP A0b → "Done — glossary (`docs/GLOSSARY.md`); ADR-0014 Accepted"; standards and AGENTS.md cite FCIS as a non-negotiable without a status (unchanged). `git grep -n -i "task-2 and task-11"`: no hit left in living docs. `git grep -n "task-18-repo-hygiene"`: ROADMAP link updated to `backlog/completed/`.

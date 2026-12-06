@@ -54,7 +54,7 @@ From ADR-0007 (Accepted 2026-12-06): `packages/room-server` plus `apps/room-serv
   - multiple room processes per build if a VM needs more than about four 8-player rooms;
   - delete `prototypes/deploy-spike/` once the real room servers and pipelines exist.
 
-From task-11 (2026-12-06; rests on ADR-0010 and ADR-0011, both Proposed): the checks and agent tooling the standards name are specified as Phase B tasks under this epic: task-100 (lint config), task-101 (coverage and mutation gates), task-102 (docs drift checks), task-103 (commit and PR checks, hook runner), task-104 (size budgets), task-105 (Phase B agent hooks, `tdd-core`), task-106 (i18n and accessibility checks). AGENTS.md → Commands gets the real commands as they land.
+From task-11 (2026-12-06; rests on ADR-0010, Proposed, and ADR-0011, Accepted 2026-12-06): the checks and agent tooling the standards name are specified as Phase B tasks under this epic: task-100 (lint config), task-101 (coverage and mutation gates), task-102 (docs drift checks), task-103 (commit and PR checks, hook runner), task-104 (size budgets), task-105 (Phase B agent hooks, `tdd-core`), task-106 (i18n and accessibility checks). AGENTS.md → Commands gets the real commands as they land.
 
 From ADR-0013 (Accepted 2026-12-06):
   - `infra/bootstrap/`: budgets `infra-total` (G = C − GitHub spend = $10), `prod` ($7), `nonprod` ($1.50), thresholds 50/90/100 % actual (+ 100 % forecast on `infra-total`), Pub/Sub topic `budget-alerts`; Cloud Run spend-cap budgets ($1 prod, $0.50 nonprod); CPU quota 4 vCPUs prod / 2 nonprod in `europe-central2`;
@@ -65,4 +65,31 @@ From ADR-0013 (Accepted 2026-12-06):
   - VM-hour cap (80 h prod / 12 h nonprod; "busy" and wind-down from cap − 0.75 h) and egress guard (160 / 20 GiB) in the standard pool and supervisor, counters `ops/vm-hours-<yyyy-mm>`, `ops/egress-<yyyy-mm>`;
   - supervisor: `cert_days_left` at boot, `ERROR` on renewal failure;
   - hardening: CSP, HSTS, `nosniff`, `no-referrer`, `frame-ancestors 'none'` in `firebase.json`; CORS and WebSocket `Origin` allowlists; VM firewall 80/tcp, 443/tcp, 40000–40099/udp, SSH via IAP with OS Login; per-workload service accounts; CAA records in the Cloud DNS zones; confirm Firebase Hosting sets no cookies.
-  - Pending homes from Proposed ADRs that named task-10 (now Done): production health watching after promotion (ADR-0011), the nonprod VM's test windows in the cost dashboard (ADR-0011), and Google MCP / log-read usage against free quotas on the dashboard (ADR-0012) land here when those ADRs are accepted.
+  - Pending homes from Proposed ADRs that named task-10 (now Done): production health watching after promotion (ADR-0011), the nonprod VM's test windows in the cost dashboard (ADR-0011), and Google MCP / log-read usage against free quotas on the dashboard (ADR-0012) land here (confirmed below).
+
+From ADR-0011 (Accepted 2026-12-06, task-8):
+  - commands `pnpm run setup`, `pnpm dev`, `pnpm verify`, `pnpm test:release`, `pnpm e2e --target`, `pnpm bots`, `pnpm env:urls`;
+  - the optional Dev Container;
+  - `games/probe` (`probe-event`, `probe-realtime`), deployed to every environment including production, hidden from the catalog by a manifest flag;
+  - the `tests/release` harness (Forms A and B, rollback drill);
+  - golden fixtures and their generation;
+  - the `compat` job;
+  - the preview comment, the capacity retry and the staging room reservation in nonprod, the `preview-pr-<n>` and release concurrency groups, the rollback drill as its own workflow `rollback-drill.yml` with `timeout-minutes: 20`, whose first step skips the drill while a `release.yml` run is in progress, queued, waiting or pending; `release.yml`'s first step polls `gh run list --workflow rollback-drill.yml --status in_progress` until none is running (bounded by the drill's 20-minute timeout), so it waits and never cancels; and PR-close cleanup;
+  - log and trace artifacts (3-day retention);
+  - the staging e2e job with WebKit dependencies (`--with-deps` or the pinned Playwright image, whichever is faster);
+  - the hostnames `game.snailz3.com` and `staging.game.snailz3.com` (the owner adds the Cloudflare records) and the delegated Cloud DNS zones `prod.game.snailz3.com` / `nonprod.game.snailz3.com`;
+  - every check starts on (owner, 2026-12-06: CI is not limited by budget); the optional CI optimisation variables (e2e once per PR, Firefox/WebKit weekly, `compat` only in `release.yml`) exist but are off by default;
+  - staging canary 5 minutes (the runbook already says so);
+  - the items ADR-0011 named for task-10 are the pending homes listed above under ADR-0013 (production health watching after promotion; the nonprod VM's test windows in the cost dashboard), now confirmed;
+  - moved here from task-9 (closed by ADR-0012): `pnpm run setup` as the setup command in each agent platform (Claude Code cloud environment's setup script, Dev Container, CI), and the Claude Code cloud environment's network allowlist gets Playwright's browser download domain once it is confirmed (owner, 2026-12-06).
+
+From ADR-0012 (Accepted 2026-12-06, task-9; the owner merges every PR, no merge bot):
+  - in `infra/bootstrap/`: the `agent-reader` service accounts in both projects with ADR-0012's roles, `roles/iam.serviceAccountTokenCreator` for the agent Google account, the deny policy on non-read-only MCP tools, and enabling the remote MCP endpoints; applied by the owner;
+  - owner action: create the dedicated agent Google account (it can only impersonate the `agent-reader` service accounts); the owner's own Google account is not left logged in on the agent machine;
+  - check whether enabling a remote MCP server needs more than `gcloud services enable`; the exact name of the MCP tool-call permission in deny policies; how Claude Code authenticates to Google's remote servers (a pre-registered OAuth client or a `headersHelper` that mints an impersonated access token for `agent-reader`); then add those servers to `.mcp.json`;
+  - check that `npx` stdio servers start from `.mcp.json` on Windows without a `cmd /c` wrapper;
+  - move `@playwright/mcp` and `chrome-devtools-mcp` into root `devDependencies` under the pnpm lockfile and start them from there (e.g. `pnpm exec`);
+  - `release.yml` accepts `workflow_dispatch` on `main`; confirm the `deploy_role = release` mapping holds for a dispatch;
+  - ADR-0012's item for task-10 (Google MCP and log-read usage against free quotas on the dashboard) is the pending home listed above under ADR-0013, now confirmed;
+  - deferred, not planned (owner, 2026-12-06): `automerge.yml`, the merge bot; merge gating stays the local git hooks only;
+  - owner wish (2026-12-06), "connect more free tools for maximum quality": evaluate more free MCP servers and agent skills for development, for example the GitHub MCP server's `projects` toolset and Google Cloud's agent skills. Record publisher, maintenance, auth, permissions and cost for each; every server or skill adopted needs its own amendment of ADR-0012. (Kept here rather than as a new task, because the next free task number on `main`, task-100, is taken by open PR #16.)

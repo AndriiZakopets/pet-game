@@ -1,7 +1,7 @@
 ---
 id: task-9
 title: Choose MCP servers and the automation security model
-status: In Progress
+status: Done
 phase: A
 labels: [research, ai, infra, security]
 dependencies: [task-3, task-4]
@@ -20,7 +20,7 @@ Give agents the MCP servers they need to build, deploy and debug without the own
 ## Deliverables
 
 - `docs/research/009-mcp-automation.md`
-- `docs/adr/0012-mcp-automation.md` (Proposed)
+- `docs/adr/0012-mcp-automation.md` (Accepted 2026-12-06)
 - Project MCP configuration (e.g. `.mcp.json`) listing the chosen servers, no secrets.
 
 ## Acceptance criteria
@@ -29,7 +29,7 @@ Give agents the MCP servers they need to build, deploy and debug without the own
 - [x] For each: official vs community, maintenance, auth method, permissions it needs.
 - [x] Defines identities and permissions per environment: what agents can read/write in preview, staging, production.
 - [x] Describes the fully automated path from task to production with zero manual steps, and which gates are automatic checks.
-- [ ] Proposed ADR drafted; owner's verdict recorded.
+- [x] Proposed ADR drafted; owner's verdict recorded. Evidence: `docs/adr/0012-mcp-automation.md` → Status `Accepted (2026-12-06)` and Owner's verdict (2026-12-06 entry).
 
 ## Notes
 
@@ -70,3 +70,19 @@ Docs sweep (`git grep`, skipping lockfiles):
 
 From ADR-0013 (Accepted 2026-12-06):
 - The Cloud Monitoring / Logging MCP access stays read-only for agents. ADR-0012's follow-up for task-10 (MCP and log-read usage against free quotas) goes to task-12's dashboard when ADR-0012 is accepted.
+
+### Owner's verdict and acceptance (2026-12-06)
+
+- ADR-0012 **Accepted** with the recommendations: fine-grained PAT for this repository only, Workflows permission off; the owner merges every PR and merge gating stays the local git hooks only (no merge bots or merge checks now: the merge bot M3 and `automerge.yml` are **deferred, not planned**); a dedicated agent Google account that can only impersonate the read-only `agent-reader` service accounts; production read scope observability and status only; Context7 free tier; cloud agent sandboxes GitHub only for now.
+- The agent's names above (`GITHUB_MCP_PAT`, server names, `agent-reader`) stand as accepted; `automerge.yml` / the `automerge` label are kept only as the deferred design.
+- **Owner wish:** "connect more free tools for maximum quality". No server added. Follow-up in task-12 → Notes: evaluate more free MCP servers and skills (GitHub `projects` toolset, Google Cloud agent skills), each needing its own ADR-0012 amendment. Not a new task: the next free number on `main` (task-100) is taken by open PR #16.
+- **Follow-ups copied:** task-12 (bootstrap identities and deny policy, checks, lockfile move, `workflow_dispatch`, the agent Google account, free-tools evaluation, merge bot marked deferred), task-11 (permission rules, `disabledMcpjsonServers`, no-literal-token check), task-6 (AI review job no longer required by a merge bot), task-8 (already in ADR-0011 → step 3; task-8 closed in the same PR), task-5 (Backlog.md CLI vs MCP if its migration runs), task-12 (Google MCP and log-read quotas on the cost dashboard, the pending home ADR-0013 named; task-10 is closed), task-23 (owner creates the PAT and `GITHUB_MCP_PAT`).
+- ADR-0011's follow-ups for task-9 are answered here (Playwright MCP and Chrome DevTools MCP in `.mcp.json`; read-only log access through `agent-reader`) or moved to task-12 (setup command per agent platform; Playwright download domain in the Claude Code cloud environment).
+- No `Amended by` line needed: ADR-0012's Changes line overrules no decision (it answers ADR-0007's follow-up differently).
+
+**Docs sweep (acceptance PR, 2026-12-06):**
+
+- `git grep -n -i -E "automerge|merge bot|merge-bot"` (living docs): only ADR-0012 (now marked deferred) and this task's history line.
+- `git grep -n -i "stage 2"` in ADR-0012: none left.
+- `git grep -n "0012" | grep -i proposed`: `README.md` and `AGENTS.md` fixed.
+- `git grep -n "task-9-mcp-automation"`: links updated to `backlog/completed/` (ROADMAP A9).

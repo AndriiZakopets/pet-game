@@ -1,9 +1,9 @@
 # ADR-0011: Environments and the testing strategy
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-06)
 - **Date:** 2026-12-06
 - **Research:** [docs/research/008-environments-testing.md](../research/008-environments-testing.md)
-- **Changes:** none overruled. It confirms ADR-0007's projects, lineages and preview mechanism and refines how previews run (only for ready PRs, cleanup, shared realtime capacity). It settles ADR-0008's open "e2e scope per PR" and ADR-0006's WebKit follow-up. On acceptance, the runbook's canary example (30 min) becomes 5 minutes on staging.
+- **Changes:** [ADR-0008](0008-code-hosting-ci.md) → CI-minute rule, and [ADR-0013](0013-observability-security-cost.md) → its task-8 follow-up on CI levers (both at the end of this line); nothing else is overruled. It confirms ADR-0007's projects, lineages and preview mechanism and refines how previews run (only for ready PRs, cleanup, shared realtime capacity). It settles ADR-0008's open "e2e scope per PR" and ADR-0006's WebKit follow-up. On acceptance, the runbook's canary example (30 min) becomes 5 minutes on staging. ADR-0008's CI-minute rule is amended (owner, 2026-12-06): CI scope is not cut to save Actions minutes; if the free allowance runs out, the owner makes the repository public or buys GitHub Pro, and the CI levers below are optional optimisations, not a cost rule; ADR-0008's status line gets `Amended by ADR-0011`. ADR-0013's task-8 follow-up keyed the CI levers to ADR-0008's 80 % mark; here they are optional, off by default and keyed to no usage mark, and ADR-0013's status line gets `Amended by ADR-0011`.
 
 ## Context
 
@@ -13,7 +13,7 @@ Task-8 defines the environments and a test strategy that lets AI agents verify e
 - **FCIS and "everything tested, core exhaustively"** (ADR-0014, `engineering.md`).
 - **Stack** (ADR-0006): Vitest 5, fast-check 4, StrykerJS 10, Playwright with axe in three browsers, Node bots, FormatJS.
 - **Runtime** (ADR-0007, Accepted): two projects (`…-nonprod`, `…-prod`), lineages `production`, `staging`, `pr-<n>`, a release manifest per lineage, Firebase Hosting, Cloud Run revision tags, one on-demand realtime VM per project, Firestore room records.
-- **CI** (ADR-0008, Accepted): GitHub Actions only, inside the $12 free allowance that stops instead of billing.
+- **CI** (ADR-0008, Accepted): GitHub Actions only, inside the $12 free allowance that stops instead of billing. The owner does not limit CI by this allowance (owner, 2026-12-06): when it runs out, the repository goes public or moves to GitHub Pro.
 - **Budget:** ≤ $30/month in total; infrastructure ≈ $0–10.
 - **People:** the owner develops on Windows; agents also work in cloud sandboxes; production changes only through CI/CD.
 
@@ -58,7 +58,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
 | **Who deploys** | anyone | the job itself | `ci.yml` as `deploy-preview` | `release.yml` on every merge to `main`, as `deploy-release` | `release.yml`'s promote step at a release tag (ADR-0003's Release PR), as `deploy-release`; only digests that passed staging, PR-merged green commits only |
 
 - **Projects and lineages:** ADR-0007's two projects and its lineage names are confirmed; `local` and `ci` are added and never touch the cloud. Project IDs are the owner's choice in task-12's bootstrap.
-- **Hostnames (proposed, final in task-12):** `game.snailz3.com` and `staging.game.snailz3.com` are Cloudflare records (the owner adds them once) pointing at Firebase Hosting; `prod.game.snailz3.com` and `nonprod.game.snailz3.com` are delegated Cloud DNS zones holding only `rt.` (the VM's A record). APIs stay on `run.app`.
+- **Hostnames (owner, 2026-12-06; created in task-12):** `game.snailz3.com` and `staging.game.snailz3.com` are Cloudflare records (the owner adds them once) pointing at Firebase Hosting; `prod.game.snailz3.com` and `nonprod.game.snailz3.com` are delegated Cloud DNS zones holding only `rt.` (the VM's A record). APIs stay on `run.app`.
 - **Previews:**
   - Only affected deployables are deployed (ADR-0007); unaffected ones use staging's entries.
   - The Cloud Run tag `pr-<n>` moves on every push. Reconnects recover through the room record; previews give no drain guarantee.
@@ -80,7 +80,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
   - runs `pnpm install --frozen-lockfile`;
   - installs Playwright browsers: Chromium by default, all three with `--all`, `--with-deps` on Linux with root;
   - writes `.local/` config.
-- **The Claude Code cloud environment's setup script** is `pnpm run setup`.
+- **The Claude Code cloud environment's setup script** is `pnpm run setup`. Its network allowlist gets Playwright's browser download domain once that domain is confirmed (owner, 2026-12-06), so cloud sandboxes can run e2e.
 - **`pnpm dev`** runs web and both room servers on `localhost` with the file `RoomStore` and a manifest file. No Docker, Java or cloud credentials. `--store=emulator` uses the Firestore emulator (Java 21).
 - **An optional thin `.devcontainer/devcontainer.json`:** a Node 26 image, the Java 21 Feature, `postCreateCommand: pnpm run setup -- --all`. Never required.
 
@@ -99,7 +99,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
 | 9 | Release | `release.yml` with bots: deploy-during-game, rollback drill | staging |
 | — | Mutation | StrykerJS 10 (vitest runner) | functional core |
 
-- **Probe game:** `games/probe` with `probe-event` (standard pool) and `probe-realtime` (realtime pool): a counter, a state hash and a configurable safe point (default every 5 s). It is deployed to every environment and hidden from the catalog by a manifest flag. Platform tests and production smoke use it, never a real game's rules.
+- **Probe game:** `games/probe` with `probe-event` (standard pool) and `probe-realtime` (realtime pool): a counter, a state hash and a configurable safe point (default every 5 s). It is deployed to every environment, production included, and hidden from the catalog by a manifest flag (owner, 2026-12-06). Platform tests and production smoke use it, never a real game's rules.
 - **Core paths** (scope of the coverage and mutation gates): `packages/room-core`, `packages/room-protocol`, the pure parts of `packages/game-contract`, `packages/sync-*/src/core/**`, `games/*/core`, pure codecs in `games/*/definition`, and pure utility packages (`packages/*-utils` or whatever task-12 names them), matching `engineering.md` → Testing 3 ("functional core and utilities"). Task-11 turns this into globs and a lint rule.
 - **Coverage (Vitest V8):** core paths 100% lines, functions and statements, ≥ 95% branches to start; ignore comments only with a reason. Shell code is reported, not gated.
 - **Mutation (StrykerJS):**
@@ -190,13 +190,15 @@ N-1 is what production runs for that deployable (`production.json`); before the 
 4. Play with bots: `pnpm bots --target pr-<n> --game probe-realtime --players 8 --duration 60s`; read the JSON summary.
 5. Read logs without cloud credentials: the e2e and release jobs attach their lineage's server log lines (filtered by `env` and `build`) and Playwright traces as run artifacts with 3-day retention; agents use `gh run download`. Direct log access is task-9's.
 
+**Rule (owner, 2026-12-06):** during development an agent verifies its change in a real environment, the local stack (`pnpm dev`) or the PR's preview, wherever automated tests do not cover it, and records what it checked in the PR. The rule lives in `docs/standards/ai-agents.md` → "Verifying a change".
+
 ### Cost
 
 - **Google Cloud:** ≈ $0–1/month on top of ADR-0007's numbers, all in resources ADR-0007 already plans: the nonprod VM for about 50 realtime test windows a month (≈ $0.8 worst case) and the weekly drill. No new resource.
 - **GitHub Actions:**
   - A busy month (ADR-0008's assumptions) is ≈ $10.9 of the $12 allowance (≈ 91%); a quiet one about half.
-  - Levers, each a repository variable: (1) e2e once per PR (`opened`, `ready_for_review` or an `e2e` label; ≈ −$1.1); (2) Firefox and WebKit weekly instead of per release; (3) `compat` only in `release.yml`. Then ADR-0008's Pro-or-public revisit.
-  - Recommended: start with everything on and flip levers 1–2 at ADR-0008's 80 % mark (≈ 76% with both); ADR-0013 checks it by a monthly look, with GitHub's email at 90 %.
+  - **CI is not limited by budget (owner, 2026-12-06).** Every check starts on and stays on. If the allowance runs out, the owner makes the repository public (free minutes on standard runners) or buys GitHub Pro (ADR-0008's options); CI scope is never cut to save minutes. Usage is watched by ADR-0013's monthly look, with GitHub's email at 90 %.
+  - Optional optimisations, each a repository variable, off by default: (1) e2e once per PR (`opened`, `ready_for_review` or an `e2e` label; ≈ −$1.1); (2) Firefox and WebKit weekly instead of per release; (3) `compat` only in `release.yml`. Turned on only for speed or noise, never as a cost rule.
 
 ## Consequences
 
@@ -210,7 +212,7 @@ N-1 is what production runs for that deployable (`production.json`); before the 
 
 **Harder**
 
-- **CI minutes are tight** in a busy month; usage must be watched and the levers used.
+- **CI minutes are tight** in a busy month; usage is watched so the owner can make the repository public or buy GitHub Pro before the allowance runs out.
 - **A WebKit or Firefox-only bug** is found on staging, after merge, and blocks the release until fixed.
 - **Shared nonprod capacity:** previews share 3 realtime rooms; when they are full, realtime tests wait (retry up to 10 minutes) and then fail as an infrastructure error, to be re-run.
 - **More to build in task-12:** the probe game, the release harness, golden fixtures, the bot CLI's thin mode, the preview comment and cleanup jobs, log artifacts.
@@ -223,10 +225,10 @@ N-1 is what production runs for that deployable (`production.json`); before the 
   - Playwright MCP or the Playwright CLI, and Chrome DevTools MCP, for agents;
   - read-only log access per environment;
   - the setup command in each agent platform;
-  - the Claude Code cloud environment's network level for Playwright downloads.
+  - the Claude Code cloud environment's network allowlist: add Playwright's browser download domain once it is confirmed.
 - **task-10** (closed with ADR-0013 on 2026-12-06; these go to task-12):
   - watching production health after promotion without a waiting runner;
-  - the 80% Actions check that triggers the CI levers (a monthly look, GitHub email at 90 %);
+  - the Actions usage check (ADR-0013: a monthly look, GitHub's email at 90 %), so the owner can make the repository public or buy GitHub Pro before the allowance runs out; no CI-scope cuts for budget;
   - the nonprod VM's test windows in the cost report.
 - **task-11:**
   - core-path globs and the I/O lint rule;
@@ -246,18 +248,26 @@ N-1 is what production runs for that deployable (`production.json`); before the 
   - log and trace artifacts;
   - the staging e2e job with WebKit dependencies;
   - the hostnames, with the owner's Cloudflare records;
-  - the CI lever variables;
+  - the optional CI optimisation variables, off by default;
   - the runbook's canary example → 5 minutes.
 
 - **On acceptance (same PR):** `docs/GLOSSARY.md` → the **lineage** entry adds `local` and `ci`; new entries for **probe game** and **CI stack**; `docs/runbooks/release-and-rollback.md` → staging canary 5 minutes; `docs/standards/engineering.md` → Testing points to this ADR for where each level runs.
 
 **Revisit if**
 
-- Actions usage stays above 80% with levers 1–2 on (ADR-0008's revisit).
+- The Actions allowance runs out: the owner makes the repository public or buys GitHub Pro (owner, 2026-12-06; ADR-0008's options).
 - Realtime tests regularly wait for a free room or hit the 10-minute capacity timeout (a second nonprod VM or a bigger machine; cost first). Each wait also holds a 2-core runner for up to 10 minutes (≤ $0.06), which the Actions estimate does not include.
 - WebKit-only regressions reach staging often (move WebKit into PR e2e).
 - Preview flakiness from the network or the shared VM makes PR e2e unreliable (fall back to the CI stack for PR e2e, keep previews for agents).
 
 ## Owner's verdict
 
-Pending.
+- **2026-12-06: accepted** with the recommendation for every open question:
+  1. e2e placement P2: Chromium on every ready PR's preview, Firefox and WebKit on staging before production.
+  2. Start with every check on.
+  3. Hostnames `game.snailz3.com` and `staging.game.snailz3.com` (Cloudflare records added once by the owner), delegated Cloud DNS zones `prod.game.snailz3.com` and `nonprod.game.snailz3.com` for the VMs.
+  4. The probe game is deployed to production, hidden from the catalog, for production smoke.
+  5. The Claude Code cloud environment allows Playwright's browser download domain once it is confirmed.
+  6. Staging canary 5 minutes instead of the runbook's example 30 minutes.
+- **Owner change:** CI is not limited by budget. "Flip the levers at 80%" is dropped as a cost rule; if the Actions allowance runs out, the owner makes the repository public or buys GitHub Pro. The levers stay listed as optional optimisations (Cost, Follow-ups, Revisit if; amends ADR-0008, see Changes).
+- **Owner addition:** during development an agent verifies its change in a real environment (local stack or PR preview) wherever automated tests do not cover it (How agents test on a real environment; rule in `docs/standards/ai-agents.md` → "Verifying a change").

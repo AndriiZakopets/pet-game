@@ -36,4 +36,4 @@ Give agents fast feedback once the toolchain exists: format and lint each edited
 
 ## Notes
 
-- ADR-0010 also lists a `PreToolUse` block on `tofu apply` and `gcloud` writes outside CI; that one belongs to task-9's identities (ADR-0012, Proposed) and is not in this task.
+- ADR-0010 also lists a `PreToolUse` block on `tofu apply` and `gcloud` writes outside CI; that one belongs to task-9's identities (ADR-0012, Accepted 2026-12-06; its `deploy-*` impersonation deny rule is a task-11 follow-up) and is not in this task.

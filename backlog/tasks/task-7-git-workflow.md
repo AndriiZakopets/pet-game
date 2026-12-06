@@ -103,3 +103,5 @@ ADR-0003's follow-ups (owner, task-12, task-8, task-5, task-11, ADR-0007 and ADR
 - Promote check (Release PR push run and `workflow_dispatch` retry): passes only when the staging manifest's commit is the tag commit or the tag's parent and the staging jobs (deploy, smoke, canary) of the run that wrote it succeeded; if staging moved past the tag, the old tag is not promoted and the next Release PR (patch) releases. ADR-0003 task-12 follow-up and Flow step 4, research 007 option C.
 - Research 007: `release-please-config.json` added to the exempt files.
 - ADR-0003 task-12 follow-up: `queue: max` (up to 100 pending, with `cancel-in-progress: false`) as an option that makes catch-up a fallback.
+
+- From ADR-0011 (Accepted 2026-12-06, task-8): ADR-0003's flow must match ADR-0011 (staging on every merge to `main`, production at the release tag); previews for draft PRs only with the `preview` or `do-not-merge` label; if `next` stays, give it its own lineage `next` in nonprod.

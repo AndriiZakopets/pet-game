@@ -20,7 +20,7 @@ The generic procedure, and how it maps onto the Google Cloud services of ADR-000
 | 0. Pre-flight | CI green; data/snapshot changes are expand-only; protocol N-1 compatibility tests pass. | All checks pass, else release blocked. |
 | 1. Deploy dark | N+1 deployed with **zero** player traffic. Static assets uploaded next to N's (both remain). | N+1 healthy. |
 | 2. Smoke | Bots create rooms on N+1 and play a scripted level, reconnect, switch locale. | Bots finish without errors. |
-| 3. Canary | A share of **new** rooms is created on N+1. Existing rooms stay where they are. Low-traffic rule: when too few real rooms exist for statistics, the canary is time-boxed (e.g. 30 min) with bots playing continuously on N+1 alongside any real rooms. | SLIs of N+1 within thresholds of N for the whole window. |
+| 3. Canary | A share of **new** rooms is created on N+1. Existing rooms stay where they are. Low-traffic rule: when too few real rooms exist for statistics, the canary is time-boxed (5 minutes on staging, ADR-0011) with bots playing continuously on N+1 alongside any real rooms. | SLIs of N+1 within thresholds of N for the whole window. |
 | 4. Promote | All new rooms go to N+1. Clients on old bundles get a "new version — reload at next safe point" signal. | — |
 | 5. Drain N | Rooms on N finish, or migrate to N+1 at their next safe point. A drain deadline caps the wait. | N has zero rooms, or the deadline is reached and remaining rooms migrate. |
 | 6. Retire N | N scaled to zero. Its image and static assets are **kept** (at least the last 3 releases) for rollback. | — |

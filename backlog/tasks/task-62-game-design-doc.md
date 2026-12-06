@@ -14,7 +14,7 @@ Before engine and mechanics code, fix what the co-op puzzle platformer is: core 
 
 ## Context
 
-- `docs/VISION.md` (first game, ~8 players, non-goals)
+- `docs/VISION.md` (first game, ~8 players, non-goals; References: the mechanics reference)
 - `docs/adr/0005-netcode-model.md` (256 Hz, levels tuned at that rate)
 - `docs/research/001-netcode-architecture.md` → "Stacks and jump rules" (attached riders, no lifting, assists)
 - `docs/research/013-platform-room-runtime.md` → section 6 (working name `skyline`)
@@ -39,9 +39,17 @@ Before engine and mechanics code, fix what the co-op puzzle platformer is: core 
 
 Recommendations to put to the owner (decided by agent (2026-12-06), owner to confirm):
 
-- Camera: one shared view that pans and zooms out to keep every seated player visible, with a maximum zoom-out; players at the edge are held by an invisible boundary.
+- Camera: superseded by the owner's decision below. Still open for the document: how the shared camera moves (follow the group, scroll, or zoom out within a maximum) and what happens when players pull in opposite directions.
 - Scaling: each level declares `minPlayers`/`maxPlayers` and may scale requirements by player count (for example a crate needing `ceil(n/2)` pushers); launch levels target 2–4 players and stay solvable up to 8.
 - Falling out: only that player respawns at the level's last respawn point (or spawn) after a short delay; no lives, no score loss.
 - Restart: the host can restart the level; any player can respawn themselves.
 - Launch scope: about 12 levels in three groups that introduce mechanics one at a time.
 - The key is carried by one player at a time and passed on by touch, dropped where its carrier falls out.
+
+**Owner decision (2026-12-06), camera:**
+
+- One **shared camera**: every player sees the same view, the same as the server.
+- The camera is part of the engine and of the **authoritative state**: the simulation steps it each tick, and it is in the snapshot, not derived on each client from player positions.
+- Players **cannot leave the camera's bounds**.
+- Mechanics are modelled on the reference product in `docs/VISION.md` → References; `design.md` points to that section and names no existing game (criterion 3). Our name, art, audio and levels stay original.
+- Engine work: task-68 (camera in the core, players held at its bounds), task-71 (camera in the snapshot codec), task-77 (the client only draws it).
