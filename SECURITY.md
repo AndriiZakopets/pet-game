@@ -2,11 +2,11 @@
 
 ## Report a problem privately
 
-Never put a vulnerability in an issue, a pull request, a commit or a game room: issues and pull requests are visible to every collaborator, and the live site's rooms are shared.
+Never describe an unfixed vulnerability in an issue, a pull request, a commit message or a game room: issues and pull requests are visible to every collaborator, and the live site's rooms are shared. The fix's pull request describes the problem once the fix is ready to merge.
 
 **Contact channel: not chosen yet.** The owner picks it in [#36](https://github.com/AndriiZakopets/pet-game/issues/36); until then, tell the repository owner ([@AndriiZakopets](https://github.com/AndriiZakopets)) directly through a private channel you already share with them, and say "security" in the first line. This page publishes no email address or phone number.
 
-GitHub's private vulnerability reporting ("Report a vulnerability" on the Security tab) is documented for public repositories only. This repository is private, and the reporting API answers `404` for it (checked 2026-12-07), so it is not available here. Revisit if the repository becomes public.
+GitHub's private vulnerability reporting ("Report a vulnerability" on the Security tab) is [documented for public repositories](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository) only. This repository is private, and the reporting API answers `404` for it (checked 2026-12-07), so it is not available here. Revisit if the repository becomes public.
 
 Include what you can:
 
@@ -18,7 +18,7 @@ Do not test against other players, read their data, or degrade the live site to 
 
 ## In scope
 
-- **The live site** under `game.snailz3.com` (production and `staging.`), once it runs ([ADR-0007](docs/adr/0007-runtime-and-deploys.md), [ADR-0011](docs/adr/0011-environments-testing.md)): breaking server authority, such as changing game state from a client, joining a room without its code, or acting as a room's host without being it; leaking or reusing another player's `identityToken`; nicknames rendered as HTML; personal data kept longer, or in more places, than [security-privacy.md](docs/standards/security-privacy.md) allows; bypassing the rate limits or cost guards in a way that costs money or takes the site down.
+- **The live site**, once it runs, in production and staging: the web app on `game.snailz3.com` and `staging.game.snailz3.com`, the room servers' `run.app` APIs and the realtime hosts `rt.prod.` and `rt.nonprod.game.snailz3.com`; pull-request previews too, since they share the nonprod project (hostnames: [ADR-0011](docs/adr/0011-environments-testing.md) → Hostnames, [ADR-0007](docs/adr/0007-runtime-and-deploys.md)): breaking server authority, such as changing game state from a client, joining a room without its code, or acting as a room's host without being it; leaking or reusing another player's `identityToken`; nicknames rendered as HTML; personal data kept longer, or in more places, than [security-privacy.md](docs/standards/security-privacy.md) allows; bypassing the rate limits or cost guards in a way that costs money or takes the site down.
 - **This repository:** a committed secret or token; a workflow, hook or script that could leak secrets or deploy to production outside the CI/CD pipeline; a vulnerable or malicious dependency.
 
 The rules a report is measured against are in [docs/standards/security-privacy.md](docs/standards/security-privacy.md).
@@ -40,4 +40,4 @@ This is a hobby project run by one person, so these are goals, not guarantees:
 
 Only the latest release is supported: there is one live version of the site, and `main` is the only maintained branch ([ADR-0003](docs/adr/0003-git-workflow.md)). There is no bug bounty. With your permission, you are credited in the fix's pull request.
 
-If you find a leaked secret: tell the owner first; do not use it. The owner revokes and rotates it, then removes it from the repository.
+If you find a leaked secret (a token, key or password in the repository, a log or a page), tell the owner the same way and do not use or share it.

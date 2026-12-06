@@ -37,4 +37,4 @@ The repository is in English: code, docs, commits, issues and pull requests. Ukr
 
 ## Security problems
 
-Do not open an issue or a pull request for a vulnerability. Follow [SECURITY.md](SECURITY.md).
+Report an unfixed vulnerability privately as [SECURITY.md](SECURITY.md) says, never in an issue or a pull request.
