@@ -6,7 +6,7 @@
 
 ## Context
 
-Agents do almost all the work here, in short chats (one task = one chat, ROADMAP), loading decisions from files (ADR-0001) in English for token cost (ADR-0002). The total budget is $30/month **including** the AI subscription (VISION). The repository already has the spine of a spec-driven process: backlog tasks with acceptance criteria, research reports, ADRs, standards and a 53-line AGENTS.md. What it lacks: the recurring procedures (start a task, write a report, run the docs sweep, open a PR, accept an ADR) are re-explained in every prompt, and deterministic rules are enforced only by the `main` git hooks.
+Agents do almost all the work here, in short chats (one task = one chat, ROADMAP), loading decisions from files (ADR-0001) in English for token cost (ADR-0002). The total budget is $30/month **including** the AI subscription (VISION). The repository already has the spine of a spec-driven process: backlog tasks with acceptance criteria, research reports, ADRs, standards, a glossary and a 54-line AGENTS.md. What it lacks: the recurring procedures (start a task, write a report, run the docs sweep, open a PR, accept an ADR) are re-explained in every prompt, and deterministic rules are enforced only by the `main` git hooks.
 
 Occasional collaborators may use Codex, Copilot or Gemini, so instructions must not depend on one vendor.
 

@@ -34,7 +34,7 @@ All accessed 2026-12-06. Source keys refer to "Sources". Model names and prices 
 
 ### What already exists here (baseline)
 
-- **Always-loaded context today:** `CLAUDE.md` (one line, `@AGENTS.md`) + `AGENTS.md` (53 lines, 4.8 KB ≈ 1.2k tokens). Everything else is behind pointers in the AGENTS.md map (standards 15 KB, VISION 3 KB, ROADMAP 5 KB) and is read only when a task needs it.
+- **Always-loaded context today:** `CLAUDE.md` (one line, `@AGENTS.md`) + `AGENTS.md` (54 lines, 4.9 KB ≈ 1.2k tokens). Everything else is behind pointers in the AGENTS.md map (standards 15 KB, VISION 3 KB, ROADMAP 5 KB) and is read only when a task needs it.
 - **Process already in files:** backlog tasks with acceptance criteria (`backlog/README.md`), research reports (`docs/research/README.md`), ADRs (`docs/adr/`), standards, the docs-current rule with a propagation sweep, git hooks guarding `main`.
 - **Not yet present:** no skills, no agent hooks, no subagent definitions, no PR template, no automated doc checks. The recurring procedures (start a task, write a report, draft an ADR, run the docs sweep, open a PR, accept an ADR) are re-explained in every chat prompt — this very task's prompt repeats them.
 
