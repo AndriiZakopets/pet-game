@@ -16,7 +16,7 @@ Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b 
 |---|---|---|---|
 | A0 | Vision and constraints | — ([VISION.md](VISION.md)) | Done |
 | A0a | Private GitHub repository and first push | [task-17](../backlog/completed/task-17-github-remote.md) | Done — private repo `AndriiZakopets/pet-game`, `main` pushed |
-| A0b | Repository hygiene for agents: glossary, ADR-0014 status, stale branches | [task-18](../backlog/tasks/task-18-repo-hygiene-for-agents.md) | To Do |
+| A0b | Repository hygiene for agents: glossary, ADR-0014 status, stale branches | [task-18](../backlog/tasks/task-18-repo-hygiene-for-agents.md) | In Progress — glossary done (`docs/GLOSSARY.md`); ADR-0014 status awaits the owner |
 | A0c | Sync living docs with accepted ADRs; make the docs-current rule concrete | [task-19](../backlog/completed/task-19-docs-sync.md) | Done |
 | A1 | Multiplayer architecture and netcode (+ throwaway prototype) | [task-1](../backlog/completed/task-1-netcode-architecture.md) | Done — ADR-0005 Accepted |
 | A1a | Live netcode test on a real server, WebSocket vs UDP (temporary VM) | [task-14](../backlog/completed/task-14-live-netcode-spike.md) | Done — verdict given, temporary cloud resources removed (re-creatable with `prototypes/netcode/deploy/gcp.sh setup`) |
