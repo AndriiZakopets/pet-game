@@ -8,7 +8,7 @@ One foundation step = one backlog task = one fresh chat. Start each chat with:
 
 The agent researches, writes `docs/research/NNN-*.md` and a Proposed ADR. The owner reviews, decides, and the ADR becomes Accepted (or Rejected with the reason).
 
-Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are optional experiments), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last.
+Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are optional experiments), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last. Repository readiness (A12–A18) runs alongside: A12, A13 and A14 any time; A15 and A16 (research, owner decides) before Phase B; A17 after A11; A18 after A13 and A14. A17's contributing guide points to A11's PR template; A18 is the first slice of A11's doc-drift checks.
 
 ## Phase A — Foundation decisions
 
@@ -36,6 +36,20 @@ Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b 
 | A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/tasks/task-11-ai-rules-standards.md) | To Do |
 
 ADR numbers named in the open tasks (0009–0013) are reserved for those tasks, so parallel chats never collide.
+
+### A12+ Repository readiness
+
+Gaps in the repository itself, found in a review on 2026-12-06 and not covered by A0–A11. Small tasks; all should be Done before Phase B starts. (Subsection and its place in the order decided by agent (2026-12-06), owner to confirm.)
+
+| Step | Topic | Task | Status |
+|---|---|---|---|
+| A12 | Line-ending, binary-file and file-mode policy for a Windows dev machine; Git LFS decision | [task-21](../backlog/tasks/task-21-line-endings-and-file-modes.md) | To Do |
+| A13 | Secret scanning in the local hooks (no paid GitHub features); CI scan spec | [task-22](../backlog/tasks/task-22-secret-scanning.md) | To Do |
+| A14 | GitHub repository and account settings baseline (owner applies) | [task-23](../backlog/tasks/task-23-github-settings-baseline.md) | To Do |
+| A15 | Dependency update and vulnerability scanning automation | [task-24](../backlog/tasks/task-24-dependency-updates.md) | To Do |
+| A16 | Project license and third-party license policy (owner decides) | [task-25](../backlog/tasks/task-25-license-policy.md) | To Do |
+| A17 | Contributing guide and security policy | [task-26](../backlog/tasks/task-26-contribution-files.md) | To Do |
+| A18 | Minimal docs and secrets CI on every pull request | [task-27](../backlog/tasks/task-27-docs-ci.md) | To Do |
 
 ## Phase B — Bootstrap
 
