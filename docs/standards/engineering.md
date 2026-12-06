@@ -54,9 +54,9 @@ From ADR-0017 (as amended by ADR-0007) and ADR-0015:
 ### Lint and format
 
 - **oxlint** with `--type-aware` (tsgolint) and **oxfmt**, versions pinned exactly (ADR-0006). One root config; per-path rules through `overrides`.
-- Rule sets on: `correctness` (error), `suspicious` (error), the `typescript`, `react`, `jsx-a11y`, `import`, `vitest` and `promise` plugins, plus the `eslint-plugin-formatjs` rules through oxlint JS plugins (`i18n.md`). The rule-by-rule list lives in the config; [task-100](../../backlog/tasks/task-100-lint-config.md) writes it.
+- Rule sets on: `correctness` (error), `suspicious` (error), the `typescript`, `react`, `jsx-a11y`, `import`, `vitest` and `promise` plugins, plus the `eslint-plugin-formatjs` rules through oxlint JS plugins (`i18n.md`). The rule-by-rule list lives in the config; [#98](https://github.com/AndriiZakopets/pet-game/issues/98) writes it.
 - **Disabling a rule inline** needs a comment with the reason (`// oxlint-disable-next-line <rule> -- <reason>`); a bare disable fails review.
-- Test hygiene: no focused tests (`.only`) anywhere; a skipped test (`.skip`, `.fixme`) names a backlog task in its title or comment.
+- Test hygiene: no focused tests (`.only`) anywhere; a skipped test (`.skip`, `.fixme`) names an issue (`#N`) in its title or comment.
 
 ## Testing
 
@@ -80,17 +80,17 @@ Everything is tested: business logic, game rules, utilities, protocol, UI flows.
 ## Documentation stays current
 
 1. Documentation is part of the change. A PR that changes behaviour, architecture, commands, configuration or a decision updates every document that describes it, in the same PR.
-2. **Propagation sweep.** When a change replaces a value (a number, term, name, status, path, price or rule), search the whole repository for the old value (`git grep`, skipping `node_modules`) and fix every hit in a living document: AGENTS.md, README, VISION, ROADMAP, standards, runbooks, ADR indexes, prototype READMEs, open tasks in `backlog/tasks/`, skills in `.claude/skills/` and the PR template. Record the searches and their result in the task's Notes. Accepting or revising an ADR always triggers a sweep. Procedure: skill `docs-sweep`.
+2. **Propagation sweep.** When a change replaces a value (a number, term, name, status, path, price or rule), search the whole repository for the old value (`git grep`, skipping `node_modules`) and fix every hit in a living document: AGENTS.md, README, VISION, ROADMAP, standards, runbooks, ADR indexes, prototype READMEs, open issues (search them with `gh issue list --search "<old value> in:body is:open"`), `backlog/README.md`, skills in `.claude/skills/` and the PR template. Record the searches and their result in the PR body. Accepting or revising an ADR always triggers a sweep. Procedure: skill `docs-sweep`.
 3. **Decisions.** A superseded decision gets a new ADR; the old one is marked `Superseded by`. A decision that changes part of an accepted ADR names it in a `Changes` line, and the older ADR's status line gets `Amended by` (see `docs/adr/README.md`). Accepted ADRs are never silently edited.
-4. **Follow-ups land where they are needed.** Each ADR follow-up is copied into the Notes of the task it names in the same PR. "When accepted, also update …" lists in a task are done before the task is closed, not left behind.
-5. **History stays history.** Completed tasks, research reports and an ADR's revision log record what was true then and are not rewritten; living documents must reflect the current decision.
+4. **Follow-ups land where they are needed.** Each ADR follow-up is copied into the issue it names (Notes or a comment) in the same PR. "When accepted, also update …" lists in an issue are done before the issue is closed, not left behind.
+5. **History stays history.** Closed issues, `backlog/completed/`, `backlog/MIGRATED.md`, research reports and an ADR's revision log record what was true then and are not rewritten; living documents must reflect the current decision.
 6. Every PR description lists the docs it touched and the sweep searches, or states "no docs affected" with the reason. The PR template (`.github/pull_request_template.md`) has these sections.
-7. **Automated drift checks** ([task-102](../../backlog/tasks/task-102-docs-drift-checks.md); task-27's docs workflow is the first slice):
+7. **Automated drift checks** ([#100](https://github.com/AndriiZakopets/pet-game/issues/100); [#37](https://github.com/AndriiZakopets/pet-game/issues/37)'s docs workflow is the first slice):
    - relative Markdown links and anchors resolve (lychee, offline);
    - every ADR's status line matches its row in `docs/adr/README.md`;
-   - open tasks and living docs cite no stale ADR status ("ADR-0011 (Proposed" after it is Accepted);
+   - living docs cite no stale ADR status ("ADR-0011 (Proposed" after it is Accepted);
    - every `pnpm <script>` named in a living doc exists in a `package.json`, and every repository path in backticks or links exists;
-   - task files: front matter fields and status values, unique ids, existing dependencies, a ROADMAP row for Phase A tasks;
+   - issue structure: every open non-epic issue has one parent epic, one `priority:` label and a milestone (ADR-0009; replaces the task-file lint);
    - instruction budgets and skill lint (`ai-agents.md`);
    - the PR body has every template heading;
    - missing or unused locale keys (`i18n.md`).
@@ -108,7 +108,7 @@ Realtime games follow ADR-0005 through the `sync-realtime` kit (ADR-0017): one a
 
 Budget: **at most 0.5 GB per 8-player room-hour**. At that rate five 8-player rooms for 2 hours every evening stay inside Standard tier's 200 GiB of free egress. Full snapshots measured 1.7 GB in task-14.
 
-**Wire-size check** ([task-104](../../backlog/tasks/task-104-size-budgets.md)): a deterministic test plays a recorded 8-player session through `sync-realtime`'s encoder and fails if the projected egress exceeds 0.5 GB per room-hour. It writes bytes per tick to the job summary; a change that grows them by more than 5% against `main` says so in its PR (checked by comparing with the stored baseline).
+**Wire-size check** ([#102](https://github.com/AndriiZakopets/pet-game/issues/102)): a deterministic test plays a recorded 8-player session through `sync-realtime`'s encoder and fails if the projected egress exceeds 0.5 GB per room-hour. It writes bytes per tick to the job summary; a change that grows them by more than 5% against `main` says so in its PR (checked by comparing with the stored baseline).
 
 ## Performance budgets
 
@@ -118,7 +118,7 @@ Measured in task-1 and on the live server in task-14 (256 Hz tick, 256 Hz snapsh
 - Server: one tick ≈ 0.2 ms; tick-timer lateness p99 under 2 ms. The live server process used about 6% of a core per player-pair, and an 8-player room at 256 Hz measured about 22% of a t2d-standard-1 core in task-20 (ADR-0007: about 4 such rooms per VM). Never busy-wait in the tick loop on shared-core machine types.
 - Egress: about 1.7 GB per 8-player room-hour at 256/256 with full snapshots (≈ $4/month at 20 room-hours); delta encoding or 128 Hz snapshots reduce it.
 - Own lag on a 39 ms round trip: key press → own frame ≈ 50–66 ms.
-- **Platform shell initial load** (`apps/web`, first route, before any game bundle), gzip: **JavaScript ≤ 130 KB, CSS ≤ 20 KB, all critical-path resources ≤ 170 KB.** The stack spike's shell was ≈ 86 KB gzip of JavaScript; web.dev's baseline budget is 170 KB compressed on the critical path. Checked by size-limit in CI ([task-104](../../backlog/tasks/task-104-size-budgets.md)). If React cannot meet it, ADR-0006's revisit applies (Preact 11).
+- **Platform shell initial load** (`apps/web`, first route, before any game bundle), gzip: **JavaScript ≤ 130 KB, CSS ≤ 20 KB, all critical-path resources ≤ 170 KB.** The stack spike's shell was ≈ 86 KB gzip of JavaScript; web.dev's baseline budget is 170 KB compressed on the critical path. Checked by size-limit in CI ([#102](https://github.com/AndriiZakopets/pet-game/issues/102)). If React cannot meet it, ADR-0006's revisit applies (Preact 11).
 - **A game's lazy client bundle** (code only, gzip): **≤ 250 KB**, PixiJS included (≈ 95 KB in the spike). Assets are budgeted per game.
 
 ## Browser support
@@ -143,27 +143,27 @@ Latest two versions of Chrome, Edge, Firefox, Safari (desktop).
 
 ## Enforcement
 
-"Now" exists today; a task number means specified there and built in Phase B (task-12 epic); "review-only" means no tool can check it and the `reviewer` subagent and the owner check it on the PR.
+"Now" exists today; an issue number means specified there and built in Phase B (Bootstrap epic [#22](https://github.com/AndriiZakopets/pet-game/issues/22)); "review-only" means no tool can check it and the `reviewer` subagent and the owner check it on the PR.
 
 | Rule | Check | Runs in | Status |
 |---|---|---|---|
-| Purity 1–2: core imports | oxlint `no-restricted-imports` overrides on core paths; core `package.json` dependency check; pnpm strict dependencies | pre-commit, CI `checks` | [task-100](../../backlog/tasks/task-100-lint-config.md) |
-| Purity 3: ambient globals | oxlint `no-restricted-globals` on core paths; `types: []` → `tsc -b` | CI `checks` | [task-100](../../backlog/tasks/task-100-lint-config.md) |
-| Purity 4: `Math.random` and approximated `Math` functions | oxlint `no-restricted-properties` on core paths | CI `checks` | [task-100](../../backlog/tasks/task-100-lint-config.md) |
-| Architecture 5: determinism | replay tests with golden state hashes, in Node and three browsers | CI `checks`, e2e | task-12 (ADR-0011) |
-| Package boundaries | oxlint `no-restricted-imports` overrides per path | CI `checks` | [task-100](../../backlog/tasks/task-100-lint-config.md) |
-| Lint and format | `oxfmt --check`, `oxlint --type-aware` | pre-commit (staged), CI | [task-100](../../backlog/tasks/task-100-lint-config.md), [task-103](../../backlog/tasks/task-103-commit-and-pr-checks.md) |
-| Inline disable has a reason; no `.only`; skip names a task | oxlint (`no-focused-tests`, disable-directive check) + a grep check | CI `checks` | [task-100](../../backlog/tasks/task-100-lint-config.md) |
-| Testing 3: coverage | Vitest `coverage.thresholds` per core glob | CI `checks` | [task-101](../../backlog/tasks/task-101-coverage-mutation-gates.md) |
-| Testing 4: mutation | StrykerJS `thresholds.break` | CI `mutation`, weekly | [task-101](../../backlog/tasks/task-101-coverage-mutation-gates.md) |
-| Testing 5: flaky tests | Playwright `retries: 1`, `forbidOnly`; flaky list in the job summary | CI e2e | task-12 (ADR-0011) |
+| Purity 1–2: core imports | oxlint `no-restricted-imports` overrides on core paths; core `package.json` dependency check; pnpm strict dependencies | pre-commit, CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
+| Purity 3: ambient globals | oxlint `no-restricted-globals` on core paths; `types: []` → `tsc -b` | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
+| Purity 4: `Math.random` and approximated `Math` functions | oxlint `no-restricted-properties` on core paths | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
+| Architecture 5: determinism | replay tests with golden state hashes, in Node and three browsers | CI `checks`, e2e | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) (ADR-0011) |
+| Package boundaries | oxlint `no-restricted-imports` overrides per path | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
+| Lint and format | `oxfmt --check`, `oxlint --type-aware` | pre-commit (staged), CI | [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#101](https://github.com/AndriiZakopets/pet-game/issues/101) |
+| Inline disable has a reason; no `.only`; skip names an issue (`#N`) | oxlint (`no-focused-tests`, disable-directive check) + a grep check | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
+| Testing 3: coverage | Vitest `coverage.thresholds` per core glob | CI `checks` | [#99](https://github.com/AndriiZakopets/pet-game/issues/99) |
+| Testing 4: mutation | StrykerJS `thresholds.break` | CI `mutation`, weekly | [#99](https://github.com/AndriiZakopets/pet-game/issues/99) |
+| Testing 5: flaky tests | Playwright `retries: 1`, `forbidOnly`; flaky list in the job summary | CI e2e | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) (ADR-0011) |
 | Testing 1: test at the lowest level; regression test first | — | — | review-only |
-| Docs 1–6 | PR template sections; `pr-body` job | GitHub, CI | Now (template), [task-102](../../backlog/tasks/task-102-docs-drift-checks.md) |
-| Docs 7: drift checks | see the list above | CI | [task-102](../../backlog/tasks/task-102-docs-drift-checks.md) |
-| Wire-size budget | egress projection test | CI `checks` | [task-104](../../backlog/tasks/task-104-size-budgets.md) |
-| Shell and game KB budgets | size-limit | CI `checks` | [task-104](../../backlog/tasks/task-104-size-budgets.md) |
+| Docs 1–6 | PR template sections; `pr-body` job | GitHub, CI | Now (template), [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
+| Docs 7: drift checks | see the list above | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
+| Wire-size budget | egress projection test | CI `checks` | [#102](https://github.com/AndriiZakopets/pet-game/issues/102) |
+| Shell and game KB budgets | size-limit | CI `checks` | [#102](https://github.com/AndriiZakopets/pet-game/issues/102) |
 | Other performance budgets (fps, tick time) | bot runs report them; no gate yet | bots | review-only until a gate is specified |
-| Change management: Conventional Commits, PR title | `commit-msg` hook, `pr-title` job | git, CI | [task-103](../../backlog/tasks/task-103-commit-and-pr-checks.md) |
+| Change management: Conventional Commits, PR title | `commit-msg` hook, `pr-title` job | git, CI | [#101](https://github.com/AndriiZakopets/pet-game/issues/101) |
 | Architecture 1–3 and 6–7 beyond the lint rules; observability fields | — | — | review-only |
 
 ## Sources
@@ -174,7 +174,7 @@ Accessed 2026-12-06.
 - oxlint rules (`no-restricted-imports` with `patterns` `group` globs, `no-restricted-globals`, `no-restricted-properties`, `react/no-danger`, `vitest/no-focused-tests`, 36 `jsx-a11y` rules): https://oxc.rs/docs/guide/usage/linter/rules.html
 - Vitest coverage thresholds per glob (`coverage.thresholds['glob']`, `perFile`): https://vitest.dev/config/coverage
 - StrykerJS configuration (`thresholds` `high`/`low`/`break`, `incremental`, `force`, `mutate` globs): https://stryker-mutator.io/docs/stryker-js/configuration/
-- ECMAScript: `**` (Number::exponentiate, 6.1.6.1.3) is implementation-approximated (verified); the list of implementation-approximated `Math` functions (21.3.2) is **unverified** here and re-checked in task-100: https://tc39.es/ecma262/multipage/numbers-and-dates.html#sec-function-properties-of-the-math-object
+- ECMAScript: `**` (Number::exponentiate, 6.1.6.1.3) is implementation-approximated (verified); the list of implementation-approximated `Math` functions (21.3.2) is **unverified** here and re-checked in [#98](https://github.com/AndriiZakopets/pet-game/issues/98): https://tc39.es/ecma262/multipage/numbers-and-dates.html#sec-function-properties-of-the-math-object
 - Playwright retries and flaky tests (`retries`, `forbidOnly`, status `flaky`): https://playwright.dev/docs/test-retries, https://playwright.dev/docs/api/class-testconfig
 - lychee link checker (`--offline`, `--include-fragments`): https://github.com/lycheeverse/lychee
 - size-limit (fails CI over the limit; Brotli by default, `gzip: true`): https://github.com/ai/size-limit

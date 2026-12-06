@@ -1,6 +1,6 @@
 # Standards
 
-Each standard states its rules, then how each rule is enforced: by a named tool or check (lint, typecheck, test, CI job, git or agent hook), or marked **review-only**. Checks marked with a task number are specified there and built in Phase B (task-12 epic). Sections that rest on a Proposed ADR say so.
+Each standard states its rules, then how each rule is enforced: by a named tool or check (lint, typecheck, test, CI job, git or agent hook), or marked **review-only**. Checks marked with an issue number are specified there and built in Phase B (Bootstrap epic [#22](https://github.com/AndriiZakopets/pet-game/issues/22)). Sections that rest on a Proposed ADR say so.
 
 | File | Covers |
 |---|---|

@@ -1,6 +1,6 @@
 ---
 name: docs-sweep
-description: Run the propagation sweep that keeps documentation current. Lists every value, term, status, path or rule the change replaced, greps the repository for each old value, fixes every hit in living documents and records the searches in the task Notes. Use before every pull request and whenever an ADR is accepted or revised.
+description: Run the propagation sweep that keeps documentation current. Lists every value, term, status, path or rule the change replaced, greps the repository and open issues for each old value, fixes every hit in living documents and records the searches in the PR body. Use before every pull request and whenever an ADR is accepted or revised.
 ---
 
 # Docs sweep
@@ -17,25 +17,29 @@ From `git diff origin/main...HEAD`, write down every replaced value: numbers, pr
 git grep -n -i "<old value>" -- . ':!backlog/completed' ':!docs/research'
 ```
 
-Search spelling variants too (with and without backticks, hyphen, plural). Skip `node_modules`.
+Search spelling variants too (with and without backticks, hyphen, plural). Skip `node_modules`. Open issues are living documents outside the checkout; search them too:
+
+```sh
+gh issue list --search "<old value> in:body is:open" --limit 1000
+```
 
 ## 3. Fix living documents only
 
-Living: `AGENTS.md`, `README.md`, `docs/VISION.md`, `docs/ROADMAP.md`, `docs/GLOSSARY.md`, `docs/standards/`, `docs/runbooks/`, ADR indexes and status lines, prototype READMEs, open tasks in `backlog/tasks/`, `.claude/skills/`, `.github/pull_request_template.md`.
+Living: `AGENTS.md`, `README.md`, `docs/VISION.md`, `docs/ROADMAP.md`, `docs/GLOSSARY.md`, `docs/standards/`, `docs/runbooks/`, ADR indexes and status lines, prototype READMEs, open issues (`gh issue edit N --body-file`), `backlog/README.md`, `.claude/skills/`, `.claude/agents/`, `.github/pull_request_template.md`.
 
-History, never rewritten: completed tasks, research reports, an ADR's body and revision log once Accepted (amend through a new ADR or an `Amended by` line, `docs/adr/README.md`).
+History, never rewritten: closed issues, `backlog/completed/`, `backlog/MIGRATED.md`, research reports, an ADR's body and revision log once Accepted (amend through a new ADR or an `Amended by` line, `docs/adr/README.md`).
 
 ## 4. Follow-ups
 
-If an ADR was accepted or revised: copy each of its follow-ups into the Notes of the task it names (rule 4).
+If an ADR was accepted or revised: copy each of its follow-ups into the issue it names (rule 4).
 
 ## 5. Record
 
-In the task Notes, under "Docs sweep": each search and its result, for example:
+In the PR body's "Sweep" section: each search and its result, for example:
 
 ```text
 git grep -n "exact KB budget" → engineering.md:63 fixed; no other hits.
-git grep -n "task-11" → ADR-0006/0007/0014/0017 follow-ups (history, left); standards README fixed.
+gh issue list --search "exact KB budget in:body is:open" → #45 fixed.
 ```
 
-Copy the same list into the PR body's "Docs touched" and "Sweep" sections, or write "no docs affected" with the reason.
+List the documents in "Docs touched", or write "no docs affected" with the reason.

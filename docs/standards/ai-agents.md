@@ -2,7 +2,7 @@
 
 How agents (and humans) work in this repository: which instructions load when, the skills and subagents, the hooks, and the rules for branches and pull requests.
 
-> **Rests on [ADR-0010](../adr/0010-ai-dev-framework.md)** (AI development framework, task-6) and the agent rules of **[ADR-0003](../adr/0003-git-workflow.md)** (git workflow, task-7; commands in [docs/git-workflow.md](../git-workflow.md)), both Accepted on 2026-12-06. ADR-0010's Spec Kit trial (task-108) may change lane F after the first Phase C feature.
+> **Rests on [ADR-0010](../adr/0010-ai-dev-framework.md)** (AI development framework, task-6) and the agent rules of **[ADR-0003](../adr/0003-git-workflow.md)** (git workflow, task-7; commands in [docs/git-workflow.md](../git-workflow.md)), both Accepted on 2026-12-06. ADR-0010's Spec Kit trial ([#105](https://github.com/AndriiZakopets/pet-game/issues/105)) may change lane F after the first Phase C feature.
 
 ## Instruction layers
 
@@ -33,7 +33,7 @@ How agents (and humans) work in this repository: which instructions load when, t
 | `review-change` | fresh-context review through the `reviewer` subagent | all |
 | `open-pr` | rebase, PR body with every template section, `gh pr create` | all |
 | `accept-adr` | record the owner's verdict and close the task | R, F with an ADR |
-| `tdd-core` | red, green, refactor on the functional core | S, F — Phase B ([task-105](../../backlog/tasks/task-105-agent-hooks-phase-b.md)) |
+| `tdd-core` | red, green, refactor on the functional core | S, F — Phase B ([#103](https://github.com/AndriiZakopets/pet-game/issues/103)) |
 
 | Subagent | Tools | Model | Role |
 |---|---|---|---|
@@ -51,7 +51,7 @@ Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or
 
 ## Branches and pull requests
 
-1. **Topic branch per task**: `<type>/task-N-<slug>` from `origin/main` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `revert`).
+1. **Topic branch per task**: `<type>/<N>-<slug>` from `origin/main`, `N` the issue number (ADR-0003, ADR-0009), (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `revert`).
 2. **Never commit, merge or push on `main`; never `--no-verify`; never repoint `core.hooksPath`.**
 3. **Rebase onto `origin/main` before asking for a merge**; never merge `main` into a topic.
 4. **The PR title is a Conventional Commit**: with squash merges it becomes the commit on `main` (ADR-0003).
@@ -81,15 +81,15 @@ Every rule above is enforced by a named check, or marked review-only. "Now" exis
 | Branches 2: no commits, merges or pushes on `main` | `.githooks/pre-commit`, `pre-merge-commit`, `pre-push` | git | Now (ADR-0008) |
 | Branches 2: no `--no-verify`, `commit -n`, `core.hooksPath` change, push to `main` | `.claude/hooks/guard-bash.sh` (PreToolUse on Bash and PowerShell, exit 2); tests: `sh .claude/hooks/guard-bash.test.sh` | Claude Code | Now |
 | Git hooks enabled in the clone | `.claude/hooks/session-start.sh` warns | Claude Code | Now |
-| Instruction layers: AGENTS.md ≤ 120 lines and ≤ 8 KB; nested ≤ 40 lines | `instruction-budget` check | CI | [task-102](../../backlog/tasks/task-102-docs-drift-checks.md) |
-| Layers 3: skill frontmatter, `name` = folder, description ≤ 1,024, body ≤ 500 lines | `skill-lint` check | CI | [task-102](../../backlog/tasks/task-102-docs-drift-checks.md) |
-| Branches 4: PR title is a Conventional Commit | `pr-title` job | CI | [task-103](../../backlog/tasks/task-103-commit-and-pr-checks.md) |
-| Conventional Commits inside a topic | `commit-msg` hook (commitlint) | git | [task-103](../../backlog/tasks/task-103-commit-and-pr-checks.md) |
-| Branches 5: PR body has every template heading | `pr-body` job | CI | [task-102](../../backlog/tasks/task-102-docs-drift-checks.md) |
-| Branches 6: `do-not-merge` label blocks merging | `do-not-merge` job | CI | [task-103](../../backlog/tasks/task-103-commit-and-pr-checks.md) |
-| Format and lint the edited file | `PostToolUse` hook on Edit and Write | Claude Code | [task-105](../../backlog/tasks/task-105-agent-hooks-phase-b.md) |
-| Affected lint, typecheck and tests pass before a turn ends | `Stop` hook | Claude Code | [task-105](../../backlog/tasks/task-105-agent-hooks-phase-b.md), after measuring its cost |
-| Verifying 1–2: run the change in a real environment, record it in "How it was tested" | PR template section (presence only, `pr-body` job in [task-102](../../backlog/tasks/task-102-docs-drift-checks.md)) | — | review-only (whether the check was real and enough) |
+| Instruction layers: AGENTS.md ≤ 120 lines and ≤ 8 KB; nested ≤ 40 lines | `instruction-budget` check | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
+| Layers 3: skill frontmatter, `name` = folder, description ≤ 1,024, body ≤ 500 lines | `skill-lint` check | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
+| Branches 4: PR title is a Conventional Commit | `pr-title` job | CI | [#101](https://github.com/AndriiZakopets/pet-game/issues/101) |
+| Conventional Commits inside a topic | `commit-msg` hook (commitlint) | git | [#101](https://github.com/AndriiZakopets/pet-game/issues/101) |
+| Branches 5: PR body has every template heading | `pr-body` job | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
+| Branches 6: `do-not-merge` label blocks merging | `do-not-merge` job | CI | [#101](https://github.com/AndriiZakopets/pet-game/issues/101) |
+| Format and lint the edited file | `PostToolUse` hook on Edit and Write | Claude Code | [#103](https://github.com/AndriiZakopets/pet-game/issues/103) |
+| Affected lint, typecheck and tests pass before a turn ends | `Stop` hook | Claude Code | [#103](https://github.com/AndriiZakopets/pet-game/issues/103), after measuring its cost |
+| Verifying 1–2: run the change in a real environment, record it in "How it was tested" | PR template section (presence only, `pr-body` job in [#100](https://github.com/AndriiZakopets/pet-game/issues/100)) | — | review-only (whether the check was real and enough) |
 | Layers 1–2 and 5, model and session, Branches 1, 3 and 7, decision policy | — | — | review-only (`reviewer` subagent checks the PR) |
 
 Claude Code hooks are fast feedback, never the only enforcement: each rule they cover also lives in git hooks or CI, which bind every tool.

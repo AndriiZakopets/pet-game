@@ -1,0 +1,41 @@
+name: Bug
+description: Something that works differently from its spec, standard or acceptance criteria.
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        After creating: set the parent epic of the affected area, a milestone and one `priority:` label (`backlog/README.md`).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you saw, where (local, preview URL, staging, production), and when.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+      description: The expected behaviour and the spec, standard or criterion that says so.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1. 
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and version, device, locale, build or commit.
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ] A test at the lowest level that catches this fails before the fix and passes after it.

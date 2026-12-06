@@ -1,6 +1,6 @@
 # Stack spike (task-2, throwaway)
 
-A throwaway spike that checks the stack proposed in [docs/research/002-stack.md](../../docs/research/002-stack.md) and [ADR-0006](../../docs/adr/0006-stack.md) actually works together, on 2026-12-05 versions. Nothing here is production code; ADR-0006 is accepted; task-12 deletes it when the real skeleton replaces it.
+A throwaway spike that checks the stack proposed in [docs/research/002-stack.md](../../docs/research/002-stack.md) and [ADR-0006](../../docs/adr/0006-stack.md) actually works together, on 2026-12-05 versions. Nothing here is production code; ADR-0006 is accepted; [#28](https://github.com/AndriiZakopets/pet-game/issues/28) deletes it when the real skeleton replaces it.
 
 ## What it contains
 

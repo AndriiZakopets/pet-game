@@ -2,14 +2,14 @@
 
 Browser platform of casual online games for friends: game catalog, anonymous sessions, join by code. Games plug into a shared platform core. First game: an original co-op puzzle platformer.
 
-**Stage: foundation.** No application code yet; the stack is chosen (ADR-0006) and gets set up in Phase B (task-12). Work moves through backlog tasks; each foundation task ends in a research report and a Proposed ADR that the owner accepts or rejects.
+**Stage: foundation.** No application code yet; the stack is chosen (ADR-0006) and gets set up in Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)). Work moves through task issues on GitHub; each foundation task ends in a research report and a Proposed ADR that the owner accepts or rejects.
 
 ## Map
 
 - `docs/VISION.md` — scope, non-goals, budget, region, and the reference products for the games and the platform UX (References). Read when scoping work or weighing a trade-off.
 - `docs/ROADMAP.md` — phases and foundation steps with their tasks.
 - `docs/GLOSSARY.md` — domain terms, one line each, with the preferred word and words to avoid. Read before naming anything in code or docs.
-- `backlog/` — tasks. Read `backlog/README.md` before creating or editing a task.
+- `backlog/README.md` — tasks live in GitHub Issues (ADR-0009): conventions and `gh` commands, including the next-task command. Read it before creating or editing an issue. `backlog/MIGRATED.md` maps old `task-N` names to issues; `backlog/completed/` is history.
 - `docs/adr/` — decisions. Read the relevant ADR before touching anything it covers; draft a new one for any choice that is costly to reverse.
 - `docs/research/` — research reports. Read `docs/research/README.md` before writing one.
 - `docs/standards/` — the standards below, in full, each with how its rules are enforced. Read the matching file when work touches its area; `ai-agents.md` covers how agents work here.
@@ -20,12 +20,12 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 
 ## Working a task
 
-1. Read the task file and every document it links.
-2. Set its status to `In Progress`.
-3. Do the work inside the task's scope; new ideas become new tasks in `backlog/`.
+1. Read the issue (`gh issue view N`) and every document it links.
+2. Assign yourself (`gh issue edit N --add-assignee @me`): that is In Progress.
+3. Do the work inside the issue's scope; new ideas become new issues (`backlog/README.md`).
 4. Research tasks: follow `docs/research/README.md`, then draft the ADR with status `Proposed`. The owner makes the final call.
-5. Update every document the change affects: AGENTS.md, VISION, ROADMAP, standards, runbooks, ADRs, READMEs, open tasks. When a value, term, status or decision changes, `git grep` the old one and fix every hit in a living document; when an ADR is accepted, copy its follow-ups into the tasks they name (`docs/standards/engineering.md` → Documentation stays current).
-6. Done when every acceptance criterion is checked off with evidence (file path, test name, command output), the docs sweep is recorded in Notes, and the status is `Done`.
+5. Update every document the change affects: AGENTS.md, VISION, ROADMAP, standards, runbooks, ADRs, READMEs, open issues. When a value, term, status or decision changes, `git grep` the old one (and search open issues) and fix every hit in a living document; when an ADR is accepted, copy its follow-ups into the issues they name (`docs/standards/engineering.md` → Documentation stays current).
+6. Done when every acceptance criterion is checked off in the issue with evidence (file path, test name, command output) in the PR body, the docs sweep is recorded in the PR body, and the merged PR says `Closes #N`.
 
 ## Non-negotiables
 
@@ -44,7 +44,7 @@ Each has a full standard in `docs/standards/`.
 
 ## Conventions
 
-- Repository language is English: code, docs, commits, task files. Ukrainian lives in locale files. Talk to the owner in Ukrainian. (ADR-0002)
+- Repository language is English: code, docs, commits, issues. Ukrainian lives in locale files. Talk to the owner in Ukrainian. (ADR-0002)
 - One monorepo for platform, games, shared packages, infrastructure and docs (ADR-0015), hosted privately at `github.com/AndriiZakopets/pet-game` (`origin`).
 - Commits follow Conventional Commits. Branching follows ADR-0003 (Accepted): short-lived topic branches from `main`, no long-lived `next`; commands in `docs/git-workflow.md`. Work reaches `main` only through a GitHub pull request (`gh pr create`) whose title is a Conventional Commit and whose body has every section of `.github/pull_request_template.md`; never merge into `main` locally.
 - Every behaviour change ships with tests at the lowest level that can catch its failure.
@@ -52,6 +52,6 @@ Each has a full standard in `docs/standards/`.
 
 ## Commands
 
-- **One-time setup per clone:** `git config core.hooksPath .githooks`. The hooks in `.githooks/` block commits, local merge commits and pushes (including force-push and deletion) on `main`; `git pull --ff-only` still works (ADR-0008). Never bypass them with `--no-verify`. Phase B (task-12) may move them into the chosen hook runner.
+- **One-time setup per clone:** `git config core.hooksPath .githooks`. The hooks in `.githooks/` block commits, local merge commits and pushes (including force-push and deletion) on `main`; `git pull --ff-only` still works (ADR-0008). Never bypass them with `--no-verify`. Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)) may move them into the chosen hook runner.
 - **Project MCP servers** are listed in `.mcp.json` (ADR-0012). It holds no secrets: the GitHub server reads its token from the `GITHUB_MCP_PAT` environment variable; if it is unset, only the `github` server fails to connect ("Authorization header is badly formatted"), so set it before starting the agent. Branch writes go through `git` so the hooks run, never through the GitHub API.
 - Build, test and run commands are added in Phase B (bootstrap).

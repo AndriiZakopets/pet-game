@@ -1,6 +1,6 @@
 # Release and rollback
 
-The generic procedure, and how it maps onto the Google Cloud services of ADR-0007 (Accepted; verified live in task-20) in "On Google Cloud" below. Concrete commands and pipeline wiring are filled in by task-12 (bootstrap). Every step below is automated by the pipeline; the manual commands exist for emergencies only.
+The generic procedure, and how it maps onto the Google Cloud services of ADR-0007 (Accepted; verified live in task-20) in "On Google Cloud" below. Concrete commands and pipeline wiring are filled in by [#28](https://github.com/AndriiZakopets/pet-game/issues/28) (bootstrap). Every step below is automated by the pipeline; the manual commands exist for emergencies only.
 
 ## Terms
 

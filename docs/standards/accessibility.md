@@ -29,22 +29,22 @@ Canvas games cannot meet WCAG wholesale; each game meets this baseline instead:
 Where each check runs: ADR-0011 (Accepted 2026-12-06).
 
 - **Lint:** every `jsx-a11y` rule oxlint implements, at error, on `apps/web` and game `client` packages. Disabling one needs a reason comment (`engineering.md` → Lint and format).
-- **axe** (`@axe-core/playwright`) with tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` on every platform route × `uk`, `en` × light, dark. Zero violations; no global rule disables; a single-element exclusion names a backlog task.
+- **axe** (`@axe-core/playwright`) with tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` on every platform route × `uk`, `en` × light, dark. Zero violations; no global rule disables; a single-element exclusion names an issue (`#N`).
 - **Keyboard-only walkthrough** of the main flows (create room, join by code, switch language, start a probe game) in e2e, with a visible focus indicator at every step.
 
 ### Platform UI
 
 | Rule | Check | Status |
 |---|---|---|
-| 1: keyboard, focus, no traps | e2e keyboard walkthrough; `jsx-a11y` interaction rules | task-12 (e2e), [task-100](../../backlog/tasks/task-100-lint-config.md) (lint) |
-| 2: semantic HTML, ARIA only where needed | `jsx-a11y` ARIA rules; axe ARIA rules | [task-100](../../backlog/tasks/task-100-lint-config.md), [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
-| 3: contrast | axe `color-contrast` in light and dark | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
+| 1: keyboard, focus, no traps | e2e keyboard walkthrough; `jsx-a11y` interaction rules | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) (e2e), [#98](https://github.com/AndriiZakopets/pet-game/issues/98) (lint) |
+| 2: semantic HTML, ARIA only where needed | `jsx-a11y` ARIA rules; axe ARIA rules | [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
+| 3: contrast | axe `color-contrast` in light and dark | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
 | 4: not color alone | — | review-only |
-| 5: accessible names, `alt` | axe; `jsx-a11y` `alt-text` and label rules | [task-100](../../backlog/tasks/task-100-lint-config.md), [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
-| 6: live-region announcements | e2e asserts the live region text for player joined, game starting and errors | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
-| 7: reduced motion, color scheme | e2e with `reducedMotion: 'reduce'` and both color schemes emulated | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
-| 8: 200% zoom, 320 CSS px | e2e at 320 CSS px width: no horizontal scroll, no clipped content | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
-| 9: target size ≥ 24×24 | axe `target-size` (in `wcag22aa`) | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
+| 5: accessible names, `alt` | axe; `jsx-a11y` `alt-text` and label rules | [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
+| 6: live-region announcements | e2e asserts the live region text for player joined, game starting and errors | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
+| 7: reduced motion, color scheme | e2e with `reducedMotion: 'reduce'` and both color schemes emulated | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
+| 8: 200% zoom, 320 CSS px | e2e at 320 CSS px width: no horizontal scroll, no clipped content | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
+| 9: target size ≥ 24×24 | axe `target-size` (in `wcag22aa`) | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
 
 ### Game baseline
 
@@ -53,9 +53,9 @@ Canvas content is invisible to axe and lint, so most of the baseline is **review
 | Rule | Check | Status |
 |---|---|---|
 | 1: no flashing more than 3 times per second | — | review-only |
-| 2: remappable controls, keyboard and gamepad | e2e: rebind an action in settings and play it with the new key | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) (keyboard); gamepad review-only |
+| 2: remappable controls, keyboard and gamepad | e2e: rebind an action in settings and play it with the new key | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) (keyboard); gamepad review-only |
 | 3: colorblind-safe, not color alone | — | review-only |
-| 4: reduced-motion option | e2e: the option exists and persists; its effect is review-only | [task-106](../../backlog/tasks/task-106-i18n-a11y-checks.md) |
+| 4: reduced-motion option | e2e: the option exists and persists; its effect is review-only | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
 | 5: visual cue for important sounds | — | review-only |
 | 6: pause or step away without breaking the round | bot test where the game design allows (seat hold) | per game, Phase D |
 | 7: menus and HUD in HTML | axe and lint then apply to them | review-only (that they are HTML) |

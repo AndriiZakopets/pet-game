@@ -1,0 +1,6 @@
+# Issue conventions: backlog/README.md (ADR-0009).
+blank_issues_enabled: true
+contact_links:
+  - name: Backlog conventions and commands
+    url: https://github.com/AndriiZakopets/pet-game/blob/main/backlog/README.md
+    about: Types, epics, milestones, priority labels, blocked-by links and the gh commands agents use.

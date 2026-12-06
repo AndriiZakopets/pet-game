@@ -63,7 +63,7 @@ Verified on 2026-12-06 (research 005 → Revision 1 → Verified capabilities): 
     --jq 'map({n: .number, t: .title, p: ([.labels[].name | select(startswith("priority:"))][0] // "priority:p9")}) | sort_by(.p, .n) | .[:5][] | "#\(.n) \(.p) \(.t)"'
   ```
 
-  `--limit 1000` fetches every candidate; `jq` trims the output to five rows. To narrow to one epic, the `parent-issue:AndriiZakopets/pet-game#<epic>` qualifier is expected to work but is not documented (unverified; task-107 checks it).
+  `--limit 1000` fetches every candidate; `jq` trims the output to five rows. To narrow to one epic, list its sub-issues: `gh issue view <epic> --json subIssues --jq '.subIssues.nodes[] | select(.state == "OPEN") | "#\(.number) \(.title)"'`. The undocumented `parent-issue:` search qualifier does not filter (checked by the migration, 2026-12-06: no results in any spelling).
 - **New work found while working** becomes a new issue with type, parent epic, priority label, milestone and blockers in one `gh issue create`.
 - **Agents never write to the Project** in normal work, so they need no `project` scope.
 
@@ -100,7 +100,7 @@ task-107 migrates the open backlog in one PR: owner actions, a dry-run plan, app
 - Priority labels are not an ordered field on the board (the owner chose labels over the issue field; see Revisit).
 - The board's Status is only partly automatic: auto-add sets new items, built-in workflows set Done; nothing sets In Progress. The owner reads in-progress work from the "in flight" view (assignee and linked PR) or drags cards by hand.
 - Part of the Project setup stays manual: the owner turns on auto-add in the UI, since the API cannot create workflows. GitHub Free allows one auto-add workflow per project, enough for one repository.
-- Unverified until the migration checks it: whether `is:blocked` drops an issue once every blocker is closed; whether the undocumented `parent-issue:` search qualifier filters by epic; whether a fine-grained PAT reaches a user-owned project (agents do not need it).
+- Unverified until the first blocker closes: whether `is:blocked` drops an issue once every blocker is closed (the migration confirmed that `is:blocked` matches the 72 issues with open blockers and `-is:blocked` the 11 without). Unverified: whether a fine-grained PAT reaches a user-owned project (agents do not need it). Checked by the migration: the `parent-issue:` search qualifier does not work; sub-issues are listed with `gh issue view <epic> --json subIssues`.
 
 **Revisit when** `gh` can set and print issue fields (then consider the Priority field instead of labels), a collaborator joins, or GitHub changes what Free personal accounts get for issues or projects.
 
@@ -130,3 +130,4 @@ task-107 migrates the open backlog in one PR: owner actions, a dry-run plan, app
 - 2026-12-06, first draft (task-5): keep the plain Markdown convention as the source of truth, link tasks to branches and PRs, numbering rule for parallel work, Backlog.md board as an optional owner-chosen migration.
 - 2026-12-06, revision 1 (owner's decision): GitHub Issues and one Project become the single source of truth; Backlog.md dropped; issue types, one epic per area, milestones per roadmap step, priority labels, native dependencies; migration filed as task-107. The first draft's reasoning stays in research 005 above "Revision 1".
 - 2026-12-06, accepted: owner facts applied — `Epic` type added by the owner; `project` scope granted, so the migration creates the Project and backfills items, and the owner turns on auto-add afterwards (section 5).
+- 2026-12-06, migration findings (task-107, #27): the `parent-issue:` qualifier does not filter, so section 4 lists an epic's children with `gh issue view --json subIssues`; `is:blocked` matches issues with open blockers (its behaviour once blockers close is still to be observed). No decision changed.

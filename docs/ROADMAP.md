@@ -2,15 +2,17 @@
 
 ## How to work through it
 
-One foundation step = one backlog task = one fresh chat. Start each chat with:
+Tasks live in GitHub Issues (ADR-0009, `backlog/README.md`): every phase below has an **epic** issue, every step is a **milestone**, and the issues carry status, priority and blockers; the Project [pet-game](https://github.com/users/AndriiZakopets/projects/1) is the board. This file keeps the phases, their order and the dependencies between milestones, not per-task status. One task = one issue = one fresh chat. Start each chat with:
 
-> Work on backlog task-N. Follow AGENTS.md.
+> Work on #N (or: take the next task). Follow AGENTS.md.
 
-The agent researches, writes `docs/research/NNN-*.md` and a Proposed ADR. The owner reviews, decides, and the ADR becomes Accepted (or Rejected with the reason).
+Old `task-N` names map to issues in [backlog/MIGRATED.md](../backlog/MIGRATED.md). For a foundation step, the agent researches, writes `docs/research/NNN-*.md` and a Proposed ADR. The owner reviews, decides, and the ADR becomes Accepted (or Rejected with the reason).
 
-Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are optional experiments), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last. Repository readiness (A12–A18) runs alongside: A12, A13 and A14 any time; A15 and A16 (research, owner decides) before Phase B; A17 after A11; A18 after A13 and A14. A17's contributing guide points to A11's PR template; A18 is the first slice of A11's doc-drift checks. A5a (backlog migration to GitHub Issues) runs first now that ADR-0009 is accepted (2026-12-06), when no open PR edits task files.
+Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are optional experiments), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last. Repository readiness (A12–A18) runs alongside: A12, A13 and A14 any time; A15 and A16 (research, owner decides) before Phase B; A17 after A11; A18 after A13 and A14. A17's contributing guide points to A11's PR template; A18 is the first slice of A11's doc-drift checks. A5a (backlog migration to GitHub Issues) ran first after ADR-0009 was accepted (2026-12-06).
 
 ## Phase A — Foundation decisions
+
+Epic [#21](https://github.com/AndriiZakopets/pet-game/issues/21) (Foundation and repository readiness), milestone [A](https://github.com/AndriiZakopets/pet-game/milestone/1). Rows of open steps link their issue, which holds the status.
 
 | Step | Topic | Task | Status |
 |---|---|---|---|
@@ -20,100 +22,96 @@ Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b 
 | A0c | Sync living docs with accepted ADRs; make the docs-current rule concrete | [task-19](../backlog/completed/task-19-docs-sync.md) | Done |
 | A1 | Multiplayer architecture and netcode (+ throwaway prototype) | [task-1](../backlog/completed/task-1-netcode-architecture.md) | Done — ADR-0005 Accepted |
 | A1a | Live netcode test on a real server, WebSocket vs UDP (temporary VM) | [task-14](../backlog/completed/task-14-live-netcode-spike.md) | Done — verdict given, temporary cloud resources removed (re-creatable with `prototypes/netcode/deploy/gcp.sh setup`) |
-| A1c | Experiment: player-hosted rooms (host runs the room, peers over WebRTC) | [task-15](../backlog/tasks/task-15-player-hosted-rooms.md) | To Do |
-| A1d | Spike: Rust simulation and room server, WebAssembly on the client (only if a trigger fires) | [task-16](../backlog/tasks/task-16-rust-wasm-spike.md) | To Do |
+| A1c | Experiment: player-hosted rooms (host runs the room, peers over WebRTC) | [#29](https://github.com/AndriiZakopets/pet-game/issues/29) | Open |
+| A1d | Spike: Rust simulation and room server, WebAssembly on the client (only if a trigger fires) | [#30](https://github.com/AndriiZakopets/pet-game/issues/30) | Open |
 | A1b | Platform room runtime vs per-game sync models (realtime vs event-driven games) | [task-13](../backlog/completed/task-13-platform-room-runtime.md) | Done — ADR-0017 Accepted |
 | A2 | Stack (languages, frameworks, rendering, i18n library, test tooling) | [task-2](../backlog/completed/task-2-stack.md) | Done — ADR-0006 Accepted |
 | A3 | Google Cloud runtime and session-safe deploy strategy | [task-3](../backlog/completed/task-3-gcp-runtime-and-deploys.md) | Done — ADR-0007 Accepted |
 | A3a | Live deploy spike: redeploy while a bot plays, on Cloud Run and the realtime VM (temporary cloud resources) | [task-20](../backlog/completed/task-20-deploy-spike.md) | Done — results in research 003 |
 | A4 | Code hosting and CI/CD | [task-4](../backlog/completed/task-4-code-hosting-ci.md) | Done — ADR-0008 Accepted; GitHub Actions, local hooks guard `main` |
 | A5 | Backlog tooling | [task-5](../backlog/completed/task-5-backlog-tooling.md) | Done — ADR-0009 Accepted (GitHub Issues and one Project) |
-| A5a | Migrate the backlog to GitHub Issues and freeze `backlog/` (P0) | [task-107](../backlog/tasks/task-107-migrate-backlog-to-github-issues.md) | To Do |
-| A6 | AI development framework | [task-6](../backlog/completed/task-6-ai-dev-framework.md) | Done — ADR-0010 Accepted; Spec Kit trial on the first Phase C feature ([task-108](../backlog/tasks/task-108-spec-kit-trial.md)) |
+| A5a | Migrate the backlog to GitHub Issues and freeze `backlog/` (P0) | [#27](https://github.com/AndriiZakopets/pet-game/issues/27) | Done with its PR — 79 tasks migrated; map in [backlog/MIGRATED.md](../backlog/MIGRATED.md) |
+| A6 | AI development framework | [task-6](../backlog/completed/task-6-ai-dev-framework.md) | Done — ADR-0010 Accepted; Spec Kit trial on the first Phase C feature ([#105](https://github.com/AndriiZakopets/pet-game/issues/105)) |
 | A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/completed/task-7-git-workflow.md) | Done — ADR-0003 Accepted; squash-only merge setting is an owner action |
 | A8 | Environments and testing strategy (incl. agent testing on real envs) | [task-8](../backlog/completed/task-8-environments-testing.md) | Done — ADR-0011 Accepted |
 | A9 | MCP servers and automation security model | [task-9](../backlog/completed/task-9-mcp-automation.md) | Done — ADR-0012 Accepted; the owner merges every PR, no merge bot |
 | A10 | Observability, security hardening, cost guards | [task-10](../backlog/completed/task-10-observability-security-cost.md) | Done — ADR-0013 Accepted |
-| A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/completed/task-11-ai-rules-standards.md) | Done — standards, skills, subagents, agent hooks and PR template; Phase B checks specified as task-100–106; reviewed by the owner (2026-12-06) |
+| A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/completed/task-11-ai-rules-standards.md) | Done — standards, skills, subagents, agent hooks and PR template; Phase B checks specified as [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#99](https://github.com/AndriiZakopets/pet-game/issues/99), [#100](https://github.com/AndriiZakopets/pet-game/issues/100), [#101](https://github.com/AndriiZakopets/pet-game/issues/101), [#102](https://github.com/AndriiZakopets/pet-game/issues/102), [#103](https://github.com/AndriiZakopets/pet-game/issues/103), [#104](https://github.com/AndriiZakopets/pet-game/issues/104); reviewed by the owner (2026-12-06) |
 
-ADR numbers named in the open tasks (0009–0013, and 0018–0019 for task-64 and task-65) are reserved for those tasks, so parallel chats never collide.
+ADR-0018 and ADR-0019 are reserved for [#62](https://github.com/AndriiZakopets/pet-game/issues/62) (art and audio direction) and [#63](https://github.com/AndriiZakopets/pet-game/issues/63) (level authoring), so parallel chats never collide.
 
 ### A12+ Repository readiness
 
+Epic [#21](https://github.com/AndriiZakopets/pet-game/issues/21), milestone [A12+](https://github.com/AndriiZakopets/pet-game/milestone/2), priority p1.
+
 Gaps in the repository itself, found in a review on 2026-12-06 and not covered by A0–A11. Small tasks; all should be Done before Phase B starts. (Subsection and its place in the order decided by agent (2026-12-06), confirmed by the owner 2026-12-06.)
 
-| Step | Topic | Task | Status |
-|---|---|---|---|
-| A12 | Line-ending, binary-file and file-mode policy for a Windows dev machine; Git LFS decision | [task-21](../backlog/tasks/task-21-line-endings-and-file-modes.md) | To Do |
-| A13 | Secret scanning in the local hooks (no paid GitHub features); CI scan spec | [task-22](../backlog/tasks/task-22-secret-scanning.md) | To Do |
-| A14 | GitHub repository and account settings baseline (owner applies) | [task-23](../backlog/tasks/task-23-github-settings-baseline.md) | To Do |
-| A15 | Dependency update and vulnerability scanning automation | [task-24](../backlog/tasks/task-24-dependency-updates.md) | To Do |
-| A16 | Project license and third-party license policy (owner decides) | [task-25](../backlog/tasks/task-25-license-policy.md) | To Do |
-| A17 | Contributing guide and security policy | [task-26](../backlog/tasks/task-26-contribution-files.md) | To Do |
-| A18 | Minimal docs and secrets CI on every pull request | [task-27](../backlog/tasks/task-27-docs-ci.md) | To Do |
+| Step | Topic | Issue |
+|---|---|---|
+| A12 | Line-ending, binary-file and file-mode policy for a Windows dev machine; Git LFS decision | [#31](https://github.com/AndriiZakopets/pet-game/issues/31) |
+| A13 | Secret scanning in the local hooks (no paid GitHub features); CI scan spec | [#32](https://github.com/AndriiZakopets/pet-game/issues/32) |
+| A14 | GitHub repository and account settings baseline (owner applies) | [#33](https://github.com/AndriiZakopets/pet-game/issues/33) |
+| A15 | Dependency update and vulnerability scanning automation | [#34](https://github.com/AndriiZakopets/pet-game/issues/34) |
+| A16 | Project license and third-party license policy (owner decides) | [#35](https://github.com/AndriiZakopets/pet-game/issues/35) |
+| A17 | Contributing guide and security policy | [#36](https://github.com/AndriiZakopets/pet-game/issues/36) |
+| A18 | Minimal docs and secrets CI on every pull request | [#37](https://github.com/AndriiZakopets/pet-game/issues/37) |
 
 ## Phase B — Bootstrap
 
-[Task-12](../backlog/tasks/task-12-walking-skeleton.md). Monorepo skeleton, tooling, CI, infrastructure as code, environments, and a **walking skeleton**: a room where two squares jump on each other, shipped PR → preview → staging → production, with an automated "deploy mid-game, game continues" test passing.
+Epic [#22](https://github.com/AndriiZakopets/pet-game/issues/22), milestone [B](https://github.com/AndriiZakopets/pet-game/milestone/3). The walking skeleton ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)): monorepo skeleton, tooling, CI, infrastructure as code, environments, and a **walking skeleton**: a room where two squares jump on each other, shipped PR → preview → staging → production, with an automated "deploy mid-game, game continues" test passing.
 
-Checks and agent tooling specified by task-11, built in Phase B as parts of the task-12 epic:
-
-| Task | Topic |
-|---|---|
-| [task-100](../backlog/tasks/task-100-lint-config.md) | oxlint and oxfmt: core purity, package boundaries, jsx-a11y, formatjs |
-| [task-101](../backlog/tasks/task-101-coverage-mutation-gates.md) | Coverage and mutation gates on the functional core |
-| [task-102](../backlog/tasks/task-102-docs-drift-checks.md) | Docs drift, task lint, instruction budgets, skill lint, PR body |
-| [task-103](../backlog/tasks/task-103-commit-and-pr-checks.md) | Conventional Commits, PR title, pre-commit format and lint, hook runner |
-| [task-104](../backlog/tasks/task-104-size-budgets.md) | Shell KB budget and realtime wire-size budget |
-| [task-105](../backlog/tasks/task-105-agent-hooks-phase-b.md) | Phase B agent hooks and the `tdd-core` skill |
-| [task-106](../backlog/tasks/task-106-i18n-a11y-checks.md) | i18n catalog checks; accessibility and pseudo-locale e2e checks |
+The checks and agent tooling specified by task-11 are sibling issues under the same epic, each blocked by the walking skeleton (they need its pnpm toolchain and `ci.yml`): oxlint and oxfmt ([#98](https://github.com/AndriiZakopets/pet-game/issues/98)); coverage and mutation gates ([#99](https://github.com/AndriiZakopets/pet-game/issues/99)); docs drift, issue-structure check, instruction budgets, skill lint and PR body ([#100](https://github.com/AndriiZakopets/pet-game/issues/100)); Conventional Commits, PR title and hook runner ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)); size budgets ([#102](https://github.com/AndriiZakopets/pet-game/issues/102)); Phase B agent hooks and `tdd-core` ([#103](https://github.com/AndriiZakopets/pet-game/issues/103)); i18n and accessibility checks ([#104](https://github.com/AndriiZakopets/pet-game/issues/104)).
 
 ## Phase C — Platform core
 
-Vertical slices on top of the walking skeleton, each one task and one focused chat. Dependencies inside a milestone are in each task's front matter. Tasks 21–39 are reserved for repository-readiness tasks (see Phase A → A12+ Repository readiness).
+Vertical slices on top of the walking skeleton, each one issue and one focused chat. Epics [#23](https://github.com/AndriiZakopets/pet-game/issues/23) (Platform and site, C1) and [#24](https://github.com/AndriiZakopets/pet-game/issues/24) (Room platform, C2–C6). Dependencies inside a milestone are blocked-by links on the issues. Platform work starts after the refinement issues: the global one ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)), then platform and site ([#107](https://github.com/AndriiZakopets/pet-game/issues/107)).
 
-| Milestone | Delivers | Tasks | Depends on | Status |
-|---|---|---|---|---|
-| C1 | Platform shell, identity and game contract: UI kit, locale routing, browser identity and nickname, catalog, player settings, contract v1 and conformance kit | [task-40](../backlog/tasks/task-40-platform-ui-kit-and-layout.md), [task-41](../backlog/tasks/task-41-locale-routing-and-i18n-checks.md), [task-42](../backlog/tasks/task-42-anonymous-identity-and-nickname.md), [task-43](../backlog/tasks/task-43-game-catalog.md), [task-44](../backlog/tasks/task-44-player-settings.md), [task-45](../backlog/tasks/task-45-game-contract-v1.md) | task-12 | To Do |
-| C2 | Rooms: create, join by code or link, lobby, ready-check and host controls, closing, abuse protection | [task-46](../backlog/tasks/task-46-create-room.md), [task-47](../backlog/tasks/task-47-join-by-code-and-link.md), [task-48](../backlog/tasks/task-48-lobby-view.md), [task-49](../backlog/tasks/task-49-ready-check-and-host-controls.md), [task-50](../backlog/tasks/task-50-room-closing-and-record-ttl.md), [task-51](../backlog/tasks/task-51-abuse-protection.md) | task-12, C1 | To Do |
-| C3 | Starting and capacity: VM pre-start on realtime lobby create, Starting with the 90 s timeout, "all game servers are busy" | [task-52](../backlog/tasks/task-52-realtime-lobby-and-starting.md), [task-53](../backlog/tasks/task-53-capacity-busy-state.md) | C2 | To Do |
-| C4 | Reconnect and seat hold: resume in every state, second-tab takeover, spectators after the seat hold, crash recovery | [task-54](../backlog/tasks/task-54-reconnect-and-tab-takeover.md), [task-55](../backlog/tasks/task-55-seat-hold-and-spectators.md), [task-56](../backlog/tasks/task-56-crash-recovery.md) | C2 (lobby) | To Do |
-| C5 | Releases never drop a game: version negotiation, lobbies and joiners during a drain, N-1 suite and rollback drill | [task-57](../backlog/tasks/task-57-version-negotiation-ux.md), [task-58](../backlog/tasks/task-58-lobbies-survive-drain.md), [task-59](../backlog/tasks/task-59-compat-suite-and-rollback-drill.md) | C4 | To Do |
-| C6 | Round flow and the second sync kit: results, rematch, back to lobby; `sync-event` with a hidden fixture game | [task-60](../backlog/tasks/task-60-round-end-results-rematch.md), [task-61](../backlog/tasks/task-61-sync-event-kit.md) | C2 | To Do |
+| Milestone | Delivers | Depends on |
+|---|---|---|
+| [C1](https://github.com/AndriiZakopets/pet-game/milestone/4) | Platform shell, identity and game contract: UI kit, locale routing, browser identity and nickname, catalog, player settings, contract v1 and conformance kit | [#28](https://github.com/AndriiZakopets/pet-game/issues/28); the platform refinement ([#107](https://github.com/AndriiZakopets/pet-game/issues/107)) |
+| [C2](https://github.com/AndriiZakopets/pet-game/milestone/5) | Rooms: create, join by code or link, lobby, ready-check and host controls, closing, abuse protection | [#28](https://github.com/AndriiZakopets/pet-game/issues/28), C1 |
+| [C3](https://github.com/AndriiZakopets/pet-game/milestone/6) | Starting and capacity: VM pre-start on realtime lobby create, Starting with the 90 s timeout, "all game servers are busy" | C2 |
+| [C4](https://github.com/AndriiZakopets/pet-game/milestone/7) | Reconnect and seat hold: resume in every state, second-tab takeover, spectators after the seat hold, crash recovery | C2 (lobby) |
+| [C5](https://github.com/AndriiZakopets/pet-game/milestone/8) | Releases never drop a game: version negotiation, lobbies and joiners during a drain, N-1 suite and rollback drill | C4 |
+| [C6](https://github.com/AndriiZakopets/pet-game/milestone/9) | Round flow and the second sync kit: results, rematch, back to lobby; `sync-event` with a hidden fixture game | C2 |
 
-The first Phase C feature (task-45, first in C1) is also the GitHub Spec Kit trial ([task-108](../backlog/tasks/task-108-spec-kit-trial.md), ADR-0010); the owner decides afterwards whether Spec Kit stays.
+The first Phase C feature ([#43](https://github.com/AndriiZakopets/pet-game/issues/43), game contract v1, first in C1) is also the GitHub Spec Kit trial ([#105](https://github.com/AndriiZakopets/pet-game/issues/105), ADR-0010); the owner decides afterwards whether Spec Kit stays.
 
 Accounts, friends and spectating as a feature stay in Phase E.
 
 ## Phase D — First game
 
-The original co-op puzzle platformer (working id `skyline` until task-63 names it), on the `sync-realtime` kit and the realtime pool. D1 needs no code and can run while task-12 is built; D2 can run in parallel with Phase C.
+Epic [#25](https://github.com/AndriiZakopets/pet-game/issues/25). Design starts after the first-game refinement ([#108](https://github.com/AndriiZakopets/pet-game/issues/108)).
 
-| Milestone | Delivers | Tasks | Depends on | Status |
-|---|---|---|---|---|
-| D1 | Design decisions with the owner: design document, name, art and audio direction, level authoring | [task-62](../backlog/tasks/task-62-game-design-doc.md), [task-63](../backlog/tasks/task-63-game-name.md), [task-64](../backlog/tasks/task-64-art-audio-direction.md), [task-65](../backlog/tasks/task-65-level-authoring-decision.md) | none (can run during task-12) | To Do |
-| D2 | Engine: determinism harness, level format and tiles, movement and assists, stacking, codecs within the wire budget, crates | [task-66](../backlog/tasks/task-66-determinism-harness.md), [task-67](../backlog/tasks/task-67-level-format-and-tiles.md), [task-68](../backlog/tasks/task-68-movement-and-assists.md), [task-69](../backlog/tasks/task-69-player-stacking.md), [task-71](../backlog/tasks/task-71-game-codecs-and-egress.md), [task-70](../backlog/tasks/task-70-crates-and-pushing.md) | task-12; task-62 for movement rules | To Do |
-| D3 | Mechanics: buttons, plates and gates; key and door; moving platforms; all-at-exit, respawn and level sequence | [task-72](../backlog/tasks/task-72-buttons-plates-gates.md), [task-73](../backlog/tasks/task-73-key-and-door.md), [task-74](../backlog/tasks/task-74-moving-platforms.md), [task-75](../backlog/tasks/task-75-exit-and-level-flow.md) | D2 | To Do |
-| D4 | Client and platform integration: game on the realtime pool, renderer and camera, input actions, HUD and menu, audio and visual cues | [task-76](../backlog/tasks/task-76-game-definition-realtime-pool.md), [task-77](../backlog/tasks/task-77-renderer-and-camera.md), [task-78](../backlog/tasks/task-78-input-actions.md), [task-79](../backlog/tasks/task-79-hud-and-game-menu.md), [task-80](../backlog/tasks/task-80-audio-and-visual-cues.md) | D3, task-44, task-45, task-55, task-60, task-63 | To Do |
-| D5 | Content and launch: art and sound, launch levels, bots in release tests, accessibility audit, play test, launch | [task-81](../backlog/tasks/task-81-content-pass-art-audio.md), [task-82](../backlog/tasks/task-82-launch-levels.md), [task-83](../backlog/tasks/task-83-game-bots-and-release-smoke.md), [task-84](../backlog/tasks/task-84-game-launch.md) | D1, D3, D4 | To Do |
+The original co-op puzzle platformer (working id `skyline` until [#61](https://github.com/AndriiZakopets/pet-game/issues/61) names it), on the `sync-realtime` kit and the realtime pool. D1 needs no code and can run while [#28](https://github.com/AndriiZakopets/pet-game/issues/28) is built; D2 can run in parallel with Phase C.
 
-Suggested order after task-12, two tracks at once: platform C1 (task-45 first) → C2 → C4 → C3 → C5 → C6, and game D1 (with the owner) → D2 → D3; they meet in D4 (needs task-44, task-45, task-55, task-60, task-63), then D5.
+| Milestone | Delivers | Depends on |
+|---|---|---|
+| [D1](https://github.com/AndriiZakopets/pet-game/milestone/10) | Design decisions with the owner: design document, name, art and audio direction, level authoring | the first-game refinement ([#108](https://github.com/AndriiZakopets/pet-game/issues/108)); can run during [#28](https://github.com/AndriiZakopets/pet-game/issues/28) |
+| [D2](https://github.com/AndriiZakopets/pet-game/milestone/11) | Engine: determinism harness, level format and tiles, movement and assists, stacking, codecs within the wire budget, crates | [#28](https://github.com/AndriiZakopets/pet-game/issues/28); [#60](https://github.com/AndriiZakopets/pet-game/issues/60) for movement rules |
+| [D3](https://github.com/AndriiZakopets/pet-game/milestone/12) | Mechanics: buttons, plates and gates; key and door; moving platforms; all-at-exit, respawn and level sequence | D2 |
+| [D4](https://github.com/AndriiZakopets/pet-game/milestone/13) | Client and platform integration: game on the realtime pool, renderer and camera, input actions, HUD and menu, audio and visual cues | D3, [#42](https://github.com/AndriiZakopets/pet-game/issues/42), [#43](https://github.com/AndriiZakopets/pet-game/issues/43), [#53](https://github.com/AndriiZakopets/pet-game/issues/53), [#58](https://github.com/AndriiZakopets/pet-game/issues/58), [#61](https://github.com/AndriiZakopets/pet-game/issues/61) |
+| [D5](https://github.com/AndriiZakopets/pet-game/milestone/14) | Content and launch: art and sound, launch levels, bots in release tests, accessibility audit, play test, launch | D1, D3, D4 |
+
+Suggested order after [#28](https://github.com/AndriiZakopets/pet-game/issues/28), two tracks at once: platform C1 ([#43](https://github.com/AndriiZakopets/pet-game/issues/43) first) → C2 → C4 → C3 → C5 → C6, and game D1 (with the owner) → D2 → D3; they meet in D4 (needs [#42](https://github.com/AndriiZakopets/pet-game/issues/42), [#43](https://github.com/AndriiZakopets/pet-game/issues/43), [#53](https://github.com/AndriiZakopets/pet-game/issues/53), [#58](https://github.com/AndriiZakopets/pet-game/issues/58), [#61](https://github.com/AndriiZakopets/pet-game/issues/61)), then D5.
 
 ## Phase F — Second game
 
-An original team word-explaining party game (working id `team-words` until task-86 names it): one player explains a hidden word without saying it, teammates guess aloud before the turn timer ends. Event-driven, so it runs on the standard pool with the `sync-event` kit and needs no realtime VM. Phase F keeps the letter after Phase D so Phase E stays "Later" and every existing "Phase E" reference stays true (decided by agent (2026-12-06), confirmed by the owner 2026-12-06).
+Epic [#26](https://github.com/AndriiZakopets/pet-game/issues/26). Design starts after the second-game refinement ([#109](https://github.com/AndriiZakopets/pet-game/issues/109)).
 
-F1 and task-88 need no code and can start any time; task-87, task-89 and task-90 need the repository and CI from task-12; F3 needs the `sync-event` kit (task-61); F4 and F5 start only after the platform milestones C1, C2, C4, C5 and C6 are done.
+An original team word-explaining party game (working id `team-words` until [#84](https://github.com/AndriiZakopets/pet-game/issues/84) names it): one player explains a hidden word without saying it, teammates guess aloud before the turn timer ends. Event-driven, so it runs on the standard pool with the `sync-event` kit and needs no realtime VM. Phase F keeps the letter after Phase D so Phase E stays "Later" and every existing "Phase E" reference stays true (decided by agent (2026-12-06), confirmed by the owner 2026-12-06).
 
-| Milestone | Delivers | Tasks | Depends on | Status |
-|---|---|---|---|---|
-| F1 | Design decisions with the owner: rules and trust model, name | [task-85](../backlog/tasks/task-85-word-game-design-doc.md), [task-86](../backlog/tasks/task-86-word-game-name.md) | none | To Do |
-| F2 | Word content: pack format, validator and live-room safety (Proposed ADR), licensing and curation policy, Ukrainian and English launch packs | [task-87](../backlog/tasks/task-87-word-pack-format-and-versioning.md), [task-88](../backlog/tasks/task-88-word-list-licensing-and-curation.md), [task-89](../backlog/tasks/task-89-ukrainian-launch-word-pack.md), [task-90](../backlog/tasks/task-90-english-launch-word-pack.md) | task-85; task-12 (task-87, task-89, task-90) | To Do |
-| F3 | Rules as a pure core: setup, teams and rotation; turn, marking, final word, review and scoring | [task-91](../backlog/tasks/task-91-word-game-core-setup-teams-rotation.md), [task-92](../backlog/tasks/task-92-word-game-core-turn-scoring.md) | F1, task-87, task-61 | To Do |
-| F4 | Platform integration and client: definition on the standard pool with per-seat views and absences, team setup, turn views and scoreboard, adjustable timing, localization | [task-93](../backlog/tasks/task-93-word-game-definition-views-absences.md), [task-94](../backlog/tasks/task-94-word-game-team-setup-ui.md), [task-95](../backlog/tasks/task-95-word-game-turn-views-and-scoreboard.md), [task-96](../backlog/tasks/task-96-word-game-adjustable-timing.md), [task-97](../backlog/tasks/task-97-word-game-localization-and-rules-text.md) | F3, C1, C2, C4, C6 (task-40, task-41, task-44, task-45, task-48, task-49, task-55, task-60, task-61) | To Do |
-| F5 | Bots in CI and release tests, accessibility audit, play test, launch | [task-98](../backlog/tasks/task-98-word-game-bots-and-release-tests.md), [task-99](../backlog/tasks/task-99-word-game-audit-playtest-launch.md) | F2, F4, C5 (task-58, task-59) | To Do |
+F1 and [#86](https://github.com/AndriiZakopets/pet-game/issues/86) need no code and can start any time; [#85](https://github.com/AndriiZakopets/pet-game/issues/85), [#87](https://github.com/AndriiZakopets/pet-game/issues/87) and [#88](https://github.com/AndriiZakopets/pet-game/issues/88) need the repository and CI from [#28](https://github.com/AndriiZakopets/pet-game/issues/28); F3 needs the `sync-event` kit ([#59](https://github.com/AndriiZakopets/pet-game/issues/59)); F4 and F5 start only after the platform milestones C1, C2, C4, C5 and C6 are done.
 
-Suggested order: F1 and task-88 any time, the rest of F2 once task-12 is done, alongside Phase C or D; F3 as soon as task-61 lands; F4 and F5 after the platform track reaches C6. Phase D and Phase F share no tasks and can run in either order once the platform is ready.
+| Milestone | Delivers | Depends on |
+|---|---|---|
+| [F1](https://github.com/AndriiZakopets/pet-game/milestone/15) | Design decisions with the owner: rules and trust model, name | the second-game refinement ([#109](https://github.com/AndriiZakopets/pet-game/issues/109)) |
+| [F2](https://github.com/AndriiZakopets/pet-game/milestone/16) | Word content: pack format, validator and live-room safety (Proposed ADR), licensing and curation policy, Ukrainian and English launch packs | [#83](https://github.com/AndriiZakopets/pet-game/issues/83); [#28](https://github.com/AndriiZakopets/pet-game/issues/28) ([#85](https://github.com/AndriiZakopets/pet-game/issues/85), [#87](https://github.com/AndriiZakopets/pet-game/issues/87), [#88](https://github.com/AndriiZakopets/pet-game/issues/88)) |
+| [F3](https://github.com/AndriiZakopets/pet-game/milestone/17) | Rules as a pure core: setup, teams and rotation; turn, marking, final word, review and scoring | F1, [#85](https://github.com/AndriiZakopets/pet-game/issues/85), [#59](https://github.com/AndriiZakopets/pet-game/issues/59) |
+| [F4](https://github.com/AndriiZakopets/pet-game/milestone/18) | Platform integration and client: definition on the standard pool with per-seat views and absences, team setup, turn views and scoreboard, adjustable timing, localization | F3, C1, C2, C4, C6 ([#38](https://github.com/AndriiZakopets/pet-game/issues/38), [#39](https://github.com/AndriiZakopets/pet-game/issues/39), [#42](https://github.com/AndriiZakopets/pet-game/issues/42), [#43](https://github.com/AndriiZakopets/pet-game/issues/43), [#46](https://github.com/AndriiZakopets/pet-game/issues/46), [#47](https://github.com/AndriiZakopets/pet-game/issues/47), [#53](https://github.com/AndriiZakopets/pet-game/issues/53), [#58](https://github.com/AndriiZakopets/pet-game/issues/58), [#59](https://github.com/AndriiZakopets/pet-game/issues/59)) |
+| [F5](https://github.com/AndriiZakopets/pet-game/milestone/19) | Bots in CI and release tests, accessibility audit, play test, launch | F2, F4, C5 ([#56](https://github.com/AndriiZakopets/pet-game/issues/56), [#57](https://github.com/AndriiZakopets/pet-game/issues/57)) |
+
+Suggested order: F1 and [#86](https://github.com/AndriiZakopets/pet-game/issues/86) any time, the rest of F2 once [#28](https://github.com/AndriiZakopets/pet-game/issues/28) is done, alongside Phase C or D; F3 as soon as [#59](https://github.com/AndriiZakopets/pet-game/issues/59) lands; F4 and F5 after the platform track reaches C6. Phase D and Phase F share no tasks and can run in either order once the platform is ready.
 
 ## Phase E — Later (ideas)
 
