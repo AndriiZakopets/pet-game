@@ -31,3 +31,7 @@ A level is complete when every seated player stands in the exit zone. Players wh
 - [ ] WHEN a player falls below the level bounds THE SYSTEM SHALL respawn that player per the design document without affecting others (test).
 - [ ] WHEN a seat is vacated during a level THE SYSTEM SHALL remove that player's body and no longer require it at the exit (test with `seatVacated`).
 - [ ] WHEN the host restarts the level THE SYSTEM SHALL reset the level state for everyone (test).
+
+## Notes
+
+- The exit rule for players inside the seat hold is an agent decision; revisit if play tests show groups waiting too long.

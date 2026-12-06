@@ -28,7 +28,7 @@ A network blip, a laptop lid or Cloud Run's 60-minute connection cut costs a pla
 
 ## Acceptance criteria
 
-- [ ] WHEN the connection drops in any room state THE SYSTEM SHALL show "reconnecting…" within 250 ms and resume the same seat after the network returns, with no member noticing more than an "away" mark.
+- [ ] WHEN the connection drops in any room state THE SYSTEM SHALL show "reconnecting…" within 250 ms of detecting it (socket close, or no message for 250 ms: in game no snapshot, in Lobby and other states no reply to the `control` heartbeat sent every 100 ms (decided by agent (2026-12-06), owner to confirm)) and resume the same seat after the network returns, with no member noticing more than an "away" mark.
 - [ ] WHEN a second tab with the same browser identity joins the room THE SYSTEM SHALL move the seat to it and show the old tab a localized notice with a "play here instead" button.
 - [ ] WHEN Cloud Run cuts the connection at 60 minutes THE SYSTEM SHALL resume in under 1 s (staging run recorded in Notes).
 - [ ] Reconnect counts are logged and exposed as the "reconnects" metric (engineering → Observability).

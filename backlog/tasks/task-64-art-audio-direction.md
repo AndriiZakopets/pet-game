@@ -21,8 +21,8 @@ Pick a visual style, a palette and an audio direction the owner likes that a sol
 
 ## Deliverables
 
-- `docs/research/NNN-art-audio-direction.md` (next free research number) with 2–3 visual styles shown as mock frames, palette checks for protanopia, deuteranopia and tritanopia, audio options (sound effects only vs with music; CC0 libraries vs generated vs owner-made), production effort per option
-- A Proposed ADR (next free ADR number) for the asset pipeline: formats, atlas tool, folder layout under `games/<id>/client/assets`, `LICENSES.md` per asset folder, size budget for the game bundle
+- `docs/research/064-art-audio-direction.md` (numbered after this task, per `docs/research/README.md`) with 2–3 visual styles shown as mock frames, palette checks for protanopia, deuteranopia and tritanopia, audio options (sound effects only vs with music; CC0 libraries vs generated vs owner-made), production effort per option
+- A Proposed ADR-0018 (reserved for this task) for the asset pipeline: formats, atlas tool, folder layout under `games/<id>/client/assets`, `LICENSES.md` per asset folder, size budget for the game bundle
 - Owner's choice recorded in the design document
 
 ## Acceptance criteria

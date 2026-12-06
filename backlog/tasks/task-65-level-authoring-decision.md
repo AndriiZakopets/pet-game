@@ -20,8 +20,8 @@ Levels must be quick to make and change, reviewable in pull requests, and valida
 
 ## Deliverables
 
-- `docs/research/NNN-level-authoring.md`: options compared on authoring speed, diffability, validation, linked objects (buttons to doors, platform paths), cost, agent-friendliness
-- A Proposed ADR (next free ADR number) with the authored format and the conversion step
+- `docs/research/065-level-authoring.md` (numbered after this task): options compared on authoring speed, diffability, validation, linked objects (buttons to doors, platform paths), cost, agent-friendliness
+- A Proposed ADR-0019 (reserved for this task) with the authored format and the conversion step
 - A one-level example in the chosen format, converted and loaded by a throwaway script in `prototypes/` with a README
 
 ## Acceptance criteria

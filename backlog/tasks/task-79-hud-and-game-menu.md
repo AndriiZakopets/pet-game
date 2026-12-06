@@ -4,7 +4,7 @@ title: Build the game HUD and in-game menu in HTML, including step-away
 status: To Do
 phase: D
 labels: [game, client, a11y, i18n]
-dependencies: [task-77, task-60]
+dependencies: [task-77, task-60, task-44]
 created: 2026-12-06
 ---
 
@@ -33,3 +33,7 @@ Over the canvas, an HTML HUD shows the level name, the players (nickname, shape 
 - [ ] WHEN the level completes THE SYSTEM SHALL show the game's summary in the platform results screen and announce it.
 - [ ] WHEN the language is switched mid-level THE SYSTEM SHALL re-render HUD and menu in the new locale without interrupting play.
 - [ ] HUD and menu pass axe with zero AA violations and are operable by keyboard alone.
+
+## Notes
+
+- The world is shared, so there is no room-wide pause; "step away" is the baseline rule 6 answer.

@@ -31,3 +31,8 @@ The game core loads a level (tile grid, spawn points, exit zone, object list) fr
 - [ ] For random levels and random body motions, a body never overlaps a solid tile after any tick (fast-check property).
 - [ ] A body at maximum fall speed never passes through a one-tile floor (property test).
 - [ ] The level format carries a `formatVersion`; an older version is migrated by a pure function (test with a v0 fixture).
+
+## Notes
+
+- The authored format and converter are task-65 and task-82; this task owns only the runtime format the core compiles.
+- One-way platforms are part of launch scope only if the design document (task-62) keeps them.

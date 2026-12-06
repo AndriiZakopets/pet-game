@@ -4,7 +4,7 @@ title: Add the game audio engine with a visual cue for every important sound
 status: To Do
 phase: D
 labels: [game, client, audio, a11y]
-dependencies: [task-77]
+dependencies: [task-77, task-44]
 created: 2026-12-06
 ---
 
@@ -30,3 +30,7 @@ Game events (jump, land, push, plate pressed, gate opens, key picked up, door un
 - [ ] WHEN the client re-simulates after a correction THE SYSTEM SHALL not play the same cue twice for the same tick and entity (test).
 - [ ] WHEN the player mutes THE SYSTEM SHALL play no sound, and every important event SHALL still show its visual cue (test: every important sound has a visual entry in the cue table).
 - [ ] Volume follows the platform setting immediately.
+
+## Notes
+
+- Final sounds land in task-81; placeholders must already respect the cue table so task-81 only swaps files.

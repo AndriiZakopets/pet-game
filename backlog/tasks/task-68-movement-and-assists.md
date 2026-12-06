@@ -31,3 +31,7 @@ A player runs, jumps and falls with tight, forgiving controls at 256 Hz: acceler
 - [ ] WHEN a rising head clips a ledge corner by up to 6 px THE SYSTEM SHALL slide the body around it (test).
 - [ ] WHEN jump is released early THE SYSTEM SHALL cut the jump height (test of two heights).
 - [ ] All constants live in one table with per-second units; a test runs the movement at 128 and 256 Hz and finds the jump apex within 1 px, so a tick-rate change needs only a `simVersion` bump and re-tuning.
+
+## Notes
+
+- Constants start from the prototype's values (research 001) and are re-tuned by play; record the final values and the owner's feel verdict here.

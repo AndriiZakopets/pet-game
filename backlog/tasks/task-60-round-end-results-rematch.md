@@ -31,3 +31,8 @@ Every game can end a round or a game in the same platform-wide way: the room ent
 - [ ] WHEN the host chooses rematch in a realtime room THE SYSTEM SHALL start a new game on the same VM without a new hand-off.
 - [ ] WHEN the host chooses "back to lobby" THE SYSTEM SHALL keep members, seats and settings and clear ready marks.
 - [ ] Intermission counts as a safe point for every game (test).
+
+## Notes
+
+- The results summary is game data; the frame, host actions and announcements are platform code and stay game-agnostic.
+- Rematch on the realtime pool must not trigger a new VM start or hand-off.

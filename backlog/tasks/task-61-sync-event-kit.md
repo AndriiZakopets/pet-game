@@ -33,4 +33,4 @@ The platform must serve event-driven games without realtime infrastructure (VISI
 
 ## Notes
 
-- A real second game is planned as Phase F (PR #15); the fixture can grow into one if the owner wants.
+- A real second game is planned for a later phase (Phase F, planned); the fixture can grow into one if the owner wants.

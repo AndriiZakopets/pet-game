@@ -30,3 +30,7 @@ A level may have one key and a locked door. One player carries the key at a time
 - [ ] WHEN the carrier falls out of the level or their seat is vacated THE SYSTEM SHALL drop the key at the last position where it rested safely (test).
 - [ ] WHEN the carrier touches the locked door THE SYSTEM SHALL open it and consume the key.
 - [ ] The carrier is visible to every player by a non-colour marker (requirement passed to task-77).
+
+## Notes
+
+- If the design document makes the key passable by throwing rather than touch, update this task before starting.

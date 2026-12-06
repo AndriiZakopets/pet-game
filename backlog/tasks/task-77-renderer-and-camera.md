@@ -4,7 +4,7 @@ title: Draw the game with PixiJS, a shared camera and placeholder art
 status: To Do
 phase: D
 labels: [game, client, rendering, a11y]
-dependencies: [task-76]
+dependencies: [task-76, task-44]
 created: 2026-12-06
 ---
 
@@ -33,3 +33,7 @@ The game client draws the present state from `sync-realtime` at the display's re
 - [ ] A greyscale screenshot of 8 players and every object kind keeps them distinguishable (screenshot in Notes).
 - [ ] WHEN reduced motion is on THE SYSTEM SHALL draw without camera easing, screen shake or particles (test of the view model).
 - [ ] Nothing in the renderer flashes more than 3 times per second (frame-diff check in an e2e run over a scripted run).
+
+## Notes
+
+- Record the 60 fps check (machine, browser, players) and the greyscale screenshot here.

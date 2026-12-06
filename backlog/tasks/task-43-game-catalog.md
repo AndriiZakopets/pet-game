@@ -22,7 +22,7 @@ The home page lists the games a player can start, each with its localized title,
 
 - Catalog page at `/<locale>/` and game page at `/<locale>/games/<id>` rendered from the list of registered manifests
 - Manifest field for a catalog image with localized `alt`, and a `hidden` flag for fixture or unreleased games (checked against the feature-flag rule)
-- Player range formatted with ICU plurals ("2–8 гравців")
+- Player range formatted with ICU plurals ("2–8 players" in en, with all four plural forms in uk)
 - Unit tests of the catalog view model; e2e with axe and keyboard walkthrough
 
 ## Acceptance criteria

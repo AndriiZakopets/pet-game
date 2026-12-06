@@ -23,7 +23,7 @@ created: 2026-12-06
 ## Deliverables
 
 - `docs/research/024-dependency-updates.md`
-- A Proposed ADR (next free number in `docs/adr/` when the task starts; 0009–0013 are reserved, check open PRs for collisions).
+- A Proposed ADR (next free number in `docs/adr/` when the task starts; 0009–0013 and 0018–0019 are reserved, check open PRs for collisions).
 - The chosen tool's config (e.g. `.github/dependabot.yml` or `renovate.json`) drafted in the report; it is committed in task-12 once `package.json`, the lockfile, Dockerfiles and `infra/` exist, unless it can be useful earlier (GitHub Actions updates once task-27 adds a workflow).
 
 ## Acceptance criteria

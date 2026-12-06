@@ -21,7 +21,7 @@ Players control the game with keyboard or gamepad through input actions mapped i
 
 ## Deliverables
 
-- Pure mapping module: device events → action set per frame; default bindings (arrows and WASD to move, Space, W or Up to jump, E to interact, Esc for the menu)
+- Pure mapping module: device events → action set per frame; default bindings (Left/Right arrows and A/D to move, Space, W or Up to jump, E to interact, Esc for the menu)
 - Gamepad shell over the Gamepad API standard mapping: left stick and d-pad move, south button jumps, west button interacts, start opens the menu; dead zone; hot-plug
 - Remapping section in the settings panel: listen-for-key flow, conflict warning, reset to defaults, stored per browser per game, operable by keyboard
 - Tests of the mapping module; e2e remapping walkthrough with axe

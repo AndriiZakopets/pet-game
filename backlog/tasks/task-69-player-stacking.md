@@ -29,3 +29,8 @@ Players stand on each other and build towers that move as one, as the owner appr
 - [ ] WHEN a player has someone standing on them THE SYSTEM SHALL ignore their jump (test).
 - [ ] For random 8-player input sequences, no two bodies ever overlap and the result does not depend on the order seats are listed in the input (fast-check property).
 - [ ] One 8-player tick stays within the server tick budget (benchmark ≤ 0.2 ms, recorded in Notes).
+
+## Notes
+
+- Record the 8-player tick benchmark result here.
+- Resolution order must not depend on object insertion order or `playerId` string order beyond the seat index.

@@ -30,3 +30,8 @@ Headless bots join a room of the first game like players, replay level solutions
 - [ ] WHEN a release happens while 4 bots play a level THE SYSTEM SHALL keep them connected, let them finish the level, and migrate the room to the new build at Intermission (release job output).
 - [ ] WHEN smoke runs on a new build THE SYSTEM SHALL complete a scripted level with bots or fail the release.
 - [ ] The monthly cost of bot runs in CI (nonprod VM minutes and egress) is measured and stated in the PR.
+
+## Notes
+
+- Record release-job output, smoke result and measured CI cost here.
+- Removing the walking-skeleton game is the owner-confirmable part; keep it as a test fixture if the owner prefers.

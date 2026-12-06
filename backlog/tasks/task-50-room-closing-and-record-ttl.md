@@ -4,7 +4,7 @@ title: Close empty and idle rooms and expire their records
 status: To Do
 phase: C
 labels: [platform, rooms, privacy, budget]
-dependencies: [task-46]
+dependencies: [task-46, task-48]
 created: 2026-12-06
 ---
 
@@ -30,7 +30,7 @@ Rooms never linger: an empty room closes after a short timeout, an idle room aft
 - [ ] WHEN the last member leaves THE SYSTEM SHALL close the room after the empty timeout unless someone rejoins first (simulated-clock test).
 - [ ] WHEN no member action has happened for the idle timeout THE SYSTEM SHALL close the room and notify connected members.
 - [ ] WHEN a room closes THE SYSTEM SHALL write `expireAt = closedAt + 24 h`, and a closed room's code SHALL not be reissued while the record exists (integration test with the in-memory store).
-- [ ] Timeouts are config values with env overrides, logged at start (engineering → Netcode/configuration rule).
+- [ ] Timeouts are config values with env overrides, logged at start (as ADR-0005 → Decision item 8, Configuration, asks for tunables).
 
 ## Notes
 

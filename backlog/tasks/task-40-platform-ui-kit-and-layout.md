@@ -33,7 +33,7 @@ Every platform page after the walking skeleton is built from the same small set 
 - [ ] WHEN a page calls `announce` THE SYSTEM SHALL put the localized message in a live region that a screen reader reads (checked by an e2e assertion on the live region's text).
 - [ ] Text tokens meet 4.5:1 and UI component tokens 3:1 contrast in both themes (a unit test computes the ratios from the tokens).
 - [ ] At 320 CSS px width and 200% zoom no content is lost and nothing scrolls horizontally (Playwright viewport test).
-- [ ] The privacy page states what is stored (nickname, `playerId`, token hash in room records, 24-hour deletion) in uk and en; no string is hard-coded (`formatjs verify` passes).
+- [ ] The privacy page states what is stored (nickname, `playerId`, token hash in room records, 24-hour deletion, hashed IP addresses kept briefly for rate limits (task-51)) in uk and en; no string is hard-coded (`formatjs verify` passes).
 - [ ] axe reports zero AA violations on every page touched.
 
 ## Notes

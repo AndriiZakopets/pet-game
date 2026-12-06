@@ -31,3 +31,7 @@ Crates fall, stack, carry riders and can be pushed. A heavy crate needs several 
 - [ ] WHEN a player stands on a moving crate THE SYSTEM SHALL carry them (test).
 - [ ] A crate never overlaps a tile, a body or another crate (fast-check property extended from task-69).
 - [ ] The egress test of task-71 still passes with crates in the scripted run.
+
+## Notes
+
+- Whether a crate may rest on a player follows the design document (task-62); record the decision here.

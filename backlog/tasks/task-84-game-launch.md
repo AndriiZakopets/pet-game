@@ -32,3 +32,8 @@ Before the first game appears in the production catalog, check every item of the
 - [ ] The play test happened with at least 4 players; the owner's verdict and findings are recorded, and every finding is fixed or filed as a task.
 - [ ] Measured monthly cost at the expected usage keeps the total within $30 including the AI subscription (numbers in Notes).
 - [ ] WHEN a visitor opens the production catalog THE SYSTEM SHALL list the game and let a group create, join and play it end to end (production smoke after the release).
+
+## Notes
+
+- Record the checklist evidence, play-test report, cost numbers and production smoke result here.
+- Findings that are not launch blockers become new tasks rather than delaying launch.

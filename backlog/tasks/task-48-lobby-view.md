@@ -29,7 +29,7 @@ The lobby is the same for every game: the room code and invite link, seats with 
 
 - [ ] WHEN a member joins, leaves, renames or changes state THE SYSTEM SHALL update every member's lobby within one second and announce the change politely.
 - [ ] Every member state (connected, away, ready, host, spectator) is shown by icon plus text, never by colour alone.
-- [ ] WHEN the host leaves THE SYSTEM SHALL make the longest-seated connected player the host and announce it (property test in `room-core` for the choice).
+- [ ] WHEN the host leaves THE SYSTEM SHALL pass host by the host-successor rule (task-49: the connected seated player who has held a seat the longest becomes host) and announce it (property test in `room-core`).
 - [ ] WHEN the last member leaves THE SYSTEM SHALL close the room (closing timers in task-50).
 
 ## Notes
