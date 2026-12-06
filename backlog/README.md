@@ -1,6 +1,6 @@
 # Backlog
 
-Tasks live in `backlog/tasks/` as one Markdown file each; finished tasks move to `backlog/completed/`. The format resembles [Backlog.md](https://github.com/MrLesk/Backlog.md): the tool reads these files, but adopting it would need a scripted format migration (sections, acceptance-criteria markers, `created_date`, archive folder); see `docs/research/005-backlog-tooling.md` and ADR-0009 (Proposed).
+Tasks live in `backlog/tasks/` as one Markdown file each; finished tasks move to `backlog/completed/`. ADR-0009 (Proposed, revision 1) moves tasks to GitHub Issues with one Project as the board; task-107 runs that migration. Until it merges, this file format stays the rule; see `docs/research/005-backlog-tooling.md` → "Revision 1".
 
 ## File name
 

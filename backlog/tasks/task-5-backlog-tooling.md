@@ -58,3 +58,24 @@ Docs sweep:
 - `git grep -n -i -e "backlog\.md" -e "rename at most" -e "backlog tooling" -e "0009" -e "task-5\b"`: fixed `backlog/README.md` line 3 (tool claim) and the ROADMAP A5 row; added the ADR index row. Other hits need no change: `task-12` dependency list, `task-9` criterion "backlog (if task-5 adopts a tool)" (ADR-0009 follow-up for task-9 says no tool is adopted by default; copy on acceptance), completed task-3 (history), reserved-range lines (see above).
 
 From ADR-0012 (Accepted 2026-12-06, task-9): if the Backlog.md migration task (ADR-0009) runs, it decides between Backlog.md's CLI and its MCP server; ADR-0012 adds no backlog server.
+### Revision 1 (2026-12-06, research agent): owner chose GitHub Issues
+
+The owner rejected the plain-Markdown recommendation and decided to track tasks purely in GitHub Issues (quoted in research 005 → "Revision 1"). Work done, no migration and no issue or project created (instructed):
+
+- `docs/research/005-backlog-tooling.md`: "Revised" header line and a dated "Revision 1" section (verified capability table, target structure, token costs, skill question, migration outline, priorities, open questions, sources); the first round is unchanged.
+- `docs/adr/0009-backlog-tooling.md`: rewritten as revision 1, still Proposed, with a revision log; the first draft's decision is summarized there and its reasoning stays in research 005.
+- `backlog/tasks/task-107-migrate-backlog-to-github-issues.md`: the migration task (number above task-106, the highest in open PR #16). The deliverable "If a tool is adopted: existing tasks migrated" moves to task-107.
+- Read-only checks (2026-12-06): `gh --version` 2.106.1; `gh issue create/edit/list/view --help`; `gh auth status` (scopes `gist, read:org, repo, workflow`); GraphQL `repository { isPrivate hasIssuesEnabled hasProjectsEnabled owner issueTypes issueFields labels milestones issues issueTemplates }` → private, User-owned, types Task/Bug/Feature, 0 fields, 0 issues, 0 milestones, no templates; user-level `issueTypes`/`issueFields` → FORBIDDEN with this token; schema introspection of `Repository`, `Issue`, `Mutation` (sub-issue, dependency, type and field mutations exist); `gh issue list --search` with `is:blocked`, `type:`, `parent-issue:`, `field.priority:` → accepted, empty (no issues; unknown values are not rejected either). Token-cost stand-in measurements on `cli/cli` public issues.
+
+Decided by agent (2026-12-06), owner to confirm (also owner questions in research 005 → revision 1):
+
+- Priority as labels `priority:p0…p3` rather than the Priority issue field (cheapest for agents, verified today).
+- One epic level; area labels dropped; milestones = roadmap steps; `Epic` the only new issue type.
+- Agents never write to the Project; "in progress" = assigned + linked PR.
+- Completed tasks stay as files; open task files removed after migration with `backlog/MIGRATED.md` as the map.
+- No third-party GitHub skill; Google's `google/skills` passed to task-12 / task-9 as a follow-up.
+
+Docs sweep (revision 1):
+
+- `git grep -n -i -e "plain markdown tasks" -e "board optional" -e "backlog\.md" -e "task-N-" -e "next free N" -e "duplicate task" -e "GitHub Issues" -e "ISSUE_TEMPLATE"` over living docs (completed tasks and other research reports excluded): fixed `docs/adr/README.md` row 0009, `backlog/README.md` line 3, ROADMAP A5 row, new A5a row and the order paragraph.
+- Left as they are, with reason: `backlog/README.md` file-name and format rules (stay the rule until task-107 merges); ADR-0003 lines 47 and 123 and `docs/git-workflow.md` branch slug (Proposed ADR, changed through the ADR-0009 follow-up for task-7 on acceptance); ADR-0010 task-lint lines 51, 116, 197 (follow-up for task-6); ADR-0012 lines 61 and 133 (not touched by instruction; follow-up for task-9); task-26 lines 20 and 27 (still true: "task-5 decides"; follow-up for task-26); task-7 Notes (history); research 009 (history).
