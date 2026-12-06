@@ -4,13 +4,13 @@ title: Add the contributing guide and security policy
 status: To Do
 phase: A
 labels: [docs, process, repo]
-dependencies: []
+dependencies: [task-11]
 created: 2026-12-06
 ---
 
 ## Goal
 
-The pull request and contribution conventions exist only as prose in `docs/standards/engineering.md` and `AGENTS.md`, so every PR description is written from memory and a human collaborator has no entry point. Put them where GitHub and people look: a short contributing guide and a security policy.
+The contribution conventions exist only as prose in `docs/standards/engineering.md` and `AGENTS.md`, so a human collaborator has no entry point and nobody knows how to report a security problem. Put them where GitHub and people look: a short contributing guide that points people to `AGENTS.md` and to task-11's pull request template, and a security policy.
 
 ## Context
 
@@ -29,7 +29,7 @@ The pull request and contribution conventions exist only as prose in `docs/stand
 
 ## Acceptance criteria
 
-- [ ] `CONTRIBUTING.md`'s PR section matches the headings of `.github/pull_request_template.md` (side-by-side check in Notes).
+- [ ] `CONTRIBUTING.md` links to `.github/pull_request_template.md` and does not restate its headings.
 - [ ] `CONTRIBUTING.md` contains no rule that contradicts `AGENTS.md` and repeats none at length (reviewer can check side by side).
 - [ ] `SECURITY.md` names a contact channel the owner approved; no personal data the owner did not approve is published in it.
 - [ ] Docs sweep recorded in Notes.
