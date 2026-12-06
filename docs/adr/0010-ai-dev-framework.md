@@ -63,7 +63,7 @@ Every piece of work starts from a task file (whatever backlog format task-5 sett
 | 9. PR | ✓ | ✓ | ✓ | `open-pr` | session model |
 | 10. Owner verdict on an ADR | — | if step 4 ran | ✓ | `accept-adr` | session model |
 
-The "Model, effort" column is applied as section 5 describes: by the model of the chat that runs the step, or by the subagent's own `model`. It never means switching models inside one chat.
+The "Model, effort" column is applied as section 5 describes: by the model of the chat that runs the step, or by the subagent's own `model`. It never means switching models inside one chat. In lanes S and R, inline steps run on the chat's model. The column applies to lane F's separate chats and to subagent rows.
 
 Lane S fits within one chat and the task's existing criteria. Anything bigger is lane F, or is split into tasks first.
 
@@ -108,7 +108,7 @@ Test-output filtering: configure terse reporters (Vitest prints failures only) r
 
 | Check | Where | When |
 |---|---|---|
-| PR template `.github/pull_request_template.md` with Docs touched, Sweep, Decided by agent, Owner questions, Monthly cost | GitHub | Now |
+| PR template `.github/pull_request_template.md` with Docs touched, Sweep, Skills used, Decided by agent, Owner questions, Monthly cost | GitHub | Now |
 | Instruction budget: AGENTS.md ≤ 120 lines and ≤ 8 KB, nested ≤ 40 lines | CI | Phase B |
 | Skill lint: Agent Skills spec frontmatter, `name` equals the folder, description ≤ 1,024 characters, body ≤ 500 lines | CI | Phase B |
 | Markdown links resolve | CI | Phase B |
