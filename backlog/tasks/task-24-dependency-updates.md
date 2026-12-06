@@ -40,3 +40,4 @@ created: 2026-12-06
 - Starting hypothesis: Renovate (better pnpm catalog and grouping support, `minimumReleaseAge` built in) for updates, Dependabot alerts for vulnerability notices, both free. Verify.
 - The license check of dependencies is task-25, not this task.
 - task-12 should list this task as a dependency (orchestrator to decide; this task file does not edit task-12).
+- ADR-0012 (Accepted 2026-12-06): the owner merges every PR and merge gating stays the local git hooks; no merge bot. Update PRs therefore do not auto-merge; the criterion on merging without the owner is answered by that decision unless the owner reopens it.

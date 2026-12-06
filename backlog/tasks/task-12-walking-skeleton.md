@@ -65,7 +65,7 @@ From ADR-0013 (Accepted 2026-12-06):
   - VM-hour cap (80 h prod / 12 h nonprod; "busy" and wind-down from cap − 0.75 h) and egress guard (160 / 20 GiB) in the standard pool and supervisor, counters `ops/vm-hours-<yyyy-mm>`, `ops/egress-<yyyy-mm>`;
   - supervisor: `cert_days_left` at boot, `ERROR` on renewal failure;
   - hardening: CSP, HSTS, `nosniff`, `no-referrer`, `frame-ancestors 'none'` in `firebase.json`; CORS and WebSocket `Origin` allowlists; VM firewall 80/tcp, 443/tcp, 40000–40099/udp, SSH via IAP with OS Login; per-workload service accounts; CAA records in the Cloud DNS zones; confirm Firebase Hosting sets no cookies.
-  - Pending homes from Proposed ADRs that named task-10 (now Done): production health watching after promotion (ADR-0011), the nonprod VM's test windows in the cost dashboard (ADR-0011), and Google MCP / log-read usage against free quotas on the dashboard (ADR-0012) land here when those ADRs are accepted.
+  - Pending homes from Proposed ADRs that named task-10 (now Done): production health watching after promotion (ADR-0011), the nonprod VM's test windows in the cost dashboard (ADR-0011), and Google MCP / log-read usage against free quotas on the dashboard (ADR-0012) land here (confirmed below).
 
 From ADR-0011 (Accepted 2026-12-06, task-8):
   - commands `pnpm run setup`, `pnpm dev`, `pnpm verify`, `pnpm test:release`, `pnpm e2e --target`, `pnpm bots`, `pnpm env:urls`;

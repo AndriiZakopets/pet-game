@@ -51,5 +51,5 @@ Recommendations to put to the owner (decided by agent (2026-12-06), owner to con
 - One **shared camera**: every player sees the same view, the same as the server.
 - The camera is part of the engine and of the **authoritative state**: the simulation steps it each tick, and it is in the snapshot, not derived on each client from player positions.
 - Players **cannot leave the camera's bounds**.
-- Mechanics are modelled on the reference in `docs/VISION.md` → References (PICO PARK); our name, art, audio and levels stay original.
+- Mechanics are modelled on the reference product in `docs/VISION.md` → References; `design.md` points to that section and names no existing game (criterion 3). Our name, art, audio and levels stay original.
 - Engine work: task-68 (camera in the core, players held at its bounds), task-71 (camera in the snapshot codec), task-77 (the client only draws it).

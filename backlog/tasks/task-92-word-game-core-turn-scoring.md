@@ -37,3 +37,5 @@ Complete the rules of a turn as pure reducer cases: draw the deck at start, show
 - [ ] WHEN the deck runs out mid-turn THE SYSTEM SHALL end the turn without a final word and end the game after that turn's review, with a "words ran out" summary (test with a 12-player game, untimed turns and a small deck).
 - [ ] WHEN the last turn of the last round is confirmed THE SYSTEM SHALL end the game, or play one extra turn per tied team when the top score is tied (tests).
 - [ ] The core reads time only from `ctx.now`, coverage ≈100%, Stryker meets the threshold (CI output in Notes).
+
+- Owner decision 2026-12-06 (task-85 → Notes): the game ends at max rounds OR when a team reaches the target score; free skips (on/off, a per-round count) come before any skip penalty. Defaults and how the settings combine come from task-85's refinement session.

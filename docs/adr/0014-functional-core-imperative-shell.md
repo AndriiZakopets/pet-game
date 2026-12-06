@@ -21,7 +21,7 @@ FCIS and ports-and-adapters are complementary: FCIS decides *what is pure*, port
 
 - FCIS for all business and game logic, with ports and adapters at the shell edge. Rules in `docs/standards/engineering.md`.
 - Testing bar: exhaustive unit tests of the core with example-based **and property-based** tests; **mutation testing** on the core to prove tests catch broken logic; shell covered by integration tests with in-memory adapters and by e2e tests.
-- Tools: [ADR-0006](0006-stack.md) chose fast-check (property-based) and StrykerJS (mutation) with Vitest; [ADR-0011](0011-environments-testing.md) places them in the pipeline and proposes starting thresholds; task-11 sets the coverage and mutation thresholds and the lint rules.
+- Tools: [ADR-0006](0006-stack.md) chose fast-check (property-based) and StrykerJS (mutation) with Vitest; [ADR-0011](0011-environments-testing.md) places them in the pipeline and sets starting thresholds; task-11 sets the coverage and mutation thresholds and the lint rules.
 
 ## Consequences
 

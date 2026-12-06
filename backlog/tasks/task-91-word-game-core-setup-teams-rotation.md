@@ -33,3 +33,5 @@ Start the functional core of the word game as pure `sync-event` functions: `init
 - [ ] Over a full game, every team takes the same number of turns and every player who stays seated explains at least once per round (a player whose seat was vacated is skipped until `seatTaken`, task-93); explainers rotate round-robin inside a team (property test over team sizes 2–6).
 - [ ] The same seats, settings and seed produce the same state (property test); the package imports no clock, no I/O and no platform shell package (lint).
 - [ ] Line and branch coverage ≈100% and the Stryker score meets the task-11 threshold (CI output in Notes).
+
+- Owner decision 2026-12-06 (task-85 → Notes): the settings schema gains a target score (play to N points), time per round, and free skips (on/off plus a per-round count), next to max rounds and time per turn. Defaults and ranges come from task-85's refinement session.
