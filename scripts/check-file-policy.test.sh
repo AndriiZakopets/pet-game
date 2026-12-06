@@ -96,6 +96,8 @@ expect 1 "$r" "not executable (100644): .githooks/pre-push" "non-executable git 
 r=$(new_repo unknown-binary)
 stage_raw "$r" 100644 assets/level.bin '\000\001\002\003'
 expect 1 "$r" "binary not marked in .gitattributes: assets/level.bin" "binary of an unlisted type fails"
+printf '*.bin -text\n' >>"$r/.gitattributes"
+expect 1 "$r" "binary not marked in .gitattributes: assets/level.bin" "a binary marked only -text fails (it is still text-diffed)"
 printf '*.bin binary\n' >>"$r/.gitattributes"
 expect 0 "$r" "file policy: OK" "the same binary passes once its type is listed"
 
@@ -110,11 +112,11 @@ expect 1 "$r" "binary over 5 bytes (6): assets/with space.webp" "paths with spac
 
 r=$(new_repo subdir)
 stage_raw "$r" 100644 deploy/up.sh '#!/bin/sh\n'
-total=$((total + 1))
-if (cd "$r/deploy" && sh "$here/check-file-policy.sh" >/dev/null 2>&1); then
-  echo "FAIL run from a subdirectory: want exit 1, got 0"
-  fail=1
-fi
+expect 1 "$r/deploy" "not executable (100644): deploy/up.sh" "run from a subdirectory checks the whole repository"
+
+r=$(new_repo non-ascii)
+stage_raw "$r" 100644 "deploy/розгортання.sh" '#!/bin/sh\n'
+expect 1 "$r" "not executable (100644): deploy/розгортання.sh" "a non-ASCII script name is checked and reported raw"
 
 [ "$fail" -eq 0 ] && echo "check-file-policy: all $total cases passed"
 exit "$fail"
