@@ -3,19 +3,34 @@
 # Blocks, with exit code 2, git commands that bypass or defeat the git hooks:
 #   - --no-verify on any git command, and `git commit -n` (its short form);
 #   - setting or unsetting core.hooksPath to anything but .githooks
-#     (`git -c`, `--config-env`, `git config`; keys are case-insensitive);
+#     (`git -c`, `--config-env`, `git config`, GIT_CONFIG_KEY_<n> environment
+#     variables; keys are case-insensitive);
 #   - `git push` to main: a refspec naming main (quoted or not, with +, :,
 #     refs/heads/), --all/--mirror/--branches, and, while the current branch
-#     is main, a push without refspec or to HEAD or @.
+#     is main, a push without refspec or to HEAD or @ (unless an earlier part
+#     of the same command creates a branch with `git switch -c` or
+#     `git checkout -b`).
 # Fast feedback only: .githooks/ and CI stay the enforcement (docs/standards/ai-agents.md).
 #
 # How: reads the hook JSON from stdin, extracts tool_input.command (no jq
 # needed), splits it into simple commands at ; & | ( ) ` and newlines outside
 # quotes, tokenizes each with shell quoting, and parses git's global options
 # (-c, -C, --git-dir, --work-tree, ...) before the subcommand. Message values
-# (-m, -F, ...) are skipped, so text that merely mentions a flag passes.
-# Known limit: heredoc bodies are parsed as commands too; write such files
-# with the editor tools. Tests: sh .claude/hooks/guard-bash.test.sh
+# (-m, -F, ...) are skipped, so text that merely mentions a flag passes;
+# `$(...)` inside double quotes stays part of the quoted word, so the usual
+# `git commit -m "$(cat <<'EOF' ... EOF)"` form works. Read-only subcommands
+# (grep, log, show, diff) are not checked for --no-verify. For the PowerShell
+# tool a backslash is a literal character (Windows paths), not an escape.
+#
+# Known limits, all left to .githooks/ and CI:
+#   - heredoc bodies are parsed as commands, so a doc that mentions a blocked
+#     command is blocked; write such files with the editor tools;
+#   - a git command inside a quoted "$(...)" or inside `bash -c "..."` or
+#     `sh -c "..."` is not inspected;
+#   - it fails open: malformed or unexpected input, a missing "command"
+#     field, or a missing awk or git lets the command run (exit 0).
+#
+# Tests: sh .claude/hooks/guard-bash.test.sh
 
 dir=${CLAUDE_PROJECT_DIR:-.}
 branch=$(git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null)
@@ -24,9 +39,12 @@ awk -v branch="$branch" '
 BEGIN { RS = "\001"; SEP = "\001SEP" }
 { json = json $0 }
 END {
-  cmd = extract(json)
+  cmd = extract(json, "command")
   if (cmd == "") exit 0
+  ps = (extract(json, "tool_name") == "PowerShell")
   tokenize(cmd)
+  envcfg()
+  switched = 0
   i = 1
   while (i <= nt) {
     start = i
@@ -44,11 +62,11 @@ function block(msg) {
   exit 2
 }
 
-# The value of the first "command" string in the JSON, unescaped.
-function extract(s,   p, i, c, n, out, L) {
-  p = index(s, "\"command\"")
+# The value of the first string field named key in the JSON, unescaped.
+function extract(s, key,   p, i, c, n, out, L) {
+  p = index(s, "\"" key "\"")
   if (!p) return ""
-  s = substr(s, p + 9)
+  s = substr(s, p + length(key) + 2)
   L = length(s)
   for (i = 1; i <= L; i++) { c = substr(s, i, 1); if (c != " " && c != ":" && c != "\t" && c != "\n" && c != "\r") break }
   if (substr(s, i, 1) != "\"") return ""
@@ -71,19 +89,24 @@ function extract(s,   p, i, c, n, out, L) {
 function flush() { if (has) { nt++; tok[nt] = cur } cur = ""; has = 0 }
 function sep() { nt++; tok[nt] = SEP }
 
-function tokenize(s,   i, c, mode, L) {
+function tokenize(s,   i, c, mode, L, d) {
   nt = 0; mode = 0; cur = ""; has = 0; L = length(s)
   for (i = 1; i <= L; i++) {
     c = substr(s, i, 1)
     if (mode == 1) { if (c == "\047") mode = 0; else cur = cur c; continue }
     if (mode == 2) {
-      if (c == "\\" && i < L) { i++; cur = cur substr(s, i, 1); continue }
+      if (c == "$" && substr(s, i + 1, 1) == "(") {
+        d = 0
+        for (; i <= L; i++) { c = substr(s, i, 1); cur = cur c; if (c == "(") d++; else if (c == ")" && --d == 0) break }
+        continue
+      }
+      if (c == "\\" && i < L && !ps) { i++; cur = cur substr(s, i, 1); continue }
       if (c == "\"") mode = 0; else cur = cur c
       continue
     }
     if (c == "\047") { mode = 1; has = 1; continue }
     if (c == "\"") { mode = 2; has = 1; continue }
-    if (c == "\\" && i < L) { i++; c = substr(s, i, 1); if (c != "\n") { cur = cur c; has = 1 } continue }
+    if (c == "\\" && i < L && !ps) { i++; c = substr(s, i, 1); if (c != "\n") { cur = cur c; has = 1 } continue }
     if (c == " " || c == "\t" || c == "\r") { flush(); continue }
     if (c == "\n" || c == ";" || c == "&" || c == "|" || c == "(" || c == ")" || c == "`") { flush(); sep(); continue }
     cur = cur c; has = 1
@@ -95,6 +118,16 @@ function tokenize(s,   i, c, mode, L) {
 function redir(t) {
   if (t ~ /^[0-9]*[<>]/) return (t ~ /[<>]$/) ? 2 : 1
   return 0
+}
+
+# GIT_CONFIG_KEY_<n>=core.hooksPath anywhere in the command (POSIX
+# assignments, `export`, or PowerShell `$env:GIT_CONFIG_KEY_0 = "..."`).
+function envcfg(   k, t) {
+  for (k = 1; k <= nt; k++) {
+    t = tolower(tok[k])
+    if (t ~ /git_config_key_[0-9]+=core\.hookspath$/) block("core.hooksPath must stay .githooks (GIT_CONFIG_KEY_<n>).")
+    if (t ~ /git_config_key_[0-9]+$/ && tok[k + 1] == "=" && tolower(tok[k + 2]) == "core.hookspath") block("core.hooksPath must stay .githooks (GIT_CONFIG_KEY_<n>).")
+  }
 }
 
 function hookcfg(v,   key, val, eq) {
@@ -128,7 +161,14 @@ function segment(a, b,   i, t, subc, k) {
   if (subc == "commit") { docommit(i, b); return }
   if (subc == "push") { dopush(i, b); return }
   if (subc == "config") { doconfig(i, b); return }
-  for (k = i; k <= b; k++) if (tok[k] == "--no-verify") block("--no-verify skips the git hooks.")
+  if (subc == "grep" || subc == "log" || subc == "show" || subc == "diff") return
+  if (subc == "switch" || subc == "checkout") {
+    for (k = i; k <= b; k++) if (tok[k] == "-c" || tok[k] == "-C" || tok[k] == "--create" || tok[k] == "--force-create" || tok[k] == "-b" || tok[k] == "-B") switched = 1
+  }
+  for (k = i; k <= b; k++) {
+    if (tok[k] == "--") break
+    if (tok[k] == "--no-verify") block("--no-verify skips the git hooks.")
+  }
 }
 
 function docommit(i, b,   t, k, c, L) {
@@ -166,14 +206,14 @@ function dopush(i, b,   t, k, npos, r, dst) {
     if (t ~ /^-/) { i++; continue }
     npos++; pos[npos] = t; i++
   }
-  if (npos <= 1) { if (branch == "main") block("a push without refspec while on main."); return }
+  if (npos <= 1) { if (branch == "main" && !switched) block("a push without refspec while on main."); return }
   for (k = 2; k <= npos; k++) {
     r = pos[k]
     sub(/^\+/, "", r)
     dst = index(r, ":") ? substr(r, index(r, ":") + 1) : r
     sub(/^refs\/heads\//, "", dst)
     if (dst == "main") block("pushing to main.")
-    if ((dst == "HEAD" || dst == "@") && branch == "main") block("pushing HEAD while on main.")
+    if ((dst == "HEAD" || dst == "@") && branch == "main" && !switched) block("pushing HEAD while on main.")
   }
 }
 

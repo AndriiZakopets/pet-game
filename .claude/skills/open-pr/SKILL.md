@@ -32,7 +32,7 @@ A Conventional Commit, because with squash merges it becomes the commit on `main
 Use every heading of `.github/pull_request_template.md`, in order. `gh pr create --body` does not apply the template, so write the headings yourself (or `--template .github/pull_request_template.md` interactively). Write "none" with a reason rather than dropping a heading. Required content:
 
 - **Task:** `backlog/tasks/task-N-*.md` link.
-- **How it was tested:** commands and results, or "docs only".
+- **How it was tested:** commands and results; for behaviour the tests do not cover, where you ran it (local stack or preview URL), the steps and what you saw (`docs/standards/ai-agents.md` → Verifying a change); or "docs only".
 - **Skills used:** each skill from `.claude/skills/` followed in this work (ADR-0010 counts them to find unused skills), or "none".
 - **Docs touched** and **Sweep:** from the task Notes.
 - **Decided by agent:** every such item, each "owner to confirm".

@@ -26,6 +26,8 @@ run() {
 check() { run "$1" "$tmp/topic" "$(printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$2")"; }
 # on_main <expected> <command>: current branch is main
 on_main() { run "$1" "$tmp/main" "$(printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$2")"; }
+# on_ps <expected> <command>: the PowerShell tool (backslash is literal), topic branch
+on_ps() { run "$1" "$tmp/topic" "$(printf '{"tool_name":"PowerShell","tool_input":{"command":"%s"}}' "$2")"; }
 
 # --- hook bypass flags ---
 check 2 'git commit --no-verify -m x'
@@ -104,6 +106,36 @@ on_main 2 'git push'
 on_main 2 'git push origin'
 on_main 0 'git push origin feat/x'
 on_main 0 'git status'
+
+# --- review round 2 ---
+# commit messages built with "$(cat <<'EOF' ... EOF)"
+check 0 'git commit -m \"$(cat <<'"'"'EOF'"'"'\nfeat(hooks): guard command bypasses\n\nBlocks \"git commit -n\" and --no-verify.\nEOF\n)\"'
+check 0 'git commit -m \"$(cat <<'"'"'EOF'"'"'\ndocs: forbid \"--no-verify and -n\" in agent rules\nEOF\n)\"'
+check 0 'git commit -m \"$(cat <<'"'"'EOF'"'"'\nfix: handle \"ls -n\" output\nEOF\n)\"'
+check 2 'git commit -n -m \"$(cat <<'"'"'EOF'"'"'\nfeat: x\nEOF\n)\"'
+# read-only subcommands and --
+check 0 'git grep -n -- --no-verify'
+check 0 'git log --oneline --grep --no-verify'
+check 0 'git show HEAD -- --no-verify'
+check 2 'git merge --no-verify feat/x -- docs'
+# create a branch, then push it, from main
+on_main 0 'git switch -c feat/y && git push -u origin HEAD'
+on_main 0 'git checkout -b feat/y; git push'
+on_main 2 'git switch -c feat/y && git push origin main'
+on_main 2 'git switch feat/y && git push -u origin HEAD'
+# GIT_CONFIG_KEY_<n>
+check 2 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m x'
+check 2 'export GIT_CONFIG_KEY_0=core.hookspath'
+check 0 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x git commit -m x'
+on_ps 2 '$env:GIT_CONFIG_KEY_0 = \"core.hooksPath\"'
+# PowerShell: backslash is literal
+on_ps 2 '& \"C:\\Program Files\\Git\\cmd\\git.exe\" push origin main'
+on_ps 2 'git -C \"C:\\repo\\\" push origin main'
+on_ps 0 'git -C \"C:\\repo\\\" push -u origin HEAD; gh pr create --base main'
+on_ps 0 'git commit -m \"docs: x\"'
+# documented limits: heredoc bodies are parsed (blocked); bash -c is not inspected (left to .githooks)
+check 2 'cat > f.md <<EOF\ngit config core.hooksPath x is forbidden\nEOF'
+check 0 'bash -c \"git push origin main\"'
 
 if [ "$fail" -eq 0 ]; then
   echo "guard-bash: all $total cases pass"
