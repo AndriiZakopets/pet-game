@@ -1,59 +1,123 @@
-# ADR-0009: Backlog tooling — plain Markdown tasks in the repository, Backlog.md board optional
+# ADR-0009: Backlog tooling — GitHub Issues and one Project as the single source of truth
 
 - **Status:** Proposed
-- **Date:** 2026-12-06
-- **Research:** [docs/research/005-backlog-tooling.md](../research/005-backlog-tooling.md)
+- **Date:** 2026-12-06 (revision 1)
+- **Research:** [docs/research/005-backlog-tooling.md](../research/005-backlog-tooling.md) (first round, then "Revision 1")
+- **Changes:** none accepted. It changes Proposed decisions that cite the backlog: [ADR-0003](0003-git-workflow.md) (topic branch slug `task-N-` → issue number), [ADR-0010](0010-ai-dev-framework.md) (task lint, "task file", Phase B tasks "under task-12"). Those ADRs are updated by the tasks named under Follow-ups, not here. Accepted [ADR-0012](0012-mcp-automation.md) needs no amendment: its Backlog.md lines are conditional on a migration that will not run, and "no backlog server" stays true.
 
 ## Context
 
-Tasks live in `backlog/` as one hand-written Markdown file each (`backlog/README.md`). The owner works mostly through AI agents, often several in parallel worktrees, and wants an overview of the backlog. Tasks must stay cheap for agents to read and update, merge cleanly across parallel branches, work offline, cost nothing (VISION budget), and change in the same PR as the docs they affect (`engineering.md` → Documentation stays current). `main` changes only through PRs, and no automation may push to it (ADR-0008).
+Tasks live in `backlog/` as one Markdown file each (84 open and 10 completed on `main`, 2026-12-06). The owner works mostly through AI agents, often several in parallel worktrees. With files, a task's state depends on the branch: `In Progress` exists only on a topic branch, parallel chats collide on the next task number, and finding the next task means reading every file's frontmatter (≈6,100 tokens) or the ROADMAP and resolving dependencies by hand. The owner finds it hard to find their way around the tasks.
+
+On 2026-12-06 the owner decided: track tasks purely in GitHub (CLI-friendly, searchable by dependencies, cheaper in tokens, one shared state independent of branches); Backlog.md is not needed; types like feature, bug, epic and sub-tasks; priorities (repository readiness and CI first); one epic per area (site and platform, each game).
+
+Constraints: private repository on a personal account, GitHub Free (ADR-0008); $0 (VISION budget); `main` changes only through PRs and no automation pushes to it (ADR-0008); research reports and ADRs stay as files (ADR-0001).
+
+Verified on 2026-12-06 (research 005 → Revision 1 → Verified capabilities): issue types work on this repository (`Task`, `Bug`, `Feature`; personal accounts since 2026-11-11, up to 25 types, no `Epic` yet); sub-issues (100 per parent, 8 levels) and issue dependencies (50 per relationship type, `is:blocked` search) are documented with no plan restriction; `gh` 2.106.1 sets types, parents and blockers directly; issue fields exist but none are set up on this repository and `gh` cannot set or print them; Projects work on Free and need the `project` token scope through `gh`; `Closes #N` closes issues only on merge into the default branch.
 
 ## Options considered
 
-1. **Backlog.md** — Markdown files in the repo, CLI, terminal and local web board, MCP server; MIT, actively released (in bursts). Our files are readable as-is, but its edit commands rewrite them into its own layout and its views hide our Goal/Context/Deliverables/Notes sections until migrated; MCP tool list ≈5,300 tokens per session. $0.
-2. **Task Master** — AI-driven tasks in one JSON file per tag; conflict-prone across parallel branches, no local board, last release March 2026, MIT + Commons Clause. $0 (hosted board from $40/creator/month).
-3. **Plain Markdown convention** (current) — no dependency, cheapest for agents, minimal diffs; no board. $0.
-4. **GitHub Issues and Projects** — best board and native close-on-merge (default branch only); no offline, tasks leave the PR and the docs sweep, needs a token for agents. $0.
+1. **GitHub Issues + one Project** (chosen by the owner) — one shared state, native types, sub-issues, dependencies, search, board; numbers assigned by GitHub. Loses offline work and the atomic task-plus-docs PR. $0.
+2. **Plain Markdown convention** (first-round recommendation) — cheapest edits, offline, atomic PRs; state depends on the branch, no board, parallel ID collisions, dependency search by hand. $0.
+3. **Backlog.md** — files plus a local board; needs a format migration, its edits rewrite files, still branch-dependent state. $0.
+4. **Task Master** — one JSON file per tag, conflict-prone, stale. $0.
 
 ## Decision (proposed)
 
-### 1. Storage stays the plain Markdown convention
+### 1. GitHub Issues is the only task store
 
-`backlog/README.md` stays the format. Tasks are edited with ordinary file tools. No tracker tool is a required dependency, and no task tracker MCP server is enabled by default.
+- **Issue = task.** The body keeps the sections Goal, Context, Deliverables, Acceptance criteria (task list), Notes. `backlog/README.md` documents the conventions and commands; it no longer holds tasks.
+- **Issue types:** `Epic`, `Feature` (player-visible behaviour), `Task` (research, decisions, process, docs, infrastructure, content), `Bug`. The owner adds `Epic` in account settings → Planning. Research is a label.
+- **Epics:** one parent issue per area, each task a direct sub-issue of exactly one epic:
+  1. Foundation and repository readiness
+  2. Bootstrap (Phase B): task-12 (walking skeleton) is a `Task` under this epic, not the epic itself; the Phase B tasks task-100…106 are siblings under the same epic, each blocked by task-12 (they need its pnpm toolchain and `ci.yml`)
+  3. Platform and site (C1)
+  4. Room platform (C2–C6)
+  5. First game (Phase D)
+  6. Second game (Phase F)
+- **Milestones** are the roadmap steps: `A`, `A12+`, `B`, `C1`…`C6`, `D1`…`D5`, `F1`…`F5`.
+- **Labels:** `priority:p0`…`priority:p3` (exactly one per open task; p0 highest) and cross-cutting topics (`research`, `owner-decision`, `owner-action`, `a11y`, `i18n`, `security`, `live-compat`, `testing`, `ci`, …). No area or phase labels: the epic and the milestone carry them. GitHub's default labels are reconciled once by the migration: `accessibility` merges into `a11y`, `documentation` into `docs`, `bug` and `enhancement` are deleted (the `Bug` and `Feature` types replace them), `duplicate`, `invalid`, `wontfix`, `question`, `good first issue` and `help wanted` stay (decided by agent, owner to confirm).
+- **Dependencies:** native "blocked by" relations. Dependencies on completed work are not recorded.
 
-### 2. A task links to its branch and PR
+### 2. Status
 
-- Branch: `<type>/task-N-short-slug`, `<type>` the Conventional Commits type of the change (`feat`, `fix`, `docs`, `chore`, …), for example `docs/task-5-backlog-tooling`; this is ADR-0003's `<type>/<slug>` topic branch with the slug starting `task-N-`. One task per branch; a task split across PRs uses `-partK`.
-- PR title or body names the task (`Task: task-N`); the task's Notes record the PR URL.
+- **To Do:** open, no assignee.
+- **In Progress:** open and assigned; the agent runs `gh issue edit N --add-assignee @me` when it starts. Its PR links the issue.
+- **Done:** closed by merging a PR whose body says `Closes #N` into `main`.
+- **Research awaiting the owner:** the agent's PR says `Refs #N`; the owner's acceptance PR says `Closes #N`.
 
-### 3. Status changes travel inside the PR
+### 3. Branches, PRs and numbers
 
-- An agent sets `status: In Progress` on its topic branch when it starts.
-- The PR that completes a task checks its criteria with evidence, sets `status: Done`, moves the file to `completed/` and updates its ROADMAP row. Merging that PR is what makes the task Done on `main`; no post-merge automation edits `main`.
-- A research task whose ADR awaits the owner stays `In Progress` in the agent's PR; the owner's acceptance PR closes it.
-- What is in flight is read from open PRs (`gh pr list`), since `In Progress` exists only on topic branches until merge.
+- Branch `<type>/<N>-short-slug` (ADR-0003's `<type>/<slug>`, `<type>` the Conventional Commits type), for example `docs/123-backlog-tooling`.
+- PR body: `Closes #N` or `Refs #N`.
+- Task numbers are issue numbers assigned by GitHub; no reservation or duplicate-ID check is needed.
 
-### 4. Task IDs under parallel work
+### 4. How agents work with it
 
-Before creating a task, take the next free N above the highest number on `origin/main` and in every open PR; when one chat orchestrates parallel agents, it hands out task numbers the way ADR numbers are reserved today. task-11 specifies a CI check for duplicate task IDs (implemented in Phase B).
+- **Tools:** `gh` (2.106 or later) by default; the GitHub MCP `issues` toolset (ADR-0012) for MCP clients. No third-party GitHub skill: the project's own skills (`work-task`, `open-pr`, `accept-adr`, `docs-sweep`) carry the commands.
+- **Next task, one command:**
 
-### 5. Board: owner's choice (open question)
+  ```sh
+  gh issue list --search "is:open -is:blocked no:assignee -type:Epic" --limit 1000 \
+    --json number,title,labels \
+    --jq 'map({n: .number, t: .title, p: ([.labels[].name | select(startswith("priority:"))][0] // "priority:p9")}) | sort_by(.p, .n) | .[:5][] | "#\(.n) \(.p) \(.t)"'
+  ```
 
-Recommended path if the owner wants a board: a follow-up task migrates the backlog to Backlog.md's native layout in one scripted PR, then `backlog board` / `backlog browser` serve the owner and the CLI serves agents, MCP off by default. Until that migration, Backlog.md may be used read-only on the current files (`backlog task list`), never its edit commands.
+  `--limit 1000` fetches every candidate; `jq` trims the output to five rows. To narrow to one epic, the `parent-issue:AndriiZakopets/pet-game#<epic>` qualifier is expected to work but is not documented (unverified; task-107 checks it).
+- **New work found while working** becomes a new issue with type, parent epic, priority label, milestone and blockers in one `gh issue create`.
+- **Agents never write to the Project** in normal work, so they need no `project` scope.
+
+### 5. One Project as the owner's view
+
+A user-level Project "pet-game", **created by the owner in the UI before the migration applies anything**, with its one auto-add workflow (the GitHub Free limit is one per project) turned on for this repository's issues. The API cannot create or enable a project workflow (only `deleteProjectV2Workflow` exists), and auto-add does not backfill existing issues, so it must be on before the issues are created. Built-in workflows set Done when an item closes or its PR merges. Views (owner in the UI, or `createProjectV2View` if the owner grants the `project` scope): board by Status, table grouped by parent issue, roadmap by milestone, and an "in flight" table grouped by assignee showing linked pull requests — the owner's in-progress signal, because nothing moves a card to In Progress automatically. If the owner grants the `project` scope to the migration run, `gh project item-add` backfills or verifies membership; agents still never write to the Project afterwards.
+
+### 6. What stays in files
+
+- Research reports, ADRs, standards, runbooks, VISION, ROADMAP (phases with their epics and milestones, no per-task rows). They reference issues as `#N`.
+- `backlog/completed/` stays as frozen history; completed tasks are not migrated.
+- Open task files are removed by the migration; `backlog/MIGRATED.md` maps every `task-N` to its issue (owner question 4 offers frozen copies instead).
+- ADR follow-ups are copied into the issues they name (Notes edit or comment) in the accepting PR.
+
+### 7. Migration
+
+task-107 migrates the open backlog in one PR: owner actions, a dry-run plan, apply, verification, then the docs and skills switch to issues and `backlog/` is frozen. Initial priorities: P0 the migration; P1 repository readiness (task-21…27), CI and PR checks, and the foundation tasks that block Phase B; P2 Phase B and the refinement sessions (one global, then one detailed per area); P3 platform and game features and the experiments. The owner's rule "refine before building" becomes blocked-by links: each detailed refinement is blocked by the global one, and the area root tasks (task-40 and task-45 for the platform, task-62 for the first game, task-85 for the second game) are blocked by their detailed refinement, so no game or site work shows up as next before its refinement closes.
 
 ## Consequences
 
-- Agents keep the cheapest workflow (≈900 tokens for the rules plus a median task, one-line diffs, no tool definitions in context).
-- Task, code and docs change atomically in one PR; status on `main` is always what was merged.
-- No board for the owner until the Backlog.md migration is chosen; the ROADMAP table and `gh pr list` are the overview meanwhile.
-- `In Progress` is invisible on `main` until merge (accepted trade-off; Backlog.md's cross-branch view would close it after migration).
-- Parallel ID collisions remain possible until the task-11 check exists; the numbering rule above reduces them.
-- Revisit if the backlog grows past roughly 50 open tasks or the owner finds the ROADMAP overview insufficient.
+**Easier**
+
+- One state for every branch, agent and device; no task-number collisions.
+- Finding the next task costs one command (≈330 tokens for 10 rows) instead of ≈6,100 tokens of frontmatter; status changes are one command.
+- The owner gets types, epics with progress, dependencies, a board and a roadmap, also on the phone.
+- Task numbers no longer need a CI check or a reservation rule.
+
+**Harder**
+
+- No offline task work; agents need network and a GitHub token (they already need both for PRs).
+- A PR cannot change a task and its docs atomically; it links the issue instead. The docs sweep must also search open issues (`gh issue list --search "<old value> in:body is:open"`).
+- Issue text is outside `git grep` and the checkout; skills and the sweep call `gh`.
+- More GitHub lock-in (already the code host); `gh issue list --json` exports everything.
+- Priority labels are not an ordered field on the board (owner question 1 offers the issue field).
+- The board's Status is only partly automatic: auto-add sets new items, built-in workflows set Done; nothing sets In Progress. The owner reads in-progress work from the "in flight" view (assignee and linked PR) or drags cards by hand.
+- The Project setup is manual: the owner creates it and turns on auto-add in the UI, since the API cannot create workflows. GitHub Free allows one auto-add workflow per project, enough for one repository.
+- Unverified until the migration checks it: whether `is:blocked` drops an issue once every blocker is closed; whether the undocumented `parent-issue:` search qualifier filters by epic; whether a fine-grained PAT reaches a user-owned project (agents do not need it).
+
+**Revisit when** `gh` can set and print issue fields (then consider the Priority field instead of labels), a collaborator joins, or GitHub changes what Free personal accounts get for issues or projects.
 
 ### Follow-ups (copied into the named tasks' Notes when this ADR is accepted)
 
-- **task-5 (acceptance PR) files a new task: migrate the backlog to Backlog.md's native layout** — only if the owner chooses the board. Scope: add `backlog/config.yml` (`task_prefix: task`, statuses as today, `remote_operations` and `auto_commit` per owner, `check_active_branches: true`); map `## Goal` + `## Context` + `## Deliverables` into `## Description`, `## Notes` into implementation notes, wrap acceptance criteria in `<!-- AC:BEGIN/END -->` with `#N` numbering, `created` → `created_date`; move `completed/` to `archive/tasks/` with `backlog doctor --fix`; keep the `phase` key; update `backlog/README.md`, AGENTS.md (do not let `backlog init` overwrite it), the docs-sweep rule's paths, ROADMAP links and every link to `backlog/completed/`. Run when no other branch has open task edits.
-- **task-7**: in the final ADR-0003, `<type>` is the Conventional Commits type and topic branches for backlog work use the optional `task-N-` slug prefix (`<type>/task-N-slug`).
-- **task-9**: no backlog MCP server is adopted by default; evaluate the Backlog.md MCP server only if the migration task runs.
-- **task-11**: specify a CI check (implemented in Phase B) for duplicate task IDs, valid frontmatter, and branch/PR naming that carries the task ID.
-- **task-5 (acceptance PR)**: add the linking, status and numbering rules of sections 2–4 to `backlog/README.md`.
+- **task-107:** run the migration as specified there.
+- **task-7 / ADR-0003:** topic branch slug carries the issue number (`<type>/<N>-slug`) instead of `task-N-`; replace ADR-0003's task-5 follow-up line.
+- **task-6 / ADR-0010:** "task file" becomes "task issue"; the Phase B "task lint" row becomes an issue-structure check (every open non-epic issue has one parent epic, one priority label and a milestone) or is dropped; Phase B tasks sit "under the Bootstrap epic, blocked by task-12" instead of "under task-12".
+- **task-102:** its task-lint check (item 5) becomes the issue-structure check above. The skills, the reviewer agent, the PR template and `docs/standards/ai-agents.md` that task-11 added switch to issues in task-107.
+- **task-26:** issue forms and `.github/ISSUE_TEMPLATE/config.yml` are done by task-107; the contributing guide points to `backlog/README.md` for issue conventions.
+- **task-12:** decide whether to install Google's official `google/skills` (gcloud skill) when the Google Cloud agent setup from ADR-0012 lands; ADR-0012's `issues` toolset already covers sub-issues, types and fields, and `projects` stays off for agents.
+
+## Owner's verdict
+
+- **2026-12-06, first round:** the owner rejected the plain-Markdown recommendation and chose GitHub Issues (quoted in research 005 → Revision 1). Final acceptance of this revision pending, with the questions in research 005 → "Open questions for the owner (revision 1)": priority as labels or issue field; one or two foundation epics; `Epic` only or also `Research` type; delete or freeze open task files; whether the migration run gets the `project` scope for views and backfill (the owner creates the Project and its auto-add in the UI either way); whether to evaluate the Google Cloud skill.
+
+## Revision log
+
+- 2026-12-06, first draft (task-5): keep the plain Markdown convention as the source of truth, link tasks to branches and PRs, numbering rule for parallel work, Backlog.md board as an optional owner-chosen migration.
+- 2026-12-06, revision 1 (owner's decision): GitHub Issues and one Project become the single source of truth; Backlog.md dropped; issue types, one epic per area, milestones per roadmap step, priority labels, native dependencies; migration filed as task-107. The first draft's reasoning stays in research 005 above "Revision 1".
