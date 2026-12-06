@@ -1,6 +1,6 @@
 ---
 name: accept-adr
-description: Record the owner's verdict on a Proposed ADR. Updates the ADR status and verdict, the ADR index, amended ADRs' status lines, the ROADMAP row, copies follow-ups into the tasks they name, runs the docs sweep and closes the task. Use only when the owner has given a verdict in chat or on the PR.
+description: Record the owner's verdict on a Proposed ADR. Updates the ADR status and verdict, the ADR index, amended ADRs' status lines, the ROADMAP row, copies follow-ups into the issues they name, runs the docs sweep and closes the task issue. Use only when the owner has given a verdict in chat or on the PR.
 ---
 
 # Record an ADR verdict
@@ -20,12 +20,12 @@ Only the owner accepts or rejects an ADR (`docs/adr/README.md`). Act only on a v
 
 ## 3. Follow-ups
 
-Copy each follow-up into the Notes of the task it names, prefixed "From ADR-NNNN (Accepted YYYY-MM-DD):". Owner actions go into the task that needs them and into the PR body. "When accepted, also update …" lists in the task are done now.
+Copy each follow-up into the issue it names (Notes edit with `gh issue edit N --body-file`, or `gh issue comment N`), prefixed "From ADR-NNNN (Accepted YYYY-MM-DD):". A follow-up with no issue yet gets a new one (`backlog/README.md` → Commands). Owner actions go into the issue that needs them and into the PR body. "When accepted, also update …" lists in the issue are done now.
 
 ## 4. Sweep
 
-Run `docs-sweep` for every value the verdict changed: `Proposed` → `Accepted` for this ADR in open tasks and standards, chosen options, prices. Standards sections marked "rests on ADR-NNNN, Proposed" drop that note or change to match the verdict.
+Run `docs-sweep` for every value the verdict changed: `Proposed` → `Accepted` for this ADR in open issues and standards, chosen options, prices. Standards sections marked "rests on ADR-NNNN, Proposed" drop that note or change to match the verdict.
 
 ## 5. Close the task
 
-Check each acceptance criterion with evidence, set `status: Done`, move the file to `backlog/completed/`, fix links to its old path (`git grep -n "tasks/task-N-"`), then `open-pr`.
+Check off each acceptance criterion in the issue body, put the evidence in the PR body, then `open-pr` with `Closes #N`: merging the acceptance PR closes the research issue.

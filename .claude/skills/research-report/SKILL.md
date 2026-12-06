@@ -10,7 +10,7 @@ Condenses `docs/research/README.md`, `docs/adr/README.md` and `docs/adr/template
 ## 1. Frame
 
 - Write the question and the constraints that matter: budget (`docs/VISION.md`: ≤ $10/month besides the AI subscription), live compatibility, solo-developer effort, agent friendliness, lock-in, the accepted ADRs it must respect.
-- Report number = task number (task-8 → `docs/research/008-<slug>.md`). The ADR number is the one reserved in the task file or `docs/adr/README.md`; otherwise the next free one.
+- Report number: the next free `NNN` after the highest in `docs/research/` (`docs/research/README.md`); the header says `Issue: #N`. The ADR number is the one reserved in the issue or `docs/adr/README.md`; otherwise the next free one.
 
 ## 2. Gather facts
 
@@ -27,7 +27,7 @@ Skeleton from `docs/research/README.md`: Question · Constraints · Options (fit
 
 ## 5. Draft the ADR
 
-Copy `docs/adr/template.md`, status `Proposed`, link the report. Decision written as the recommendation. A `Changes` line if it alters part of an accepted ADR. Follow-ups name the task each one lands in. Add the row to `docs/adr/README.md`.
+Copy `docs/adr/template.md`, status `Proposed`, link the report. Decision written as the recommendation. A `Changes` line if it alters part of an accepted ADR. Follow-ups name the issue each one lands in. Add the row to `docs/adr/README.md`.
 
 ## 6. Decision policy
 

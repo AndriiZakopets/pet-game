@@ -1,6 +1,6 @@
 # Research reports
 
-One report per foundation question: `NNN-short-title.md`, numbered to match its task (task-3 → `003-…`).
+One report per foundation question: `NNN-short-title.md`. Reports up to 013 match their old task number (task-3 → `003-…`); since the backlog moved to GitHub Issues (ADR-0009), a new report takes the next free `NNN` after the highest in this folder, and its header names the issue.
 
 ## Writing a report
 
@@ -17,7 +17,7 @@ Then draft the ADR (`docs/adr/template.md`) as `Proposed`, linking the report, a
 ```markdown
 # NNN: Title
 
-- Task: task-N
+- Issue: #N
 - Date: YYYY-MM-DD
 
 ## Question

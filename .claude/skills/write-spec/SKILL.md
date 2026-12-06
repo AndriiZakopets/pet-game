@@ -1,11 +1,11 @@
 ---
 name: write-spec
-description: Turn a backlog task's goal into a checkable spec before implementing a feature (lane F). Writes EARS acceptance criteria, clarify questions, an analyze pass against the standards, and the test level for each criterion into the task file. Use after work-task picks lane F, or when a task's criteria are vague.
+description: Turn a task issue's goal into a checkable spec before implementing a feature (lane F). Writes EARS acceptance criteria, clarify questions, an analyze pass against the standards, and the test level for each criterion into the issue body. Use after work-task picks lane F, or when a task's criteria are vague.
 ---
 
 # Write a spec
 
-Run with high effort (Opus). The spec is the first commit of the PR.
+Run with high effort (Opus). The spec goes into the issue body before any code is written; the PR links the issue.
 
 ## 1. Clarify
 
@@ -42,4 +42,4 @@ Pick the lowest level that can catch the failure (`engineering.md` → Testing):
 
 ## 5. Record
 
-Write the criteria into the task's "Acceptance criteria", the decisions and questions into Notes, and commit: `docs(task-N): spec`.
+Write the criteria into the issue's "Acceptance criteria" (a task list) and the decisions and questions into its Notes: `gh issue view N --json body --jq .body > body.md`, edit, `gh issue edit N --body-file body.md`.

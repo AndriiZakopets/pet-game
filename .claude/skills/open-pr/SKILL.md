@@ -9,8 +9,8 @@ Implements `docs/standards/engineering.md` → Change management and Documentati
 
 ## 1. Before
 
-- `docs-sweep` is done and recorded in the task Notes.
-- Every acceptance criterion you claim is checked with evidence in Notes.
+- `docs-sweep` is done; its searches go in the PR body.
+- Every acceptance criterion you claim is checked off in the issue body (`gh issue edit N --body-file`), with its evidence in the PR body.
 - Commits follow Conventional Commits (`type(scope): subject`, imperative, lower case, no period).
 
 ## 2. Rebase
@@ -25,16 +25,16 @@ Never merge `main` into the branch, never push to `main`, never use `--no-verify
 
 ## 3. Title
 
-A Conventional Commit, because with squash merges it becomes the commit on `main` (ADR-0003): `docs(task-11): finalize agent rules and standards`.
+A Conventional Commit, because with squash merges it becomes the commit on `main` (ADR-0003): `docs(standards): finalize agent rules and standards`.
 
 ## 4. Body
 
 Use every heading of `.github/pull_request_template.md`, in order. `gh pr create --body` does not apply the template, so write the headings yourself (or `--template .github/pull_request_template.md` interactively). Write "none" with a reason rather than dropping a heading. Required content:
 
-- **Task:** `backlog/tasks/task-N-*.md` link.
+- **Task:** `Closes #N` (merging closes the issue), or `Refs #N` for research whose ADR awaits the owner and for partial work.
 - **How it was tested:** commands and results; for behaviour the tests do not cover, where you ran it (local stack or preview URL), the steps and what you saw (`docs/standards/ai-agents.md` → Verifying a change); or "docs only".
 - **Skills used:** each skill from `.claude/skills/` followed in this work (ADR-0010 counts them to find unused skills), or "none".
-- **Docs touched** and **Sweep:** from the task Notes.
+- **Docs touched** and **Sweep:** from `docs-sweep`.
 - **Decided by agent:** every such item, each "owner to confirm".
 - **Owner questions:** options and a recommendation each.
 - **Monthly cost:** each new paid resource with its monthly cost, or "none" (`docs/VISION.md` budget).
@@ -49,4 +49,4 @@ End the body with the attribution line your tool requires, if any.
 gh pr create --base main --title "<title>" --body-file <file>
 ```
 
-Then add the PR URL to the task Notes in the next commit if the task continues. Do not merge; the owner merges (squash).
+The PR links the issue through `Closes #N` / `Refs #N`; nothing else to update. Do not merge; the owner merges (squash).

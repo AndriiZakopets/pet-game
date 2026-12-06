@@ -20,6 +20,6 @@ What we do, stated so an agent can follow it.
 
 ## Consequences
 
-What becomes easier, what becomes harder, what we must now do (follow-up tasks), when to revisit.
+What becomes easier, what becomes harder, what we must now do (follow-up issues), when to revisit.
 
-Every follow-up names a task and is copied into that task's Notes in the same PR that accepts this ADR.
+Every follow-up names an issue (`#N`) and is copied into that issue (Notes or a comment) in the same PR that accepts this ADR.

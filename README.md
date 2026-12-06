@@ -9,7 +9,7 @@ First game: an original co-op puzzle platformer (up to ~8 players per room).
 - Product scope and constraints: [docs/VISION.md](docs/VISION.md)
 - Plan: [docs/ROADMAP.md](docs/ROADMAP.md)
 - Decisions: [docs/adr/](docs/adr/)
-- Tasks: [backlog/](backlog/)
+- Tasks: [GitHub Issues](https://github.com/AndriiZakopets/pet-game/issues) and the [pet-game Project](https://github.com/users/AndriiZakopets/projects/1); conventions in [backlog/README.md](backlog/README.md)
 - Rules for AI agents (and humans): [AGENTS.md](AGENTS.md)
 - Repository: [github.com/AndriiZakopets/pet-game](https://github.com/AndriiZakopets/pet-game) (private); changes reach `main` through pull requests
 

@@ -1,0 +1,21 @@
+name: Epic
+description: A new area of work (owner only). Every task in the area becomes a direct sub-issue.
+type: Epic
+body:
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What the area covers and what it does not.
+    validations:
+      required: true
+  - type: textarea
+    id: roadmap
+    attributes:
+      label: Roadmap
+      description: Link to the docs/ROADMAP.md section.
+  - type: textarea
+    id: milestones
+    attributes:
+      label: Milestones
+      description: The milestones this epic spans, each with what it delivers.

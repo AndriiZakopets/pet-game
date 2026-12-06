@@ -1,6 +1,6 @@
 # Backlog migration (task-107)
 
-One-off script that moves the open tasks in `backlog/tasks/` to GitHub Issues (ADR-0009 revision 1). Kept or removed after the run as the owner decides (task-107 → Deliverables).
+One-off script that moved the open tasks in `backlog/tasks/` to GitHub Issues (ADR-0009 revision 1). **It ran on 2026-12-06** (task-107, #27): 625 writes, exit 0, issues #21–#109, Project `pet-game` (user project 1); `mapping.json` is the record. Kept as history with its plan and mapping until the owner deletes the folder (decided by agent 2026-12-06, owner to confirm). Do not run `--apply` again: it would find everything done, but there is nothing left to migrate.
 
 Plain Node (24, no dependencies) instead of POSIX `sh` + `jq`: `jq` is not installed on the owner's Windows machine and there is no pnpm toolchain yet (task-12); Node ships with both. Decided by agent (2026-12-06), owner to confirm.
 

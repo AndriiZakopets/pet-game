@@ -1,0 +1,39 @@
+name: Task
+description: Work for one focused chat — research, decision, process, docs, infrastructure, content, or a feature. Conventions in backlog/README.md.
+type: Task
+body:
+  - type: markdown
+    attributes:
+      value: |
+        After creating: set the parent epic, the milestone and exactly one `priority:p0`…`priority:p3` label, and add blocked-by links (`backlog/README.md`). Switch the type to `Feature` for player-visible behaviour.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: One paragraph — what and why.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Links to VISION, ADRs, standards and research the worker must read.
+  - type: textarea
+    id: deliverables
+    attributes:
+      label: Deliverables
+      description: Files or changes that must exist when done.
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: A task list of checkable conditions ("WHEN … THE SYSTEM SHALL …" for behaviour).
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Starting hypotheses, gotchas, decisions.

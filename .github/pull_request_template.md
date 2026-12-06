@@ -4,7 +4,7 @@
 
 ## Task
 
-<!-- backlog/tasks/task-N-*.md, or "none" with the reason. -->
+<!-- "Closes #N" (merging closes the issue) or "Refs #N" (research awaiting the owner, partial work); or "none" with the reason. -->
 
 ## How it was tested
 

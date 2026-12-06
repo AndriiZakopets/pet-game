@@ -2,7 +2,7 @@
 
 Commands for the workflow in [ADR-0003](adr/0003-git-workflow.md) (Accepted 2026-12-06). Background and scenarios: [research 007](research/007-git-workflow.md).
 
-Until task-12 adds `release.yml`, release-please and the PR checks, steps marked *(task-12)* describe the target and have no automation yet.
+Until [#28](https://github.com/AndriiZakopets/pet-game/issues/28) adds `release.yml`, release-please and the PR checks, steps marked *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))* describe the target and have no automation yet.
 
 ## Once per clone
 
@@ -16,13 +16,13 @@ git config rerere.enabled true        # replays conflict resolutions on repeated
 ```sh
 git switch main
 git pull --ff-only
-git switch -c feat/task-12-walking-skeleton   # <type>/<slug>: feat, fix, docs, chore, refactor, test, ci, revert
+git switch -c feat/123-walking-skeleton   # <type>/<N>-<slug>, N = issue number: feat, fix, docs, chore, refactor, test, ci, revert
 # ... commit (Conventional Commits) ...
 git push -u origin HEAD
-gh pr create --base main --draft --title "feat(web): show the room code"   # the title becomes the squash commit
+gh pr create --base main --draft --title "feat(web): show the room code"   # the title becomes the squash commit; the body says Closes #N
 ```
 
-The PR gets a preview environment *(task-12)*. Mark it ready with `gh pr ready` when done.
+The PR gets a preview environment *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*. Mark it ready with `gh pr ready` when done.
 
 ## Cook
 
@@ -56,9 +56,9 @@ git fetch origin && git rebase origin/main && git push --force-with-lease
 gh pr checks                          # CI green
 ```
 
-The owner merges with **squash** (`gh pr merge --squash`); the branch is deleted on merge. `main` then deploys to staging *(task-12)*.
+The owner merges with **squash** (`gh pr merge --squash`); the branch is deleted on merge. `main` then deploys to staging *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*.
 
-## Release *(task-12)*
+## Release *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*
 
 release-please keeps a Release PR (`chore(main): release X.Y.Z`) open with the next version and `CHANGELOG.md`. When staging looks good, the owner merges it:
 
