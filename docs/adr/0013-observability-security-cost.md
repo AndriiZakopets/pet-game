@@ -3,6 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-12-06
 - **Research:** [docs/research/010-observability-security-cost.md](../research/010-observability-security-cost.md)
+- **Changes:** [ADR-0017](0017-platform-room-runtime.md) → a room also closes when a cost guard's wind-down ends it (Ended, "server limit reached"), besides being empty or inactive. On acceptance ADR-0017's status line gets `Amended by ADR-0013: wind-down as a room close cause`.
 
 ## Context
 
@@ -66,7 +67,7 @@
 | Kill switch (`infra-total`) | | | **G = $9** |
 
 1. **Caps in code and IaC** (act at once):
-   - **VM-hour cap per month: 80 h in prod, 12 h in nonprod** (open question 3), at $0.0561 per VM-hour (t2d-standard-1 + IP). A VM start for a lobby whose game never starts counts double. At the cap, realtime games show the lobby's localized "busy" state and running VM rooms **wind down** (below). The wind-down starts at cap − 0.75 h (79.25 h / 11.25 h), so the VM is stopped by the cap.
+   - **VM-hour cap per month: 80 h in prod, 12 h in nonprod** (open question 3), at $0.0561 per VM-hour (t2d-standard-1 + IP). A VM start for a lobby whose game never starts counts double. At **cap − 0.75 h** (79.25 h / 11.25 h) realtime games start showing the lobby's localized "busy" state and running VM rooms **wind down** (below), both at the same moment, so no room starts inside the window and the VM is off by the cap.
    - **Egress guard:** the realtime supervisor counts bytes sent per month in Firestore (`ops/egress-<yyyy-mm>`). Shares of the account's 200 GiB: prod 160 GiB, nonprod 20 GiB. At its share a VM takes no new rooms ("busy").
    - **Cloud Run:** `max-instances = 1` per revision (ADR-0007) and service `--max 5`.
    - **CPU quota** in `europe-central2`: 4 vCPUs in prod, 2 in nonprod.
@@ -74,8 +75,8 @@
    - `infra-total` on the billing account = **G**: 50 %, 90 %, 100 % actual and 100 % forecast;
    - `prod` = $7 and `nonprod` = $1.50: 50 %, 90 %, 100 % actual.
 3. **Cost brake:** a guard function (Cloud Run function in prod, subscribed to `budget-alerts`, idempotent) sets `ops/brake` in a project's Firestore when that project reaches **100 % of its budget**. With the brake on, the lobby creates no new rooms (the "busy" state) and running rooms in both pools **wind down** (below). Only the owner lifts the brake (open question 4).
-   - **Wind-down** (decided by agent, 2026-12-06, owner to confirm): a localized banner with a countdown, announced through an ARIA live region ("The game servers are pausing to stay within budget. This game ends in 30 minutes."); the room ends at its next safe point after 20 minutes and at 30 minutes at the latest, with a localized "ended: server limit reached" message; the VM idle-stops 15 minutes later. One event costs at most 0.75 VM-hours + 0.5 Cloud Run instance-hours ≈ $0.08, inside the cap-to-brake margin ($0.36 prod ≈ 6.4 VM-hours, $0.13 nonprod). Rooms have no maximum length (ADR-0017), so without this a scripted room would keep the VM up all month (≈ $41). It is an announced budget stop, not a release dropping a game; a deploy during a wind-down still migrates rooms (`live-compatibility.md`).
-4. **Cloud Run spend-cap budgets:** $1 in prod, $0.50 in nonprod (about 3× the reference). With the VM at its cap, Cloud Run reaches the prod brake at $0.68, before this cap. New Cloud Run requests pause; open sockets finish (rooms on the standard pool end at the latest at the 60-minute cut); VM rooms play on; nothing is deleted.
+   - **Wind-down** (decided by agent, 2026-12-06, owner to confirm): a localized banner with a countdown, announced through an ARIA live region ("The game servers are pausing to stay within budget. This game ends in 30 minutes."); the room ends at its next safe point after 20 minutes and at 30 minutes at the latest, with a localized "ended: server limit reached" message; the VM idle-stops 15 minutes later. One event costs at most 0.75 VM-hours + 0.5 Cloud Run instance-hours ≈ $0.08. For the VM-hour cap that tail is already inside the cap (it starts 0.75 h early), under the cap-to-brake margin ($0.36 prod ≈ 6.4 VM-hours, $0.13 nonprod). A brake-triggered tail lands above the brake point, so it is paid from the brakes-to-kill-switch headroom, G − $8.50 = $0.50, shared by both projects and by billing lag: two events (≤ $0.16) fit. Rooms have no maximum length (ADR-0017), so without this a scripted room would keep the VM up all month (≈ $41). It is an announced budget stop, not a release dropping a game; a deploy during a wind-down still migrates rooms (`live-compatibility.md`).
+4. **Cloud Run spend-cap budgets:** $1 in prod, $0.50 in nonprod (about 3× the reference). From 2027-09, with the VM at its cap, Cloud Run reaches the prod brake at $0.68, before this cap; before 2027-09 there is $1.73 of room under the brake, so this spend cap fires first. New Cloud Run requests pause; open sockets finish (rooms on the standard pool end at the latest at the 60-minute cut); VM rooms play on; nothing is deleted.
 5. **Kill switch** (open question 1, recommended): the guard function detaches billing from both projects when `infra-total` reaches **100 % of G** actual. Every room drops and the site goes offline; resources may be deleted; recovery may take 24 h. Built with Google's `SIMULATE_DEACTIVATION` flag on and tested in nonprod before it is armed. Its identity gets the narrowest role that can unlink billing (task-12 checks whether that is less than `roles/billing.admin`).
 6. **GitHub Actions:** no payment method, or a $0 budget with "Stop usage" (ADR-0008). GitHub's included-usage email at 90 % and 100 % is an extra signal; ADR-0008's 80 % Revisit-if trigger stays as written and is checked by a monthly look at the usage page (open question 5).
 
@@ -142,13 +143,14 @@ New spend: ≈ $0.87 now, ≈ $1.92 from 2027-09. Google Cloud stays ≈ $1.5 id
   - `/api/client-errors`; server errors with stacks.
   - Rate limits from research 010 → section 3, with property tests; daily-salted IP hashing; the per-lineage failed-lookup counter and the `Host` check that keeps code resolution off `b-<build>` tags.
   - VM-hour cap, egress guard, brake flag; all three use the lobby's "busy" state.
+  - Wind-down: a new room close cause in `room-core` (forced Ended with reason `server-limit`, beyond ADR-0017's empty or inactive), the 20/30-minute deadline with its safe-point rule, and "busy" and wind-down starting together at cap − 0.75 h; tests in the functional core.
   - Supervisor: `cert_days_left` at boot, `ERROR` on renewal failure.
   - Hardening checklist, including CAA records in the Cloud DNS zones (the Cloudflare record for `game.snailz3.com` is an owner action); confirm Firebase Hosting sets no cookies.
 - **task-8:** final environment hostnames under `game.snailz3.com`.
 - **task-6:** the AI subscription price sets C; update the budget amounts.
 - **task-9:** the Cloud Monitoring / Logging MCP access stays read-only for agents.
 - **task-11:** lint or review rule against log calls in tick and message hot paths; metric label allowlist.
-- **Phase C:** the privacy page text in both locales; a settings screen that shows the `playerId`.
+- **Phase C:** the privacy page text in both locales; a settings screen that shows the `playerId`; the wind-down i18n strings (the banner "The game servers are pausing to stay within budget. This game ends in N minutes." and "ended: server limit reached", uk and en) and the countdown announced through an ARIA live region.
 
 **Revisit if**
 

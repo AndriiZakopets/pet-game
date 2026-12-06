@@ -59,7 +59,7 @@ Owner questions (ADR-0013 → Owner's verdict): kill switch; C until task-6; VM-
 
 Unverified items are marked in research 010 (exclusions not billed, spend-cap launch stage, narrower role for the kill switch, Firebase Hosting cookies and transfer wording, Cloudflare UDP, GitHub scanning on a private Free repo, Plausible price, registrar).
 
-On acceptance: copy ADR-0013 follow-ups into task-12, task-8, task-6, task-9, task-11 Notes; update `docs/standards/security-privacy.md` (rate limits, IP hashing, no analytics script, privacy-page contents) and `docs/standards/engineering.md` → Observability (log rules, metric labels, alert budget); update `docs/adr/README.md` and `docs/ROADMAP.md`.
+On acceptance: copy ADR-0013 follow-ups into task-12, task-8, task-6, task-9, task-11 Notes; update `docs/standards/security-privacy.md` (rate limits, IP hashing, no analytics script, privacy-page contents) and `docs/standards/engineering.md` → Observability (log rules, metric labels, alert budget); add `Amended by ADR-0013: wind-down as a room close cause` to ADR-0017's status line (and its row in `docs/adr/README.md`); update `docs/adr/README.md` and `docs/ROADMAP.md`.
 
 Docs sweep (2026-12-06):
 
@@ -86,3 +86,11 @@ Review round 2 (2026-12-06), fixed:
 - Cloud Run reaches the prod brake at $0.68 before its $1 spend cap when the VM is at its cap.
 - This Notes line on ADR-0008 corrected.
 - Sweep: `git grep -n "play to the end\|on to the end\|running rooms finish\|live ones finish\|3× and more\|Changes\` line"` over research 010, ADR-0013 and this task: only the quoted phrase inside the wind-down rationale remains.
+
+Review round 3 (2026-12-06), fixed:
+
+- "Busy" and the wind-down both start at cap − 0.75 h, so no room starts inside the window.
+- A brake-triggered wind-down tail is paid from the brakes-to-kill-switch headroom (G − $8.50 = $0.50, two events ≤ $0.16 fit); the cap-to-brake margin is kept for the cap case.
+- ADR-0013 gets a `Changes` line amending ADR-0017's lifecycle (wind-down close cause); task-12 and Phase C follow-ups name the `room-core` close cause, the i18n strings and the ARIA live-region countdown; added to "On acceptance" above.
+- Enumeration with 800 guesses/hour: ≈ 2.5 years.
+- "Cloud Run reaches the prod brake at $0.68" qualified as from 2027-09; before that the $1 spend cap fires first ($1.73 of room).
