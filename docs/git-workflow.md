@@ -1,0 +1,101 @@
+# Git workflow: how-to
+
+Commands for the workflow in [ADR-0003](adr/0003-git-workflow.md) (Proposed, final draft from task-7). Background and scenarios: [research 007](research/007-git-workflow.md).
+
+Until task-12 adds `release.yml`, release-please and the PR checks, steps marked *(task-12)* describe the target and have no automation yet.
+
+## Once per clone
+
+```sh
+git config core.hooksPath .githooks   # guards main (ADR-0008)
+git config rerere.enabled true        # replays conflict resolutions on repeated rebases
+```
+
+## Start a topic
+
+```sh
+git switch main
+git pull --ff-only
+git switch -c feat/task-12-walking-skeleton   # <type>/<slug>: feat, fix, docs, chore, refactor, test, ci, revert
+# ... commit (Conventional Commits) ...
+git push -u origin HEAD
+gh pr create --base main --draft --title "feat(web): show the room code"   # the title becomes the squash commit
+```
+
+The PR gets a preview environment *(task-12)*. Mark it ready with `gh pr ready` when done.
+
+## Cook
+
+Keep pushing to the topic branch; the preview redeploys. Stay current with `main`:
+
+```sh
+git fetch origin
+git rebase origin/main
+git push --force-with-lease          # allowed on topic branches; blocked on main by the hooks
+```
+
+To test two unmerged topics together (throw-away integration branch, never merged, never a base for work):
+
+```sh
+git fetch origin
+git switch -c try/room-code+lobby origin/main
+git merge --no-ff origin/feat/room-code   # one topic at a time: a multi-branch (octopus) merge aborts on conflicts
+git merge --no-ff origin/feat/lobby
+git push -u origin HEAD
+gh pr create --base main --draft --label do-not-merge --title "try: room code + lobby (do not merge)"
+# ... test on its preview ...
+gh pr close --delete-branch
+```
+
+To refresh it after either topic changed, rebuild it rather than patch it: `git switch -C try/room-code+lobby origin/main`, merge both topics again, `git push --force-with-lease`.
+
+## Graduate
+
+```sh
+git fetch origin && git rebase origin/main && git push --force-with-lease
+gh pr checks                          # CI green
+```
+
+The owner merges with **squash** (`gh pr merge --squash`); the branch is deleted on merge. `main` then deploys to staging *(task-12)*.
+
+## Release *(task-12)*
+
+release-please keeps a Release PR (`chore(main): release X.Y.Z`) open with the next version and `CHANGELOG.md`. When staging looks good, the owner merges it:
+
+```sh
+gh pr list --label "autorelease: pending"
+gh pr merge <number> --squash
+```
+
+That creates tag `vX.Y.Z` and a GitHub Release; the same push-to-`main` run of `release.yml` sees release-please's `release_created` output and promotes the staged builds to production.
+
+## Hotfix
+
+Same as a topic, then release at once:
+
+```sh
+git switch main && git pull --ff-only
+git switch -c fix/rejoin-after-drain
+# ... fix + regression test ...
+git push -u origin HEAD
+gh pr create --base main --title "fix(room): keep the seat when rejoining after a drain"
+# after review: squash merge, wait for staging, merge the Release PR
+```
+
+If production is broken right now, roll back first by digest (`docs/runbooks/release-and-rollback.md`), then fix.
+
+## Revert a merged or released topic
+
+```sh
+git switch main && git pull --ff-only
+git switch -c revert/room-code
+git revert <squash-commit-sha>
+git push -u origin HEAD
+gh pr create --base main --title "revert: feat(web): show the room code"
+```
+
+Check `docs/standards/live-compatibility.md` first if the topic changed the protocol or a stored shape.
+
+## Rebuild `next`
+
+There is no long-lived `next` (ADR-0003). Its role is played by `main` on staging; "rebuilding" applies only to `try/*` branches (see Cook).

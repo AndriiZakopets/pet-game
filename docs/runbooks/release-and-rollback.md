@@ -34,7 +34,7 @@ The decision is automatic: any SLI breaching its threshold during stages 2–5 t
 | **A. Smoke fails (stage 2)** | Release aborted. N+1 never saw players. Delete N+1, open a bug task. |
 | **B. Canary fails (stage 3)** | Stop creating rooms on N+1 immediately. Rooms already on N+1 migrate back to N at their next safe point (possible because of expand/contract rule 6); a room that crashed restores from its last safe-point snapshot on N and clients reconnect. N+1 drains and is removed. Bug task opened with the SLI evidence. |
 | **C. Problem after promotion, N still draining (stages 4–5)** | Same as B: N is still alive, so new rooms are pointed back to N and N+1's rooms migrate back at safe points. |
-| **D. Problem after N was retired (after stage 6)** | Re-release the previous image as a new version through the same pipeline (express mode: smoke + short canary). The image is retained, so no rebuild is needed. Alternative when the fix is trivial: roll forward with a hotfix (ADR-0003 hotfix flow). |
+| **D. Problem after N was retired (after stage 6)** | Re-release the previous image as a new build through the same pipeline (express mode: smoke + short canary). The image is retained, so no rebuild is needed. Alternative when the fix is trivial: roll forward with a hotfix (ADR-0003 hotfix flow). |
 | **E. Bad data migration** | Roll back code only. Expand steps never remove data, and contract steps ship in a later, separate release, so the old code still works with the current data. |
 | **F. Broken client bundle only** | Point static hosting back to the previous release (assets are retained). The server stays as is because protocol N-1 compatibility holds. |
 

@@ -1,54 +1,142 @@
-# ADR-0003: Git workflow — topic branches graduating through `next` to `main`
+# ADR-0003: Git workflow — short-lived topic branches, squash merges, Release PR to production
 
-- **Status:** Proposed (to be finalized in task-7)
-- **Date:** 2026-12-05
+- **Status:** Proposed (final draft from task-7, 2026-12-06)
+- **Date:** 2026-12-05 (first draft); 2026-12-06 (final draft)
+- **Research:** [docs/research/007-git-workflow.md](../research/007-git-workflow.md)
+- **Changes:**
+  - [ADR-0007](0007-runtime-and-deploys.md) → "Build once, promote": production promotion no longer follows every staging deploy. It runs only in the push-to-`main` run of `release.yml` that merges a Release PR (release-please's `release_created` output), and promotes the digests already on staging. Build once and same-digest promotion still hold. Applies only if the owner picks the Release PR gate (decision 2 below); ADR-0007's status line gets `Amended by ADR-0003: production promotion on release` when this is accepted with it.
+  - [ADR-0008](0008-code-hosting-ci.md) → release gate: nothing is overruled; the gate is narrowed. "The merge commit of a pull request" includes a squash commit, and a Release PR commit, which has no PR CI run (default token), is gated on the `ci.yml` run of its push to `main`. Production credentials stay bound to `release.yml` on `refs/heads/main`. Deploy only what changed: release-please's own files (`CHANGELOG.md`, `.release-please-manifest.json`, `release-please-config.json`, the root `package.json` version) are exempt from the root-file "everything affected" rule. ADR-0008's status line gets `Amended by ADR-0003: release gate for squash and Release PR commits; release-please files exempt from root-file rule` when this is accepted.
 
 ## Context
 
-The owner likes the workflow of the git project itself (see `gitworkflows(7)`): topic branches, integration branches `seen` → `next` → `master`, a `maint` branch for fixes, and topics that *graduate* individually rather than whole branches being merged.
+The owner likes the workflow of the git project (`gitworkflows(7)`): topic branches that graduate one at a time through integration branches (`seen` → `next` → `master`, `maint` for fixes). The first draft of this ADR (2026-12-05) adapted it with a long-lived `next` on staging. Task-7 checked that draft against `gitworkflows(7)`, trunk-based development and the decisions accepted since:
 
-git is a tool with many supported releases. This is a product with **one live version**, continuous delivery, environments, and a strict rule that releases never break live sessions. The workflow must also suit a solo developer working mostly through AI agents, with occasional collaborators.
+- **One live version**, continuous delivery, and releases that never drop a game (`live-compatibility.md`: protocol N/N-1, expand/contract, unfinished work behind flags, so `main` is always releasable).
+- **ADR-0007 (Accepted):** per-PR preview environments for every affected deployable; `release.yml` on `main` builds each image once, deploys **staging** from those digests, runs smoke and canary, and promotes the same digests to production. Staging already sits between `main` and production.
+- **ADR-0008 (Accepted):** GitHub Free, private repository: no protected branches, rulesets, required checks or environment reviewers. `main` is guarded by `.githooks/`; a CI release gate deploys only PR-merged, green commits. Production credentials exist only for `release.yml` on `main`.
+- **Solo developer, AI agents in parallel worktrees.** Agents resolve conflicts by rebasing onto `main`; a conflict inside a CI job stalls until the owner wakes up.
+
+What the draft's `next` would cost here (research → "Checking the proposal"):
+
+- it conflicts with ADR-0007: staging would be fed from `next`, whose commits are not the ones that reach production, or a third environment is needed;
+- CI merges into `next` made with the default `GITHUB_TOKEN` trigger no workflow, so a PAT or GitHub App token (a secret) is needed to redeploy staging;
+- every conflict is resolved twice, once in a CI job without `rerere`;
+- `next` needs its own hooks and a rebuild script.
 
 ## Options considered
 
-1. **git.git-style, adapted (proposed below).** Topic branches, a `next` integration branch on staging, `main` = production. Keeps topics independent and revertable; lets several features "cook" together on staging. Costs: conflicts resolved twice (in `next` and in `main`), `next` occasionally rebuilt.
-2. **Trunk-based + preview environments + feature flags.** Simplest for a solo developer; everything merges to `main` quickly, staging = `main`. Less isolation between features in testing.
-3. **GitFlow** (`develop`, `release/*`, `hotfix/*`). Built for versioned software with release trains; too heavy for one live version.
-4. **GitHub Flow.** Like option 2 without a staging integration step.
+1. **A — `next` on staging (first draft).** Closest to git.git; strongest isolation of unreleased work. Needs an ADR-0007 amendment, a token secret, `next` hooks, a rebuild script; conflicts twice. $0, more Actions minutes.
+2. **B — Trunk-based, continuous.** Short-lived topics, squash merge, every merge goes staging → canary → production automatically. Matches ADR-0007/0008 as accepted. No human decision before production. $0.
+3. **C — Trunk-based with a Release PR gate** (recommended). As B, but production is promoted when the owner merges release-please's Release PR; `main` cooks on staging meanwhile. Keeps git.git's "integrated vs released" split without a second branch; gives versions, tags and a changelog. Timing amendment to ADR-0007. $0.
+4. **D — GitFlow.** Built for release trains of versioned software. Too heavy for one live version.
+5. **E — GitHub Flow without staging.** Contradicts ADR-0007's staging stage.
 
 ## Decision (proposed)
 
+The owner picks three things (research → "Open questions for the owner"); the recommendation for each is written as the decision below.
+
+1. **Branches:** no long-lived `next` (recommended), or keep `next` (option A).
+2. **Production gate:** Release PR (option C, recommended), or every merge (option B).
+3. **Merge method** (repository setting): squash only (recommended), merge commit only, or both.
+
 ### Branches
 
-| Branch | Mirrors git.git | Role | Environment |
+| Branch | Role | Lifetime | Environment |
 |---|---|---|---|
-| `topic/*` (`feat/…`, `fix/…`, `chore/…`) | topic branches | One change. Based on `main`, never on `next`. | Ephemeral **preview** env per PR |
-| `next` | `next` | Integration of topics that are cooking. Rebuilt from `main` when it drifts. | **staging** |
-| `main` | `master` | Production truth. Only graduated topics. Always releasable. | **production** |
-| `hotfix/*` | fixes on `maint` | Urgent fix, based on `main`. | preview → production fast track |
+| `main` | Integration and release truth. Always releasable. | permanent | **staging** on every merge; **production** at each release tag |
+| topic: `<type>/<slug>` (`feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`, `ci/`, `revert/`; optional `task-N-` prefix in the slug) | One change. Based on `main`. | hours to a few days | per-PR **preview** |
+| throw-away integration: `try/<slug>` | Tests two or more unmerged topics together. Never merged, never a base for work. | until the test is done | preview via a draft PR labelled `do-not-merge` |
+| `release-please--branches--main` | release-please's Release PR branch (bot-managed) | until the next release | none |
 
-`seen` is replaced by per-PR preview environments. `maint` is not needed while only one version is live: `main` *is* what runs in production. It is introduced only if `main` ever gets ahead of production.
+Mapping to git.git: per-PR previews and `try/*` play `seen`; `main` on staging plays `next`; the latest release tag plays `master`. `maint` is introduced only if a hotfix is ever blocked by unreleased work on `main`.
 
 ### Flow
 
-1. Create `feat/x` from `main`. Open a PR targeting `main`; it stays open while the topic cooks. The PR gets a preview environment.
-2. When the topic is ready for integration testing, **merge the topic into `next`** (an automated action triggered by a PR label, e.g. `cook`). Staging redeploys. Fixes go to the topic branch and are re-merged into `next`.
-3. When the topic has proven itself on staging, **graduate it: merge the topic branch (not `next`) into `main`** with a merge commit. That merge triggers a production release (version tag, canary, automatic rollback on failed health checks).
-4. Hotfix: `hotfix/y` from `main` → preview → merge into `main` (fast track, skips `next`) → then merge `hotfix/y` into `next` too.
-5. After releases, when `next` carries abandoned or reverted topics, rebuild it: reset `next` to `main` and re-merge the topics still cooking (scripted).
+1. **Start:** branch from up-to-date `main`; open a PR into `main` early (draft while unfinished). The PR gets a preview.
+2. **Cook:** fixes go to the topic branch; the preview redeploys. To test with another unmerged topic, build `try/<slug>` from `main`, merge both topics into it, push, open a draft PR labelled `do-not-merge`; delete it afterwards.
+3. **Graduate:** rebase onto `main` (`git rebase origin/main`), CI green, owner merges the PR with **squash**. `release.yml` builds the affected deployables once and deploys staging (smoke, canary with bots).
+4. **Release:** release-please keeps the Release PR up to date with the next version and changelog. The owner merges it when staging is good: a tag `vX.Y.Z` and a GitHub Release are created, and the same push-to-`main` run of `release.yml` (gated on release-please's `release_created` output) promotes the staged digests to production, only if staging passed at the tag commit or its parent (stages of `docs/runbooks/release-and-rollback.md`).
+5. **Hotfix:** `fix/<slug>` from `main` → preview → squash merge → staging → owner merges the Release PR at once (patch). It ships what is cooking on `main` too, which rule 7 makes safe; a suspect cooking change is reverted or flagged off first. A broken production is rolled back by digest first (runbook), not by waiting for a fix.
+6. **Abandon:** unmerged → close the PR. Merged, unreleased → revert PR (`git revert <sha>`) or flag off.
+7. **Revert a released feature:** revert PR → staging → Release PR (patch). Check expand/contract and protocol N-1 before reverting code that wrote a new shape.
 
 ### Rules
 
-- `next` is never merged into `main` or into a topic. Topics flow upward only.
-- Topics are small and focused; long work hides behind feature flags.
-- Merge commits for topic → `next` and topic → `main`, so a whole topic can be reverted with one `git revert -m 1`. Inside a topic: clean Conventional Commits; rebase onto `main` before graduation is allowed.
-- `git rerere` enabled to replay conflict resolutions between `next` and `main`.
-- `main` and `next` are protected: changes only via PRs and the automation above; required CI checks. On GitHub Free a private repository has no branch protection, rulesets or required checks, so this is enforced by local git hooks and a CI-side release gate instead (ADR-0008, Accepted); task-7 finalizes the rule set.
-- Release versions follow semver, derived from Conventional Commits.
+- Topics flow upward only: nothing is merged from an integration branch (`try/*`, the Release PR branch) into a topic or into `main`, except the Release PR itself.
+- Topics are small; work longer than a few days hides behind a feature flag (`live-compatibility.md` rule 7).
+- **One PR = one squash commit on `main` = one revert unit.** The PR title is a Conventional Commit (it becomes the commit subject); the PR body becomes its message. Commits inside a topic should still follow Conventional Commits (AGENTS.md) but are not parsed for the changelog.
+- **Multi-step changes** (protocol add → migrate → remove; data expand → contract): each step is released before the next step's PR merges, so two steps never ship in one release.
+- Agents never merge PRs from `try/*`, never push to `main`, and rebase onto `origin/main` before asking for a merge.
+- `rerere` is recommended in every clone (`git config rerere.enabled true`); it helps repeated rebases. It is not relied on in CI.
+
+### Protection and required checks (GitHub Free, private)
+
+| Rule | Enforced by |
+|---|---|
+| No commits, local merges, pushes, force-pushes or deletion on `main` | `.githooks/` (ADR-0008); unchanged, because no new long-lived branch is added |
+| Only PR-merged, green commits deploy | `release.yml` release gate (ADR-0008, narrowed, see Changes). A squash commit counts as the commit a PR merge produced (`GET /repos/{owner}/{repo}/commits/{sha}/pulls`). The Release PR gets no PR CI run (default token), so the gate checks the `ci.yml` run on the push to `main` for it. |
+| PR checks pass before merge | Advisory: the `ci.yml` jobs `affected`, `checks`, `mutation`, `e2e`, `preview`, plus `pr-title` (Conventional Commit title) and `do-not-merge` (fails while the label is set). Skipped jobs pass. |
+| Linear history | Squash-only merge setting |
+
+If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the same rules become a ruleset on `main`: require a pull request, required status checks above, require linear history, block force pushes and deletion.
+
+### Merge method (repository settings, owner action)
+
+- Allow **squash merging only**; disable merge commits and rebase merging.
+- Squash commit title: PR title; message: PR body (`squash_merge_commit_title: PR_TITLE`, `squash_merge_commit_message: PR_BODY`).
+- Keep `delete_branch_on_merge: true` (already on) and auto-merge off.
+
+### Versions, tags, changelog
+
+- **One product version**, SemVer, starting at `0.1.0`, managed by **release-please** at the repository root from the Conventional Commit subjects on `main`. While on `0.y.z`, a breaking change bumps the minor. `1.0.0` at public launch.
+- **Tags** `vX.Y.Z` with a GitHub Release, created when the Release PR merges. Production runs the latest tag, except for deployables rolled back by digest until the next release.
+- **Changelog:** `CHANGELOG.md` at the root, maintained by release-please, plus the GitHub Release notes.
+- **Build identity stays per deployable** (ADR-0007: deployable + commit + run, e.g. `std-1a2b3c4-r57`); the production release manifest records which builds a version promoted. A digest rollback (runbook scenario D) is a new build, not a new version.
+
+### If the owner keeps `next` (option A instead)
+
+- Add `next` to all three hooks, with the CI merge job as the only writer; label `cook` on a PR triggers a workflow that merges the topic into `next` with a GitHub App token (secret, owner action) and deploys a `next` environment; `scripts/rebuild-next` resets `next` to `main` and re-merges the PRs labelled `cook`.
+- Amend ADR-0007 (staging from `next`, or a separate `next` lineage) and accept that production digests differ from what was tested on `next` unless rebuilt from `main`.
+- Merge commits instead of squash (topic → `next` and topic → `main` must be the same commits), with every commit in a topic Conventional.
 
 ## Consequences
 
-- Each feature is tested in isolation (preview), in integration (staging/`next`), then released independently.
-- Production releases are frequent and small; any topic can be reverted alone.
-- Requires automation: label-driven merge into `next`, `next` rebuild script, release-on-merge pipeline.
-- Revisit after the first month: if `next` adds friction without catching bugs, fall back to option 2 (trunk-based), keeping the topic and preview rules.
+**Easier**
+
+- One long-lived branch; agent rules fit in a paragraph; conflicts are resolved once, by the agent that owns the topic.
+- Every topic is tested alone (preview), integrated (staging), then released by a human decision, with a version and a changelog entry.
+- No new secrets, no hook changes, ADR-0007's build-once promotion keeps the same digests from staging to production.
+- Any change is one commit to revert.
+
+**Harder**
+
+- Unmerged topics are tested together only through a throw-away branch, by hand.
+- Unreleased work collects on `main` until the owner merges the Release PR; a hotfix ships it too.
+- Topic commit history is visible only in the closed PR, not on `main`.
+- Multi-step protocol and data changes need one release per step.
+
+**Follow-ups** (copied into the named tasks when this ADR is accepted)
+
+- **Owner:** set the merge-method settings above (GitHub repository settings).
+- **task-12:** release-please config (root component, `0.1.0`, minor bump for breaking changes before 1.0), `release.yml` split by job inside the one push-to-`main` run (release-please runs there; when the push is a Release PR merge its `release_created` output is `true` and a promote job promotes the staged digests to production, still `release.yml` on `refs/heads/main`, so ADR-0008's production identity binding holds; a release event is not used, because releases made with the default token start no workflow and would run on `refs/tags/vX.Y.Z`); release-please's own files (`CHANGELOG.md`, `.release-please-manifest.json`, `release-please-config.json`, the root `package.json` version) do not mark anything affected, so the Release PR commit skips build and staging, and promotion uses the staging release manifest as of the previous commit; the promote check (on the Release PR's push run and on a `workflow_dispatch` retry alike) passes only when the staging release manifest's commit is the tag commit or the tag's parent and the `release.yml` staging jobs (deploy, smoke, canary) of the run that wrote that manifest succeeded; it then promotes exactly that manifest generation, and otherwise fails loudly and promotes nothing; `release.yml` uses one concurrency group on `main` with `cancel-in-progress: false`, so staging deploys and promotion run one at a time (a Release PR merged while staging runs waits for it, and a topic merged after it cannot rewrite `staging.json` mid-promotion); GitHub keeps only one pending run per group and cancels older pending ones, so a dropped staging run is caught up by the next run, whose affected set is computed against the commit in the staging manifest rather than the previous commit (task-12 may instead set `queue: max`, which keeps up to 100 pending runs and is allowed with `cancel-in-progress: false`, so catch-up becomes a fallback rather than the normal path); if promotion failed, nothing reached production: once staging is green at the tag commit or its parent, a `workflow_dispatch` of `release.yml` on `main` (still `release.yml` on `refs/heads/main`) runs the same check and promotes the tag; if staging has moved past the tag (another topic merged), the old tag is not promoted, and the release goes out with the next Release PR (patch); release gate handling of Release PR commits, `pr-title` and `do-not-merge` checks, `CHANGELOG.md`.
+- **task-8:** staging holds `main`'s tip continuously and production the latest tag; previews for `try/*` draft PRs.
+- **task-5:** task ↔ branch/PR link uses the branch slug `<type>/task-N-<slug>` and the PR title.
+- **task-11:** agent rules: rebase before merge, PR title as Conventional Commit, never merge `try/*`, one release per migration step.
+- **ADR-0007:** status line `Amended by ADR-0003: production promotion on release` (if the Release PR gate is chosen).
+- **ADR-0008:** status line `Amended by ADR-0003: release gate for squash and Release PR commits; release-please files exempt from root-file rule`.
+- **docs/GLOSSARY.md** (on acceptance): add topic branch, Release PR and product version (`vX.Y.Z`, distinct from a deployable's `build`).
+
+**Revisit**
+
+- After the first month of real releases: if the Release PR is always merged right after each merge, move to option B.
+- If a hotfix is ever blocked by unreleased work on `main`: introduce `maint` (release-tag-based hotfix branch).
+- If a collaborator joins or ADR-0008's revisit fires: apply the ruleset above.
+
+## Owner's verdict
+
+- Pending (final draft 2026-12-06, task-7).
+
+## Revision log
+
+- 2026-12-05, first draft: topic branches graduating through a long-lived `next` on staging to `main` = production; merge commits; `hotfix/*` fast track; `next` rebuilt by script; semver from Conventional Commits.
+- 2026-12-06, final draft (task-7): `next` dropped in favour of previews, throw-away `try/*` branches and staging on `main`; Release PR (release-please) as the production gate; squash merges; versions, tags, changelog and protection on GitHub Free defined. Option A keeps the first draft available to the owner.
