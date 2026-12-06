@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-12-06
 - **Research:** [docs/research/009-mcp-automation.md](../research/009-mcp-automation.md)
-- **Changes:** none to a decision. It builds on [ADR-0007](0007-runtime-and-deploys.md) (`deploy-preview` / `deploy-release`, two projects) and [ADR-0008](0008-code-hosting-ci.md) (local hooks, release gate). One follow-up of ADR-0007 is answered differently than it was phrased: ADR-0007 asked for a Cloud Run MCP server "within the `deploy-preview` / `deploy-release` identities"; here those identities stay CI-only, and agents reach Cloud Run through Google's managed MCP endpoint as a read-only identity (`agent-reader`), so no MCP server ever holds deploy rights. ADR-0007 also named the "Terraform MCP server (provider docs)"; the IaC docs server here is OpenTofu's, matching ADR-0007's chosen tool, with Terraform MCP as fallback.
+- **Changes:** none to a decision. It builds on [ADR-0007](0007-runtime-and-deploys.md) (`deploy-preview` / `deploy-release`, two projects) and [ADR-0008](0008-code-hosting-ci.md) (local hooks, release gate). One follow-up of ADR-0007 is answered differently than it was phrased: ADR-0007 asked for a Cloud Run MCP server "within the `deploy-preview` / `deploy-release` identities"; here those identities stay CI-only, and agents reach Cloud Run through Google's managed MCP endpoint as a read-only identity (`agent-reader`), so no MCP server ever holds deploy rights. ADR-0007 also named the "Terraform MCP server (provider docs)"; the IaC docs server here is OpenTofu's, matching ADR-0007's chosen tool, with Terraform MCP as fallback. [ADR-0010](0010-ai-dev-framework.md) (Proposed) says "No MCP server unless task-9 adopts it; prefer CLIs (`gh`, `gcloud`)": this ADR is that adoption, limited to the servers listed below, and CLIs stay preferred where they do the same job (`gh` for PR work, `gcloud` for anything the remote servers do not cover).
 
 ## Context
 
@@ -63,7 +63,7 @@ Not used: local `gcloud-mcp` and `observability-mcp`, `cloud-run-mcp`, Firebase 
 Rules for every server:
 
 - **Pin exact versions** of local packages; update them like any dependency, in a PR. `npx -y <pkg>@<x.y.z>` pins only the top-level package: its transitive dependencies still float within their semver ranges until the servers move under the pnpm lockfile (follow-up below).
-- **`.mcp.json` changes are dependency changes.** Interactive Claude Code sessions ask before using a project server, but non-interactive (`claude -p`), Agent SDK, cloud and bypass-permissions sessions load it without approval [research 009 → Claude Code]. Once merged, a change to `.mcp.json` runs in every such agent session, so review it like a new dependency. A session opts out with `--strict-mcp-config` or `disabledMcpjsonServers`.
+- **`.mcp.json` changes are dependency changes.** Interactive Claude Code sessions ask before using a project server, but non-interactive runs (`claude -p`), Agent SDK runs, cloud sessions outside a project's threads, and `bypassPermissions` sessions when `skipDangerousModePermissionPrompt` is set in user or managed settings load it without approval [research 009 → Claude Code]. Once merged, a change to `.mcp.json` runs in every such agent session, so review it like a new dependency. A session opts out with `--strict-mcp-config` or `disabledMcpjsonServers`.
 - **Branch writes go through `git`**, so the hooks run. The excluded GitHub tools are an accident guard; the token is the boundary.
 - A new server needs an ADR amendment or a task that names it, with publisher, maintenance, auth and permissions.
 
@@ -112,7 +112,7 @@ Automatic gates: hooks (client-side), CI jobs, preview deploy restricted to PR e
 
 **Harder**
 
-- **`.mcp.json` has no approval step in unattended sessions.** A merged server addition or URL change takes effect in every non-interactive, SDK, cloud and bypass-permissions agent session. The guard is PR review of `.mcp.json` like a dependency change; `--strict-mcp-config` or `disabledMcpjsonServers` opts a session out.
+- **`.mcp.json` has no approval step in unattended sessions.** A merged server addition or URL change takes effect in every such session: non-interactive runs (`claude -p`), Agent SDK runs, cloud sessions outside a project's threads, and `bypassPermissions` sessions when `skipDangerousModePermissionPrompt` is set in user or managed settings. The guard is PR review of `.mcp.json` like a dependency change; `--strict-mcp-config` or `disabledMcpjsonServers` opts a session out.
 - **`main` is still guarded client-side.** The agent PAT can push to `main` through the API; the hooks, the excluded tools and the release gate are what stop it. Platform enforcement needs GitHub Pro (ADR-0008's trigger).
 - The owner manages two more credentials: the agent PAT (expiry, rotation) and the agent Google account.
 - Playwright MCP is pre-1.0 and the OpenTofu endpoint is unmaintained; either may need replacing.

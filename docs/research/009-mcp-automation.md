@@ -31,7 +31,7 @@ All accessed 2026-12-06.
 ### Claude Code and MCP configuration
 
 - **`.mcp.json` at the repository root** holds project-scoped servers. `${VAR}` and `${VAR:-default}` expand in `command`, `args`, `env`, `url` and `headers`. An unset variable with no default stays as literal text and Claude Code shows a warning [cc-mcp].
-- **Interactive sessions ask before using a project server.** Non-interactive runs (`claude -p`), Agent SDK runs, cloud sessions and sessions in bypass-permissions mode load project servers without asking, so a merged change to `.mcp.json` takes effect in every such agent session. `--strict-mcp-config` (use only the servers passed with `--mcp-config`) or `disabledMcpjsonServers` opts a session out. `enableAllProjectMcpServers` in a committed `.claude/settings.json` is ignored in an untrusted folder. `disabledMcpjsonServers` in any settings file blocks a server in every mode [cc-mcp].
+- **Interactive sessions ask before using a project server.** Non-interactive runs (`claude -p`), Agent SDK runs, cloud sessions outside a project's threads, and sessions in `bypassPermissions` mode when `skipDangerousModePermissionPrompt` is set in user or managed settings load project servers without asking [cc-mcp], so a merged change to `.mcp.json` takes effect in every such agent session. `--strict-mcp-config` (use only the servers passed with `--mcp-config`) or `disabledMcpjsonServers` opts a session out. `enableAllProjectMcpServers` in a committed `.claude/settings.json` is ignored in an untrusted folder. `disabledMcpjsonServers` in any settings file blocks a server in every mode [cc-mcp].
 - **Permission rules:** `mcp__<server>__<tool>` or `mcp__<server>__*`. Allow rules accept globs only after a literal `mcp__<server>__` prefix. Deny rules accept `mcp__*` [cc-permissions]. Managed settings can hold `allowedMcpServers` and `deniedMcpServers`; the denylist always wins [cc-managed-mcp].
 - **OAuth to remote servers** works through `/mcp` or `claude mcp login <name>`, with `--client-id` and `--callback-port` for servers without dynamic client registration. Non-interactive runs (`-p`, SDK) cannot do the OAuth flow [cc-mcp].
 - **Unverified:** whether stdio servers started with `npx` on Windows need a `cmd /c` wrapper in current Claude Code. The MCP page does not say. Task-12 checks it on the owner's PC.
@@ -229,7 +229,7 @@ Recommendation: **M1 now, M3 after task-12** has proven the release gate, smoke,
 | Docs | Context7 | Upstash, official | 4.9.5, 2026-12-05 | none (key optional) | none | $0 (free tier) | **Use**, no key |
 | Docs | DeepWiki | Cognition | managed | none | none | $0 | Alternative |
 | Docs | Google Developer Knowledge | Google, preview | managed | API key or OAuth | none | unverified | Later, with the Google identity |
-| Backlog | Backlog.md MCP | community (MrLesk) | v1.57.4, 2026-11-22 | none | repository files | $0 | Only if task-5 adopts Backlog.md |
+| Backlog | Backlog.md MCP | community (MrLesk) | v1.57.4, 2026-11-22 | none | repository files | $0 | Only if the Backlog.md migration task runs (ADR-0009) |
 
 ## Recommendation
 
