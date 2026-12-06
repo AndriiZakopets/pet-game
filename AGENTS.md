@@ -51,4 +51,5 @@ Each has a full standard in `docs/standards/`.
 ## Commands
 
 - **One-time setup per clone:** `git config core.hooksPath .githooks`. The hooks in `.githooks/` block commits, local merge commits and pushes (including force-push and deletion) on `main`; `git pull --ff-only` still works (ADR-0008). Never bypass them with `--no-verify`. Phase B (task-12) may move them into the chosen hook runner.
+- **Project MCP servers** are listed in `.mcp.json` (ADR-0012, Proposed). It holds no secrets: the GitHub server reads its token from the `GITHUB_MCP_PAT` environment variable; if it is unset, only the `github` server fails to connect ("Authorization header is badly formatted"), so set it before starting the agent. Branch writes go through `git` so the hooks run, never through the GitHub API.
 - Build, test and run commands are added in Phase B (bootstrap).

@@ -1,0 +1,38 @@
+{
+  "mcpServers": {
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_MCP_PAT}",
+        "X-MCP-Toolsets": "context,repos,issues,pull_requests,actions",
+        "X-MCP-Exclude-Tools": "create_branch,create_or_update_file,push_files,delete_file,merge_pull_request,update_pull_request_branch,create_repository,delete_repository,fork_repository"
+      }
+    },
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@0.0.86", "--isolated", "--headless"]
+    },
+    "chrome-devtools": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@1.15.0",
+        "--isolated",
+        "--headless",
+        "--no-usage-statistics",
+        "--no-performance-crux"
+      ]
+    },
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
+    },
+    "opentofu": {
+      "type": "http",
+      "url": "https://mcp.opentofu.org/mcp"
+    }
+  }
+}
