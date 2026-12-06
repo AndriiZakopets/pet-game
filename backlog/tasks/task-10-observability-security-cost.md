@@ -45,7 +45,7 @@ Evidence for the criteria (research 010 = `docs/research/010-observability-secur
 - Abuse protection: research 010 → section 3 (five options with costs: in-app $0, Cloud Armor Standard + ALB ≈ $26+, Enterprise ≈ $200+, Cloudflare $0, App Check $0 to 10k; limits table; enumeration estimate for ADR-0017's codes).
 - Domain/DNS/TLS: research 010 → section 4 (four options with costs).
 - Privacy: research 010 → section 5 (five analytics options; ePrivacy Art. 5(3) exemption; ten privacy-page requirements).
-- ADR-0008 follow-up (Actions usage): research 010 → section 6; ADR-0013's `Changes` line proposes the 90 % native alert.
+- ADR-0008 follow-up (Actions usage): research 010 → section 6 and ADR-0013 → Decision → Cost guards item 6: ADR-0008's 80 % Revisit-if trigger is unchanged; GitHub's 90/100 % included-usage email is an extra signal.
 
 Nothing was created in any cloud or GitHub account. Budgets, alerts, spend caps, quotas, the guard function and the GitHub usage alert are owner actions or task-12 work (ADR-0013 → Follow-ups).
 
@@ -75,5 +75,14 @@ Review round 1 (2026-12-06), fixed:
 - ADR-0008 amendment dropped: its 80 % Revisit-if trigger stays; GitHub's 90 % email is an extra signal.
 - Idle cost written as ≈ $1.1 for both projects (≈ $1.5 with DNS).
 - CAA for `game.snailz3.com` goes in Cloudflare DNS.
-- After rebasing onto ADR-0010 (Proposed: Claude Pro $20, VAT unverified), owner question 2 gives the C ≈ $6 case.
 - Sweep: `git grep -n "6 metric\|2\.10\|2\.97\|120 h\|80 % of C\|0\.7 C\|Amended by ADR-0013"` over research 010, ADR-0013 and this task: no stale hits left.
+- After rebasing onto ADR-0010 (Proposed: Claude Pro $20, VAT unverified), owner question 2 gives the C ≈ $6 case.
+
+Review round 2 (2026-12-06), fixed:
+
+- Wind-down: after the VM-hour cap or a brake, running rooms get a localized 30-minute notice and end at the next safe point after 20 min, at 30 min at the latest; the VM-hour cap starts it at cap − 0.75 h. Overshoot per event ≤ $0.08, inside the cap-to-brake margin. Decided by agent (2026-12-06), owner to confirm: N = 30 minutes, safe point after 20.
+- Lookup counter: every failed lookup checks last-read global + local unflushed ≥ 600; a per-process 20 lookups/s cap bounds the overshoot at ≤ 200 guesses per other process per hour (only during rollover).
+- Counter cost: flushes only when the local count is above 0; reads only in hours with local failures; ≤ 8,640 writes/day under an all-day attack, named in the $0 row.
+- Cloud Run reaches the prod brake at $0.68 before its $1 spend cap when the VM is at its cap.
+- This Notes line on ADR-0008 corrected.
+- Sweep: `git grep -n "play to the end\|on to the end\|running rooms finish\|live ones finish\|3× and more\|Changes\` line"` over research 010, ADR-0013 and this task: only the quoted phrase inside the wind-down rationale remains.

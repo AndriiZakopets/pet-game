@@ -66,15 +66,16 @@
 | Kill switch (`infra-total`) | | | **G = $9** |
 
 1. **Caps in code and IaC** (act at once):
-   - **VM-hour cap per month: 80 h in prod, 12 h in nonprod** (open question 3), at $0.0561 per VM-hour (t2d-standard-1 + IP). A VM start for a lobby whose game never starts counts double. At the cap, realtime games show the lobby's localized "busy" state; running rooms finish.
+   - **VM-hour cap per month: 80 h in prod, 12 h in nonprod** (open question 3), at $0.0561 per VM-hour (t2d-standard-1 + IP). A VM start for a lobby whose game never starts counts double. At the cap, realtime games show the lobby's localized "busy" state and running VM rooms **wind down** (below). The wind-down starts at cap − 0.75 h (79.25 h / 11.25 h), so the VM is stopped by the cap.
    - **Egress guard:** the realtime supervisor counts bytes sent per month in Firestore (`ops/egress-<yyyy-mm>`). Shares of the account's 200 GiB: prod 160 GiB, nonprod 20 GiB. At its share a VM takes no new rooms ("busy").
    - **Cloud Run:** `max-instances = 1` per revision (ADR-0007) and service `--max 5`.
    - **CPU quota** in `europe-central2`: 4 vCPUs in prod, 2 in nonprod.
 2. **Budget alerts** (email to the owner; Pub/Sub topic `budget-alerts`):
    - `infra-total` on the billing account = **G**: 50 %, 90 %, 100 % actual and 100 % forecast;
    - `prod` = $7 and `nonprod` = $1.50: 50 %, 90 %, 100 % actual.
-3. **Cost brake:** a guard function (Cloud Run function in prod, subscribed to `budget-alerts`, idempotent) sets `ops/brake` in a project's Firestore when that project reaches **100 % of its budget**. With the brake on, the lobby creates no new rooms (the "busy" state) and the VM stops after its last room. **Live rooms play to the end.** Only the owner lifts the brake (open question 4).
-4. **Cloud Run spend-cap budgets:** $1 in prod, $0.50 in nonprod (about 3× the reference). New Cloud Run requests pause; open sockets finish (rooms on the standard pool end at the latest at the 60-minute cut); VM rooms play on; nothing is deleted.
+3. **Cost brake:** a guard function (Cloud Run function in prod, subscribed to `budget-alerts`, idempotent) sets `ops/brake` in a project's Firestore when that project reaches **100 % of its budget**. With the brake on, the lobby creates no new rooms (the "busy" state) and running rooms in both pools **wind down** (below). Only the owner lifts the brake (open question 4).
+   - **Wind-down** (decided by agent, 2026-12-06, owner to confirm): a localized banner with a countdown, announced through an ARIA live region ("The game servers are pausing to stay within budget. This game ends in 30 minutes."); the room ends at its next safe point after 20 minutes and at 30 minutes at the latest, with a localized "ended: server limit reached" message; the VM idle-stops 15 minutes later. One event costs at most 0.75 VM-hours + 0.5 Cloud Run instance-hours ≈ $0.08, inside the cap-to-brake margin ($0.36 prod ≈ 6.4 VM-hours, $0.13 nonprod). Rooms have no maximum length (ADR-0017), so without this a scripted room would keep the VM up all month (≈ $41). It is an announced budget stop, not a release dropping a game; a deploy during a wind-down still migrates rooms (`live-compatibility.md`).
+4. **Cloud Run spend-cap budgets:** $1 in prod, $0.50 in nonprod (about 3× the reference). With the VM at its cap, Cloud Run reaches the prod brake at $0.68, before this cap. New Cloud Run requests pause; open sockets finish (rooms on the standard pool end at the latest at the 60-minute cut); VM rooms play on; nothing is deleted.
 5. **Kill switch** (open question 1, recommended): the guard function detaches billing from both projects when `infra-total` reaches **100 % of G** actual. Every room drops and the site goes offline; resources may be deleted; recovery may take 24 h. Built with Google's `SIMULATE_DEACTIVATION` flag on and tested in nonprod before it is armed. Its identity gets the narrowest role that can unlink billing (task-12 checks whether that is less than `roles/billing.admin`).
 6. **GitHub Actions:** no payment method, or a $0 budget with "Stop usage" (ADR-0008). GitHub's included-usage email at 90 % and 100 % is an extra signal; ADR-0008's 80 % Revisit-if trigger stays as written and is checked by a monthly look at the usage page (open question 5).
 
@@ -82,7 +83,7 @@
 
 - Rate limits live in the room-server shell as pure functions over a passed-in clock, with one config module of constants. Per process, in memory, keyed by a daily-salted IP hash or `playerId`; cross-process caps (VM hours, egress, brake) in Firestore. Limits as in research 010 → section 3, among them:
   - create room 5/min and 20/hour per IP, 3 open rooms per `playerId`; realtime lobbies 3/hour per IP;
-  - code lookups and joins 10/min and 60/hour per IP; **600 failed lookups per hour per lineage**, counted across all processes and revisions (in memory, flushed to Firestore every 10 s); past it, every code lookup in the lineage answers 429 until the hour ends (≈ one lucky guess in 3.4 years with 50 live rooms). Existing members' `resume` is unaffected. Code resolution is answered on the main URL and a preview's own `pr-<n>` tag only, never on a `b-<build>` tag;
+  - code lookups and joins 10/min and 60/hour per IP; **600 failed lookups per hour per lineage**, counted across all processes and revisions (in memory, flushed to `ops/lookup-failures-<hour>` every 10 s while the local count is above 0); every failed lookup checks last-read global + local unflushed ≥ 600, and code lookups are capped at 20/s per process, so the only overshoot is ≤ 200 guesses per other process of the lineage per hour (in practice only during a revision rollover); past it, every code lookup in the lineage answers 429 until the hour ends (≈ one lucky guess in 3.4 years with 50 live rooms). Existing members' `resume` is unaffected. Code resolution is answered on the main URL and a preview's own `pr-<n>` tag only, never on a `b-<build>` tag;
   - event-driven messages 20/s (burst 40, ≤ 4 KB), realtime inputs 300/s, oversize closes the socket; 20 sockets per IP per process.
 - IPs and their hashes are never logged or stored.
 - No Cloud Armor and no load balancer. Edge protection is Google's front end for `run.app` and Firebase Hosting.
@@ -107,7 +108,7 @@
 |---|---|
 | Observability inside free tiers | $0 |
 | Alert policies (≤ 3 references) | $0 until 2027-09-01, then ≤ $1.05 |
-| Budgets, Pub/Sub, guard function, guard documents | $0 |
+| Budgets, Pub/Sub, guard function, guard documents (incl. `ops/lookup-failures-<hour>`: ≤ 8,640 writes a day under an all-day attack, inside the 20,000 free) | $0 |
 | Rate limits, no Cloud Armor | $0 |
 | Cloud DNS (already in ADR-0007) | $0.40 |
 | Domain renewal (paid outside Google Cloud; G = C − this) | ≈ $0.87 |
@@ -120,7 +121,7 @@ New spend: ≈ $0.87 now, ≈ $1.92 from 2027-09. Google Cloud stays ≈ $1.5 id
 **Easier**
 
 - Problems show up as Error Reporting emails and a few alerts, for $0.
-- A cost incident stops new rooms, not running ones; the worst case is bounded by caps in code, not by billing lag.
+- A cost incident stops new rooms at once and ends running ones only after a 30-minute announced wind-down; the worst case is bounded by caps in code, not by billing lag.
 - No new vendors: nothing to add to the privacy page beyond Google, and no banner.
 
 **Harder**
@@ -128,6 +129,7 @@ New spend: ≈ $0.87 now, ≈ $1.92 from 2027-09. Google Cloud stays ≈ $1.5 id
 - The room-server shell owns rate limiting, the VM-hour cap and the egress guard: more code and tests in task-12.
 - Budget numbers depend on task-6's subscription choice. With C = $10 the margins are thin: the reference busy month leaves ≈ $1–2 below the brakes.
 - Alert policies start costing money on 2027-09-01; the reference count must stay small.
+- After a cap or brake, games in progress end within 30 minutes (announced); that is the price of a bounded bill.
 - A flood of bad codes can block joins by code for up to an hour (the price of a hard enumeration cap); members already in rooms are unaffected.
 - The kill switch, if armed, can delete resources; the IaC state bucket must be recoverable from elsewhere.
 
