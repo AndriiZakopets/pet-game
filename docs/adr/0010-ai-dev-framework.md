@@ -63,6 +63,8 @@ Every piece of work starts from a task file (whatever backlog format task-5 sett
 | 9. PR | ✓ | ✓ | ✓ | `open-pr` | session model |
 | 10. Owner verdict on an ADR | — | if step 4 ran | ✓ | `accept-adr` | session model |
 
+The "Model, effort" column is applied as section 5 describes: by the model of the chat that runs the step, or by the subagent's own `model`. It never means switching models inside one chat.
+
 Lane S fits within one chat and the task's existing criteria. Anything bigger is lane F, or is split into tasks first.
 
 ### 4. Outputs to create
@@ -78,7 +80,7 @@ This is the consumable list for task-11. "Now" means plain Markdown and POSIX `s
 | `research-report` | Research procedure, report skeleton, sources format, Proposed ADR, decision policy (what the agent decides vs the owner) | `docs/research/README.md`, `docs/adr/template.md`, ADR README | Now |
 | `docs-sweep` | Propagation sweep: list changed values, `git grep` each, fix living docs, record in Notes | `engineering.md` → Documentation stays current | Now |
 | `review-change` | Hand the diff and the task file to the `reviewer` subagent, then triage findings | standards, task criteria | Now |
-| `open-pr` | Rebase on `origin/main`, PR body (docs touched, sweep, decided-by-agent items, owner questions, monthly cost), `gh pr create` | `engineering.md` → Change management, ADR-0008 | Now |
+| `open-pr` | Rebase on `origin/main`, PR body (docs touched, sweep, skills used, decided-by-agent items, owner questions, monthly cost), `gh pr create` | `engineering.md` → Change management, ADR-0008 | Now |
 | `accept-adr` | Record the owner's verdict: ADR status, ADR index, ROADMAP row, follow-ups copied into tasks, sweep, close the task | ADR README, `engineering.md` rules 2–4 | Now |
 | `tdd-core` | Red, green, refactor on the functional core with the real test, property and mutation commands | ADR-0014, ADR-0006 test stack | Phase B |
 
@@ -117,7 +119,15 @@ Test-output filtering: configure terse reporters (Vitest prints failures only) r
 
 ### 5. Model and session policy
 
-**Pick the model at chat start and keep it.** Switching models or editing AGENTS.md mid-chat throws away the prompt cache.
+**Pick the model at chat start and keep it.** Switching models mid-chat, or editing AGENTS.md mid-chat, likely throws away the prompt cache (caches are per model and per prefix; see the report).
+
+Per-step models from section 3 are applied in two ways, never by a mid-chat `/model` switch:
+
+- **Separate chats per step in lane F.** The spec chat (Opus, `high`) ends with the spec committed as the PR's first commit. Implementation runs in a new chat (Sonnet, `medium`) that starts from the task file and that commit. Lanes S and R run in one chat on one model: Sonnet for S, Opus for R.
+- **Subagents carry their own model** while the session keeps its model: `reviewer` runs on `opus`, `source-fetcher` on `sonnet`, and `Explore` calls pass `haiku` or `sonnet`.
+- **Allowed exception: `opusplan`.** It switches by design (Opus in plan mode, Sonnet while executing) and may be the chat model for lane F when the spec, plan and implementation fit in one chat.
+
+Defaults by kind of work:
 
 - **Opus** for research, specs, architecture, ADRs and review.
 - **Sonnet**, or `opusplan`, for implementing from a clear spec.
@@ -134,11 +144,11 @@ Test-output filtering: configure terse reporters (Vitest prints failures only) r
 
 ### 6. Subscription (recommendation; the owner decides)
 
-**Claude Pro at $20/month**, billed monthly, as the single AI subscription. That leaves $10 for infrastructure (VISION).
+**Claude Pro at $20/month**, billed monthly, as the single AI subscription. Prices exclude tax, so that leaves about $10 for infrastructure before tax, or about $6 if 20% Ukrainian VAT applies (**unverified**; owner question 1 in the report).
 
 - Switch to annual billing ($17/month, $200 up front) only after three months of fitting within Pro's limits.
 - Max ($100) and the $200 tier break the budget.
-- **Fallback:** GitHub Copilot Pro ($10) if infrastructure costs exceed $10/month. It has a much smaller agent allowance.
+- **Fallback:** GitHub Copilot Pro ($10) when Pro + tax + infrastructure exceeds $30/month. It has a much smaller agent allowance.
 
 Prices and sources are in the research report.
 
@@ -165,7 +175,7 @@ If a regular Codex collaborator appears, add an `.agents/skills/` mirror generat
 
 **Revisit when:**
 
-- a skill grows past 500 lines or is invoked in fewer than one chat in ten (merge or delete it);
+- a skill grows past 500 lines, or was not used in any PR during the last month (judged from the skills named in PR bodies by `open-pr`; merge or delete it);
 - Phase C starts (living specs);
 - Pro's limits block work for two weeks running;
 - a collaborator joins regularly with another tool.
