@@ -1,53 +1,198 @@
 #!/bin/sh
 # Claude Code PreToolUse hook for Bash and PowerShell (ADR-0010 section 4).
-# Blocks, with exit code 2, commands that bypass or defeat the git hooks:
-#   - --no-verify, and `git commit -n` (its short form);
-#   - pointing core.hooksPath anywhere but .githooks;
-#   - `git push` to main (named refspec, HEAD:main, or a bare push from main).
+# Blocks, with exit code 2, git commands that bypass or defeat the git hooks:
+#   - --no-verify on any git command, and `git commit -n` (its short form);
+#   - setting or unsetting core.hooksPath to anything but .githooks
+#     (`git -c`, `--config-env`, `git config`; keys are case-insensitive);
+#   - `git push` to main: a refspec naming main (quoted or not, with +, :,
+#     refs/heads/), --all/--mirror/--branches, and, while the current branch
+#     is main, a push without refspec or to HEAD or @.
 # Fast feedback only: .githooks/ and CI stay the enforcement (docs/standards/ai-agents.md).
-# Reads the hook's JSON from stdin; matches on the raw text, so no jq is needed.
-# Known false positive: a command whose text merely mentions a blocked flag (for
-# example a heredoc writing docs about it) is blocked too; write such files with
-# the editor tools instead. Tests: sh .claude/hooks/guard-bash.test.sh
+#
+# How: reads the hook JSON from stdin, extracts tool_input.command (no jq
+# needed), splits it into simple commands at ; & | ( ) ` and newlines outside
+# quotes, tokenizes each with shell quoting, and parses git's global options
+# (-c, -C, --git-dir, --work-tree, ...) before the subcommand. Message values
+# (-m, -F, ...) are skipped, so text that merely mentions a flag passes.
+# Known limit: heredoc bodies are parsed as commands too; write such files
+# with the editor tools. Tests: sh .claude/hooks/guard-bash.test.sh
 
-input=$(cat)
+dir=${CLAUDE_PROJECT_DIR:-.}
+branch=$(git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null)
 
-block() {
-  printf 'BLOCKED by .claude/hooks/guard-bash.sh: %s\n' "$1" >&2
-  printf 'Work reaches main only through a pull request; never bypass the git hooks (AGENTS.md, ADR-0008).\n' >&2
+awk -v branch="$branch" '
+BEGIN { RS = "\001"; SEP = "\001SEP" }
+{ json = json $0 }
+END {
+  cmd = extract(json)
+  if (cmd == "") exit 0
+  tokenize(cmd)
+  i = 1
+  while (i <= nt) {
+    start = i
+    while (i <= nt && tok[i] != SEP) i++
+    segment(start, i - 1)
+    i++
+  }
+  exit 0
+}
+
+function block(msg) {
+  print "BLOCKED by .claude/hooks/guard-bash.sh: " msg > "/dev/stderr"
+  print "Work reaches main only through a pull request; never bypass the git hooks (AGENTS.md, ADR-0008)." > "/dev/stderr"
+  print "If the command only mentions this text (a search, a doc, a heredoc), use the Grep, Write or Edit tools, or put a commit message in a file and run git commit -F <file>." > "/dev/stderr"
   exit 2
 }
 
-case $input in
-  *--no-verify*) block "--no-verify skips the git hooks." ;;
-esac
+# The value of the first "command" string in the JSON, unescaped.
+function extract(s,   p, i, c, n, out, L) {
+  p = index(s, "\"command\"")
+  if (!p) return ""
+  s = substr(s, p + 9)
+  L = length(s)
+  for (i = 1; i <= L; i++) { c = substr(s, i, 1); if (c != " " && c != ":" && c != "\t" && c != "\n" && c != "\r") break }
+  if (substr(s, i, 1) != "\"") return ""
+  out = ""
+  for (i = i + 1; i <= L; i++) {
+    c = substr(s, i, 1)
+    if (c == "\\") {
+      i++; n = substr(s, i, 1)
+      if (n == "n" || n == "r") out = out "\n"
+      else if (n == "t") out = out " "
+      else out = out n
+      continue
+    }
+    if (c == "\"") break
+    out = out c
+  }
+  return out
+}
 
-if printf '%s' "$input" | grep -Eq 'git([[:space:]]+-[^[:space:]]+)*[[:space:]]+commit([[:space:]]+[^[:space:]]+)*[[:space:]]+-[A-Za-z]*n[A-Za-z]*([^A-Za-z0-9._/-]|$)'; then
-  block "git commit -n is --no-verify."
-fi
+function flush() { if (has) { nt++; tok[nt] = cur } cur = ""; has = 0 }
+function sep() { nt++; tok[nt] = SEP }
 
-if printf '%s' "$input" | grep -Eq 'core\.hooksPath'; then
-  if ! printf '%s' "$input" | grep -Eq 'core\.hooksPath[=[:space:]]+\.githooks([^A-Za-z0-9._/-]|$)'; then
-    case $input in
-      *"--get"*|*"config core.hooksPath\""*|*"config core.hooksPath\\\""*) : ;;
-      *) block "core.hooksPath must stay .githooks." ;;
-    esac
-  fi
-fi
+function tokenize(s,   i, c, mode, L) {
+  nt = 0; mode = 0; cur = ""; has = 0; L = length(s)
+  for (i = 1; i <= L; i++) {
+    c = substr(s, i, 1)
+    if (mode == 1) { if (c == "\047") mode = 0; else cur = cur c; continue }
+    if (mode == 2) {
+      if (c == "\\" && i < L) { i++; cur = cur substr(s, i, 1); continue }
+      if (c == "\"") mode = 0; else cur = cur c
+      continue
+    }
+    if (c == "\047") { mode = 1; has = 1; continue }
+    if (c == "\"") { mode = 2; has = 1; continue }
+    if (c == "\\" && i < L) { i++; c = substr(s, i, 1); if (c != "\n") { cur = cur c; has = 1 } continue }
+    if (c == " " || c == "\t" || c == "\r") { flush(); continue }
+    if (c == "\n" || c == ";" || c == "&" || c == "|" || c == "(" || c == ")" || c == "`") { flush(); sep(); continue }
+    cur = cur c; has = 1
+  }
+  flush()
+}
 
-# Only the `git push ...` segment counts, up to the next ; & | quote, backtick
-# or backslash (a JSON-escaped newline), so
-# `git push -u origin HEAD && gh pr create --base main` is allowed.
-pushes=$(printf '%s' "$input" | grep -oE 'git([[:space:]]+-[^[:space:]]+)*[[:space:]]+push[^;&|"`\\]*')
-if [ -n "$pushes" ]; then
-  if printf '%s\n' "$pushes" | grep -Eq '([[:space:]:+]|refs/heads/)main([^A-Za-z0-9._/-]|$)'; then
-    block "pushing to main."
-  fi
-  dir=${CLAUDE_PROJECT_DIR:-.}
-  branch=$(git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null)
-  if [ "$branch" = "main" ] && ! printf '%s\n' "$pushes" | grep -Eq 'push.*[[:space:]](origin|-u|--set-upstream)[[:space:]]+[A-Za-z0-9._/-]+'; then
-    block "a bare git push while on main."
-  fi
-fi
+# A redirection token such as 2>, >, <file: returns how many tokens to skip.
+function redir(t) {
+  if (t ~ /^[0-9]*[<>]/) return (t ~ /[<>]$/) ? 2 : 1
+  return 0
+}
 
-exit 0
+function hookcfg(v,   key, val, eq) {
+  eq = index(v, "=")
+  key = eq ? substr(v, 1, eq - 1) : v
+  val = eq ? substr(v, eq + 1) : ""
+  if (tolower(key) == "core.hookspath" && val != ".githooks") block("core.hooksPath must stay .githooks.")
+}
+
+function segment(a, b,   i, t, subc, k) {
+  i = a
+  while (i <= b && tok[i] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) i++
+  while (i <= b && (tok[i] == "sudo" || tok[i] == "env" || tok[i] == "command" || tok[i] == "exec" || tok[i] == "time" || tok[i] == "nohup")) {
+    i++
+    while (i <= b && tok[i] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) i++
+  }
+  if (i > b) return
+  if (tok[i] !~ /(^|[\/\\])git(\.exe)?$/) return
+  i++
+  while (i <= b) {
+    t = tok[i]
+    if (t == "-c" || t == "--config-env") { hookcfg(tok[i + 1]); i += 2; continue }
+    if (t ~ /^-c./) { hookcfg(substr(t, 3)); i++; continue }
+    if (t ~ /^--config-env=/) { hookcfg(substr(t, 14)); i++; continue }
+    if (t == "-C" || t == "--git-dir" || t == "--work-tree" || t == "--namespace" || t == "--super-prefix") { i += 2; continue }
+    if (t ~ /^-/) { i++; continue }
+    break
+  }
+  if (i > b) return
+  subc = tok[i]; i++
+  if (subc == "commit") { docommit(i, b); return }
+  if (subc == "push") { dopush(i, b); return }
+  if (subc == "config") { doconfig(i, b); return }
+  for (k = i; k <= b; k++) if (tok[k] == "--no-verify") block("--no-verify skips the git hooks.")
+}
+
+function docommit(i, b,   t, k, c, L) {
+  while (i <= b) {
+    t = tok[i]
+    if (redir(t)) { i += redir(t); continue }
+    if (t == "--no-verify") block("--no-verify skips the git hooks.")
+    if (t == "--") return
+    if (t ~ /^--/) {
+      if (index(t, "=") == 0 && t ~ /^--(message|file|author|date|template|reuse-message|reedit-message|fixup|squash|cleanup|trailer|pathspec-from-file)$/) i++
+      i++; continue
+    }
+    if (t ~ /^-./) {
+      L = length(t)
+      for (k = 2; k <= L; k++) {
+        c = substr(t, k, 1)
+        if (c == "n") block("git commit -n is --no-verify.")
+        if (index("mFCct", c)) { if (k == L) i++; break }
+        if (index("uS", c)) break
+      }
+      i++; continue
+    }
+    i++
+  }
+}
+
+function dopush(i, b,   t, k, npos, r, dst) {
+  npos = 0
+  while (i <= b) {
+    t = tok[i]
+    if (redir(t)) { i += redir(t); continue }
+    if (t == "--no-verify") block("--no-verify skips the git hooks.")
+    if (t == "--all" || t == "--mirror" || t == "--branches") block("pushing all branches includes main.")
+    if (t == "-o" || t == "--push-option" || t == "--repo" || t == "--receive-pack" || t == "--exec") { i += 2; continue }
+    if (t ~ /^-/) { i++; continue }
+    npos++; pos[npos] = t; i++
+  }
+  if (npos <= 1) { if (branch == "main") block("a push without refspec while on main."); return }
+  for (k = 2; k <= npos; k++) {
+    r = pos[k]
+    sub(/^\+/, "", r)
+    dst = index(r, ":") ? substr(r, index(r, ":") + 1) : r
+    sub(/^refs\/heads\//, "", dst)
+    if (dst == "main") block("pushing to main.")
+    if ((dst == "HEAD" || dst == "@") && branch == "main") block("pushing HEAD while on main.")
+  }
+}
+
+function doconfig(i, b,   t, k, npos, unset) {
+  npos = 0; unset = 0
+  while (i <= b) {
+    t = tok[i]
+    if (redir(t)) { i += redir(t); continue }
+    if (t ~ /^--unset/) unset = 1
+    if (t == "--file" || t == "-f" || t == "--blob" || t == "--type" || t == "--default" || t == "--comment" || t == "--value") { i += 2; continue }
+    if (t ~ /^-/) { i++; continue }
+    npos++; pos[npos] = t; i++
+  }
+  if (npos == 0) return
+  k = 1
+  if (pos[1] == "get" || pos[1] == "list") return
+  if (pos[1] == "set" || pos[1] == "unset") { if (pos[1] == "unset") unset = 1; k = 2 }
+  if (tolower(pos[k]) != "core.hookspath") return
+  if (unset) block("core.hooksPath must stay .githooks.")
+  if (k + 1 <= npos && pos[k + 1] != ".githooks") block("core.hooksPath must stay .githooks.")
+}
+'

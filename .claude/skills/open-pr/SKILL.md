@@ -1,6 +1,6 @@
 ---
 name: open-pr
-description: Open a pull request into main for the current topic branch. Rebases on origin/main, writes the body with every section of the repository's PR template (summary, task, testing, docs touched, sweep, decided-by-agent items, owner questions, monthly cost, live-compatibility impact) and runs gh pr create. Use as the last step of every lane.
+description: Open a pull request into main for the current topic branch. Rebases on origin/main, writes the body with every section of the repository's PR template (summary, task, testing, skills used, docs touched, sweep, decided-by-agent items, owner questions, monthly cost, live-compatibility impact, merge order) and runs gh pr create. Use as the last step of every lane.
 ---
 
 # Open a pull request
@@ -33,6 +33,7 @@ Use every heading of `.github/pull_request_template.md`, in order. `gh pr create
 
 - **Task:** `backlog/tasks/task-N-*.md` link.
 - **How it was tested:** commands and results, or "docs only".
+- **Skills used:** each skill from `.claude/skills/` followed in this work (ADR-0010 counts them to find unused skills), or "none".
 - **Docs touched** and **Sweep:** from the task Notes.
 - **Decided by agent:** every such item, each "owner to confirm".
 - **Owner questions:** options and a recommendation each.

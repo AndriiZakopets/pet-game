@@ -10,6 +10,10 @@
 
 <!-- Commands and results, test names, preview URL checks; or "docs only". -->
 
+## Skills used
+
+<!-- Skills from .claude/skills/ followed in this work, e.g. work-task, docs-sweep, open-pr; or "none". ADR-0010 counts them to find skills nobody uses. -->
+
 ## Docs touched
 
 <!-- Every document this PR updates, or "no docs affected" with the reason (engineering.md → Documentation stays current, rule 6). -->

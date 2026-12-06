@@ -19,7 +19,7 @@ Condenses `AGENTS.md` → "Working a task" and `backlog/README.md`. When they di
 
 ```sh
 git fetch origin
-git switch -c <type>/task-N-<slug> origin/main   # type: feat, fix, docs, chore, refactor, test, ci
+git switch --no-track -c <type>/task-N-<slug> origin/main   # type: feat, fix, docs, chore, refactor, test, ci; no upstream until the first push
 git config core.hooksPath .githooks              # once per clone
 ```
 
