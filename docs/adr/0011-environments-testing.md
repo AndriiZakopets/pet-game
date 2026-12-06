@@ -245,6 +245,8 @@ N-1 is what production runs for that deployable (`production.json`); before the 
   - the CI lever variables;
   - the runbook's canary example → 5 minutes.
 
+- **On acceptance (same PR):** `docs/GLOSSARY.md` → the **lineage** entry adds `local` and `ci`; new entries for **probe game** and **CI stack**; `docs/runbooks/release-and-rollback.md` → staging canary 5 minutes; `docs/standards/engineering.md` → Testing points to this ADR for where each level runs.
+
 **Revisit if**
 
 - Actions usage stays above 80% with levers 1–2 on (ADR-0008's revisit).
