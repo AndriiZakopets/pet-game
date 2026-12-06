@@ -47,7 +47,7 @@ a owner-2fa         user --jq 'if .two_factor_authentication == null then "not r
 
 It prints one line per label. Compare each line with the "Current" column below; an `ERROR:` line is expected where the tables say so. Counts of secrets and variables show names never, values never.
 
-**When to run it:** before a PR that touches workflows or settings, after the owner applies an owner action, and once a month with the cost check (ADR-0013). **On drift:** update "Current" here in a PR; if the change was not intended, open an issue labelled `owner-action`.
+**When to run it:** before a PR that touches workflows or settings, and after the owner applies an owner action (review-only: no check enforces it yet). **On drift:** update "Current" here in a PR; if the change was not intended, open an issue labelled `owner-action`.
 
 ## Settings
 
@@ -80,14 +80,14 @@ Click path: repository → **Settings → Actions → General**.
 
 | Setting | Current | Wanted | Decision owner | Read |
 |---|---|---|---|---|
-| Actions permissions | "Allow all actions and reusable workflows" (`allowed_actions: all`) | "Allow AndriiZakopets, and select non-AndriiZakopets, actions and reusable workflows" with "Allow actions created by GitHub" on, "Marketplace verified creators" off, and an explicit allow list that #28 fills | #33 → action 2; the list: #28 | `a actions`, `a actions-selected` (`409 Conflict` while `all`) |
-| Require actions to be pinned to a full-length commit SHA | `false` | `true` | ADR-0008 (at the first workflow, #28) → action 2 | `a actions` (`.sha_pinning_required`) |
+| Actions permissions | "Allow all actions and reusable workflows" (`allowed_actions: all`) | "Allow AndriiZakopets, and select non-AndriiZakopets, actions and reusable workflows" with "Allow actions created by GitHub" on, "Marketplace verified creators" off, and an explicit allow list that the workflow PRs fill (#37, #28) | #33 → action 2; the list: #37, #28 | `a actions`, `a actions-selected` (`409 Conflict` while `all`) |
+| Require actions to be pinned to a full-length commit SHA | `false` | `true` | ADR-0008 says "when the first workflow is added" (#37 adds it); action 2 proposes it now (agent recommendation, owner to confirm) | `a actions` (`.sha_pinning_required`) |
 | Workflow permissions (default `GITHUB_TOKEN`) | `read` | `read` | ADR-0008 | `a token` |
 | Allow GitHub Actions to create and approve pull requests | `false` | `false` now; `true` when #28 adds release-please, which opens the Release PR with the default token (ADR-0003) | ADR-0003, #28 → owner question in #33 | `a token` (`.can_approve_pull_request_reviews`) |
 | Fork pull request workflows (private repositories) | all off | all off | #33 | `a fork-pr-private` |
 | Access from other repositories | `none` | `none` | #33 | `a actions-access` |
-| Check, workflow run, status, artifact and log retention | 90 days (max 400) | 90 days; short `retention-days` per artifact in the workflows (#28) | #33 → owner question in #33 | `a retention` |
-| Workflows, self-hosted runners | 0, 0 | `ci.yml`, `release.yml` from #28; no self-hosted runners | ADR-0008 | `a workflows`, `a runners` |
+| Check, workflow run, status, artifact and log retention | 90 days (max 400) | 90 days; short `retention-days` per artifact in the workflows (#37, #28) | #33 → owner question in #33 | `a retention` |
+| Workflows, self-hosted runners | 0, 0 | the docs and secrets CI from #37, then `ci.yml` and `release.yml` from #28; no self-hosted runners | ADR-0008 | `a workflows`, `a runners` |
 
 Retention since 2026-10-01 also deletes checks, workflow runs and commit statuses, not only artifacts and logs. Logs do not count against storage; artifacts share the 500 MB Free storage with GitHub Packages. That is why the wanted value keeps run history at 90 days and keeps artifacts small in the workflow instead.
 
@@ -97,9 +97,9 @@ Click path: repository → **Settings →** sidebar section "Security and qualit
 
 | Setting | Current | Wanted | Decision owner | Read |
 |---|---|---|---|---|
-| Dependency graph | off (SBOM endpoint `404`; GitHub's default for private repositories) | on | #34 (Proposed ADR-0020, pending PR #113) → action 3 | `a dependency-graph` |
+| Dependency graph | off (SBOM endpoint `404`; GitHub's default for private repositories) | on | #34 → action 3 | `a dependency-graph` |
 | Dependabot alerts | off (`404 Vulnerability alerts are disabled`) | on | #34 → action 3 | `a dependabot-alerts` |
-| Dependabot security updates | off (`enabled: false`) | decided by #34 (pending ADR-0020: later, after the workspace exists) | #34 | `a dependabot-fixes` |
+| Dependabot security updates | off (`enabled: false`) | decided by #34 | #34 | `a dependabot-fixes` |
 | Dependabot version updates | no `.github/dependabot.yml` | decided by #34 | #34 | `git ls-files .github/dependabot.yml` |
 | Secret scanning, push protection | not available (`404 Secret scanning is disabled`) | not available; substitute: gitleaks in `.githooks/` (#32) and in CI (#37) | #32 | `a secret-scanning` |
 | Code scanning (CodeQL) | not available (`403`) | not available | — | `a code-scanning` |
@@ -137,14 +137,14 @@ Each closes a difference above. Cost: $0/month for all. Apply in the UI, then ru
    ```sh
    gh api -X PATCH repos/AndriiZakopets/pet-game -F allow_merge_commit=false -F allow_rebase_merge=false -F allow_squash_merge=true -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY
    ```
-2. **Only GitHub-made and listed actions, pinned by SHA** (#33; SHA pinning ADR-0008). **Settings → Actions → General → Actions permissions:** choose "Allow AndriiZakopets, and select non-AndriiZakopets, actions and reusable workflows"; check "Allow actions created by GitHub"; leave "Allow actions by Marketplace verified creators" unchecked and the allow list empty (#28 adds each third-party action it needs, by SHA, in its PR); check "Require actions to be pinned to a full-length commit SHA"; **Save**. No workflow exists yet, so nothing breaks today. Risk closed: a workflow, or a PR that edits one, runs an arbitrary third-party action, or an action whose tag was moved to malicious code, with access to the code and the token.
+2. **Only GitHub-made and listed actions, pinned by SHA** (#33; SHA pinning ADR-0008). **Settings → Actions → General → Actions permissions:** choose "Allow AndriiZakopets, and select non-AndriiZakopets, actions and reusable workflows"; check "Allow actions created by GitHub"; leave "Allow actions by Marketplace verified creators" unchecked and the allow list empty (#37 and #28 add each third-party action they need, by SHA, in their PRs, and ask the owner to add it here); check "Require actions to be pinned to a full-length commit SHA" (earlier than ADR-0008's "when the first workflow is added", so the first workflow PR, #37, starts under it); **Save**. No workflow exists yet, so nothing breaks today. Risk closed: a workflow, or a PR that edits one, runs an arbitrary third-party action, or an action whose tag was moved to malicious code, with access to the code and the token.
    ```sh
    gh api -X PUT repos/AndriiZakopets/pet-game/actions/permissions -F enabled=true -f allowed_actions=selected -F sha_pinning_required=true
    echo '{"github_owned_allowed":true,"verified_allowed":false,"patterns_allowed":[]}' | gh api -X PUT repos/AndriiZakopets/pet-game/actions/permissions/selected-actions --input -
    ```
-3. **Dependency graph and Dependabot alerts on** (#34, pending ADR-0020). **Settings → Security and quality → Advanced Security:** "Dependency graph" → **Enable**; "Dependabot alerts" → **Enable**. Leave "Dependabot security updates" for #34. Risk closed: a dependency with a known vulnerability goes unnoticed. Until #28 adds a lockfile there is nothing to scan; it is still free and harmless.
+3. **Dependency graph and Dependabot alerts on** (#34). **Settings → Security and quality → Advanced Security:** "Dependency graph" → **Enable**; "Dependabot alerts" → **Enable**. Leave "Dependabot security updates" for #34. Risk closed: a dependency with a known vulnerability goes unnoticed. Until #28 adds a lockfile there is nothing to scan; it is still free and harmless.
    ```sh
-   gh api -X PUT repos/AndriiZakopets/pet-game/vulnerability-alerts   # alerts only; enable the dependency graph in the UI if the audit still shows ERROR for it
+   gh api -X PUT repos/AndriiZakopets/pet-game/vulnerability-alerts   # Dependabot alerts; switch the dependency graph on in the UI
    ```
 4. **Forking off** (#33, agent recommendation). **Settings → General → Features:** uncheck "Allow forking". Risk closed: a future collaborator's fork keeps a copy of the private code outside this repository's settings. Reversible at any time.
    ```sh
@@ -178,6 +178,5 @@ Read 2026-12-07 on docs.github.com; "source" is the docs page's own text in the 
 | Environment secrets, deployment branches | no (Pro, Team or Enterprise for private repositories) | [Managing environments for deployment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments); source `environments.md` |
 | Actions settings: allowed actions, SHA pinning, `GITHUB_TOKEN` default, PR creation, fork PR workflows, retention 1–400 days for private repositories (from 2026-10-01 also for checks, runs and statuses) | yes | [Managing GitHub Actions settings for a repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository); source `data/reusables/actions/about-artifact-log-retention.md`, `actions-use-policy-settings.md` |
 | Actions storage | 500 MB shared by artifacts and GitHub Packages; logs do not count | [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
-| Immutable releases | API returns a value (`enabled: false`); plan availability **unverified** | [Immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases) |
 
 Sources in `github/docs` are under `https://github.com/github/docs/blob/main/data/reusables/gated-features/` unless a path says otherwise.
