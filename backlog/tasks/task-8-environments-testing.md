@@ -49,7 +49,7 @@ Define local, preview, staging and production environments and a test strategy t
 
 - Lineage names `local` and `ci` for the developer machine and the in-runner stack (no cloud).
 - A test-only probe game `games/probe` (`probe-event`, `probe-realtime`) for platform tests; its deployment to production is an owner question below.
-- Previews only for non-draft PRs; tag `pr-<n>` moves per push with no drain guarantee; a PR comment with the URLs; realtime test access serialised by the platform's capacity check (retry up to 10 minutes, then an infrastructure failure), 1 of nonprod's 4 realtime rooms reserved for staging, concurrency groups only for superseded runs (review round 1 replaced the `nonprod-realtime` group: a group keeps only one pending job); realtime preview tests only when realtime code is affected.
+- Previews only for ready PRs, or drafts labelled `preview` or `do-not-merge` (ADR-0003 `try/*` PRs); tag `pr-<n>` moves per push with no drain guarantee; a PR comment with the URLs; realtime test access serialised by the platform's capacity check (retry up to 10 minutes, then an infrastructure failure), 1 of nonprod's 4 realtime rooms reserved for staging, concurrency groups only for superseded runs (review round 1 replaced the `nonprod-realtime` group: a group keeps only one pending job); realtime preview tests only when realtime code is affected.
 - `pnpm run setup` as the single setup entry point; the Dev Container optional; command names (`pnpm verify`, `pnpm test:release`, `pnpm e2e --target`, `pnpm bots`, `pnpm env:urls`), final in task-12.
 - Core-path list and starting thresholds proposed to task-11 (coverage 100/100/100, branches ≥ 95%; Stryker break 80, high 90).
 - Deploy-during-game assertions and thresholds (resume gap ≤ 1 s locally, ≤ 2 s on staging; drain deadline 60 s locally, ≤ 5 min on staging).
@@ -70,7 +70,7 @@ Define local, preview, staging and production environments and a test strategy t
 - `git grep -n "0011"`: task-8 deliverable, `docs/adr/README.md` (row added as Proposed), ROADMAP. No stale reservation text: the README's "ADRs 0009–0013 are reserved" line stays true.
 - `git grep -n -i "e2e"`, `"pseudo"`, `"preview channel"`, `"staging"`, `"devcontainer"`: standards (`engineering.md` test levels, `i18n.md` pseudo-locale, `accessibility.md` axe, `live-compatibility.md` verification) agree with ADR-0011; nothing contradicts a Proposed ADR. Changes that apply only on acceptance are listed in ADR-0011's follow-ups (for example `docs/runbooks/release-and-rollback.md`'s canary example "30 min" → 5 minutes, found by `git grep -n "30 min"`).
 - Task-11 got a pointer to ADR-0011 (Proposed), because it builds on this ADR next; the full follow-ups go to task-7, 9, 10, 11 and 12 on acceptance.
-- After rebasing onto `main` (task-18 added `docs/GLOSSARY.md`): `git grep -n -i "lineage" docs/GLOSSARY.md` lists `production`, `staging`, `pr-<n>`; adding `local`, `ci`, "probe game" and "CI stack" waits for acceptance and is listed in ADR-0011 → Follow-ups → On acceptance.
+- After the latest rebase onto `main` (2026-12-06; base includes PRs #6–#11: glossary, task-5/ADR-0009, task-6/ADR-0010, foundation gaps, task-7/ADR-0003 final draft, task-9/ADR-0012): `git grep -n -i "lineage" docs/GLOSSARY.md` still lists `production`, `staging`, `pr-<n>`; adding `local`, `ci`, "probe game" and "CI stack" waits for acceptance (ADR-0011 → Follow-ups → On acceptance).
 
 **Review round 1 (2026-12-06), fixed:**
 
@@ -88,4 +88,11 @@ Finding 4 (ROADMAP wording) kept, per the orchestrator.
 - S2: the weekly rollback drill skips while a `release.yml` run is in progress or queued and retries at its next scheduled slot; `release.yml` waits for a running drill; neither shares a concurrency group (ADR-0011 → Previews, Rollback drill, task-12 follow-up; research 008 → Preview item 5, Rollback drill).
 - N1: capacity waits (≤ 10 minutes of a 2-core runner, ≤ $0.06 each) noted under the Actions table and in Revisit if.
 - N2: the `compat` trigger in ADR-0011 → "Which checks run where" now lists `room-core` (and `room-protocol`).
+
+**Review round 3 (2026-12-06):**
+
+- Rebased onto `main` with PRs #10 and #11. Conflicts resolved keeping both sides: `docs/adr/README.md` rows 0009, 0010, 0011, 0012, 0014 in order; ROADMAP A7 (main: "In review — ADR-0003 final draft (Proposed)"), A8 (this task), A9 (main: "In review — ADR-0012 Proposed").
+- Sweep against the new base: `git grep -n "0011"` → `docs/adr/README.md` row, ROADMAP A8, task-11 pointer (all current). `git grep -n "task-8"` → new hits are ADR-0003 line 122 (task-8 follow-up: staging holds `main`'s tip, production the latest tag, previews for `try/*` draft PRs), ADR-0012 line 132 (Playwright MCP and Chrome DevTools MCP in the agent-testing procedure; already used there), task-21 (local dev environments belong to task-8; consistent), task-7 and task-18 notes (history). Other hits unchanged.
+- ADR-0003 (final draft) check: no contradiction with the release flow (staging on every merge, production at the release tag). One gap fixed: ADR-0003 gives `try/*` draft PRs (label `do-not-merge`) a preview, while ADR-0011 skipped drafts; drafts now get a preview when labelled `preview` or `do-not-merge`. ADR-0011 → Environments (table, Branching), task-7 follow-up; research 008 → Preview item 1, Staging, Production, "Which checks run where" notes.
+- Nits: the drill's skip condition now lists in progress, queued, waiting, pending everywhere; the task-12 follow-up says how `release.yml` waits (first step polls `gh run list --workflow rollback-drill.yml --status in_progress` until none) and gives the drill `timeout-minutes: 20`.
 

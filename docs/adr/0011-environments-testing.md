@@ -47,7 +47,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
 | | Local | CI stack | Preview `pr-<n>` | Staging | Production |
 |---|---|---|---|---|---|
 | **Purpose** | development, agent work in sandboxes | integration, release simulation, N-1 live tests | verify a PR on real Google Cloud | release rehearsal with production's digests; deploy-during-game; rollback drill | players |
-| **Created / destroyed** | `pnpm run setup` / delete `.local/` | per CI job | `preview` job on a non-draft PR that affects a deployable, every push / PR close job; channel expires in 7 days, images in 7 days, records by TTL | OpenTofu `infra/envs/nonprod`, long-lived | OpenTofu `infra/envs/prod`, long-lived |
+| **Created / destroyed** | `pnpm run setup` / delete `.local/` | per CI job | `preview` job on a PR that affects a deployable and is ready, or a draft labelled `preview` or `do-not-merge` (ADR-0003's `try/*` integration PRs), every push / PR close job; channel expires in 7 days, images in 7 days, records by TTL | OpenTofu `infra/envs/nonprod`, long-lived | OpenTofu `infra/envs/prod`, long-lived |
 | **Project** | none | none | `…-nonprod` | `…-nonprod` | `…-prod` |
 | **Lineage** | `local` (manifest file) | `ci` (manifest file) | `pr-<n>` | `staging` | `production` |
 | **Data** | file `RoomStore` (default) or the Firestore emulator | Firestore emulator | synthetic; `lineages/pr-<n>/rooms`, 24 h TTL | synthetic; `lineages/staging/rooms` | real, minimal (`security-privacy.md`); never copied to other environments |
@@ -55,7 +55,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
 | **Standard pool** | `localhost` | `localhost` | tag URL `https://pr-<n>---room-standard-<project number>.europe-central2.run.app` | main `run.app` URL (nonprod) | main `run.app` URL (prod) |
 | **Realtime pool** | `localhost` (WebRTC on loopback, no TLS) | `localhost` | `https://rt.nonprod.game.snailz3.com/b/<build>/` on the shared nonprod VM | `rt.nonprod.game.snailz3.com` | `rt.prod.game.snailz3.com` |
 | **Cost** | $0 | Actions minutes | $0 idle; ≈ $0.02 per realtime test window | ≈ $0.5/month idle together with previews (ADR-0007) | ADR-0007's model |
-| **Who deploys** | anyone | the job itself | `ci.yml` as `deploy-preview` | `release.yml` on `main` as `deploy-release` | `release.yml` on `main` as `deploy-release`, PR-merged green commits only |
+| **Who deploys** | anyone | the job itself | `ci.yml` as `deploy-preview` | `release.yml` on every merge to `main`, as `deploy-release` | `release.yml`'s promote step at a release tag (ADR-0003's Release PR), as `deploy-release`; only digests that passed staging, PR-merged green commits only |
 
 - **Projects and lineages:** ADR-0007's two projects and its lineage names are confirmed; `local` and `ci` are added and never touch the cloud. Project IDs are the owner's choice in task-12's bootstrap.
 - **Hostnames (proposed, final in task-12):** `game.snailz3.com` and `staging.game.snailz3.com` are Cloudflare records (the owner adds them once) pointing at Firebase Hosting; `prod.game.snailz3.com` and `nonprod.game.snailz3.com` are delegated Cloud DNS zones holding only `rt.` (the VM's A record). APIs stay on `run.app`.
@@ -70,7 +70,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
     - the weekly rollback drill (its own scheduled workflow) never cancels or overlaps a release: it first checks `gh run list --workflow release.yml` and, if a run is in progress, queued, waiting or pending, exits and tries again at its next scheduled slot; `release.yml` waits (never cancels) while a drill is running.
   - A preview starts a realtime game only when the realtime server, `sync-realtime`, `transport-webrtc` or a realtime game's `client`/`definition` is affected.
   - On PR close a job deletes the channel, the tag, `manifests/pr-<n>.json` and the `lineages/pr-<n>` documents.
-- **Branching (ADR-0003):** staging is the first stage of every release from `main`. If task-7 keeps `next`, it gets its own lineage `next` in nonprod rather than taking over `staging`.
+- **Branching (ADR-0003, final draft, Proposed):** staging holds `main`'s tip and is redeployed by `release.yml` on every squash merge; production is promoted from the staged digests when the release-please Release PR merges and tags `vX.Y.Z`. In this ADR, "a release" on staging means one such `release.yml` run, and the production column means the promote step. Drafts get no preview unless labelled `preview` or `do-not-merge` (ADR-0003's `try/*` PRs), so "the PR gets a preview" in ADR-0003's flow holds once a PR is ready or labelled. If the owner keeps `next` (ADR-0003 option A), it gets its own lineage `next` in nonprod rather than taking over `staging`.
 
 ### Local development
 
@@ -149,7 +149,7 @@ One harness (`tests/release`) in two forms.
   4. Both rooms run on B by the drain deadline (Form B: at most 5 minutes).
   5. No new room starts on A after the switch; the joiner during the drain got `migrating` and joined after resolving again.
   6. No error-level log line with these `roomId`s from either build.
-- **Rollback drill (weekly, staging):** release staging's current digest again with the probe's fault-injection flag on, so the canary's health check fails. Assert the pipeline rolls back (runbook scenario B) and bots on N keep assertions 1–3. It skips while a `release.yml` run is in progress or queued and retries at its next slot (see Previews), so a release is never cancelled or disturbed by it.
+- **Rollback drill (weekly, staging):** release staging's current digest again with the probe's fault-injection flag on, so the canary's health check fails. Assert the pipeline rolls back (runbook scenario B) and bots on N keep assertions 1–3. It skips while a `release.yml` run is in progress, queued, waiting or pending and retries at its next slot (see Previews), so a release is never cancelled or disturbed by it.
 - **Bots on GitHub runners** sit about 100–130 ms from Warsaw (unverified), so assertions check continuity and correctness, never latency.
 
 ### Protocol N-1 compatibility test
@@ -218,7 +218,7 @@ N-1 is what production runs for that deployable (`production.json`); before the 
 
 **Follow-ups**
 
-- **task-7:** staging stays the release gate for `main`; if `next` stays, give it its own lineage in nonprod.
+- **task-7:** ADR-0003's flow matches this ADR (staging on every merge, production at the release tag); previews for drafts only with the `preview` or `do-not-merge` label; if `next` stays, give it its own lineage in nonprod.
 - **task-9:**
   - Playwright MCP or the Playwright CLI, and Chrome DevTools MCP, for agents;
   - read-only log access per environment;
@@ -242,7 +242,7 @@ N-1 is what production runs for that deployable (`production.json`); before the 
   - the `tests/release` harness (Forms A and B, rollback drill);
   - golden fixtures and their generation;
   - the `compat` job;
-  - the preview comment, the capacity retry and the staging room reservation in nonprod, the `preview-pr-<n>` and release concurrency groups, the rollback drill's release check (skip while `release.yml` is in progress or queued; `release.yml` waits for a running drill), and PR-close cleanup;
+  - the preview comment, the capacity retry and the staging room reservation in nonprod, the `preview-pr-<n>` and release concurrency groups, the rollback drill as its own workflow `rollback-drill.yml` with `timeout-minutes: 20`, whose first step skips the drill while a `release.yml` run is in progress, queued, waiting or pending; `release.yml`'s first step polls `gh run list --workflow rollback-drill.yml --status in_progress` until none is running (bounded by the drill's 20-minute timeout), so it waits and never cancels; and PR-close cleanup;
   - log and trace artifacts;
   - the staging e2e job with WebKit dependencies;
   - the hostnames, with the owner's Cloudflare records;

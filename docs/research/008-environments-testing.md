@@ -126,7 +126,7 @@ All accessed 2026-12-06. Source keys refer to "Sources".
 
 ADR-0007's mechanism is **confirmed**, with these refinements:
 
-1. **When:** the `preview` job runs for a non-draft PR that affects a deployable, on every push. Draft PRs get no preview (ADR-0008's e2e rule, extended to previews to save CI minutes); agents work against the local stack until they mark the PR ready.
+1. **When:** the `preview` job runs for a ready PR that affects a deployable, on every push. Draft PRs get no preview (ADR-0008's e2e rule, extended to previews to save CI minutes) unless labelled `preview`, or `do-not-merge` (ADR-0003's `try/*` integration PRs, which need a preview to test topics together). Agents work against the local stack until they mark the PR ready or add the label.
 2. **What is deployed:** only affected deployables (ADR-0007):
    - `web`: `firebase hosting:channel:deploy pr-<n> --expires 7d` on the nonprod site, with a `config.json` pointing at the PR's server entries.
    - `room-server-standard`: `gcloud run deploy room-standard --no-traffic --tag pr-<n>`. The tag moves to the new revision on every push. Existing sockets stay on the old revision; reconnects land on the new one and recover through the room record (ADR-0007's claim path). Previews give no drain guarantee: preview rooms are test rooms.
@@ -150,8 +150,8 @@ ADR-0007's mechanism is **confirmed**, with these refinements:
 - **Created by:** OpenTofu (`infra/envs/nonprod`), long-lived; it costs about $0.5/month idle together with previews (ADR-0007: the stopped VM's disk, images, buckets).
 - **Data:** synthetic only; lineage `staging` in the nonprod Firestore; the probe game's bot rooms.
 - **URLs (proposed):** web `https://staging.game.snailz3.com` (Firebase Hosting custom domain on the nonprod site's live channel); standard pool's main `run.app` URL in nonprod; realtime `rt.nonprod.game.snailz3.com`.
-- **Who deploys:** only `release.yml` on `main`, as `deploy-release`. The owner can trigger the rollback workflow by `workflow_dispatch`.
-- **ADR-0003 interplay:** ADR-0007 and ADR-0008 make staging the first stage of every release from `main`. If task-7 keeps a `next` branch, `next` would get its own lineage (`next`) in nonprod at $0 rather than taking over `staging`; task-7 decides.
+- **Who deploys:** only `release.yml`, on every squash merge to `main`, as `deploy-release`. The owner can trigger the rollback workflow by `workflow_dispatch`.
+- **ADR-0003 interplay:** ADR-0003's final draft (Proposed) has staging hold `main`'s tip and production promoted from the staged digests when the release-please Release PR merges and tags a version; that matches this report. If the owner keeps a `next` branch instead (its option A), `next` would get its own lineage (`next`) in nonprod at $0 rather than taking over `staging`.
 
 ### Production
 
@@ -159,7 +159,7 @@ ADR-0007's mechanism is **confirmed**, with these refinements:
 - **Created by:** OpenTofu (`infra/envs/prod`), long-lived.
 - **Data:** real but minimal (nicknames, anonymous identities, room records deleted 24 hours after close; `security-privacy.md`).
 - **URLs (proposed):** web `https://game.snailz3.com`; standard pool's main `run.app` URL in prod; realtime `rt.prod.game.snailz3.com`.
-- **Who deploys:** only `release.yml` on `main` (PR-merged, green commits; ADR-0008's release gate), as `deploy-release`.
+- **Who deploys:** only `release.yml`'s promote step when the Release PR merges and tags a version (ADR-0003), promoting digests that passed staging (PR-merged, green commits; ADR-0008's release gate), as `deploy-release`.
 - **Cost:** ADR-0007's model (about $0.6 idle across both projects; usage-driven otherwise).
 
 ### Hostnames under `game.snailz3.com` (ADR-0007 follow-up)
@@ -242,7 +242,7 @@ Purpose: prove `live-compatibility.md` rule 1 and the runbook's drain on every c
 
 ### Rollback drill (scheduled, staging)
 
-Weekly: release the current staging digest again with the probe's fault-injection flag on (a `config.json` / environment setting that makes the canary's health check fail), assert that the pipeline rolls it back (runbook scenario B) and that bots playing during the drill on N keep assertions 1–3. No special build is needed. The drill skips while a `release.yml` run is in progress or queued and retries at its next scheduled slot; a release waits for a running drill and is never cancelled by it (see Preview item 5).
+Weekly: release the current staging digest again with the probe's fault-injection flag on (a `config.json` / environment setting that makes the canary's health check fail), assert that the pipeline rolls it back (runbook scenario B) and that bots playing during the drill on N keep assertions 1–3. No special build is needed. The drill (`rollback-drill.yml`, `timeout-minutes: 20`) skips while a `release.yml` run is in progress, queued, waiting or pending and retries at its next scheduled slot; `release.yml`'s first step polls `gh run list --workflow rollback-drill.yml --status in_progress` until no drill runs, so a release waits for a running drill and is never cancelled by it (see Preview item 5).
 
 ## Protocol N-1 compatibility test
 
@@ -327,7 +327,7 @@ The deploy-during-game Form A runs in the same job and reuses both builds, so th
 
 Notes:
 
-- **Draft PRs** run only the cheap jobs. An agent marks the PR ready when it wants a preview.
+- **Draft PRs** run only the cheap jobs. An agent marks the PR ready (or labels it `preview`) when it wants a preview; `try/*` PRs labelled `do-not-merge` get one too (ADR-0003).
 - **e2e scope per PR (ADR-0008 follow-up):** Chromium only, on every push of a ready PR that affects `web`, a game `client` or a room server, against the preview. Firefox and WebKit run on staging before production; a WebKit-only bug is caught before players see it, one stage later than Chromium bugs.
 - **WebKit dependencies (ADR-0006 follow-up):** the staging e2e job runs `pnpm exec playwright install --with-deps firefox webkit`, or uses the `mcr.microsoft.com/playwright:v<version>-noble` container pinned to the lockfile's Playwright version. Task-12 picks whichever is faster with the cache.
 - **Canary:** the runbook's example "30 min" is too long for runner minutes; staging's canary is **5 minutes** of bots on N+1 next to N. Production promotion uses the smoke and automatic rollback on health signals; how those signals are watched without a waiting runner is task-10's (for example an alert that dispatches the rollback workflow).
