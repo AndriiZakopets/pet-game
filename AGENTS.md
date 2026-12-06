@@ -15,6 +15,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 - `docs/standards/` — the standards below, in full, each with how its rules are enforced. Read the matching file when work touches its area; `ai-agents.md` covers how agents work here.
 - `docs/git-workflow.md` — branch, merge, release and hotfix commands (ADR-0003). Read before creating a branch or a PR.
 - `.claude/skills/` — procedures for recurring steps: `work-task`, `write-spec`, `research-report`, `docs-sweep`, `review-change`, `open-pr`, `accept-adr`. Whatever tool you use, read the matching `SKILL.md` before that step.
+- `SECURITY.md` — vulnerability reporting and scope; read it when you find a vulnerability or a leaked secret. `CONTRIBUTING.md` is the human entry point and only points here.
 - `docs/runbooks/` — operational procedures (release, rollback). Read before touching deploy pipelines or infrastructure.
 - `prototypes/` — throwaway spikes from foundation tasks, each with a README. Never imported by product code; deleted or archived by the task its ADR names (its README says which).
 
