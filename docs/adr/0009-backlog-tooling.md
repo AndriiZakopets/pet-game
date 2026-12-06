@@ -7,7 +7,7 @@
 
 ## Context
 
-Tasks live in `backlog/` as one Markdown file each (78 open, 9 completed on 2026-12-06). The owner works mostly through AI agents, often several in parallel worktrees. With files, a task's state depends on the branch: `In Progress` exists only on a topic branch, parallel chats collide on the next task number, and finding the next task means reading every file's frontmatter (≈6,100 tokens) or the ROADMAP and resolving dependencies by hand. The owner finds it hard to find their way around the tasks.
+Tasks live in `backlog/` as one Markdown file each (84 open and 10 completed on `main`, 2026-12-06). The owner works mostly through AI agents, often several in parallel worktrees. With files, a task's state depends on the branch: `In Progress` exists only on a topic branch, parallel chats collide on the next task number, and finding the next task means reading every file's frontmatter (≈6,100 tokens) or the ROADMAP and resolving dependencies by hand. The owner finds it hard to find their way around the tasks.
 
 On 2026-12-06 the owner decided: track tasks purely in GitHub (CLI-friendly, searchable by dependencies, cheaper in tokens, one shared state independent of branches); Backlog.md is not needed; types like feature, bug, epic and sub-tasks; priorities (repository readiness and CI first); one epic per area (site and platform, each game).
 
@@ -108,7 +108,7 @@ task-107 migrates the open backlog in one PR: owner actions, a dry-run plan, app
 - **task-7 / ADR-0003:** topic branch slug carries the issue number (`<type>/<N>-slug`) instead of `task-N-`; replace ADR-0003's task-5 follow-up line.
 - **task-6 / ADR-0010:** "task file" becomes "task issue"; the Phase B "task lint" row becomes an issue-structure check (every open non-epic issue has one parent epic, one priority label and a milestone) or is dropped.
 - **task-9 / ADR-0012:** drop the "Backlog.md migration task" follow-up and the Backlog.md line under "Not used"; the `issues` toolset already covers sub-issues, types and fields; `projects` stays off for agents. Consider Google's official `google/skills` (gcloud skill) for the agent's Google Cloud setup.
-- **task-11 (PR #16 skills) and task-102:** skills, the PR template and the docs-drift checks switch from task files to issues (task-107 does the switch; task-102 specifies the issue-structure check).
+- **task-102:** its task-lint check (item 5) becomes the issue-structure check above. The skills, the reviewer agent, the PR template and `docs/standards/ai-agents.md` that task-11 added switch to issues in task-107.
 - **task-26:** issue forms and `.github/ISSUE_TEMPLATE/config.yml` are done by task-107; the contributing guide points to `backlog/README.md` for issue conventions.
 - **task-12:** decide whether to install `google/skills` (gcloud) when the Google Cloud agent setup lands.
 

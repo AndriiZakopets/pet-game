@@ -280,13 +280,13 @@ It returns the five highest-priority open, unblocked, unclaimed tasks (about 5 l
 
 **What stays in files:** research reports, ADRs, standards, runbooks, ROADMAP (phases and their epics and milestones, without per-task rows). ADRs and reports reference issues as `#N`. ADR follow-ups are copied into the named issue (as a comment or a Notes edit) in the accepting PR.
 
-**Completed tasks** (`backlog/completed/`, 9 files): stay as frozen history files, not migrated. They are referenced by research reports and accepted ADRs, they have no open dependencies, and closed issues would add API calls and a second copy for no gain.
+**Completed tasks** (`backlog/completed/`, 10 files after PR #12): stay as frozen history files, not migrated. They are referenced by research reports and accepted ADRs, they have no open dependencies, and closed issues would add API calls and a second copy for no gain.
 
 **Open task files after migration:** removed in the migration PR (git history keeps them; `backlog/MIGRATED.md` maps each `task-N` to its issue). Keeping frozen copies in place would keep old links working but leaves two texts that look current; owner question 4.
 
 ### Token cost, files vs issues
 
-Measured 2026-12-06 (≈4 characters per token). Issue outputs measured on public issues of `cli/cli` as a stand-in, since this repository has no issues.
+Measured 2026-12-06 on `main` before PRs #12 and #16 merged (≈4 characters per token). Issue outputs measured on public issues of `cli/cli` as a stand-in, since this repository has no issues.
 
 | Interaction | Files today | Issues |
 |---|---|---|
@@ -300,7 +300,7 @@ Avoid `--json labels` without a `--jq` filter: label objects carry id, color and
 
 ### Do we need a GitHub skill?
 
-No third-party skill. `gh` 2.106.1 covers every operation the structure needs, and the GitHub MCP `issues` toolset (already in ADR-0012) covers the same for MCP clients. What agents need is the handful of project-specific commands (next task, start, link, close, create with type, parent, priority and blockers); they belong in our own `work-task`, `open-pr` and `accept-adr` skills (PR #16) and in `backlog/README.md`. A generic GitHub skill would load its description every session for nothing these do not already say.
+No third-party skill. `gh` 2.106.1 covers every operation the structure needs, and the GitHub MCP `issues` toolset (already in ADR-0012) covers the same for MCP clients. What agents need is the handful of project-specific commands (next task, start, link, close, create with type, parent, priority and blockers); they belong in our own `work-task`, `open-pr` and `accept-adr` skills (from task-11) and in `backlog/README.md`. A generic GitHub skill would load its description every session for nothing these do not already say.
 
 The official Google Cloud skills (`google/skills`, including a gcloud skill) exist and install as a Claude Code plugin [google-skills]. Adopting them belongs to the Google Cloud agent setup (ADR-0012 and task-12), not to backlog tooling; it is passed on as a follow-up.
 
@@ -313,7 +313,7 @@ Suggested initial priorities:
 | Priority | Issues |
 |---|---|
 | P0 | the migration (task-107) |
-| P1 | repository readiness task-21…27; CI and PR checks (task-103 commit and PR checks, task-102 docs-drift checks, from PR #16); open foundation tasks task-5…11 (they block Phase B) and task-18 |
+| P1 | repository readiness task-21…27; CI and PR checks (task-103 commit and PR checks, task-102 docs-drift checks); open foundation tasks task-5…9 and task-11 (they block Phase B) and task-18 |
 | P2 | Phase B: task-12 and its remaining Phase B tasks (task-100, 101, 104, 105, 106); refinement sessions: one global refinement across the platform and both games first, then a detailed one each for platform and site (C1…C6), the first game and the second game, blocked by the global one |
 | P3 | platform features (task-40…61), first game (task-62…84), second game (task-85…99), experiments task-15 and task-16 |
 

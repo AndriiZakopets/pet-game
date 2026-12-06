@@ -19,7 +19,7 @@ Move every open task from `backlog/tasks/` into GitHub Issues with types, epics,
 - `backlog/README.md` (current file format), `docs/ROADMAP.md` (phases, milestones, task rows).
 - `docs/standards/engineering.md` → Documentation stays current (rules 2, 4, 5 mention `backlog/tasks/`).
 - ADR-0003 and `docs/git-workflow.md` (branch slug), ADR-0010 (task lint, `work-task`), ADR-0012 (`issues` toolset, agent PAT scopes), ADR-0008 (no automation pushes to `main`).
-- PR #16 (task-11): `.claude/skills/work-task`, `open-pr`, `docs-sweep`, `accept-adr`, `write-spec`, `research-report`, `.github/pull_request_template.md`, tasks 100–106. If it is still open when this task starts, merge order is #16 first.
+- From task-11 (PR #16, merged): `.claude/skills/*`, `.claude/agents/reviewer.md`, `.github/pull_request_template.md`, `docs/standards/ai-agents.md`, tasks 100–106.
 
 ## Deliverables
 
@@ -66,7 +66,7 @@ A script (POSIX `sh` + `gh` + `jq`, or Node if task-12's toolchain exists; decid
    | Priority | Issues |
    |---|---|
    | p0 | this task (create its issue first and close it with this PR) |
-   | p1 | task-21…27 (repository readiness); task-102 and task-103 (docs-drift, commit and PR checks); task-5…11 (they block Phase B) and task-18 |
+   | p1 | task-21…27 (repository readiness); task-102 and task-103 (docs-drift, commit and PR checks); task-5…9 and task-11 (they block Phase B; task-10 is done) and task-18 |
    | p2 | task-12, task-100, 101, 104, 105, 106 (Phase B); the four refinement issues |
    | p3 | task-40…61 (platform), task-62…84 (first game), task-85…99 (second game), task-15, task-16 (experiments) |
 
@@ -111,7 +111,7 @@ Each in this PR, followed by a `git grep` sweep (`task-[0-9]`, `backlog/tasks`, 
 - `docs/research/README.md`: report numbering (keep `NNN` sequential; header `Issue: #N` instead of `Task: task-N`).
 - `docs/adr/README.md` and `docs/adr/template.md`: follow-ups name issues.
 - `docs/git-workflow.md`, ADR-0003 (via task-7 or its acceptance PR): branch `<type>/<N>-slug`.
-- `.claude/skills/work-task`, `open-pr`, `docs-sweep`, `accept-adr`, `write-spec`, `research-report` (from PR #16) and `.github/pull_request_template.md`: issue commands instead of file edits; `open-pr` writes `Closes #N` or `Refs #N`.
+- `.claude/skills/work-task`, `open-pr`, `docs-sweep`, `accept-adr`, `write-spec`, `research-report`, `review-change`, `.claude/agents/reviewer.md`, `.github/pull_request_template.md` and `docs/standards/ai-agents.md` (topic branch rule): issue commands instead of file edits; `open-pr` writes `Closes #N` or `Refs #N`.
 - Open tasks whose text assumes task files (now issue bodies): task-27 (backlog consistency job becomes the issue-structure check or is dropped), task-102, task-26 (issue templates done here), task-11, task-12.
 - ADR follow-ups of ADR-0009 copied into the issues they name.
 
@@ -132,7 +132,7 @@ PR body: `Closes #<this task's issue>`, the dry-run plan link, verification outp
 
 ## Notes
 
-- Filed by the task-5 revision (2026-12-06) after the owner chose GitHub Issues. Number taken above task-106 (highest in open PR #16) so it does not collide.
+- Filed by the task-5 revision (2026-12-06) after the owner chose GitHub Issues. Number taken above task-106 (from PR #16, merged during this work), the highest in `backlog/tasks/` and `backlog/completed/`.
 - Issues share the number sequence with PRs: the first new issue is #17 or later, so `task-N` and `#N` never match; always go through `backlog/MIGRATED.md`.
 - Do not migrate `backlog/completed/`; dependencies on completed tasks are dropped.
 - Agents never need the `project` scope after the migration; only this task's run may need it.
