@@ -32,4 +32,4 @@ The first game is playable through the platform: a player creates its room from 
 - [ ] WHEN the host starts a room of this game THE SYSTEM SHALL hand it off to the realtime pool and every player SHALL control their own character within the Starting timeout (e2e on preview).
 - [ ] WHEN a player reconnects mid-level THE SYSTEM SHALL give them the same character and a keyframe, and the level continues for others (e2e).
 - [ ] The package passes the conformance kit, and the platform packages are unchanged except for the registries (diff recorded in Notes).
-- [ ] Measured egress on the live VM for a 4-player test session is recorded and extrapolated against the budget.
+- [ ] Measured egress on the live VM for a 4-player test room is recorded and extrapolated against the budget.

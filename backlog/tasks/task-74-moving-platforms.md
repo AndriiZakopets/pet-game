@@ -29,4 +29,4 @@ Platforms move along authored paths, always or while a linked plate or button is
 - [ ] WHEN a tower of players and crates stands on a moving platform THE SYSTEM SHALL move every member by the platform's displacement each tick (test).
 - [ ] WHEN a platform would crush a body against a tile THE SYSTEM SHALL stop the platform until the way is clear (test).
 - [ ] WHEN a linked plate is released mid-path THE SYSTEM SHALL behave as the design document says (return or stop), covered by a test.
-- [ ] The egress test still passes with moving platforms in the scripted session.
+- [ ] The egress test still passes with moving platforms in the scripted run.

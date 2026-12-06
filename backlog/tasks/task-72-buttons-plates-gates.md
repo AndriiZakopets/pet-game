@@ -30,4 +30,4 @@ A pressure plate is held down by a player or a crate standing on it; a button to
 - [ ] WHEN a player or crate stands on a plate THE SYSTEM SHALL open its linked gates; WHEN the plate is freed THE SYSTEM SHALL close them.
 - [ ] WHEN a closing gate meets a body THE SYSTEM SHALL stop and not push the body into a tile (test).
 - [ ] WHEN a level links objects in a cycle or to a missing id THE SYSTEM SHALL refuse to compile it (test).
-- [ ] The egress test still passes with plates and gates in the scripted session.
+- [ ] The egress test still passes with plates and gates in the scripted run.

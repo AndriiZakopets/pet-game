@@ -20,7 +20,7 @@ Capacity limits are shown, never hit as errors (owner, 2026-12-06). Creating a r
 
 ## Deliverables
 
-- Pure capacity rule: reserved slots per pool, counted from room records (rooms in Lobby for a realtime game reserve a VM slot)
+- Pure capacity rule: reserved room capacity per pool, counted from room records (a lobby for a realtime game already counts against the VM)
 - Check at create and re-check at start; limits as config per pool
 - Busy screen and an inline lobby notice with retry, announced through the live region
 - Integration tests with the in-memory store; e2e with the limit set to 1
@@ -28,7 +28,7 @@ Capacity limits are shown, never hit as errors (owner, 2026-12-06). Creating a r
 ## Acceptance criteria
 
 - [ ] WHEN the realtime pool already holds its configured number of rooms THE SYSTEM SHALL refuse to create another realtime room and show "all game servers are busy" with a retry button.
-- [ ] WHEN a room was admitted at create THE SYSTEM SHALL keep its slot until it closes, so its start never fails for capacity (property test over create/start/close sequences).
+- [ ] WHEN a room was admitted at create THE SYSTEM SHALL keep its reserved capacity until it closes, so its start never fails for capacity (property test over create/start/close sequences).
 - [ ] WHEN capacity frees up and the player presses retry THE SYSTEM SHALL create the room.
 - [ ] Event-driven games stay unaffected by a full realtime pool (test).
 

@@ -17,7 +17,7 @@ Over the canvas, an HTML HUD shows the level name, the players (nickname, shape 
 - `docs/standards/accessibility.md` → Games baseline 6 and 7 (step away; HUD as HTML)
 - `docs/standards/i18n.md` rule 8 (game namespace)
 - `docs/adr/0017-platform-room-runtime.md` → Game contract (`i18n`, lazy `client`)
-- task-60 (results slot), task-55 (away and spectator states)
+- task-60 (results frame), task-55 (away and spectator states)
 
 ## Deliverables
 

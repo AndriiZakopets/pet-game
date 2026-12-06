@@ -23,7 +23,7 @@ Before any game rule is written, the first game's `core` package can record inpu
 - `games/skyline/core` package (pure, `types: []`, core lint bans) with a fixed-point math module (format chosen and documented) and its exhaustive tests
 - Replay format `{ simVersion, levelId, seats, inputs per tick }` with encode and decode, plus a state hash function
 - Vitest harness that runs every replay under `games/skyline/core/replays/` and compares hashes to goldens; a Playwright job that runs the same replays in Chromium, Firefox and WebKit
-- README: how to record a replay from a local session and add it as a golden
+- README: how to record a replay from a local game and add it as a golden
 
 ## Acceptance criteria
 

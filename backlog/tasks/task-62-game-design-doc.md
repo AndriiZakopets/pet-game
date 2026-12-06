@@ -41,7 +41,7 @@ Recommendations to put to the owner (decided by agent (2026-12-06), owner to con
 
 - Camera: one shared view that pans and zooms out to keep every seated player visible, with a maximum zoom-out; players at the edge are held by an invisible boundary.
 - Scaling: each level declares `minPlayers`/`maxPlayers` and may scale requirements by player count (for example a crate needing `ceil(n/2)` pushers); launch levels target 2–4 players and stay solvable up to 8.
-- Falling out: only that player respawns at the level's last checkpoint (or spawn) after a short delay; no lives, no score loss.
+- Falling out: only that player respawns at the level's last respawn point (or spawn) after a short delay; no lives, no score loss.
 - Restart: the host can restart the level; any player can respawn themselves.
 - Launch scope: about 12 levels in three groups that introduce mechanics one at a time.
-- The key is carried by one player at a time and handed over on touch, dropped where its carrier falls out.
+- The key is carried by one player at a time and passed on by touch, dropped where its carrier falls out.

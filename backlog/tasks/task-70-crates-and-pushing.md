@@ -30,4 +30,4 @@ Crates fall, stack, carry riders and can be pushed. A heavy crate needs several 
 - [ ] WHEN fewer players than `pushersNeeded` push a crate THE SYSTEM SHALL keep it still; WHEN enough push in the same direction THE SYSTEM SHALL move it at the push speed (tests for 1, 2 and 3 pushers).
 - [ ] WHEN a player stands on a moving crate THE SYSTEM SHALL carry them (test).
 - [ ] A crate never overlaps a tile, a body or another crate (fast-check property extended from task-69).
-- [ ] The egress test of task-71 still passes with crates in the scripted session.
+- [ ] The egress test of task-71 still passes with crates in the scripted run.

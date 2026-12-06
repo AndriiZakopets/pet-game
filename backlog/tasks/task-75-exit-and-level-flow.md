@@ -20,7 +20,7 @@ A level is complete when every seated player stands in the exit zone. Players wh
 
 ## Deliverables
 
-- Exit zone, checkpoints and respawn in core; an "all seated players in the exit" check that ignores spectators (a vacated seat no longer blocks completion; a disconnected player inside the seat hold still does; decided by agent (2026-12-06), owner to confirm)
+- Exit zone, respawn points and respawn in core; an "all seated players in the exit" check that ignores spectators (a vacated seat no longer blocks completion; a disconnected player inside the seat hold still does; decided by agent (2026-12-06), owner to confirm)
 - Level sequence in the game state; `roundEnded(summary)` with level time and respawn counts; `gameEnded` after the last level
 - `isSafePoint` true in Intermission and between levels
 - Tests and golden replays of a full two-level run

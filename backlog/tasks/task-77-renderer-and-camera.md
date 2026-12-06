@@ -32,4 +32,4 @@ The game client draws the present state from `sync-realtime` at the display's re
 - [ ] WHEN eight players are in the level THE SYSTEM SHALL keep all of them on screen within the camera's limits (property test of the camera function).
 - [ ] A greyscale screenshot of 8 players and every object kind keeps them distinguishable (screenshot in Notes).
 - [ ] WHEN reduced motion is on THE SYSTEM SHALL draw without camera easing, screen shake or particles (test of the view model).
-- [ ] Nothing in the renderer flashes more than 3 times per second (frame-diff check in an e2e run over a scripted session).
+- [ ] Nothing in the renderer flashes more than 3 times per second (frame-diff check in an e2e run over a scripted run).

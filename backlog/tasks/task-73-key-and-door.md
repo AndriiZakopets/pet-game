@@ -10,17 +10,17 @@ created: 2026-12-06
 
 ## Goal
 
-A level may have one key and a locked door. One player carries the key at a time; it is handed over or dropped as the design document says, and the door opens when the carrier reaches it. The key makes the group escort one player through the level.
+A level may have one key and a locked door. One player carries the key at a time; it is passed on or dropped as the design document says, and the door opens when the carrier reaches it. The key makes the group escort one player through the level.
 
 ## Context
 
-- `docs/games/skyline/design.md` (key rules: pickup, hand-over, drop on fall-out, task-62)
+- `docs/games/skyline/design.md` (key rules: pickup, passing, drop on fall-out, task-62)
 - task-55 (`seatVacated`), task-71 (codec extension)
 
 ## Deliverables
 
 - Level objects `key` and `door`; key states: on the ground, carried by seat N
-- Pickup on touch, hand-over rule, drop at the last safe position when the carrier falls out or their seat is vacated
+- Pickup on touch, the passing rule, drop at the last safe position when the carrier falls out or their seat is vacated
 - The door stays open once unlocked (decided by agent (2026-12-06), owner to confirm in the design document)
 - Codec fields; tests; golden replays; cue events
 

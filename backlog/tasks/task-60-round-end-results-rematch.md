@@ -20,7 +20,7 @@ Every game can end a round or a game in the same platform-wide way: the room ent
 
 ## Deliverables
 
-- Contract: game signals `roundEnded(summary)` and `gameEnded(summary)`; summary is game data rendered by the game's lazy client module in a platform slot
+- Contract: game signals `roundEnded(summary)` and `gameEnded(summary)`; summary is game data rendered by the game's lazy client module in a platform-owned frame
 - `room-core`: Intermission and Ended transitions, `nextRound`, `rematch`, `backToLobby` (host only)
 - Results screen frame (HTML) with announcement; host actions; non-hosts see "waiting for the host"
 - Tests: property tests of transitions; e2e with the walking-skeleton game ending a round by a debug signal

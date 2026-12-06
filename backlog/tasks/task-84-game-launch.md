@@ -22,7 +22,7 @@ Before the first game appears in the production catalog, check every item of the
 ## Deliverables
 
 - Baseline checklist in the design document with evidence per item (flash check, remapping, colourblind screenshots, reduced motion, visual cues, step away, HTML HUD)
-- Play-test plan and report: at least one session with 4+ players on staging; feel, lag, confusing levels, bugs; each finding becomes a fix or a task
+- Play-test plan and report: at least one room with 4+ players on staging; feel, lag, confusing levels, bugs; each finding becomes a fix or a task
 - Cost measurement for the play-test period (VM hours, egress, Cloud Run, Firestore), extrapolated to a month
 - The production catalog entry unhidden through a normal release
 

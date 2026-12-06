@@ -24,13 +24,13 @@ The game's network messages are as small as the state allows. Write the bounded 
 - Input codec: one message per display frame, bit-packed actions, bounded size, bounds-checked decode
 - Snapshot codec: keyframe and delta forms over the game state (bodies, assist timers; later mechanics extend it), quantized where exactness allows, field-presence bitmaps
 - fast-check fuzzing of both decoders with random and hostile bytes; `decode(encode(x)) = x` properties
-- Egress test: an 8-bot, 60-second scripted session in a test level, bytes counted per channel and extrapolated to a room-hour; result printed in CI and asserted ≤ 0.5 GB
+- Egress test: an 8-bot, 60-second scripted run in a test level, bytes counted per channel and extrapolated to a room-hour; result printed in CI and asserted ≤ 0.5 GB
 - README section: how a mechanic adds fields without breaking N-1
 
 ## Acceptance criteria
 
 - [ ] WHEN any byte string is decoded THE SYSTEM SHALL return a valid message or a typed error, never throw or allocate unbounded memory (fuzz test).
-- [ ] WHEN 8 bots play the scripted session at 256/256 THE SYSTEM SHALL measure at most 0.5 GB per room-hour (CI output in Notes).
+- [ ] WHEN 8 bots play the scripted run at 256/256 THE SYSTEM SHALL measure at most 0.5 GB per room-hour (CI output in Notes).
 - [ ] Snapshot fixtures of this version are captured for the N-1 suite (task-59).
 - [ ] A PR that grows bytes per tick fails the egress test or states the growth (CI prints the delta against `main`).
 
