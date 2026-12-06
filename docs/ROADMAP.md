@@ -29,7 +29,7 @@ Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b 
 | A4 | Code hosting and CI/CD | [task-4](../backlog/completed/task-4-code-hosting-ci.md) | Done — ADR-0008 Accepted; GitHub Actions, local hooks guard `main` |
 | A5 | Backlog tooling | [task-5](../backlog/tasks/task-5-backlog-tooling.md) | In review — ADR-0009 Proposed |
 | A6 | AI development framework | [task-6](../backlog/tasks/task-6-ai-dev-framework.md) | In review — ADR-0010 Proposed |
-| A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/tasks/task-7-git-workflow.md) | To Do |
+| A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/tasks/task-7-git-workflow.md) | In review — ADR-0003 final draft (Proposed) |
 | A8 | Environments and testing strategy (incl. agent testing on real envs) | [task-8](../backlog/tasks/task-8-environments-testing.md) | To Do |
 | A9 | MCP servers and automation security model | [task-9](../backlog/tasks/task-9-mcp-automation.md) | In review — ADR-0012 Proposed |
 | A10 | Observability, security hardening, cost guards | [task-10](../backlog/tasks/task-10-observability-security-cost.md) | To Do |

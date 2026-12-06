@@ -1,7 +1,7 @@
 ---
 id: task-7
 title: Finalize the git workflow
-status: To Do
+status: In Progress
 phase: A
 labels: [research, process]
 dependencies: [task-4]
@@ -26,8 +26,8 @@ Review and finalize the proposed git.git-inspired workflow so it supports releas
 
 ## Acceptance criteria
 
-- [ ] Report checks the proposal against `gitworkflows(7)` and against trunk-based development, with the trade-offs for a solo developer working through AI agents.
-- [ ] Walks through scenarios end to end: normal feature, two features cooking at once, feature abandoned while in `next`, hotfix during a cooking feature, revert of a released feature, protocol-breaking change.
+- [x] Report checks the proposal against `gitworkflows(7)` and against trunk-based development, with the trade-offs for a solo developer working through AI agents.
+- [x] Walks through scenarios end to end: normal feature, two features cooking at once, feature abandoned while in `next`, hotfix during a cooking feature, revert of a released feature, protocol-breaking change.
 - [ ] Defines branch protection, required checks, merge methods, versioning/tagging and changelog generation for the chosen host.
 - [ ] Owner's verdict recorded in ADR-0003.
 
@@ -35,3 +35,49 @@ Review and finalize the proposed git.git-inspired workflow so it supports releas
 
 - From task-4 (ADR-0008, Accepted): GitHub Free has no branch protection for private repositories. `main` is guarded by local hooks in `.githooks/` and, later, a CI-side release gate. If ADR-0003 keeps `next`, add it to the hooks; label-driven merges into `next` must then run in CI, not from a local clone.
 - ADR-0008 (Accepted) follow-ups for task-7: choose merge methods (a GitHub repository setting); protect `next` with the same hooks if ADR-0003 keeps it; versioning and tags.
+
+## Work log (2026-12-06, research agent)
+
+### Evidence
+
+- Criterion 1: `docs/research/007-git-workflow.md` → "Checking the proposal" (against `gitworkflows(7)`, against trunk-based development, trade-offs for a solo developer with AI agents).
+- Criterion 2: same report → "Scenarios end to end" (six scenarios, each under options A, B and C).
+- Criterion 3 (left unchecked until the owner's verdict, because merge methods and the production gate are the owner's choice): defined in `docs/adr/0003-git-workflow.md` → "Protection and required checks", "Merge method", "Versions, tags, changelog"; report → "Branch protection, checks, merge methods, versions, changelog".
+- Criterion 4: pending; `docs/adr/0003-git-workflow.md` → "Owner's verdict" says Pending.
+- Deliverables: `docs/research/007-git-workflow.md`, `docs/adr/0003-git-workflow.md` (final draft, Proposed), `docs/git-workflow.md`.
+- Repository facts: `gh api repos/AndriiZakopets/pet-game` (2026-12-06): `allow_merge_commit`, `allow_squash_merge`, `allow_rebase_merge` all true; `delete_branch_on_merge: true`; `allow_auto_merge: false`; `squash_merge_commit_title: COMMIT_OR_PR_TITLE`. `git log --first-parent main`: PRs #1–#5 merged with merge commits. Latest releases via `gh api repos/<repo>/releases/latest`: release-please v17.12.0 (2026-12-03), release-please-action v5.0.0 (2026-04-22), semantic-release v26.0.1 (2026-11-16), changesets `@changesets/changelog-github@2.0.1` (2026-12-03), git-cliff v2.14.2 (2026-09-18), commitlint v21.3.0 (2026-11-28).
+
+### Recommendation in the final draft
+
+Option C: short-lived topic branches from `main`, squash merges, per-PR previews, `main` on staging, release-please Release PR as the production gate; no long-lived `next` (throw-away `try/*` branches instead). Key finding: ADR-0007 (Accepted) already puts staging between `main` and production with build-once promotion, so a `next` on staging would need an ADR-0007 amendment, a token secret, `next` hooks and conflicts resolved twice in CI.
+
+### Decided by agent (2026-12-06), owner to confirm
+
+- Topic branch naming `<type>/<slug>` with Conventional Commit types, optional `task-N-` prefix; throw-away branches `try/<slug>`.
+- `rerere` recommended per clone, not relied on in CI.
+- `docs/git-workflow.md` maps the task's "rebuild `next`" step to rebuilding `try/*` branches.
+- Check names `pr-title` and `do-not-merge` (task-12 may rename).
+- `.githooks/` unchanged: the recommendation adds no long-lived branch.
+
+### Owner questions (in the ADR and report)
+
+1. Keep `next` (option A) or drop it (C/B)? Recommended: drop.
+2. Production gate: Release PR (C) or every merge (B)? Recommended: C until launch.
+3. Merge methods (repository setting, owner action): squash only / merge commit only / both. Recommended: squash only, title = PR title, message = PR body. Not changed by the agent.
+4. Start at `0.1.0`, `1.0.0` at public launch? Recommended: yes.
+5. CI on Release PRs: accept no PR CI run (gate checks CI on the push to `main`) or create a GitHub App token (secret)? Recommended: accept.
+
+### Owner actions (not done by the agent)
+
+- Merge-method settings (squash only, `squash_merge_commit_title: PR_TITLE`, `squash_merge_commit_message: PR_BODY`), after accepting ADR-0003.
+- If option A is chosen: a GitHub App or PAT secret for CI merges into `next`.
+
+### Follow-ups
+
+ADR-0003's follow-ups (owner, task-12, task-8, task-5, task-11, ADR-0007 status line) are copied into those tasks in the PR that accepts it (`docs/standards/engineering.md` rule 4).
+
+### Docs sweep
+
+- `git grep -n "ADR-0003\|0003-git\|bnextb\|task-7\|rerere\|semver\|changelog\|merge method\|squash"` over living docs (excluding completed tasks, research 001–004/013, prototypes): hits in AGENTS.md (branching line, updated), `docs/ROADMAP.md` A7 row (updated to "In review — ADR-0003 final draft (Proposed)"), `docs/adr/README.md` 0003 row (title and status updated), ADR-0008 lines 81/113/139 (Accepted, history; the final draft answers them), task-5/task-8 context links to ADR-0003 (still valid), runbook "ADR-0003 hotfix flow" (still exists: Flow step 5). Other `next` hits are the English word.
+- `git grep -n -i "hotfix/\|topic/\*\|\`next\`\|merge commit\|squash\|semver\|rerere\|cook\|release tag\|CHANGELOG"` over AGENTS.md, README, VISION, ROADMAP, standards, runbooks, ADR index, open tasks, prototype READMEs, ADR-0007/0008: no stale hits besides ADR-0008 (Accepted; its "merge commit of a pull request" gate wording is interpreted in ADR-0003 as "the commit a PR merge produced", squash included).
+- AGENTS.md Map: added `docs/git-workflow.md`.

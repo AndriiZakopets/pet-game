@@ -13,6 +13,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 - `docs/adr/` — decisions. Read the relevant ADR before touching anything it covers; draft a new one for any choice that is costly to reverse.
 - `docs/research/` — research reports. Read `docs/research/README.md` before writing one.
 - `docs/standards/` — the standards below, in full. Read the matching file when work touches its area.
+- `docs/git-workflow.md` — branch, merge, release and hotfix commands (ADR-0003). Read before creating a branch or a PR.
 - `docs/runbooks/` — operational procedures (release, rollback). Read before touching deploy pipelines or infrastructure.
 - `prototypes/` — throwaway spikes from foundation tasks, each with a README. Never imported by product code; deleted or archived by the task its ADR names (its README says which).
 
@@ -44,7 +45,7 @@ Each has a full standard in `docs/standards/`.
 
 - Repository language is English: code, docs, commits, task files. Ukrainian lives in locale files. Talk to the owner in Ukrainian. (ADR-0002)
 - One monorepo for platform, games, shared packages, infrastructure and docs (ADR-0015), hosted privately at `github.com/AndriiZakopets/pet-game` (`origin`).
-- Commits follow Conventional Commits. Branching follows ADR-0003 (Proposed; until task-7 finalizes it: topic branches, no `next` yet). Work reaches `main` only through a GitHub pull request (`gh pr create`); never merge into `main` locally.
+- Commits follow Conventional Commits. Branching follows ADR-0003 (Proposed, final draft from task-7): short-lived topic branches from `main`, no long-lived `next`; commands in `docs/git-workflow.md`. Work reaches `main` only through a GitHub pull request (`gh pr create`); never merge into `main` locally.
 - Every behaviour change ships with tests at the lowest level that can catch its failure.
 - Original content only: the first game shares a genre and mechanics with existing co-op platformers but has its own name, art, audio and levels.
 
