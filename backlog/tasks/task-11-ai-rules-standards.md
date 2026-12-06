@@ -35,3 +35,4 @@ Turn the principles in `AGENTS.md` and `docs/standards/` into concrete, stack-sp
 ## Notes
 
 - From ADR-0007 (Accepted 2026-12-06): lint rule: a game's `manifest` never imports its `core`; only `apps/room-server-realtime` imports `transport-webrtc`. Wire-size budget checks for `sync-realtime` (`engineering.md` → Netcode).
+- From task-6 (ADR-0010, Proposed 2026-12-06): the skills, subagents, hooks and checks to create are listed in ADR-0010 section 4, split into "Now" (create here) and "Phase B" (specify as tasks under task-12). Recheck against the owner's verdict before closing.
