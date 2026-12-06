@@ -44,4 +44,5 @@ The repository is documents only, and doc drift is its most frequent defect (tas
 
 - **Owner actions:** turn on "require SHA-pinned actions" and the allowed actions policy from task-23. No secrets needed; no paid resource ($0, Actions allowance only).
 - Decided by agent (2026-12-06), owner to confirm: an early docs workflow is worth its minutes (estimate: under 1 minute per run on a 1-core runner, unverified) because doc drift is the main defect class before code exists.
+- When the repository-readiness tasks are accepted, task-12 must be updated: its `dependencies` gain task-22, task-23, task-24, task-25 and task-27, and its line "Turn on 'require SHA-pinned actions' with the first workflow" changes, because this task adds the first workflow.
 - Out of scope here (ADR-0008 places them in task-12): the release gate and the alarm on non-PR commits to `main`.

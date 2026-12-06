@@ -15,7 +15,7 @@ Make sure files keep the right line endings, binary files are never altered, and
 ## Context
 
 - `.gitattributes` (`* text=auto eol=lf` plus seven binary extensions) and `.editorconfig` (LF, UTF-8) already exist.
-- `git ls-files --eol` on 2026-12-06: all 136 tracked files are `i/lf w/lf`; `core.autocrlf` is `false` on the owner's machine.
+- `git ls-files --eol` on 2026-12-06: all tracked files are `i/lf w/lf`; `core.autocrlf` is `false` on the owner's machine.
 - `git ls-files -s` on 2026-12-06: the `.githooks/*` files are mode `100755`, but the prototype shell scripts (`prototypes/*/deploy/*.sh`) are `100644`. On Windows `core.fileMode` is usually `false`, so a new script loses its executable bit unless it is set with `git update-index --chmod=+x`.
 - ADR-0006 (stack: Vite, PixiJS, fonts and audio assets to come), ADR-0015 (one monorepo), `docs/VISION.md` (Windows dev machine, cloud agent sandboxes).
 - task-8 owns local dev environments (Windows, Dev Containers); this task covers only repository files.

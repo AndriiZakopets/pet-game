@@ -8,7 +8,7 @@ One foundation step = one backlog task = one fresh chat. Start each chat with:
 
 The agent researches, writes `docs/research/NNN-*.md` and a Proposed ADR. The owner reviews, decides, and the ADR becomes Accepted (or Rejected with the reason).
 
-Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are optional experiments), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last. Repository readiness (A12–A18) runs alongside: A12, A13, A14 and A17 any time; A15 and A16 (research, owner decides) before Phase B; A18 after A13 and A14. A11 builds on A17 (PR template) and A18 (first CI checks).
+Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are optional experiments), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last. Repository readiness (A12–A18) runs alongside: A12, A13, A14 and A17 any time; A15 and A16 (research, owner decides) before Phase B; A18 after A13 and A14. A17's contributing guide points to A11's PR template; A18 is the first slice of A11's doc-drift checks.
 
 ## Phase A — Foundation decisions
 
@@ -48,7 +48,7 @@ Gaps in the repository itself, found in a review on 2026-12-06 and not covered b
 | A14 | GitHub repository and account settings baseline (owner applies) | [task-23](../backlog/tasks/task-23-github-settings-baseline.md) | To Do |
 | A15 | Dependency update and vulnerability scanning automation | [task-24](../backlog/tasks/task-24-dependency-updates.md) | To Do |
 | A16 | Project license and third-party license policy (owner decides) | [task-25](../backlog/tasks/task-25-license-policy.md) | To Do |
-| A17 | Contributing guide, pull request template, security policy | [task-26](../backlog/tasks/task-26-contribution-files.md) | To Do |
+| A17 | Contributing guide and security policy | [task-26](../backlog/tasks/task-26-contribution-files.md) | To Do |
 | A18 | Minimal docs and secrets CI on every pull request | [task-27](../backlog/tasks/task-27-docs-ci.md) | To Do |
 
 ## Phase B — Bootstrap
