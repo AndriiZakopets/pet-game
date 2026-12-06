@@ -75,4 +75,5 @@ Review round 1 (2026-12-06), fixed:
 - ADR-0008 amendment dropped: its 80 % Revisit-if trigger stays; GitHub's 90 % email is an extra signal.
 - Idle cost written as ≈ $1.1 for both projects (≈ $1.5 with DNS).
 - CAA for `game.snailz3.com` goes in Cloudflare DNS.
+- After rebasing onto ADR-0010 (Proposed: Claude Pro $20, VAT unverified), owner question 2 gives the C ≈ $6 case.
 - Sweep: `git grep -n "6 metric\|2\.10\|2\.97\|120 h\|80 % of C\|0\.7 C\|Amended by ADR-0013"` over research 010, ADR-0013 and this task: no stale hits left.

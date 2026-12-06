@@ -162,7 +162,7 @@ New spend: ≈ $0.87 now, ≈ $1.92 from 2027-09. Google Cloud stays ≈ $1.5 id
 Pending. Open questions (research 010 → "Open questions for the owner"):
 
 1. Kill switch at 100 % of G (= C − non-Google spend): keep (recommended) or rely on caps, brakes and spend caps?
-2. Use C = $10 (G = $9, prod $7, nonprod $1.50) until task-6 decides? Margins are thin at that value.
+2. Use C = $10 (G = $9, prod $7, nonprod $1.50) until task-6 decides? Margins are thin at that value. If VAT on the $20 plan applies (ADR-0010, Proposed), C ≈ $6 and the prod VM-hour cap falls to about 28 h (research 010 → open question 2).
 3. VM-hour cap: 80 h prod, 12 h nonprod (kept below the brake point at C = $10)?
 4. Brake lifted only by the owner (recommended) or automatically next month?
 5. GitHub usage: native 90/100 % email plus a monthly look against ADR-0008's 80 % trigger (recommended), or a scheduled workflow checking 80 % (needs an owner token)?
