@@ -31,11 +31,11 @@ All accessed 2026-12-06.
 ### Claude Code and MCP configuration
 
 - **`.mcp.json` at the repository root** holds project-scoped servers. `${VAR}` and `${VAR:-default}` expand in `command`, `args`, `env`, `url` and `headers`. An unset variable with no default stays as literal text and Claude Code shows a warning [cc-mcp].
-- **Interactive sessions ask before using a project server.** `claude -p` and Agent SDK runs load project servers without asking. `enableAllProjectMcpServers` in a committed `.claude/settings.json` is ignored in an untrusted folder. `disabledMcpjsonServers` in any settings file blocks a server in every mode [cc-mcp].
+- **Interactive sessions ask before using a project server.** Non-interactive runs (`claude -p`), Agent SDK runs, cloud sessions and sessions in bypass-permissions mode load project servers without asking, so a merged change to `.mcp.json` takes effect in every such agent session. `--strict-mcp-config` (use only the servers passed with `--mcp-config`) or `disabledMcpjsonServers` opts a session out. `enableAllProjectMcpServers` in a committed `.claude/settings.json` is ignored in an untrusted folder. `disabledMcpjsonServers` in any settings file blocks a server in every mode [cc-mcp].
 - **Permission rules:** `mcp__<server>__<tool>` or `mcp__<server>__*`. Allow rules accept globs only after a literal `mcp__<server>__` prefix. Deny rules accept `mcp__*` [cc-permissions]. Managed settings can hold `allowedMcpServers` and `deniedMcpServers`; the denylist always wins [cc-managed-mcp].
 - **OAuth to remote servers** works through `/mcp` or `claude mcp login <name>`, with `--client-id` and `--callback-port` for servers without dynamic client registration. Non-interactive runs (`-p`, SDK) cannot do the OAuth flow [cc-mcp].
 - **Unverified:** whether stdio servers started with `npx` on Windows need a `cmd /c` wrapper in current Claude Code. The MCP page does not say. Task-12 checks it on the owner's PC.
-- **Unverified:** a `headersHelper` field that runs a command to produce headers for a remote server (useful for short-lived Google access tokens). It was not confirmed on the pages read.
+- **`headersHelper`** ("Use dynamic headers for custom authentication"): for `http`, `sse` and `ws` servers, a command whose output supplies the request headers; Claude Code runs it again after an authentication failure [cc-mcp]. It can mint a short-lived Google access token (for example `gcloud auth print-access-token --impersonate-service-account=…`), so Google's remote servers do not strictly need a pre-registered OAuth client.
 
 ### Code host: GitHub
 
@@ -109,7 +109,7 @@ All accessed 2026-12-06.
 |---|---|
 | A. `gcloud` CLI only, through the shell | Simplest; IAM is the only control; no MCP. Agents know `gcloud` well. |
 | B. Local `gcloud-mcp` and `observability-mcp` (npm) | Allowlist config, impersonation through gcloud. Preview, not officially supported, no release since early 2026. |
-| C. **Google-managed remote MCP servers** (Logging, Monitoring, Trace, Error Reporting, Cloud Run, Compute Engine) **plus `gcloud`** | Maintained by Google, controlled by IAM, and a deny policy can force read-only tool use per project. Needs a pre-registered OAuth client or a bearer token, because there is no dynamic client registration. |
+| C. **Google-managed remote MCP servers** (Logging, Monitoring, Trace, Error Reporting, Cloud Run, Compute Engine) **plus `gcloud`** | Maintained by Google, controlled by IAM, and a deny policy can force read-only tool use per project. Needs a pre-registered OAuth client, or a bearer token minted by a `headersHelper`, because there is no dynamic client registration. |
 | D. `cloud-run-mcp` (open source) | Active, but built around deploying; deploy tools would bypass the pipeline. Read tools duplicate option C. |
 | E. Firebase MCP | Deploys through `firebase_deploy`, no read-only flag. Nothing needed from it that CI does not do. |
 
@@ -236,7 +236,7 @@ Recommendation: **M1 now, M3 after task-12** has proven the release gate, smoke,
 1. **`.mcp.json` now** with the servers that need no cloud provisioning: `github` (remote, PAT from `${GITHUB_MCP_PAT}`, toolsets `context,repos,issues,pull_requests,actions`, branch-writing and repository-level tools excluded), `playwright`, `chrome-devtools`, `context7`, `opentofu`. Local packages are pinned to exact versions.
 2. **Agent GitHub identity: a fine-grained PAT for this repository only** (option 1B), used by both `gh` and the GitHub MCP server, replacing the owner's classic token for agent work. Workflows permission off by default: agents propose workflow changes, and the owner pushes or temporarily grants it (owner's call).
 3. **Agent Google identity: read-only service accounts per project, reached by impersonation from a dedicated agent Google account**; no keys; no write in any environment. Production read limited to observability and status. Deny policy for non-read-only MCP tools in both projects.
-4. **Google Cloud MCP: the Google-managed remote servers** for Logging, Monitoring, Trace, Error Reporting, Cloud Run and Compute Engine, added to `.mcp.json` in task-12 once the identity and an OAuth client (or a bearer-token helper) exist. Not the local `gcloud-mcp`, not `cloud-run-mcp`, not Firebase MCP.
+4. **Google Cloud MCP: the Google-managed remote servers** for Logging, Monitoring, Trace, Error Reporting, Cloud Run and Compute Engine, added to `.mcp.json` in task-12 once the identity and an OAuth client (or a `headersHelper` minting an impersonated access token) exist. Not the local `gcloud-mcp`, not `cloud-run-mcp`, not Firebase MCP.
 5. **Merge: M1 (owner) now, M3 (merge-bot workflow) after task-12** proves the release gate and automatic rollback.
 6. **Claude Code settings** (task-11): deny `mcp__github__merge_pull_request` and the other branch-writing tools as a second guard, and add `disabledMcpjsonServers` guidance for collaborators who do not want a server.
 

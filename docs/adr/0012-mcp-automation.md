@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-12-06
 - **Research:** [docs/research/009-mcp-automation.md](../research/009-mcp-automation.md)
-- **Changes:** none to a decision. It builds on [ADR-0007](0007-runtime-and-deploys.md) (`deploy-preview` / `deploy-release`, two projects) and [ADR-0008](0008-code-hosting-ci.md) (local hooks, release gate). One follow-up of ADR-0007 is answered differently than it was phrased: ADR-0007 asked for a Cloud Run MCP server "within the `deploy-preview` / `deploy-release` identities"; here those identities stay CI-only, and agents reach Cloud Run through Google's managed MCP endpoint as a read-only identity (`agent-reader`), so no MCP server ever holds deploy rights.
+- **Changes:** none to a decision. It builds on [ADR-0007](0007-runtime-and-deploys.md) (`deploy-preview` / `deploy-release`, two projects) and [ADR-0008](0008-code-hosting-ci.md) (local hooks, release gate). One follow-up of ADR-0007 is answered differently than it was phrased: ADR-0007 asked for a Cloud Run MCP server "within the `deploy-preview` / `deploy-release` identities"; here those identities stay CI-only, and agents reach Cloud Run through Google's managed MCP endpoint as a read-only identity (`agent-reader`), so no MCP server ever holds deploy rights. ADR-0007 also named the "Terraform MCP server (provider docs)"; the IaC docs server here is OpenTofu's, matching ADR-0007's chosen tool, with Terraform MCP as fallback.
 
 ## Context
 
@@ -14,7 +14,7 @@ Agents should build, deploy and debug without the owner, while production change
 - **Agents run as the owner's OS user.** Any credential the owner keeps logged in on the PC is reachable by an agent, so a read-only identity means something only if no stronger credential is stored there.
 - **Prompt injection** reaches agents through web pages, community docs, GitHub content and logs carrying player-controlled strings. MCP servers do not stop it; the agent's permissions limit what it can cause.
 - **No keys, least privilege, agents get no production write access** (`security-privacy.md`). Budget ≈ $0 for this.
-- ADR-0007 asked for the Terraform/OpenTofu docs server and a Cloud Run MCP server within the deploy identities; ADR-0008 asked for the GitHub MCP server and agent token scopes.
+- ADR-0007's follow-up for task-9 reads: "Terraform MCP server (provider docs) and Cloud Run MCP within these identities"; ADR-0008 asked for the GitHub MCP server and agent token scopes.
 
 ## Options considered
 
@@ -56,13 +56,14 @@ Recommended; the owner decides the points listed under "Owner's verdict".
 | `context7` | `https://mcp.context7.com/mcp` | no API key (free tier) |
 | `opentofu` | `https://mcp.opentofu.org/mcp` | read-only registry docs; if the endpoint disappears, switch to HashiCorp's Terraform MCP with `--toolsets=registry` |
 
-Added in task-12, once the agent Google identity exists: the Google-managed remote servers for Cloud Logging, Cloud Monitoring, Cloud Trace, Error Reporting, Cloud Run and Compute Engine (`https://<service>.googleapis.com/mcp`), for both projects, authenticated through a pre-registered OAuth client or a bearer-token helper (Google has no dynamic client registration).
+Added in task-12, once the agent Google identity exists: the Google-managed remote servers for Cloud Logging, Cloud Monitoring, Cloud Trace, Error Reporting, Cloud Run and Compute Engine (`https://<service>.googleapis.com/mcp`), for both projects, authenticated through a pre-registered OAuth client or a `headersHelper` that mints an impersonated access token (Google has no dynamic client registration).
 
 Not used: local `gcloud-mcp` and `observability-mcp`, `cloud-run-mcp`, Firebase MCP. Deploys happen only in CI. A backlog server is added only if task-5 adopts a tool that needs one.
 
 Rules for every server:
 
-- **Pin exact versions** of local packages; update them like any dependency, in a PR.
+- **Pin exact versions** of local packages; update them like any dependency, in a PR. `npx -y <pkg>@<x.y.z>` pins only the top-level package: its transitive dependencies still float within their semver ranges until the servers move under the pnpm lockfile (follow-up below).
+- **`.mcp.json` changes are dependency changes.** Interactive Claude Code sessions ask before using a project server, but non-interactive (`claude -p`), Agent SDK, cloud and bypass-permissions sessions load it without approval [research 009 → Claude Code]. Once merged, a change to `.mcp.json` runs in every such agent session, so review it like a new dependency. A session opts out with `--strict-mcp-config` or `disabledMcpjsonServers`.
 - **Branch writes go through `git`**, so the hooks run. The excluded GitHub tools are an accident guard; the token is the boundary.
 - A new server needs an ADR amendment or a task that names it, with publisher, maintenance, auth and permissions.
 
@@ -111,6 +112,7 @@ Automatic gates: hooks (client-side), CI jobs, preview deploy restricted to PR e
 
 **Harder**
 
+- **`.mcp.json` has no approval step in unattended sessions.** A merged server addition or URL change takes effect in every non-interactive, SDK, cloud and bypass-permissions agent session. The guard is PR review of `.mcp.json` like a dependency change; `--strict-mcp-config` or `disabledMcpjsonServers` opts a session out.
 - **`main` is still guarded client-side.** The agent PAT can push to `main` through the API; the hooks, the excluded tools and the release gate are what stop it. Platform enforcement needs GitHub Pro (ADR-0008's trigger).
 - The owner manages two more credentials: the agent PAT (expiry, rotation) and the agent Google account.
 - Playwright MCP is pre-1.0 and the OpenTofu endpoint is unmaintained; either may need replacing.
@@ -120,8 +122,9 @@ Automatic gates: hooks (client-side), CI jobs, preview deploy restricted to PR e
 
 - **task-12 (Phase B):**
   - In `infra/bootstrap/`: the `agent-reader` service accounts in both projects with the roles above, `roles/iam.serviceAccountTokenCreator` for the agent Google account, the deny policy on non-read-only MCP tools, and enabling the remote MCP endpoints. Applied by the owner.
-  - Check: whether enabling a remote MCP server needs more than `gcloud services enable`; the exact name of the MCP tool-call permission in deny policies; how Claude Code authenticates to Google's remote servers (OAuth client with `--client-id`, or a header helper); then add those servers to `.mcp.json`.
+  - Check: whether enabling a remote MCP server needs more than `gcloud services enable`; the exact name of the MCP tool-call permission in deny policies; how Claude Code authenticates to Google's remote servers: a pre-registered OAuth client (`--client-id`) or a `headersHelper` that mints an impersonated access token for `agent-reader`; then add those servers to `.mcp.json`.
   - Check that `npx` stdio servers start from `.mcp.json` on Windows without a `cmd /c` wrapper.
+  - Move the stdio MCP servers (`@playwright/mcp`, `chrome-devtools-mcp`) into root `devDependencies` under the pnpm lockfile and start them from there (e.g. `pnpm exec`), so transitive dependencies are locked too.
   - `release.yml` accepts `workflow_dispatch` on `main`; confirm the `deploy_role = release` mapping holds for a dispatch.
   - Stage 2: write `automerge.yml` with the checklist above once the deploy-during-game test and the rollback drill pass; the owner turns it on.
 - **task-11:** Claude Code permission rules that deny the branch-writing GitHub tools (`mcp__github__merge_pull_request` and the rest) and any `gcloud` command that impersonates `deploy-*`; document `disabledMcpjsonServers` for collaborators; a check that `.mcp.json` contains no literal tokens.
