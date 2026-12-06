@@ -4,7 +4,7 @@ title: Build the explainer, guesser and watcher turn views, the review and the s
 status: To Do
 phase: F
 labels: [game, word-game, client, a11y, i18n]
-dependencies: [task-94, task-40, task-60]
+dependencies: [task-94, task-40, task-44, task-60]
 created: 2026-12-06
 ---
 

@@ -76,17 +76,17 @@ Gaps in the repository itself, found in a review on 2026-12-06 and not covered b
 
 An original team word-explaining party game (working id `team-words` until task-86 names it): one player explains a hidden word without saying it, teammates guess aloud before the turn timer ends. Event-driven, so it runs on the standard pool with the `sync-event` kit and needs no realtime VM. Phase F keeps the letter after Phase D so Phase E stays "Later" and every existing "Phase E" reference stays true (decided by agent (2026-12-06), owner to confirm).
 
-F1 and F2 need no platform code and can start any time; F3 needs the `sync-event` kit (task-61); F4 and F5 start only after the platform milestones C2, C4, C5 and C6 are done.
+F1 and task-88 need no code and can start any time; task-87, task-89 and task-90 need the repository and CI from task-12; F3 needs the `sync-event` kit (task-61); F4 and F5 start only after the platform milestones C1, C2, C4, C5 and C6 are done.
 
 | Milestone | Delivers | Tasks | Depends on | Status |
 |---|---|---|---|---|
 | F1 | Design decisions with the owner: rules and trust model, name | [task-85](../backlog/tasks/task-85-word-game-design-doc.md), [task-86](../backlog/tasks/task-86-word-game-name.md) | none | To Do |
-| F2 | Word content: pack format, validator and live-room safety (Proposed ADR), licensing and curation policy, Ukrainian and English launch packs | [task-87](../backlog/tasks/task-87-word-pack-format-and-versioning.md), [task-88](../backlog/tasks/task-88-word-list-licensing-and-curation.md), [task-89](../backlog/tasks/task-89-ukrainian-launch-word-pack.md), [task-90](../backlog/tasks/task-90-english-launch-word-pack.md) | task-85 | To Do |
+| F2 | Word content: pack format, validator and live-room safety (Proposed ADR), licensing and curation policy, Ukrainian and English launch packs | [task-87](../backlog/tasks/task-87-word-pack-format-and-versioning.md), [task-88](../backlog/tasks/task-88-word-list-licensing-and-curation.md), [task-89](../backlog/tasks/task-89-ukrainian-launch-word-pack.md), [task-90](../backlog/tasks/task-90-english-launch-word-pack.md) | task-85; task-12 (task-87, task-89, task-90) | To Do |
 | F3 | Rules as a pure core: setup, teams and rotation; turn, marking, final word, review and scoring | [task-91](../backlog/tasks/task-91-word-game-core-setup-teams-rotation.md), [task-92](../backlog/tasks/task-92-word-game-core-turn-scoring.md) | F1, task-87, task-61 | To Do |
 | F4 | Platform integration and client: definition on the standard pool with per-seat views and absences, team setup, turn views and scoreboard, adjustable timing, localization | [task-93](../backlog/tasks/task-93-word-game-definition-views-absences.md), [task-94](../backlog/tasks/task-94-word-game-team-setup-ui.md), [task-95](../backlog/tasks/task-95-word-game-turn-views-and-scoreboard.md), [task-96](../backlog/tasks/task-96-word-game-adjustable-timing.md), [task-97](../backlog/tasks/task-97-word-game-localization-and-rules-text.md) | F3, C1, C2, C4, C6 (task-40, task-41, task-44, task-45, task-48, task-49, task-55, task-60, task-61) | To Do |
 | F5 | Bots in CI and release tests, accessibility audit, play test, launch | [task-98](../backlog/tasks/task-98-word-game-bots-and-release-tests.md), [task-99](../backlog/tasks/task-99-word-game-audit-playtest-launch.md) | F2, F4, C5 (task-58, task-59) | To Do |
 
-Suggested order: F1 and F2 alongside Phase C or D (owner time and content writing, no code); F3 as soon as task-61 lands; F4 and F5 after the platform track reaches C6. Phase D and Phase F share no tasks and can run in either order once the platform is ready.
+Suggested order: F1 and task-88 any time, the rest of F2 once task-12 is done, alongside Phase C or D; F3 as soon as task-61 lands; F4 and F5 after the platform track reaches C6. Phase D and Phase F share no tasks and can run in either order once the platform is ready.
 
 ## Phase E — Later (ideas)
 

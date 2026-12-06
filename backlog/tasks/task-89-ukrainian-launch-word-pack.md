@@ -32,4 +32,4 @@ Ship the primary-locale word pack: enough original Ukrainian words in three diff
 
 ## Notes
 
-- Size estimate (decided by agent (2026-12-06), owner to confirm): a 60 s turn uses about 8–12 words, an 8-player game of 2 rounds has about 16 turns, so one game draws about 200 words; 600 allows three games in a row without repeats.
+- Size estimate (decided by agent (2026-12-06), owner to confirm): a room draws a deck of at most 300 words (task-87); a 60 s turn uses about 8–12 words, so a 12-player game of 2 rounds (24 turns) uses about 240. At least 150 words per difficulty lets an easy-only or hard-only room still draw a usable deck, and 600 in total keeps consecutive games' decks from overlapping much (no history is kept, so variety comes from pack size alone).

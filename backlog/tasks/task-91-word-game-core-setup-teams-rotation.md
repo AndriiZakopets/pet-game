@@ -27,7 +27,7 @@ Start the functional core of the word game as pure `sync-event` functions: `init
 
 ## Acceptance criteria
 
-- [ ] WHEN the game starts with N seated players and T teams THE SYSTEM SHALL assign every seat to exactly one team and team sizes SHALL differ by at most one (property test over N and T).
+- [ ] WHEN the game starts with N seated players and T teams THE SYSTEM SHALL use min(T, ⌊N/2⌋) teams, assign every seat to exactly one team, and team sizes SHALL differ by at most one (property test over N and T, including 4 players with 4 teams).
 - [ ] WHEN a non-host sends `shuffleTeams` or `lockTeams` THE SYSTEM SHALL reject it with a message key and leave state unchanged (test).
 - [ ] WHEN teams are locked THE SYSTEM SHALL reject `joinTeam` and refuse to lock if any team has fewer than 2 players (tests).
 - [ ] Over a full game, every team takes the same number of turns and every player explains at least once per round; explainers rotate round-robin inside a team (property test over team sizes 2–6).

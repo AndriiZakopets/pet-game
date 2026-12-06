@@ -21,17 +21,19 @@ Complete the rules of a turn as pure reducer cases: draw the deck at start, show
 
 ## Deliverables
 
-- Actions: `startTurn` (explainer), `mark { wordId, result: guessed | skipped }`, `flipMark { wordId }` and `confirmReview` (explainer in review), timer actions `turnEnd`, `finalWordEnd`, `reviewTimeout`
+- Actions: `startTurn` (explainer), `mark { wordRef, result: guessed | skipped }`, `flipMark { wordRef }` and `confirmReview` (explainer in review), timer actions `turnEnd`, `finalWordEnd`, `reviewTimeout`
 - `timers(state)` returning the turn deadline, the final-word deadline and the review timeout
 - Round end signalled to the platform (`roundEnded` with a summary, task-60) and `gameEnded` with final scores
+- `wordRef`: an opaque reference made per turn (for example the word's position in the turn), never the pack's word id, so ids never reach guessers
 - Unit and property tests, Stryker
 
 ## Acceptance criteria
 
 - [ ] WHEN a seat other than the current explainer (or, with "teammates may mark", a teammate) sends `mark` THE SYSTEM SHALL reject it and leave state unchanged (test per role: other team, watcher, spectator).
-- [ ] WHEN a `mark` names a word id that is not the current word THE SYSTEM SHALL reject it, so a repeated or delayed message never scores twice or scores the next word (property test with duplicated and reordered actions).
+- [ ] WHEN a `mark` names a word reference that is not the current word's THE SYSTEM SHALL reject it, so a repeated or delayed message never scores twice or scores the next word (property test with duplicated and reordered actions).
 - [ ] WHEN the turn timer fires THE SYSTEM SHALL keep the current word for the final-word window, and WHEN that window ends THE SYSTEM SHALL drop the unmarked word and enter review (fake-clock test through `timers`).
 - [ ] WHEN the explainer confirms the review, or the review times out THE SYSTEM SHALL add +1 per guessed word and the configured skip penalty per skipped word to the active team exactly once (property test: a team's score always equals the sum of its confirmed marks).
-- [ ] No word is shown twice in a room, rematches included (property test over long games).
+- [ ] No word is shown twice within a game (property test over long games).
+- [ ] WHEN the deck runs out mid-turn THE SYSTEM SHALL end the turn without a final word and end the game after that turn's review, with a "words ran out" summary (test with a 12-player game, untimed turns and a small deck).
 - [ ] WHEN the last turn of the last round is confirmed THE SYSTEM SHALL end the game, or play one extra turn per tied team when the top score is tied (tests).
 - [ ] The core reads time only from `ctx.now`, coverage ≈100%, Stryker meets the threshold (CI output in Notes).

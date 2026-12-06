@@ -4,7 +4,7 @@ title: Localize the word game, write its original rules text and separate pack l
 status: To Do
 phase: F
 labels: [game, word-game, i18n, content]
-dependencies: [task-95, task-41, task-89, task-90]
+dependencies: [task-95, task-96, task-41, task-89, task-90]
 created: 2026-12-06
 ---
 

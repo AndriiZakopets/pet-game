@@ -4,7 +4,7 @@ title: Define the word-pack format, its validator and how packs ship without bre
 status: To Do
 phase: F
 labels: [game, word-game, content, live-compat, research]
-dependencies: [task-85]
+dependencies: [task-85, task-12]
 created: 2026-12-06
 ---
 
@@ -33,8 +33,7 @@ Word lists are game content that changes more often than code: words get added, 
 
 - [ ] WHEN a pack change deletes a word or reuses an id THE SYSTEM SHALL fail CI with the offending id (fixture test).
 - [ ] WHEN two words normalize to the same text THE SYSTEM SHALL fail CI naming both (fixture with ʼ and ' variants).
-- [ ] WHEN a room that started on build N migrates to build N+1 whose pack withdrew a word still in the room's deck THE SYSTEM SHALL drop that word from the deck and keep the room running (snapshot migration test).
-- [ ] Word packs are not in the web client bundle; a client receives a word only through its seat's `view` (bundle check recorded in Notes).
+- [ ] The ADR states how a withdrawn word leaves a live room's deck on migration and that packs never reach the web client; task-93 implements and tests both.
 - [ ] The ADR is `Proposed` and the owner's decision is recorded.
 
 ## Notes
@@ -42,6 +41,6 @@ Word lists are game content that changes more often than code: words get added, 
 Recommendation for the ADR (decided by agent (2026-12-06), owner to confirm):
 
 - Packs are bundled into the standard-pool server image with the game's `definition`; there is no runtime content store, so a pack change ships through the normal pipeline like code.
-- At game start `init` draws the room's whole deck from the seeded RNG: word ids and their text, capped (for example 300 words). The deck lives in game state and in the room snapshot, so a later pack version never changes a live room and no old pack version has to stay deployed. Measure the snapshot size against the room-record write budget.
+- At game start `init` draws the room's deck from the seeded RNG by the difficulty mix: word ids and their text, at most **300 words**. The deck lives in game state and in the room snapshot, so a later pack version never changes a live room and no old pack version has to stay deployed. Measure the snapshot size against the room-record write budget.
 - `withdrawn: true` marks a word removed for content reasons; ids are never deleted or reused. `migrateSnapshot` removes withdrawn ids from a migrating room's deck.
-- Rematch draws from the same deck minus used words, so a room never repeats a word. No cross-room history is kept (privacy, cost).
+- No word repeats within a game. A rematch is a new game (task-60) with a new draw, so words may repeat across rematches; no cross-game or cross-room history is kept (privacy, cost). Deck exhaustion is a game rule (task-85, task-92).

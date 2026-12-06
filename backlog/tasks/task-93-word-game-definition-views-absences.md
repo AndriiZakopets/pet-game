@@ -4,7 +4,7 @@ title: Register the word game on the standard pool with per-seat views, absences
 status: To Do
 phase: F
 labels: [game, word-game, game-contract, live-compat, security]
-dependencies: [task-92, task-45, task-55, task-60, task-61]
+dependencies: [task-92, task-86, task-45, task-55, task-60, task-61]
 created: 2026-12-06
 ---
 
@@ -14,7 +14,8 @@ Make the word game a real platform game: a `GameDefinition` on the standard pool
 
 ## Context
 
-- `docs/adr/0017-platform-room-runtime.md` → Game contract, Reconnect (`seatVacated`, `seatTaken`), Safe points and migration
+- `docs/adr/0017-platform-room-runtime.md` → Game contract, Reconnect (`seatVacated`), Safe points and migration
+- task-55 (`seatVacated` and `seatTaken` signals to the game)
 - `docs/adr/0007-runtime-and-deploys.md` → `games/<id>/{core,client,manifest,definition}`; `apps/room-server-standard` imports standard-pool definitions
 - `docs/standards/live-compatibility.md` (rules 1, 5, 6)
 - `packages/game-contract/README.md` (task-45 checklist and conformance kit)
@@ -30,8 +31,10 @@ Make the word game a real platform game: a `GameDefinition` on the standard pool
 
 ## Acceptance criteria
 
-- [ ] WHEN a turn is running THE SYSTEM SHALL send the current word only to the explainer and, if "watchers see the word" is on, to other teams and spectators; the guessing team's views SHALL never contain it (property test over all seats and states).
-- [ ] WHEN the explainer disconnects mid-turn THE SYSTEM SHALL pause the turn clock for the seat hold; WHEN the hold runs out THE SYSTEM SHALL end the turn, keep marks made so far, and skip that player in rotation until they return (tests with a fake clock).
+- [ ] WHEN a turn is running THE SYSTEM SHALL send the current word and its reference only to the explainer and, if "watchers see the word" is on, to seated players of other teams; the guessing team's views and `view(state, 'spectator')` SHALL never contain the word, its reference or any pack word id (property test over all seats, the spectator view and all states).
+- [ ] WHEN the explainer disconnects mid-turn THE SYSTEM SHALL keep the turn running during the seat hold (a returning explainer resumes the same turn); WHEN the game receives `seatVacated` for the explainer THE SYSTEM SHALL end the turn, keep marks made so far, and skip that player in rotation until `seatTaken` (tests with a fake clock). No platform presence signal is needed.
 - [ ] WHEN a team has fewer than 2 seated players at a turn boundary THE SYSTEM SHALL skip its turn and show why; WHEN a player joins in progress THE SYSTEM SHALL put them on the smallest team at the next turn boundary (tests).
 - [ ] WHEN a release drains the room THE SYSTEM SHALL migrate it only at a safe point and resume on the same turn number with the same scores and deck (integration test with the in-memory `RoomHandoff`).
+- [ ] WHEN a room that started on build N migrates to build N+1 whose pack withdrew a word still in the room's deck THE SYSTEM SHALL drop that word from the deck and keep the room running (snapshot migration test, task-87 ADR).
+- [ ] Word packs are not in the web client bundle; a client receives a word only through its seat's `view` (bundle check recorded in Notes).
 - [ ] The package passes the conformance kit; the platform packages are unchanged except for the registries (diff recorded in Notes); the game never requests the realtime VM (`HostPool` fake asserts no start request).
