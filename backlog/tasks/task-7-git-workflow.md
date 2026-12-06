@@ -94,6 +94,12 @@ ADR-0003's follow-ups (owner, task-12, task-8, task-5, task-11, ADR-0007 and ADR
 #### Review round 2 (2026-12-06)
 
 - ADR-0003 Changes → ADR-0008 entry now states the exemption of release-please's files from the root-file "everything affected" rule; status-line follow-up widened; research 007 option C matches.
-- task-12 follow-up: the promote job checks the parent commit's staging jobs succeeded and promotes exactly that run's staging manifest generation, else fails loudly; one non-cancelling concurrency group on `main`; dropped pending runs caught up by the next run (affected against the staging manifest's commit); failed promotion retried with `workflow_dispatch` on `main`. Flow step 4 says promotion needs the parent's staging to pass.
+- (Refined in round 3, below.) task-12 follow-up: the promote job checks the parent commit's staging jobs succeeded and promotes exactly that run's staging manifest generation, else fails loudly; one non-cancelling concurrency group on `main`; dropped pending runs caught up by the next run (affected against the staging manifest's commit); failed promotion retried with `workflow_dispatch` on `main`. Flow step 4 says promotion needs the parent's staging to pass.
 - ADR-0007 status-line text in Changes now matches the follow-up.
 - Rebase onto `origin/main` (d7ae4f6, PRs #7–#9): ROADMAP conflict resolved keeping A5/A6 "In review" rows and the A7 row. Sweep `git grep -n -i "ADR-0003\|`next`\|merge commit\|squash\|release-please\|changelog"` over AGENTS.md, ROADMAP, ADR index, ADR-0009/0010, open tasks, standards, glossary: ADR-0009 branch naming (`<type>/task-N-slug`) matches ADR-0003; task-24 and task-26 point to task-7/ADR-0003 for merge methods, changelog and update-PR flow, still valid.
+
+#### Review round 3 (2026-12-06)
+
+- Promote check (Release PR push run and `workflow_dispatch` retry): passes only when the staging manifest's commit is the tag commit or the tag's parent and the staging jobs (deploy, smoke, canary) of the run that wrote it succeeded; if staging moved past the tag, the old tag is not promoted and the next Release PR (patch) releases. ADR-0003 task-12 follow-up and Flow step 4, research 007 option C.
+- Research 007: `release-please-config.json` added to the exempt files.
+- ADR-0003 task-12 follow-up: `queue: max` (up to 100 pending, with `cancel-in-progress: false`) as an option that makes catch-up a fallback.
