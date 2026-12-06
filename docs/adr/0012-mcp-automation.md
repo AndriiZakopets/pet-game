@@ -58,7 +58,7 @@ Recommended; the owner decides the points listed under "Owner's verdict".
 
 Added in task-12, once the agent Google identity exists: the Google-managed remote servers for Cloud Logging, Cloud Monitoring, Cloud Trace, Error Reporting, Cloud Run and Compute Engine (`https://<service>.googleapis.com/mcp`), for both projects, authenticated through a pre-registered OAuth client or a `headersHelper` that mints an impersonated access token (Google has no dynamic client registration).
 
-Not used: local `gcloud-mcp` and `observability-mcp`, `cloud-run-mcp`, Firebase MCP. Deploys happen only in CI. A backlog server is added only if task-5 adopts a tool that needs one.
+Not used: local `gcloud-mcp` and `observability-mcp`, `cloud-run-mcp`, Firebase MCP. Deploys happen only in CI. No backlog server, consistent with ADR-0009 (Proposed): the Backlog.md MCP server is evaluated only if its migration task runs.
 
 Rules for every server:
 
@@ -130,7 +130,7 @@ Automatic gates: hooks (client-side), CI jobs, preview deploy restricted to PR e
 - **task-11:** Claude Code permission rules that deny the branch-writing GitHub tools (`mcp__github__merge_pull_request` and the rest) and any `gcloud` command that impersonates `deploy-*`; document `disabledMcpjsonServers` for collaborators; a check that `.mcp.json` contains no literal tokens.
 - **task-6:** the AI review job that the merge-bot checklist requires.
 - **task-8:** use Playwright MCP and Chrome DevTools MCP in the "agent tests on a real environment" procedure.
-- **task-5:** if Backlog.md is adopted, decide between its CLI and its MCP server.
+- **Backlog.md migration task (ADR-0009, if it runs):** decide between its CLI and its MCP server.
 - **task-10:** watch Google MCP and log-read usage against free quotas.
 - **Owner, outside the repository:** create the fine-grained PAT and put it in `GITHUB_MCP_PAT` (and `gh auth login --with-token`); create the agent Google account.
 

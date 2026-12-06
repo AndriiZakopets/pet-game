@@ -84,7 +84,7 @@ All accessed 2026-12-06.
 
 ### Backlog
 
-- **Backlog.md** v1.57.4 (2026-11-22) ships an MCP server (`backlog mcp start`, stdio), but its README now makes the CLI the default agent setup and keeps MCP as "supported" [backlog-md]. Task-5 has not chosen a tool, so no backlog server is configured now.
+- **Backlog.md** v1.57.4 (2026-11-22) ships an MCP server (`backlog mcp start`, stdio), but its README now makes the CLI the default agent setup and keeps MCP as "supported" [backlog-md]. [ADR-0009](../adr/0009-backlog-tooling.md) (Proposed) keeps plain Markdown tasks and enables no task-tracker MCP server by default; the Backlog.md server is evaluated only if its migration task runs. So no backlog server is configured.
 
 ### MCP security guidance
 
