@@ -146,6 +146,7 @@ Each closes a difference above. Cost: $0/month for all. Apply in the UI, then ru
    ```sh
    gh api -X PUT repos/AndriiZakopets/pet-game/vulnerability-alerts   # Dependabot alerts; switch the dependency graph on in the UI
    ```
+
 ## Owner checks
 
 Not readable by agents; the owner looks once and records the result (yes/no, names, dates; never values) in #33's Notes.
