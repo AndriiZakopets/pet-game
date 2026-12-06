@@ -66,7 +66,7 @@ A script (POSIX `sh` + `gh` + `jq`, or Node if task-12's toolchain exists; decid
    | Priority | Issues |
    |---|---|
    | p0 | this task (create its issue first and close it with this PR) |
-   | p1 | task-21…27 (repository readiness); task-102 and task-103 (docs-drift, commit and PR checks); task-5…11 and task-18 (block Phase B) |
+   | p1 | task-21…27 (repository readiness); task-102 and task-103 (docs-drift, commit and PR checks); task-5…11 (they block Phase B) and task-18 |
    | p2 | task-12, task-100, 101, 104, 105, 106 (Phase B); the four refinement issues |
    | p3 | task-40…61 (platform), task-62…84 (first game), task-85…99 (second game), task-15, task-16 (experiments) |
 

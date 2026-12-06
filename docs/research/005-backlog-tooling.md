@@ -313,7 +313,7 @@ Suggested initial priorities:
 | Priority | Issues |
 |---|---|
 | P0 | the migration (task-107) |
-| P1 | repository readiness task-21…27; CI and PR checks (task-103 commit and PR checks, task-102 docs-drift checks, from PR #16); open foundation tasks that block Phase B (task-5…11, 18) |
+| P1 | repository readiness task-21…27; CI and PR checks (task-103 commit and PR checks, task-102 docs-drift checks, from PR #16); open foundation tasks task-5…11 (they block Phase B) and task-18 |
 | P2 | Phase B: task-12 and its remaining Phase B tasks (task-100, 101, 104, 105, 106); refinement sessions: one global refinement across the platform and both games first, then a detailed one each for platform and site (C1…C6), the first game and the second game, blocked by the global one |
 | P3 | platform features (task-40…61), first game (task-62…84), second game (task-85…99), experiments task-15 and task-16 |
 
