@@ -1,10 +1,48 @@
-# Normalize line endings: LF in the repo and in working trees (Windows included).
+# Line endings, binary files and diffs. Policy and how to check it:
+# README.md → Setup → Line endings and file modes. Check: sh scripts/check-file-policy.sh
+
+# Text: LF in the repository and in every working tree (Windows included).
 * text=auto eol=lf
 
+# Scripts that a Unix shell runs: always LF, even if Git's text detection guesses wrong.
+*.sh text eol=lf
+.githooks/* text eol=lf
+
+# Scripts that only Windows runs: CRLF in the working tree (cmd.exe misparses LF), LF in the repository.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# SVG is XML text: keep it diffable.
+*.svg text
+
+# Binary: never converted, never text-diffed, never merged line by line.
+# Images
 *.png binary
 *.jpg binary
+*.jpeg binary
+*.gif binary
 *.webp binary
-*.ogg binary
-*.mp3 binary
-*.wav binary
+*.avif binary
+*.ico binary
+# Fonts
+*.ttf binary
+*.otf binary
+*.woff binary
 *.woff2 binary
+# Audio
+*.ogg binary
+*.opus binary
+*.mp3 binary
+*.m4a binary
+*.wav binary
+*.flac binary
+# Video
+*.mp4 binary
+*.webm binary
+# 3D models
+*.glb binary
+# Documents and archives
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tgz binary
