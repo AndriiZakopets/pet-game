@@ -8,6 +8,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 
 - `docs/VISION.md` — scope, non-goals, budget, region. Read when scoping work or weighing a trade-off.
 - `docs/ROADMAP.md` — phases and foundation steps with their tasks.
+- `docs/GLOSSARY.md` — domain terms, one line each, with the preferred word and words to avoid. Read before naming anything in code or docs.
 - `backlog/` — tasks. Read `backlog/README.md` before creating or editing a task.
 - `docs/adr/` — decisions. Read the relevant ADR before touching anything it covers; draft a new one for any choice that is costly to reverse.
 - `docs/research/` — research reports. Read `docs/research/README.md` before writing one.

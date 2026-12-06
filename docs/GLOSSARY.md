@@ -1,0 +1,46 @@
+# Glossary
+
+One line per domain term: the preferred word, what it means here, the words to avoid, and the document that defines it. The definition there wins; fix this file when they differ.
+
+## Rooms and people
+
+- **room** — one live game among friends: code, game, settings, members, host, status; runs in one server process. Avoid: session, match, game session; "lobby" for the whole room. → [ADR-0017](adr/0017-platform-room-runtime.md)
+- **room code** — 6 characters from a 31-character alphabet with no look-alikes, used to join; not reissued within 24 hours. Avoid: PIN, room ID. → [ADR-0017](adr/0017-platform-room-runtime.md)
+- **room record** — the room's durable copy behind the `RoomStore` port (Firestore): members, status, `location`, `lastActivityAt`, latest safe-point snapshot; written on changes and at safe points, never per tick. Avoid: room document, checkpoint. → [ADR-0017](adr/0017-platform-room-runtime.md), [ADR-0007](adr/0007-runtime-and-deploys.md)
+- **member** — anyone in a room: a player or a spectator; leaves only by leaving, a kick, or the room closing. Avoid: participant, user. → [ADR-0017](adr/0017-platform-room-runtime.md)
+- **player** — in a room, a member with a seat; outside a room, the person behind a `playerId`. Avoid: user. → [ADR-0017](adr/0017-platform-room-runtime.md)
+- **spectator** — a member without a seat, e.g. after the seat hold ran out; gets a seat back if one is free. Avoid: observer, viewer. → [ADR-0017](adr/0017-platform-room-runtime.md)
+- **seat** — a player's place in the game, keyed by `playerId`; the game sets how many (`players.max`). Avoid: slot. → [ADR-0017](adr/0017-platform-room-runtime.md)
+- **seat hold** — how long a disconnected player keeps the seat: the game's `seatHoldMs`, default 60 s; then the player becomes a spectator and the game gets `seatVacated`. Avoid: grace period, reservation. → [ADR-0017](adr/0017-platform-room-runtime.md)
+- **host** — the member who runs the lobby (settings, kick, start, transfer host); passes on after 30 s away. Never a machine: say host pool, process or VM. Avoid: owner, admin, leader. → [ADR-0017](adr/0017-platform-room-runtime.md)
+
+## Room lifecycle
+
+- **Lobby → Starting → InGame ⇄ Intermission → Ended → Closed** — the states of `room-core`'s pure room state machine; written capitalized. → [ADR-0017](adr/0017-platform-room-runtime.md)
+- **Starting** — between Lobby and InGame for a realtime-pool game: waits for the VM if it is not ready yet, then the start hand-off; back to Lobby with an error after the 90 s timeout. Avoid: loading, booting. → [ADR-0017](adr/0017-platform-room-runtime.md), [ADR-0007](adr/0007-runtime-and-deploys.md)
+- **Intermission** — the state between rounds or levels; always a safe point. Avoid: pause, break. → [ADR-0017](adr/0017-platform-room-runtime.md)
+- **safe point** — a moment where the game's `isSafePoint(state)` is true (Intermission always); the only time a room may migrate, and when its room record is written. Avoid: checkpoint, save point. → [ADR-0017](adr/0017-platform-room-runtime.md), [live-compatibility](standards/live-compatibility.md)
+- **draining** — a room's flag, and a process's mode once the release manifest names a newer build for its pool: no new joiners; rooms migrate at their next safe point. Avoid: shutting down. → [ADR-0017](adr/0017-platform-room-runtime.md), [ADR-0007](adr/0007-runtime-and-deploys.md)
+- **hand-off** — moving a live room to another process through the `RoomHandoff` port and the room record (freeze, snapshot, `migrate`, clients resume); covers release migration, the start hand-off to the VM, crash recovery and a stray second instance. Avoid: handover, transfer (that is host transfer). → [ADR-0017](adr/0017-platform-room-runtime.md), [ADR-0007](adr/0007-runtime-and-deploys.md)
+
+## Platform and hosting
+
+- **realtime game / event-driven game** — the two game categories: continuous physics at many updates a second, or state changes only on actions and timers. → [VISION](VISION.md)
+- **host pool** — where rooms run: **standard** (Cloud Run, WebSocket only; the API, every lobby, event-driven games) or **realtime** (an on-demand Compute Engine VM with UDP and WebSocket; realtime games). Avoid: cluster, fleet, tier. → [ADR-0017](adr/0017-platform-room-runtime.md), [ADR-0007](adr/0007-runtime-and-deploys.md)
+- **sync kit** — the package a game opts into for state sync: **`sync-event`** (pure `reduce` and `view`, no prediction) or **`sync-realtime`** (pure `step` at a fixed tick; owns ADR-0005's netcode). Avoid: netcode mode, engine. → [ADR-0017](adr/0017-platform-room-runtime.md)
+- **game definition** — what a game package gives the platform (`GameDefinition`: id, versions, players, settings, messages, sync kit, snapshot codec, hosting pool, i18n, client, catalog); split into a lobby-facing **manifest** and a runtime **definition**. Avoid: plugin, game module. → [ADR-0017](adr/0017-platform-room-runtime.md), [ADR-0007](adr/0007-runtime-and-deploys.md)
+- **lineage** — one environment's release line: `production`, `staging`, `pr-<n>`, each with one **release manifest** naming the build per deployable. → [ADR-0007](adr/0007-runtime-and-deploys.md)
+
+## Identity and versions
+
+- **`playerId`** — the random public ID a browser keeps in `localStorage`; every tab and room in that browser is the same player; lasts 30 days from last use. Avoid: userId, session ID. → [ADR-0017](adr/0017-platform-room-runtime.md)
+- **identity token** (`identityToken`) — the secret 128-bit token next to the `playerId`; sent only over TLS, never in a URL or log; rooms keep only its hash. Avoid: seat token (an earlier design), session token. → [ADR-0017](adr/0017-platform-room-runtime.md), [security-privacy](standards/security-privacy.md)
+- **`build`** — one built release of a deployable; a room is pinned to its build until it migrates. Avoid: "version" alone; revision (a Cloud Run revision runs one build). → [ADR-0017](adr/0017-platform-room-runtime.md), [ADR-0007](adr/0007-runtime-and-deploys.md)
+- **`protocol` / `gameProtocol`** — the platform wire protocol and a game's own message protocol; the server accepts N and N-1. → [ADR-0017](adr/0017-platform-room-runtime.md), [live-compatibility](standards/live-compatibility.md)
+- **`simVersion`** — the version of a game's simulation rules (the tick rate included); a mid-round move needs equal `simVersion`, a mismatched client draws server state only. Avoid: game version. → [ADR-0005](adr/0005-netcode-model.md), [ADR-0017](adr/0017-platform-room-runtime.md)
+
+## Netcode
+
+- **input delay** (D) — how many ticks ahead a client schedules its own inputs: auto ≈ RTT + 1 tick, capped at 100 ms. Avoid: lag, latency, frame delay. → [ADR-0005](adr/0005-netcode-model.md)
+- **snapshot** — a binary copy of state. Say which: a **netcode snapshot** (exact state each tick with relayed inputs, delta-encoded) or a **room snapshot** (versioned, taken at a safe point for hand-off and crash recovery). Avoid: save, state dump. → [ADR-0005](adr/0005-netcode-model.md), [ADR-0017](adr/0017-platform-room-runtime.md)
+- **keyframe** — a full, not delta-encoded, netcode snapshot, sent on (re)connect. Avoid: full sync, baseline. → [ADR-0005](adr/0005-netcode-model.md)
