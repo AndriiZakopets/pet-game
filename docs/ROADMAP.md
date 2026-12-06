@@ -27,7 +27,7 @@ Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b 
 | A3 | Google Cloud runtime and session-safe deploy strategy | [task-3](../backlog/completed/task-3-gcp-runtime-and-deploys.md) | Done — ADR-0007 Accepted |
 | A3a | Live deploy spike: redeploy while a bot plays, on Cloud Run and the realtime VM (temporary cloud resources) | [task-20](../backlog/completed/task-20-deploy-spike.md) | Done — results in research 003 |
 | A4 | Code hosting and CI/CD | [task-4](../backlog/completed/task-4-code-hosting-ci.md) | Done — ADR-0008 Accepted; GitHub Actions, local hooks guard `main` |
-| A5 | Backlog tooling | [task-5](../backlog/tasks/task-5-backlog-tooling.md) | To Do |
+| A5 | Backlog tooling | [task-5](../backlog/tasks/task-5-backlog-tooling.md) | In review — ADR-0009 Proposed |
 | A6 | AI development framework | [task-6](../backlog/tasks/task-6-ai-dev-framework.md) | To Do |
 | A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/tasks/task-7-git-workflow.md) | To Do |
 | A8 | Environments and testing strategy (incl. agent testing on real envs) | [task-8](../backlog/tasks/task-8-environments-testing.md) | To Do |
