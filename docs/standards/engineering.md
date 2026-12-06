@@ -72,7 +72,7 @@ Everything is tested: business logic, game rules, utilities, protocol, UI flows.
    - **End-to-end** — real browsers, several player tabs, accessibility and locale checks.
    - **Release** — deploy-during-game and rollback drill (see `live-compatibility.md`).
 
-   Where each level runs (local, pre-commit, PR, staging, production, weekly), the probe game and the release harness: ADR-0011 (Proposed).
+   Where each level runs (local, pre-commit, PR, staging, production, weekly), the probe game and the release harness: [ADR-0011](../adr/0011-environments-testing.md) (Proposed).
 3. **Coverage gates** (Vitest V8 coverage, thresholds per core-path glob, `perFile: true`): core paths **100% lines, functions and statements, ≥ 95% branches**. An ignore comment (`/* v8 ignore next */`) carries its reason. Shell code is reported, not gated; it is covered by integration and e2e tests rather than mock-heavy unit tests. Rests on ADR-0011 (Proposed): revisit if the owner changes it; raise branches to 100% once the first core packages are stable (owner decision, see task-11 Notes).
 4. **Mutation testing** (StrykerJS, vitest runner) on core paths: `thresholds: { high: 90, low: 80, break: 80 }`. PRs run incrementally on affected core packages; a weekly full run (`--force`) catches what incremental mode misses (test-only changes). A surviving mutant in a changed line is killed or explained in the PR. Rests on ADR-0011 (Proposed).
 5. **Tests are deterministic.** A random test prints its seed; Vitest never retries. Playwright retries once in CI only (`retries: 1`, `forbidOnly` in CI); a test that passes on retry is reported as flaky, and the PR author fixes it or quarantines it (`test.fixme` with a task id) and creates that task the same day.

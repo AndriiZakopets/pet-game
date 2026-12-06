@@ -15,7 +15,7 @@ Make the commit and PR conventions mechanical: a `commit-msg` hook, a `pre-commi
 ## Context
 
 - `docs/standards/ai-agents.md` → Branches and pull requests, Enforcement; `docs/standards/engineering.md` → Change management.
-- ADR-0008 (`.githooks/` guard; task-12 may move it into a hook runner, same rules); ADR-0003 final draft (PR #10, Proposed): squash merges, PR title becomes the commit, `pr-title` and `do-not-merge` checks, release-please.
+- ADR-0008 (`.githooks/` guard; task-12 may move it into a hook runner, same rules); ADR-0003 final draft (Proposed): squash merges, PR title becomes the commit, `pr-title` and `do-not-merge` checks, release-please.
 - ADR-0010 (Proposed) section 4: `commit-msg` and `pre-commit` rows.
 - task-22: gitleaks in `pre-commit` and `pre-push`; it moves with the hooks.
 - Conventional Commits: https://www.conventionalcommits.org/en/v1.0.0/; commitlint: https://commitlint.js.org/guides/getting-started.html; lefthook: https://github.com/evilmartians/lefthook

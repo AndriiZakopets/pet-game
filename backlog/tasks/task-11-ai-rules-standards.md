@@ -40,7 +40,7 @@ Turn the principles in `AGENTS.md` and `docs/standards/` into concrete, stack-sp
 
 ### Rests on Proposed ADRs (2026-12-06)
 
-**This work rests on drafts the owner has not accepted:** ADR-0010 (AI dev framework, PR #9), ADR-0011 (environments and testing, PR #13) and ADR-0003's final draft (git workflow, PR #10). Every standard section derived from them says so ("rests on ADR-0010/0011, Proposed; revisit if the owner changes them"). PR #9 merged on 2026-12-06 with ADR-0010 still Proposed, so its links resolve; links to `0011-…` resolve only after PR #13 merges, so this PR merges after #13 (and after #10, whose agent rules `ai-agents.md` uses). Also relied on, read only: PR #7 (task-22 gitleaks, task-26, task-27), PR #8 (ADR-0009 branch naming), PR #11 (ADR-0012), PR #12 (ADR-0013). When the owner gives a verdict on any of them, re-check the matching section here (skill `accept-adr`, step 4).
+**This work rests on drafts the owner has not accepted:** ADR-0010 (AI dev framework, PR #9), ADR-0011 (environments and testing, PR #13) and ADR-0003's final draft (git workflow, PR #10). Every standard section derived from them says so ("rests on ADR-0010/0011, Proposed; revisit if the owner changes them"). All three PRs (#9, #13, #10) merged on 2026-12-06 with their ADRs still **Proposed**, so every link resolves and this PR has no merge-order dependency left. Also relied on: PR #7 (task-22, task-26, task-27) and PR #8 (ADR-0009, Proposed) and PR #11 (ADR-0012, Proposed), all merged; PR #12 (ADR-0013, Proposed) is still open. When the owner gives a verdict on any of them, re-check the matching section here (skill `accept-adr`, step 4).
 
 ### What was done
 
@@ -48,7 +48,7 @@ Turn the principles in `AGENTS.md` and `docs/standards/` into concrete, stack-sp
 - **Standards:** new `docs/standards/ai-agents.md`; `engineering.md` (core paths, purity rules, package boundaries, lint and format, thresholds, flaky rule, drift checks, wire-size check, KB budgets, enforcement, sources); `i18n.md` (tools, message IDs, pseudo-locale allowlist, verification table, sources); `accessibility.md` (jsx-a11y, axe tags, platform and game tables, sources); `security-privacy.md` and `live-compatibility.md` (enforcement tables); `standards/README.md`.
 - **Phase B items** specified as new tasks: task-100 (lint config), task-101 (coverage and mutation gates), task-102 (docs drift checks, instruction budget, skill lint, PR body), task-103 (commit-msg, PR title, pre-commit, hook runner), task-104 (shell KB and wire-size budgets), task-105 (Phase B agent hooks, `tdd-core`), task-106 (i18n catalog and accessibility e2e checks). Listed in ROADMAP → Phase B and task-12 Notes.
 - **Evidence:** `sh .claude/hooks/guard-bash.test.sh` → "guard-bash: all 69 cases pass" (blocked and allowed cases, in throwaway repos on a topic branch and on `main`). `sh .claude/hooks/session-start.sh` → "Git branch: docs/task-11-ai-rules". The guard was live in this very session and blocked a heredoc whose text contained the bypass flag (a known, documented false positive). It also first blocked this PR's own push chained with `gh pr create --base main`; fixed by checking only the `git push` segment (up to `;`, `&`, `|`, a quote, a backtick or an escaped newline), with four regression cases.
-- **Not done here, and why:** no ADR drafted: every choice in this task is a reversible configuration value or rule wording inside decisions already taken by ADR-0006/0010/0011 (decided by agent, owner to confirm). No `.mcp.json` checks or permission deny rules from ADR-0012 (PR #11 Proposed): task-102 item 9 covers the token check if it is accepted; the deny rules wait for ADR-0012's verdict. No hot-path log rule from ADR-0013 (PR #12 Proposed): noted in task-100.
+- **Not done here, and why:** no ADR drafted: every choice in this task is a reversible configuration value or rule wording inside decisions already taken by ADR-0006/0010/0011 (decided by agent, owner to confirm). No `.mcp.json` checks or permission deny rules from ADR-0012 (Proposed): task-102 item 9 covers the token check if it is accepted; the deny rules wait for ADR-0012's verdict. No hot-path log rule from ADR-0013 (PR #12 Proposed): noted in task-100.
 
 ### Decided by agent (2026-12-06), owner to confirm
 
@@ -75,7 +75,7 @@ Turn the principles in `AGENTS.md` and `docs/standards/` into concrete, stack-sp
 
 - **task-26:** PR #7 merged with task-26 already adapted: task-11 owns `.github/pull_request_template.md` (it has task-26's sections); task-26 keeps `CONTRIBUTING.md`, `SECURITY.md` and issue templates and links to the template.
 - **task-27:** its `.github/workflows/docs.yml` (links, task and ADR consistency, secret scan) is the starting point for task-102; whichever lands first owns those checks and the other extends it.
-- **Merge conflicts expected** in this file's Notes with PR #13, which adds the ADR-0011 "From …" line above; this file already contains it verbatim, so keep this version. (The same conflict with PR #9 was resolved this way on rebase, 2026-12-06.)
+- **Rebases:** conflicts with PR #9, #10 and #13 (this file's Notes, AGENTS.md, ROADMAP) were resolved on rebase on 2026-12-06 by keeping both sides.
 
 ### Sources verified (2026-12-06)
 

@@ -2,7 +2,7 @@
 
 How agents (and humans) work in this repository: which instructions load when, the skills and subagents, the hooks, and the rules for branches and pull requests.
 
-> **Rests on Proposed ADRs.** This standard implements [ADR-0010](../adr/0010-ai-dev-framework.md) (AI development framework, task-6) and the agent rules of ADR-0003's final draft (git workflow, task-7). Both are **Proposed**; revisit this file if the owner changes them.
+> **Rests on Proposed ADRs.** This standard implements [ADR-0010](../adr/0010-ai-dev-framework.md) (AI development framework, task-6) and the agent rules of [ADR-0003](../adr/0003-git-workflow.md)'s final draft (git workflow, task-7; commands in [docs/git-workflow.md](../git-workflow.md)). Both are **Proposed**; revisit this file if the owner changes them.
 
 ## Instruction layers
 
