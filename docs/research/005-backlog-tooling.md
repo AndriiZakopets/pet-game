@@ -1,0 +1,182 @@
+# 005: Backlog tooling
+
+- Task: task-5
+- Date: 2026-12-06
+- Outcome: [ADR-0009](../adr/0009-backlog-tooling.md) **Proposed**
+
+## Question
+
+How are tasks stored and managed so that the owner and AI agents can both work with them cheaply? Concretely, for each option:
+
+- token cost per agent interaction (read a task, change its status, see the whole backlog);
+- a board or overview for the owner;
+- works offline;
+- merges cleanly across parallel branches (several agents add and edit tasks at once);
+- MCP support;
+- maintenance status;
+
+and, whatever the tool: how a task links to its branch and PR, and how its status changes when the PR merges.
+
+## Constraints that matter here
+
+| Constraint | Source | What it means here |
+|---|---|---|
+| ≤ $30/month in total, AI subscription included | VISION | The tool must be free. No hosted tracker on a paid seat. |
+| Solo developer working mostly through AI agents, often several agents in parallel worktrees | VISION, ROADMAP | Agent token cost and parallel-branch merges matter more than team features. |
+| Documentation is always current; a change updates its docs in the same PR | `engineering.md` → Documentation stays current | Tasks are part of the docs sweep (`git grep` over `backlog/tasks/`). Tasks out of the repository fall out of the sweep and out of the PR. |
+| Work reaches `main` only through a PR; topic branches; `next` integration branch proposed | AGENTS.md, ADR-0003 (Proposed, task-7), ADR-0008 | Any "status on merge" rule must hold when the PR merges into `main`; nothing may depend on a merge into `next`. |
+| GitHub Free, private repository, no branch protection or required checks | ADR-0008 | Automation that edits `main` (for example a bot that moves task files after a merge) would need a token that pushes to `main`, which the local hooks and AGENTS.md forbid for agents. |
+| Production changes only through CI/CD; secrets in a secret manager | AGENTS.md | A tracker that needs an AI API key or a GitHub token adds a secret to manage. |
+| One monorepo with the docs | ADR-0015 | In-repo tasks live next to the code and docs they describe. |
+
+## The current convention, measured
+
+`backlog/README.md` defines one Markdown file per task with YAML frontmatter (`id`, `title`, `status`, `phase`, `labels`, `dependencies`, `created`) and the sections Goal, Context, Deliverables, Acceptance criteria, Notes. Finished tasks move to `backlog/completed/`.
+
+Measured on `main` at e8154c9 (2026-12-06): 11 open task files, 1.1–4.5 KB each (median 2.0 KB); `backlog/README.md` is 1.6 KB. With the usual estimate of about 4 characters per token, reading the rules plus one task costs about **900 tokens**; a status change is one small file edit.
+
+## Options
+
+### A. Backlog.md (CLI, board, MCP)
+
+**What it is.** A local-first, MIT-licensed task manager that keeps every task as a Markdown file with YAML frontmatter in the repository: "no server, no account, no telemetry" [bl-readme]. Installed from npm, Bun, Homebrew or Nix (`npm i -g backlog.md`) [bl-readme]. Has a terminal Kanban board (`backlog board`), a local web UI (`backlog browser`, bound to 127.0.0.1) and a static board export [bl-readme], plus an MCP server (`backlog mcp start`) [bl-readme].
+
+**Maintenance.** v1.57.4, 22 Nov 2026; several releases a week in November [bl-releases]. 7.6k stars, 95 open issues [bl-readme]. Free.
+
+**On-disk format** (read from the project's own dogfooded backlog and source [bl-task-example], [bl-parser], [bl-ops], [bl-constants]):
+
+- filename `<id> - <Title-With-Hyphens>.md` (spaces around the dash); tasks are found by the glob `<prefix>-*.md`, and the ID comes from frontmatter `id`, not the filename;
+- frontmatter `id`, `title`, `status`, `assignee`, `created_date`, `updated_date`, `labels`, `dependencies`, `priority`, plus optional keys (`milestone`, `references`, `parent_task_id`, …);
+- sections `## Description`, `## Acceptance Criteria` wrapped in `<!-- AC:BEGIN -->` / `<!-- AC:END -->` with numbered items `- [ ] #1 …`, implementation plan and notes sections;
+- finished tasks go to `archive/tasks/`; `completed/` is read as a legacy archive location until `backlog doctor --fix` moves it.
+- Config is optional; defaults include `statuses: [To Do, In Progress, Done]`, `remoteOperations: true` (git fetch), `checkActiveBranches: true` (reads task state from branches active in the last 30 days), `autoCommit: false`, and an `onStatusChange` shell hook [bl-config].
+
+**Spike on our backlog (2026-12-06, local only, in a scratch copy).** Backlog.md 1.57.4 installed into a scratch folder with npm; `backlog/` copied into a throwaway git repository with a minimal `config.yml` (`task_prefix: task`, `remote_operations: false`, `check_active_branches: false`). Results:
+
+| Check | Result |
+|---|---|
+| `backlog task list --plain` | Lists all 11 open tasks with acceptance-criteria counts (e.g. `TASK-18 … (ac: 1/3)`); `completed/` tasks are treated as archived. Output 876 bytes (≈220 tokens) for the whole backlog. |
+| `backlog task view task-5 --plain` | Shows title, status, labels, dependency graph (`TASK-12` depends on it) and our acceptance criteria numbered `#1…#4`. **Goal, Context, Deliverables and Notes are not shown** ("Description: No description provided"); `Created` is empty because we use `created`, not `created_date`. |
+| `backlog task edit task-5 -s "In Progress" --check-ac 1` | Works, but rewrites the file: adds `assignee: []`, `created_date: ''`, `updated_date`, turns `labels: [a, b]` into a block list, moves `phase` below the known keys (unknown keys are kept), and **moves the acceptance criteria to the end of the file inside `AC:BEGIN/END` markers**. A one-line status change became a 26-line diff. |
+| `backlog task create "Probe new task"` | Takes the next free ID across `tasks/` and `completed/` (task-21, same rule as ours) and names the file `task-21 - Probe-new-task.md`. |
+| `backlog board export` | Markdown Kanban table, To Do / In Progress / Done columns. |
+| `backlog mcp start`, `tools/list` | **24 tools, 21.2 KB of tool definitions (≈5,300 tokens)** loaded per session unless the client defers MCP tool loading; tools cover tasks, milestones, documents and definition-of-done defaults. Also 5 workflow-guide resources. |
+
+**Fit.**
+
+- Token cost: the CLI is cheap (a whole-backlog list ≈220 tokens; an edit is one short command). The MCP server costs ≈5,300 tokens of tool definitions per session before any work, more than reading the README and two task files by hand.
+- Board: yes, terminal and local web, offline. The best owner overview of the in-repo options.
+- Offline: yes with `remoteOperations: false` [bl-config].
+- Merges: same per-file model as today, so different tasks never conflict. Two risks: tool edits rewrite whole frontmatter blocks, so two branches touching the same task conflict more often than with hand edits; and two branches creating a task in parallel still pick the same next ID. Backlog.md detects this (cross-branch ID check, `backlog doctor --fix` renumbers) [bl-cli]; it does not prevent it.
+- Cross-branch status: `checkActiveBranches` shows what other branches say about a task, which addresses "In Progress lives only on the topic branch" (see Linking below). It needs `git fetch` (`remoteOperations: true`) [bl-config].
+- Our format is **not** "a rename at most" away (as `backlog/README.md` claimed): Goal/Context/Deliverables/Notes must move into Backlog.md's sections to be visible through the tool, acceptance criteria need the markers, `created` becomes `created_date`, `completed/` becomes `archive/tasks/`. Agents that read files directly see everything either way.
+- Risks: a new tool dependency moving fast (four releases in two days in November) [bl-releases]; filenames with spaces (quoting in shell commands); `backlog init` offers to write its own instructions into AGENTS.md, which would collide with our rules [bl-cli].
+
+### B. Task Master (`task-master-ai`)
+
+**What it is.** An AI-driven task manager: parses a PRD into tasks, expands tasks into subtasks, analyses complexity [tm-readme]. Storage is JSON: `tasks.json` for the default tag, `tasks_<tag>.json` for each named tag [tm-tags]; per-task text files are a generated export [tm-structure].
+
+**Maintenance.** Latest release 0.43.1, 31 Mar 2026; no release in the eight months since (inferred from the releases page, which omits the year) [tm-releases]. 28.6k stars, 163 open issues [tm-readme]. **License: MIT with the Commons Clause** (no selling, no hosting as a service) [tm-license].
+
+**Fit.**
+
+- Token cost: MCP default is 36 tools ≈21,000 tokens; `standard` 15 tools ≈10,000; `core`/`lean` 7 tools ≈5,000 (the project's own figures) [tm-readme].
+- AI features need a model: "Taskmaster utilizes AI across several commands, and those require a separate API key" [tm-readme]; Claude Code can be the provider without a key, using the subscription [tm-readme], [tm-providers]. Which plain commands work without any model is **unverified**.
+- Board: none locally (`task-master list --watch` in the terminal) [tm-releases]; the board lives in the hosted Hamster product: Free tier with 1 repository and 10 briefs/month, Team $40 per creator per month [hamster-pricing].
+- Offline: the CLI's list/show/status commands run locally (**unverified** in detail); AI commands do not.
+- Merges: one JSON file holds all tasks of a tag, so every parallel branch that adds or edits any task touches the same file. Release 0.42.0 added file locking against several local processes writing at once [tm-releases]; nothing addresses git merges between branches (none found in the docs read).
+- Our tasks are long-form documents (goal, context links, evidence-heavy notes); a JSON record per task fits them poorly, and they would leave the docs sweep's Markdown.
+
+### C. Plain Markdown convention (current, with rules added)
+
+**What it is.** What we have: one Markdown file per task, the format in `backlog/README.md`, edited with ordinary file tools. No dependency, nothing to maintain but the README.
+
+**Fit.**
+
+- Token cost: ≈900 tokens to read the rules and a median task; a status change is a one-line edit with a one-line diff. Overview: `git grep -h "^status:" backlog/tasks` or the ROADMAP table, both a few hundred tokens.
+- Board: none beyond `docs/ROADMAP.md`'s table (Phase A only) and GitHub's file view. This is the main gap.
+- Offline: yes.
+- Merges: per-file, hand-edited, minimal diffs. Parallel task creation collides on the next ID exactly as in option A, with no detector.
+- MCP: not needed; any agent with file tools works. Maintenance: none.
+- Can be made Backlog.md-compatible later by one scripted migration (option A's format list).
+
+### D. GitHub Issues and Projects (out-of-repo baseline)
+
+**What it is.** Issues in the repository, a Project for board, table and roadmap views [gh-projects]. The repository already has Issues and Projects enabled, with zero issues (`gh api repos/AndriiZakopets/pet-game`, read-only, 2026-12-06: `has_issues: true`, `has_projects: true`, `open_issues_count: 0`). Whether Projects has any limit on a Free private repository is **unverified**; the plans page does not list Issues or Projects by name [gh-plans].
+
+**Fit.**
+
+- Linking and status on merge: native. `Closes #N` in a PR closes the issue on merge, **but only when the PR targets the default branch** [gh-closing]; a new Project ships with workflows that set Status to Done when an item is closed or a PR is merged [gh-automation].
+- Board: the best of all options (board, table, roadmap) and visible on the phone.
+- Token cost: `gh issue view` output is comparable to a task file; the official GitHub MCP server is configurable by toolsets to cut context ("Enabling only the toolsets that you need can help the LLM with tool choice and reduce the context size"); `projects` is not in the default toolsets [gh-mcp]. Its tool count and size were not measured (**unverified**).
+- Offline: no.
+- Merges: no git merges at all, so no conflicts; but also no atomicity: a PR cannot change the task text together with the docs it touches, and tasks drop out of the `git grep` docs sweep and out of the agents' local context.
+- Needs a GitHub token for agents (PAT or OAuth); API limits 5,000 requests/hour per user [gh-ratelimits]. Lock-in: GitHub (already our code host, ADR-0008).
+
+## Comparison table
+
+| | A. Backlog.md | B. Task Master | C. Plain convention | D. GitHub Issues/Projects |
+|---|---|---|---|---|
+| Monthly cost | $0 | $0 (board in Hamster: Free tier limited, $40/creator Team) | $0 | $0 |
+| Agent token cost | CLI: ≈220 tokens for the whole backlog; MCP: ≈5,300 tokens of tool definitions per session (measured) | MCP 5,000–21,000 tokens of tool definitions (vendor figures) | ≈900 tokens for rules + one task; no tool definitions | `gh` CLI output ≈ a task file; MCP size unverified |
+| Owner board | Terminal + local web + export | None locally | ROADMAP table only | Board, table, roadmap, mobile |
+| Offline | Yes | Partly (AI commands no) | Yes | No |
+| Merges across branches | Per file; tool rewrites inflate diffs; detects duplicate IDs | One JSON file per tag: conflict-prone | Per file, minimal diffs; no duplicate-ID check | No git merges; no atomic PRs |
+| MCP | Yes, 24 tools | Yes, 7–36 tools | Not needed | Yes (official, toolsets) |
+| Maintenance | Very active (v1.57.4, Nov 2026) | Last release Mar 2026 | Ours | GitHub |
+| Fits docs-in-PR rule | Yes | Weakly (JSON) | Yes | No |
+| Migration from today | Scripted, ~20 files | Full rewrite to JSON | None | Full move out of repo |
+| License / lock-in | MIT, files stay Markdown | MIT + Commons Clause, JSON | None | GitHub |
+
+## Linking a task to its branch and PR, and status on merge
+
+Whatever the tool, the PR is the unit that changes `main` (AGENTS.md, ADR-0008), so the task file changes in the same PR as the work:
+
+1. **Branch name carries the task ID**: `<type>/task-N-short-slug` (for example `docs/task-5-backlog-tooling`), with `<type>` from the topic prefixes of ADR-0003. One task per branch; a task split across PRs gets `-partK`.
+2. **PR title or body names the task** (`Task: task-N`), and the task's Notes record the PR URL once it exists.
+3. **Status on merge is the file content of the PR.** The PR that completes a task sets `status: Done`, checks its criteria, and moves the file to `completed/` (or Backlog.md's archive folder). Merging the PR is what makes it Done on `main`; nothing runs after the merge, so no bot needs to push to `main`.
+4. **Research tasks** whose ADR awaits the owner: the agent's PR leaves the task `In Progress`; the owner's acceptance PR checks the last criterion, sets `Done` and moves the file.
+5. **`In Progress` is visible only on the topic branch until merge.** Overview of what is in flight comes from open PRs (`gh pr list`), or, with Backlog.md, from `checkActiveBranches`. Optional: set `In Progress` in a tiny PR to `main` at start; not recommended (doubles PRs).
+6. **Task IDs in parallel work**: before creating a task, take the next free N above the highest number on `origin/main` **and** in every open PR (`git fetch` + `gh pr list`), or have the orchestrating chat hand out numbers (as ADR numbers are reserved today). A duplicate-ID check in CI is proposed for task-11.
+
+## Recommendation
+
+**C now, A as an optional second step decided by the owner.** Keep the plain Markdown convention as the source of truth and add the linking and status rules above. It is the cheapest for agents (no tool definitions, one-line diffs), already merges well, needs no dependency, and keeps tasks inside the docs-in-the-same-PR rule.
+
+The owner's real gap is a board. If the owner wants one, migrate the format to Backlog.md's native layout in one scripted PR when no other branch has open task edits (follow-up task described in ADR-0009), then use `backlog board` / `backlog browser` as the owner's view and the CLI for agents, with MCP left off by default (its ≈5,300-token tool list buys nothing the CLI and file tools don't already give). Until then, `backlog task list` already works read-only on the current files for a quick status count (spike above), as long as nobody runs edit commands on unmigrated files.
+
+Reject Task Master (JSON storage conflicts across parallel branches, AI-first workflow we don't need, stale releases, Commons Clause) and GitHub Issues/Projects as the primary store (offline loss, tasks leave the PR and the docs sweep). GitHub stays useful for what it is good at: the open-PR list is the "in flight" view.
+
+## Open questions for the owner
+
+1. **Board: is a Backlog.md board worth the format migration?** (a) No, plain convention only; (b) yes, file the migration task and do it after tonight's parallel work merges (recommended if you want a board); (c) a GitHub Project as a read-only board over PRs only, without moving tasks.
+2. **Backlog.md MCP for agents:** off by default (recommended, CLI is cheaper) or on?
+3. **Task IDs during parallel nights:** orchestrator hands out numbers (recommended) or agents compute from `origin/main` + open PRs?
+4. **Filenames:** if migrating, accept Backlog.md's `task-N - Title.md` (spaces) or keep `task-N-slug.md`? Backlog.md finds both by glob and reads the ID from frontmatter (spike confirmed reading); it names *new* files with spaces. Recommendation: accept the tool's naming for new files, leave old ones.
+
+## Sources
+
+All accessed 2026-12-06.
+
+- [bl-readme] Backlog.md README: https://github.com/MrLesk/Backlog.md
+- [bl-releases] Backlog.md releases: https://github.com/MrLesk/Backlog.md/releases
+- [bl-config] Backlog.md advanced config: https://github.com/MrLesk/Backlog.md/blob/main/ADVANCED-CONFIG.md
+- [bl-cli] Backlog.md CLI instructions: https://github.com/MrLesk/Backlog.md/blob/main/CLI-INSTRUCTIONS.md
+- [bl-task-example] Dogfooded task file: https://raw.githubusercontent.com/MrLesk/Backlog.md/main/backlog/tasks/back-200%20-%20Add-Claude-Code-integration-with-workflow-commands-during-init.md
+- [bl-parser] https://raw.githubusercontent.com/MrLesk/Backlog.md/main/src/markdown/parser.ts
+- [bl-ops] https://raw.githubusercontent.com/MrLesk/Backlog.md/main/src/file-system/operations.ts
+- [bl-constants] https://raw.githubusercontent.com/MrLesk/Backlog.md/main/src/constants/index.ts
+- Spike: Backlog.md 1.57.4 from npm, run locally on a scratch copy of `backlog/` (commands and results in the table above); nothing committed.
+- [tm-readme] Task Master README: https://github.com/eyaltoledano/claude-task-master
+- [tm-releases] Task Master releases: https://github.com/eyaltoledano/claude-task-master/releases
+- [tm-license] https://github.com/eyaltoledano/claude-task-master/blob/main/LICENSE
+- [tm-structure] https://tryhamster.com/docs/taskmaster/capabilities/task-structure
+- [tm-tags] https://tryhamster.com/docs/taskmaster/task-workflow/tags
+- [tm-providers] https://tryhamster.com/docs/taskmaster/ai-providers/overview
+- [hamster-pricing] https://tryhamster.com/pricing
+- [gh-closing] https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue
+- [gh-automation] https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-built-in-automations
+- [gh-projects] https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/about-projects
+- [gh-plans] https://docs.github.com/en/get-started/learning-about-github/githubs-plans
+- [gh-mcp] https://github.com/github/github-mcp-server
+- [gh-ratelimits] https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api

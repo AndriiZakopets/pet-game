@@ -1,6 +1,6 @@
 # Backlog
 
-Tasks live in `backlog/tasks/` as one Markdown file each; finished tasks move to `backlog/completed/`. The format is close to [Backlog.md](https://github.com/MrLesk/Backlog.md) so adopting that tool later (task-5) is a rename at most.
+Tasks live in `backlog/tasks/` as one Markdown file each; finished tasks move to `backlog/completed/`. The format resembles [Backlog.md](https://github.com/MrLesk/Backlog.md): the tool reads these files, but adopting it would need a scripted format migration (sections, acceptance-criteria markers, `created_date`, archive folder); see `docs/research/005-backlog-tooling.md` and ADR-0009 (Proposed).
 
 ## File name
 
