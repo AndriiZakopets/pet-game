@@ -35,7 +35,7 @@ Fix the small gaps found in a repository review on 2026-12-05 that make AI agent
 ## Notes
 
 - Keep the glossary short; it is loaded by agents often.
-- The doc-drift check for the glossary (terms used but not defined) can be added in task-11.
+- The doc-drift check for the glossary (terms used but not defined) can be added in task-11. (task-11, 2026-12-06: specified as a warning-only check in task-102, item 10.)
 
 ### Work log (2026-12-06, agent)
 

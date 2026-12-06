@@ -12,6 +12,52 @@ See ADR-0014.
 6. **Input is read as actions** (jump, left, interact), mapped from devices in one place, so new devices plug in without touching game logic.
 7. Dependencies point inward: shell → core, never core → shell.
 
+### Core paths
+
+The functional core is a fixed set of paths. They carry the purity rules below and the coverage and mutation gates (Testing). Paths follow the package layout of ADR-0017 as amended by ADR-0007; the list itself rests on ADR-0011 (Proposed; revisit if the owner changes it).
+
+| Core path (glob) | What |
+|---|---|
+| `packages/room-core/src/**` | room state machine, membership, host rules |
+| `packages/room-protocol/src/**` | platform wire protocol and its codec |
+| `packages/game-contract/src/core/**` | pure parts of the game contract |
+| `packages/sync-*/src/core/**` | pure parts of the sync kits (`sync-event`, `sync-realtime`) |
+| `games/*/core/src/**` | each game's rules and simulation |
+| `games/*/definition/src/codec/**` | each game's pure snapshot and message codecs |
+
+- A package that mixes pure and shell code keeps the pure part under `src/core/` (decided by agent, 2026-12-06, owner to confirm).
+- Test files (`*.test.ts`, `*.property.test.ts`) and fixtures inside core paths are not core code; they may import test libraries.
+- Pure utilities live in a core path; there is no "utils" exception.
+
+### Purity rules for core paths
+
+1. **Imports:** only other core paths (relative imports or workspace core packages). A core package's `package.json` has no runtime `dependencies` outside `workspace:` core packages; a third-party pure library needs an allowlist entry with its reason in the lint config.
+2. **No Node or browser modules:** `node:*` and the bare Node built-ins, `react`, `react-dom`, `pixi.js`, `ws`, `node-datachannel`, `zod` (Zod validates at the shell boundary, ADR-0006), and anything under `apps/` or a game's `client`, `manifest` or `definition` (except the codec path above).
+3. **No ambient effects:** the globals `Date`, `performance`, `setTimeout`, `setInterval`, `setImmediate`, `queueMicrotask`, `requestAnimationFrame`, `fetch`, `WebSocket`, `XMLHttpRequest`, `localStorage`, `sessionStorage`, `indexedDB`, `window`, `document`, `navigator`, `globalThis`, `process`, `console` and `crypto` are banned. Time, randomness and IDs come in as inputs.
+4. **Deterministic math:** `Math.random` is banned. The `Math` functions the ECMAScript spec leaves implementation-approximated are banned, because they may differ between engines: `acos`, `acosh`, `asin`, `asinh`, `atan`, `atanh`, `atan2`, `cbrt`, `cos`, `cosh`, `exp`, `expm1`, `hypot`, `log`, `log1p`, `log10`, `log2`, `pow`, `sin`, `sinh`, `tan`, `tanh`. Allowed: exactly specified ones such as `abs`, `floor`, `ceil`, `round`, `trunc`, `sign`, `min`, `max`, `sqrt`, `fround`, `imul`, `clz32`. Simulation math is integer or fixed-point (ADR-0006); `**` on non-integers is review-only.
+5. **Types:** core packages compile with `types: []` (no Node or DOM types), so an accidental global fails `tsc -b`.
+
+### Package boundaries
+
+From ADR-0017 (as amended by ADR-0007) and ADR-0015:
+
+| Package | May not import |
+|---|---|
+| any `packages/*` (the platform) | any `games/*` |
+| `games/<id>/manifest` | the game's `core`, `definition` or `client`; any sync kit's runtime |
+| `games/<id>/core` | the game's `manifest`, `definition`, `client`; `packages/room-server`; transports |
+| `games/*` | `apps/*`, `packages/room-server`, `transport-*` |
+| any package except `apps/room-server-realtime` | `transport-webrtc` |
+| `apps/web` | a game's `core` or `definition` directly (it imports `manifest` and the lazy `client`) |
+| any package | `prototypes/**` |
+
+### Lint and format
+
+- **oxlint** with `--type-aware` (tsgolint) and **oxfmt**, versions pinned exactly (ADR-0006). One root config; per-path rules through `overrides`.
+- Rule sets on: `correctness` (error), `suspicious` (error), the `typescript`, `react`, `jsx-a11y`, `import`, `vitest` and `promise` plugins, plus the `eslint-plugin-formatjs` rules through oxlint JS plugins (`i18n.md`). The rule-by-rule list lives in the config; [task-100](../../backlog/tasks/task-100-lint-config.md) writes it.
+- **Disabling a rule inline** needs a comment with the reason (`// oxlint-disable-next-line <rule> -- <reason>`); a bare disable fails review.
+- Test hygiene: no focused tests (`.only`) anywhere; a skipped test (`.skip`, `.fixme`) names a backlog task in its title or comment.
+
 ## Testing
 
 Everything is tested: business logic, game rules, utilities, protocol, UI flows.
@@ -25,19 +71,29 @@ Everything is tested: business logic, game rules, utilities, protocol, UI flows.
    - **Bots** — N headless players play a level against a real server.
    - **End-to-end** — real browsers, several player tabs, accessibility and locale checks.
    - **Release** — deploy-during-game and rollback drill (see `live-compatibility.md`).
-3. Coverage gates in CI: functional core and utilities ≈100% lines and branches; shell covered by integration and e2e tests rather than mock-heavy unit tests. Exact thresholds set in task-11.
-4. **Mutation testing** on the functional core checks that the tests actually catch broken logic, not just execute it. Run in CI on changed core files, full run periodically.
-5. Tests are deterministic. A flaky test is fixed or quarantined with a task.
+
+   Where each level runs (local, pre-commit, PR, staging, production, weekly), the probe game and the release harness: [ADR-0011](../adr/0011-environments-testing.md) (Proposed).
+3. **Coverage gates** (Vitest V8 coverage, thresholds per core-path glob, `perFile: true`): core paths **100% lines, functions and statements, ≥ 95% branches**. An ignore comment (`/* v8 ignore next */`) carries its reason. Shell code is reported, not gated; it is covered by integration and e2e tests rather than mock-heavy unit tests. Rests on ADR-0011 (Proposed): revisit if the owner changes it; raise branches to 100% once the first core packages are stable (owner decision, see task-11 Notes).
+4. **Mutation testing** (StrykerJS, vitest runner) on core paths: `thresholds: { high: 90, low: 80, break: 80 }`. PRs run incrementally on affected core packages; a weekly full run (`--force`) catches what incremental mode misses (test-only changes). A surviving mutant in a changed line is killed or explained in the PR. Rests on ADR-0011 (Proposed).
+5. **Tests are deterministic.** A random test prints its seed; Vitest never retries. Playwright retries once in CI only (`retries: 1`, `forbidOnly` in CI); a test that passes on retry is reported as flaky, and the PR author fixes it or quarantines it (`test.fixme` with a task id) and creates that task the same day.
 
 ## Documentation stays current
 
 1. Documentation is part of the change. A PR that changes behaviour, architecture, commands, configuration or a decision updates every document that describes it, in the same PR.
-2. **Propagation sweep.** When a change replaces a value (a number, term, name, status, path, price or rule), search the whole repository for the old value (`git grep`, skipping `node_modules`) and fix every hit in a living document: AGENTS.md, README, VISION, ROADMAP, standards, runbooks, ADR indexes, prototype READMEs and open tasks in `backlog/tasks/`. Record the searches and their result in the task's Notes. Accepting or revising an ADR always triggers a sweep.
+2. **Propagation sweep.** When a change replaces a value (a number, term, name, status, path, price or rule), search the whole repository for the old value (`git grep`, skipping `node_modules`) and fix every hit in a living document: AGENTS.md, README, VISION, ROADMAP, standards, runbooks, ADR indexes, prototype READMEs, open tasks in `backlog/tasks/`, skills in `.claude/skills/` and the PR template. Record the searches and their result in the task's Notes. Accepting or revising an ADR always triggers a sweep. Procedure: skill `docs-sweep`.
 3. **Decisions.** A superseded decision gets a new ADR; the old one is marked `Superseded by`. A decision that changes part of an accepted ADR names it in a `Changes` line, and the older ADR's status line gets `Amended by` (see `docs/adr/README.md`). Accepted ADRs are never silently edited.
 4. **Follow-ups land where they are needed.** Each ADR follow-up is copied into the Notes of the task it names in the same PR. "When accepted, also update …" lists in a task are done before the task is closed, not left behind.
 5. **History stays history.** Completed tasks, research reports and an ADR's revision log record what was true then and are not rewritten; living documents must reflect the current decision.
-6. Every PR description lists the docs it touched and the sweep searches, or states "no docs affected" with the reason.
-7. Automated checks catch drift where possible (broken links, stale ADR statuses in open tasks, missing locale keys, commands in docs that no longer exist) — defined in task-11.
+6. Every PR description lists the docs it touched and the sweep searches, or states "no docs affected" with the reason. The PR template (`.github/pull_request_template.md`) has these sections.
+7. **Automated drift checks** ([task-102](../../backlog/tasks/task-102-docs-drift-checks.md); task-27's docs workflow is the first slice):
+   - relative Markdown links and anchors resolve (lychee, offline);
+   - every ADR's status line matches its row in `docs/adr/README.md`;
+   - open tasks and living docs cite no stale ADR status ("ADR-0011 (Proposed" after it is Accepted);
+   - every `pnpm <script>` named in a living doc exists in a `package.json`, and every repository path in backticks or links exists;
+   - task files: front matter fields and status values, unique ids, existing dependencies, a ROADMAP row for Phase A tasks;
+   - instruction budgets and skill lint (`ai-agents.md`);
+   - the PR body has every template heading;
+   - missing or unused locale keys (`i18n.md`).
 
 ## Netcode (summary)
 
@@ -50,7 +106,9 @@ Realtime games follow ADR-0005 through the `sync-realtime` kit (ADR-0017): one a
 - delta snapshots against the last acknowledged state;
 - nothing sent that the client cannot use.
 
-Budget: **at most 0.5 GB per 8-player room-hour**. At that rate five 8-player rooms for 2 hours every evening stay inside Standard tier's 200 GiB of free egress. Full snapshots measured 1.7 GB in task-14. `sync-realtime` measures its egress in tests (task-12), and a change that grows bytes per tick says so in its PR.
+Budget: **at most 0.5 GB per 8-player room-hour**. At that rate five 8-player rooms for 2 hours every evening stay inside Standard tier's 200 GiB of free egress. Full snapshots measured 1.7 GB in task-14.
+
+**Wire-size check** ([task-104](../../backlog/tasks/task-104-size-budgets.md)): a deterministic test plays a recorded 8-player session through `sync-realtime`'s encoder and fails if the projected egress exceeds 0.5 GB per room-hour. It writes bytes per tick to the job summary; a change that grows them by more than 5% against `main` says so in its PR (checked by comparing with the stored baseline).
 
 ## Performance budgets
 
@@ -60,7 +118,8 @@ Measured in task-1 and on the live server in task-14 (256 Hz tick, 256 Hz snapsh
 - Server: one tick ≈ 0.2 ms; tick-timer lateness p99 under 2 ms. The live server process used about 6% of a core per player-pair, and an 8-player room at 256 Hz measured about 22% of a t2d-standard-1 core in task-20 (ADR-0007: about 4 such rooms per VM). Never busy-wait in the tick loop on shared-core machine types.
 - Egress: about 1.7 GB per 8-player room-hour at 256/256 with full snapshots (≈ $4/month at 20 room-hours); delta encoding or 128 Hz snapshots reduce it.
 - Own lag on a 39 ms round trip: key press → own frame ≈ 50–66 ms.
-- Platform shell initial load: exact KB budget set in task-11.
+- **Platform shell initial load** (`apps/web`, first route, before any game bundle), gzip: **JavaScript ≤ 130 KB, CSS ≤ 20 KB, all critical-path resources ≤ 170 KB.** The stack spike's shell was ≈ 86 KB gzip of JavaScript; web.dev's baseline budget is 170 KB compressed on the critical path. Checked by size-limit in CI ([task-104](../../backlog/tasks/task-104-size-budgets.md)). If React cannot meet it, ADR-0006's revisit applies (Preact 11).
+- **A game's lazy client bundle** (code only, gzip): **≤ 250 KB**, PixiJS included (≈ 95 KB in the spike). Assets are budgeted per game.
 
 ## Browser support
 
@@ -75,5 +134,46 @@ Latest two versions of Chrome, Edge, Firefox, Safari (desktop).
 ## Change management
 
 - Conventional Commits; semantic versioning for the product release; protocol version tracked separately.
-- Small, focused PRs. Each PR states what it changes, how it was tested, the docs it touched, and the monthly cost of any new paid resource.
+- Small, focused PRs. Each PR states what it changes, how it was tested, the docs it touched, and the monthly cost of any new paid resource (sections of `.github/pull_request_template.md`).
 - Decisions that are costly to reverse get an ADR.
+
+## Enforcement
+
+"Now" exists today; a task number means specified there and built in Phase B (task-12 epic); "review-only" means no tool can check it and the `reviewer` subagent and the owner check it on the PR.
+
+| Rule | Check | Runs in | Status |
+|---|---|---|---|
+| Purity 1–2: core imports | oxlint `no-restricted-imports` overrides on core paths; core `package.json` dependency check; pnpm strict dependencies | pre-commit, CI `checks` | [task-100](../../backlog/tasks/task-100-lint-config.md) |
+| Purity 3: ambient globals | oxlint `no-restricted-globals` on core paths; `types: []` → `tsc -b` | CI `checks` | [task-100](../../backlog/tasks/task-100-lint-config.md) |
+| Purity 4: `Math.random` and approximated `Math` functions | oxlint `no-restricted-properties` on core paths | CI `checks` | [task-100](../../backlog/tasks/task-100-lint-config.md) |
+| Architecture 5: determinism | replay tests with golden state hashes, in Node and three browsers | CI `checks`, e2e | task-12 (ADR-0011) |
+| Package boundaries | oxlint `no-restricted-imports` overrides per path | CI `checks` | [task-100](../../backlog/tasks/task-100-lint-config.md) |
+| Lint and format | `oxfmt --check`, `oxlint --type-aware` | pre-commit (staged), CI | [task-100](../../backlog/tasks/task-100-lint-config.md), [task-103](../../backlog/tasks/task-103-commit-and-pr-checks.md) |
+| Inline disable has a reason; no `.only`; skip names a task | oxlint (`no-focused-tests`, disable-directive check) + a grep check | CI `checks` | [task-100](../../backlog/tasks/task-100-lint-config.md) |
+| Testing 3: coverage | Vitest `coverage.thresholds` per core glob | CI `checks` | [task-101](../../backlog/tasks/task-101-coverage-mutation-gates.md) |
+| Testing 4: mutation | StrykerJS `thresholds.break` | CI `mutation`, weekly | [task-101](../../backlog/tasks/task-101-coverage-mutation-gates.md) |
+| Testing 5: flaky tests | Playwright `retries: 1`, `forbidOnly`; flaky list in the job summary | CI e2e | task-12 (ADR-0011) |
+| Testing 1: test at the lowest level; regression test first | — | — | review-only |
+| Docs 1–6 | PR template sections; `pr-body` job | GitHub, CI | Now (template), [task-102](../../backlog/tasks/task-102-docs-drift-checks.md) |
+| Docs 7: drift checks | see the list above | CI | [task-102](../../backlog/tasks/task-102-docs-drift-checks.md) |
+| Wire-size budget | egress projection test | CI `checks` | [task-104](../../backlog/tasks/task-104-size-budgets.md) |
+| Shell and game KB budgets | size-limit | CI `checks` | [task-104](../../backlog/tasks/task-104-size-budgets.md) |
+| Other performance budgets (fps, tick time) | bot runs report them; no gate yet | bots | review-only until a gate is specified |
+| Change management: Conventional Commits, PR title | `commit-msg` hook, `pr-title` job | git, CI | [task-103](../../backlog/tasks/task-103-commit-and-pr-checks.md) |
+| Architecture 1–3 and 6–7 beyond the lint rules; observability fields | — | — | review-only |
+
+## Sources
+
+Accessed 2026-12-06.
+
+- oxlint configuration (`overrides` with `files` globs; `jsPlugins`, alpha): https://oxc.rs/docs/guide/usage/linter/config.html
+- oxlint rules (`no-restricted-imports` with `patterns` `group` globs, `no-restricted-globals`, `no-restricted-properties`, `react/no-danger`, `vitest/no-focused-tests`, 36 `jsx-a11y` rules): https://oxc.rs/docs/guide/usage/linter/rules.html
+- Vitest coverage thresholds per glob (`coverage.thresholds['glob']`, `perFile`): https://vitest.dev/config/coverage
+- StrykerJS configuration (`thresholds` `high`/`low`/`break`, `incremental`, `force`, `mutate` globs): https://stryker-mutator.io/docs/stryker-js/configuration/
+- ECMAScript: `**` (Number::exponentiate, 6.1.6.1.3) is implementation-approximated (verified); the list of implementation-approximated `Math` functions (21.3.2) is **unverified** here and re-checked in task-100: https://tc39.es/ecma262/multipage/numbers-and-dates.html#sec-function-properties-of-the-math-object
+- Playwright retries and flaky tests (`retries`, `forbidOnly`, status `flaky`): https://playwright.dev/docs/test-retries, https://playwright.dev/docs/api/class-testconfig
+- lychee link checker (`--offline`, `--include-fragments`): https://github.com/lycheeverse/lychee
+- size-limit (fails CI over the limit; Brotli by default, `gzip: true`): https://github.com/ai/size-limit
+- web.dev, Performance budgets 101 (170 KB compressed critical path baseline): https://web.dev/articles/performance-budgets-101
+- Alex Russell, The Performance Inequality Gap, 2026 (critical-path JS budgets of roughly 0.3–0.6 MiB at 3 s): https://infrequently.org/2025/11/performance-inequality-gap-2026/
+- Conventional Commits 1.0.0: https://www.conventionalcommits.org/en/v1.0.0/
