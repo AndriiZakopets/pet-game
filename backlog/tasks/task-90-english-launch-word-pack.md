@@ -32,3 +32,4 @@ English ships alongside Ukrainian (i18n.md). Write an original English pack unde
 ## Notes
 
 - Smaller than the Ukrainian pack because Ukrainian is primary (decided by agent (2026-12-06), owner to confirm); it grows by later pack versions.
+- Early-end limit at these minimums (the deck is the whole eligible pack, task-87): a 12-player game of 2 rounds needs about 240 words at 60 s, so a mixed game (400) runs out around turn 20 of 24 at 120 s and turn 13 at 180 s, and a single-difficulty game (100) around turn 10 at 60 s. The game then ends by the deck-exhaustion rule (task-85); the owner decides whether to start bigger.

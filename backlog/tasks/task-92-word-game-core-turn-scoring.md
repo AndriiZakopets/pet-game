@@ -29,7 +29,7 @@ Complete the rules of a turn as pure reducer cases: draw the deck at start, show
 
 ## Acceptance criteria
 
-- [ ] WHEN a seat other than the current explainer (or, with "teammates may mark", a teammate) sends `mark` THE SYSTEM SHALL reject it and leave state unchanged (test per role: other team, watcher, spectator).
+- [ ] WHEN a seat other than the current explainer (or, with "teammates may mark", a teammate) sends `mark` THE SYSTEM SHALL reject it and leave state unchanged (test per role: watcher (other team), guessing-team teammate with "teammates may mark" off, spectator).
 - [ ] WHEN a `mark` names a word reference that is not the current word's THE SYSTEM SHALL reject it, so a repeated or delayed message never scores twice or scores the next word (property test with duplicated and reordered actions).
 - [ ] WHEN the turn timer fires THE SYSTEM SHALL keep the current word for the final-word window, and WHEN that window ends THE SYSTEM SHALL drop the unmarked word and enter review (fake-clock test through `timers`).
 - [ ] WHEN the explainer confirms the review, or the review times out THE SYSTEM SHALL add +1 per guessed word and the configured skip penalty per skipped word to the active team exactly once (property test: a team's score always equals the sum of its confirmed marks).
