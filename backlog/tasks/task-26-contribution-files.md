@@ -24,7 +24,7 @@ The contribution conventions exist only as prose in `docs/standards/engineering.
 
 - `CONTRIBUTING.md` for humans, short and pointing to `AGENTS.md` instead of repeating it: setup (hooks), how to pick a task, branch and commit conventions, opening a PR with `gh pr create`, language rule, where decisions live. States that AI agents follow `AGENTS.md`. `CONTRIBUTING.md` links to `.github/pull_request_template.md` (owned by task-11) and says agents that pass `--body` must use its headings.
 - `SECURITY.md`: how to report a vulnerability in the repository or the live site privately (contact channel chosen by the owner), what is in scope, expected response. Notes that GitHub private vulnerability reporting is a public-repository feature (verify).
-- Issue templates: decided, not necessarily added. If task-107 has not run yet, add `.github/ISSUE_TEMPLATE/config.yml` with `blank_issues_enabled` set per the decision and a link to `backlog/README.md`, or record "no issue templates until task-5" in Notes.
+- Issue templates: decided, not necessarily added. If task-107 has not run yet, add `.github/ISSUE_TEMPLATE/config.yml` with `blank_issues_enabled` set per the decision and a link to `backlog/README.md`, or record "no issue templates until task-107" in Notes.
 - `AGENTS.md` → Map and `README.md` point to the new files (one line each).
 
 ## Acceptance criteria

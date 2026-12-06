@@ -3,6 +3,7 @@
 - **Status:** Accepted (2026-12-06)
 - **Date:** 2026-12-06
 - **Research:** [docs/research/006-ai-dev-framework.md](../research/006-ai-dev-framework.md)
+- **Changes:** [ADR-0013](0013-observability-security-cost.md) → budget input: C is its own ceiling ($10, up to $15 by an owner decision in a PR), independent of the AI subscription; VAT contingency removed (owner's budget change, 2026-12-06). Every cap, budget, brake and the kill switch at G = C − GitHub spend stay as ADR-0013 sets them. ADR-0013's status line says `Amended by ADR-0010: budget input independent of the AI subscription; VAT contingency removed`.
 
 ## Context
 
@@ -213,4 +214,4 @@ Each is copied into the named task's Notes in the PR that accepts this ADR.
 ## Revision log
 
 - 2026-12-06, first draft (task-6).
-- 2026-12-06, accepted: Spec Kit trial added to section 1 and Revisit; ADR-0009's changes applied (task issue, issue-structure check instead of task lint, Phase B tasks under the Bootstrap epic); subscription section and Context follow the owner's budget change (AI subscription budgeted separately; the VAT contingency removed).
+- 2026-12-06, accepted: Spec Kit trial added to section 1 and Revisit; ADR-0009's changes applied (task issue, issue-structure check instead of task lint, Phase B tasks under the Bootstrap epic); subscription section and Context follow the owner's budget change (AI subscription budgeted separately; the VAT contingency removed); Changes line amends ADR-0013's budget input (review r1).

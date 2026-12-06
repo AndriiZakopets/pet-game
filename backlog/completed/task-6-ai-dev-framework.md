@@ -75,6 +75,6 @@ Budget change (owner, 2026-12-06: "reserve $10–15 for all other needs except C
 
 Done in the accepting PR (skill `accept-adr`): ADR-0010 status, section 1 (trial), sections 3–4 (ADR-0009's changes: task issue, issue-structure check, Bootstrap epic), section 6 and Context (budget), Revisit, Follow-ups, Owner's verdict, revision log; ADR index row; ROADMAP A6 row Done and a Phase C note; research 006 owner's answers; VISION, AGENTS.md, ADR-0013, research 010, the `research-report` skill, task-84 and task-99 for the budget.
 
-Follow-ups copied (From ADR-0010, Accepted 2026-12-06): task-11 (Now items: done by PR #16, listed in task-11); task-12 (Phase B rows, `tdd-core`, hook runner); task-9's `PreToolUse` infrastructure block (task-9 is Done; tracked in task-105 Notes line 39 and task-12); task-5 (superseded by ADR-0009, see task-5 Closing); owner: subscription chosen and VISION updated (done here); new task-108 (Spec Kit trial).
+Follow-ups copied (From ADR-0010, Accepted 2026-12-06): task-11 (Now items: done by PR #16, listed in task-11); task-12 (Phase B rows, `tdd-core`, hook runner); task-9's `PreToolUse` infrastructure block (task-9 is Done; a deliverable and criterion of task-105, per review r1); task-5 (superseded by ADR-0009, see task-5 Closing); owner: subscription chosen and VISION updated (done here); new task-108 (Spec Kit trial).
 
 Docs sweep: see task-11 → "Closing".

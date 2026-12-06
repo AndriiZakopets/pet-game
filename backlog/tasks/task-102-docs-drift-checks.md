@@ -32,7 +32,7 @@ Scripts under one folder (for example `tools/checks/`), each a Node script with 
 6. **Instruction budget:** AGENTS.md ≤ 120 lines and ≤ 8 KB; nested AGENTS.md ≤ 40 lines.
 7. **Skill lint:** each `.claude/skills/<name>/SKILL.md` has only Agent Skills spec fields, `name` equals the folder, description ≤ 1,024 characters, body ≤ 500 lines; each subagent file has `name`, `description`, `tools`, `model`.
 8. **PR body:** a `pull_request` job fails when the body lacks a heading of the PR template.
-9. **`.mcp.json` secrets** (only if ADR-0012 is accepted): every credential value is an `${ENV}` reference, never a literal.
+9. **`.mcp.json` secrets** (ADR-0012, Accepted 2026-12-06): every credential value is an `${ENV}` reference, never a literal.
 10. **Glossary words to avoid** (warning only, not a failure): living docs that use a word the glossary lists under "Avoid" for a term (task-18 suggestion).
 11. **Hook tests:** `sh .claude/hooks/guard-bash.test.sh` and any later hook tests.
 

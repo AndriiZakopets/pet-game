@@ -28,7 +28,7 @@ Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b 
 | A3a | Live deploy spike: redeploy while a bot plays, on Cloud Run and the realtime VM (temporary cloud resources) | [task-20](../backlog/completed/task-20-deploy-spike.md) | Done — results in research 003 |
 | A4 | Code hosting and CI/CD | [task-4](../backlog/completed/task-4-code-hosting-ci.md) | Done — ADR-0008 Accepted; GitHub Actions, local hooks guard `main` |
 | A5 | Backlog tooling | [task-5](../backlog/completed/task-5-backlog-tooling.md) | Done — ADR-0009 Accepted (GitHub Issues and one Project) |
-| A5a | Migrate the backlog to GitHub Issues and freeze `backlog/` (P0 once ADR-0009 is accepted) | [task-107](../backlog/tasks/task-107-migrate-backlog-to-github-issues.md) | To Do |
+| A5a | Migrate the backlog to GitHub Issues and freeze `backlog/` (P0) | [task-107](../backlog/tasks/task-107-migrate-backlog-to-github-issues.md) | To Do |
 | A6 | AI development framework | [task-6](../backlog/completed/task-6-ai-dev-framework.md) | Done — ADR-0010 Accepted; Spec Kit trial on the first Phase C feature ([task-108](../backlog/tasks/task-108-spec-kit-trial.md)) |
 | A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/completed/task-7-git-workflow.md) | Done — ADR-0003 Accepted; squash-only merge setting is an owner action |
 | A8 | Environments and testing strategy (incl. agent testing on real envs) | [task-8](../backlog/completed/task-8-environments-testing.md) | Done — ADR-0011 Accepted |

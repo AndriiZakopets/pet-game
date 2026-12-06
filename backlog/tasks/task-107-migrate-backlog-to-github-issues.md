@@ -10,7 +10,7 @@ created: 2026-12-06
 
 ## Goal
 
-Move every open task from `backlog/tasks/` into GitHub Issues with types, epics, milestones, priorities and native dependencies, add one Project as the owner's board, then switch every document and skill to issues and freeze `backlog/`, all in one PR, so the repository has exactly one task store (ADR-0009 revision 1). Top priority (P0) once the owner accepts ADR-0009.
+Move every open task from `backlog/tasks/` into GitHub Issues with types, epics, milestones, priorities and native dependencies, add one Project as the owner's board, then switch every document and skill to issues and freeze `backlog/`, all in one PR, so the repository has exactly one task store (ADR-0009 revision 1). Top priority: P0 (ADR-0009 Accepted 2026-12-06).
 
 ## Context
 
@@ -31,7 +31,7 @@ Move every open task from `backlog/tasks/` into GitHub Issues with types, epics,
   - the migration script (location decided in step 3, e.g. `scripts/backlog-migration/`) with its dry-run output committed for review; removed or kept per owner after the run;
   - `backlog/MIGRATED.md`: `task-N` → `#M` for every migrated task, and the list of completed tasks left as files;
   - `backlog/README.md` rewritten: tasks live in GitHub Issues; conventions (types, epics, milestones, labels, status, branch and PR link) and the `gh` commands (next task, start, create, link, close);
-  - open task files removed (or frozen, per owner question 4); `backlog/completed/` untouched;
+  - open task files removed (owner, 2026-12-06); `backlog/completed/` untouched;
   - updated living docs and skills (list in step 7).
 
 ## Plan
@@ -40,7 +40,7 @@ Move every open task from `backlog/tasks/` into GitHub Issues with types, epics,
 
 1. Accept ADR-0009 revision 1 and answer research 005 → "Open questions for the owner (revision 1)". **Done 2026-12-06:** labels, one combined foundation epic, `Epic` only, delete with `backlog/MIGRATED.md`, `project` scope granted, Google Cloud skill evaluated in task-12.
 2. Account settings → Planning → Issue types: add `Epic`. **Done by the owner 2026-12-06**; the agent still checks: `gh api graphql -f query='{ repository(owner:"AndriiZakopets", name:"pet-game"){ issueTypes(first:20){ nodes{ name } } } }'` lists it.
-3. If the Priority issue field is chosen instead of labels: create or enable it (options P0–P3 or Urgent/High/Medium/Low) and make it visible on the repository; check `repository { issueFields }` is no longer empty.
+3. Not applicable (owner chose labels, 2026-12-06).
 4. **Turn on the Project's auto-add workflow for `repo:AndriiZakopets/pet-game is:issue` in the UI once the migration run has created the Project (step 4.5).** The API has no mutation to create or enable a project workflow (only `deleteProjectV2Workflow`), and GitHub Free allows one auto-add workflow per project. Auto-add does not backfill, so the run's `gh project item-add` covers every issue created before auto-add is on. Confirm the default "closed → Done" and "merged → Done" workflows are on. Owner action, after apply.
 5. `gh auth refresh -s project` so the run can create the Project (`gh project create`), the views (`createProjectV2View`) and add items (`gh project item-add`). **Done by the owner 2026-12-06**; the agent checks the scope with `gh auth status` before apply.
 6. Announce the freeze: no open PR may edit `backlog/tasks/` between the dry run and the merge of this PR (merge or rebase them first).
@@ -102,7 +102,7 @@ Idempotent and resumable: the script writes each created number to the mapping f
 
 ### 6. Freeze `backlog/`
 
-- Remove the open task files (or add a "Frozen — moved to #M" banner, per owner).
+- Remove the open task files (owner, 2026-12-06: delete, not freeze).
 - Add `backlog/MIGRATED.md`.
 - Rewrite `backlog/README.md` as described in Deliverables.
 
@@ -134,7 +134,7 @@ PR body: `Closes #<this task's issue>`, the dry-run plan link, verification outp
 - [ ] The next-task command from ADR-0009 returns the top-priority unblocked tasks (output in Notes); the `is:blocked` behaviour is recorded.
 - [ ] The Project exists (created by the run), every issue is an item (added with `gh project item-add`), the owner has turned on auto-add and a test issue created afterwards lands in the Project by itself, the four views exist, and closing an issue moves it to Done (screenshot or `gh project item-list` output in Notes).
 - [ ] Issue forms for task, bug and epic exist in `.github/ISSUE_TEMPLATE/` with `config.yml`, and opening a new issue on GitHub offers them (screenshot in Notes).
-- [ ] `backlog/tasks/` holds no live task (removed or frozen per owner); `backlog/README.md` describes the issue workflow; `git grep` for the old terms finds no living doc that still points to task files (searches in Notes).
+- [ ] `backlog/tasks/` holds no task file (removed); `backlog/README.md` describes the issue workflow; `git grep` for the old terms finds no living doc that still points to task files (searches in Notes).
 - [ ] Skills, PR template, AGENTS.md, ROADMAP and engineering.md describe the issue workflow.
 
 ## Notes

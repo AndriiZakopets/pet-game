@@ -103,4 +103,4 @@ From ADR-0009 (Accepted 2026-12-06):
 - Evaluate Google's official `google/skills` (gcloud skill) when the Google Cloud agent setup from ADR-0012 lands (owner, 2026-12-06: evaluate it here); ADR-0012's `issues` toolset already covers sub-issues, types and fields, and `projects` stays off for agents.
 
 From ADR-0010 (Accepted 2026-12-06):
-- Implement the Phase B rows of ADR-0010 section 4 (task-100…106); write `tdd-core` with the real commands (task-105); move the `main` guard and the new `commit-msg` and `pre-commit` hooks into the hook runner (task-103). Its task-9 follow-up (`PreToolUse` block on infrastructure writes outside CI) is tracked in task-105 Notes (task-9 is Done).
+- Implement the Phase B rows of ADR-0010 section 4 (task-100…106); write `tdd-core` with the real commands (task-105); move the `main` guard and the new `commit-msg` and `pre-commit` hooks into the hook runner (task-103). Its task-9 follow-up (`PreToolUse` block on infrastructure writes outside CI) is a deliverable of task-105 (task-9 is Done).
