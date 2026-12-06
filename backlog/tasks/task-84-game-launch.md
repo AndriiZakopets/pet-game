@@ -30,7 +30,7 @@ Before the first game appears in the production catalog, check every item of the
 
 - [ ] Every game baseline item has evidence (file, test name or screenshot) in the checklist.
 - [ ] The play test happened with at least 4 players; the owner's verdict and findings are recorded, and every finding is fixed or filed as a task.
-- [ ] Measured monthly cost at the expected usage keeps the total within $30 including the AI subscription (numbers in Notes).
+- [ ] Measured monthly cost at the expected usage keeps everything except the AI subscription within $10/month (VISION; up to $15 only with the owner's approval in a PR) (numbers in Notes).
 - [ ] WHEN a visitor opens the production catalog THE SYSTEM SHALL list the game and let a group create, join and play it end to end (production smoke after the release).
 
 ## Notes

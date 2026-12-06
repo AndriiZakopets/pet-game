@@ -1,13 +1,13 @@
 # ADR-0013: Observability, abuse protection and cost guards
 
-- **Status:** Accepted (2026-12-06, owner's verdict below). Amended by [ADR-0011](0011-environments-testing.md) (Accepted 2026-12-06): CI levers are optional optimisations, off by default, not keyed to any usage mark; CI is never cut for budget.
+- **Status:** Accepted (2026-12-06, owner's verdict below; budget input updated by the owner on 2026-12-06, see the dated note there: C = $10 unchanged, no VAT contingency). Amended by [ADR-0011](0011-environments-testing.md) (Accepted 2026-12-06): CI levers are optional optimisations, off by default, not keyed to any usage mark; CI is never cut for budget.
 - **Date:** 2026-12-06
 - **Research:** [docs/research/010-observability-security-cost.md](../research/010-observability-security-cost.md)
 - **Changes:** [ADR-0017](0017-platform-room-runtime.md) → a room also closes when a cost guard's wind-down ends it (Ended, reason `server-limit`, "server limit reached"), besides being empty or inactive. ADR-0017's status line says `Amended by ADR-0013: wind-down as a room close cause`.
 
 ## Context
 
-- **Budget:** ≤ $30/month in total, AI subscription included (VISION). The infrastructure ceiling is **C = $30 − the AI subscription**: **C = $10** with Claude Pro billed monthly at $20 (owner, 2026-12-06; whether 20 % Ukrainian VAT applies is **unverified**, ADR-0010). The Google Cloud budget is **G = C − GitHub spend**: **G = $10** while GitHub costs $0. The domain `snailz3.com` is the owner's personal domain and not a project cost.
+- **Budget:** the AI subscription (Claude Pro, ADR-0010) is budgeted separately; everything else has a ceiling of **C = $10/month**, extendable to $15 only by an explicit owner decision in a PR (VISION; owner, 2026-12-06). (The first wording derived C as $30 − the subscription; see the owner's note under Owner's verdict.) The Google Cloud budget is **G = C − GitHub spend**: **G = $10** while GitHub costs $0. The domain `snailz3.com` is the owner's personal domain and not a project cost.
 - **Runtime (ADR-0007):** Firebase Hosting, Cloud Run `room-standard` (max 1 instance per revision), one on-demand VM `room-realtime` per project, Firestore; projects `…-nonprod` and `…-prod` under one billing account. About $1.1 a month idle for both projects (≈ $0.6 prod + ≈ $0.5 nonprod), $1.5 with the two Cloud DNS zones; **$5.87 in the reference busy month** (ADR-0007's 67.5 VM-hours on the t2d-standard-1, research 010 → section 2 → Cost model).
 - **Cost risk is abuse and bugs, not normal use:** realtime egress past the 200 GiB free Standard tier, a VM kept running by repeated lobby creation (about $41 a month if never stopped), runaway logs, a leaked credential.
 - **Billing data lags by hours.** Budget-driven actions can overshoot; caps in code act at once.
@@ -128,7 +128,7 @@ New spend: $0 now, ≤ $1.05 from 2027-09. Google Cloud stays ≈ $1.5 idle, $5.
 **Harder**
 
 - The room-server shell owns rate limiting, the VM-hour cap and the egress guard: more code and tests in task-12.
-- Budget numbers depend on the AI subscription. With C = $10 the reference busy month leaves ≈ $1.6–2.6 below the brakes; if VAT applies (C ≈ $6), the caps and budgets must be recomputed (research 010 → open question 2).
+- Margins are thin: with C = $10 the reference busy month leaves ≈ $1.6–2.6 below the brakes. C no longer depends on the AI subscription or its tax (owner, 2026-12-06); raising C to at most $15 is an owner decision in a PR.
 - Alert policies start costing money on 2027-09-01; the reference count must stay small.
 - After a cap or brake, games in progress end within 30 minutes (announced); that is the price of a bounded bill.
 - A flood of bad codes can block joins by code for up to an hour (the price of a hard enumeration cap); members already in rooms are unaffected.
@@ -151,7 +151,7 @@ Copied into each task's Notes on acceptance (2026-12-06).
 - **task-53:** the guard reasons for "busy" (VM-hour cap, egress guard, brake) next to capacity; the wind-down banner with its countdown announced through an ARIA live region; i18n strings in uk and en ("The game servers are pausing to stay within budget. This game ends in N minutes.", "ended: server limit reached"); an `ERROR` log line when a guard causes "busy".
 - **task-40:** the privacy page with the ten required parts (research 010 → section 5); contact address, audience and legal-basis wording chosen when the page is drafted; no cookies, no analytics script; IPs used only in memory.
 - **task-8:** final environment hostnames under `game.snailz3.com`; the Actions usage signals are ADR-0008's 80 % (monthly look) and GitHub's 90/100 % email. (Amended by ADR-0011: the CI levers are optional optimisations, off by default, not keyed to these marks; CI is never cut for budget.)
-- **task-6:** C = $10 with Claude Pro monthly; if VAT applies, recompute the budgets and caps here.
+- **task-6:** C = $10 with Claude Pro monthly. (Owner, 2026-12-06: C is a ceiling of its own, independent of the subscription and VAT; nothing to recompute.)
 - **task-9:** the Cloud Monitoring / Logging MCP access stays read-only for agents.
 - **task-11:** lint or review rule against log calls in tick and message hot paths; metric label allowlist.
 - **Owner actions:** CAA record for `game.snailz3.com` in Cloudflare DNS; GitHub included-usage alerts on; apply `infra/bootstrap/` (budgets, guard, kill switch) as task-12 prepares it.
@@ -171,9 +171,10 @@ Copied into each task's Notes on acceptance (2026-12-06).
 - **2026-12-06: accepted.**
   1. **Kill switch: yes.** Bills must never exceed the limit, and warnings can be missed. It is tested in nonprod in simulation mode before it is armed.
   2. **The domain `snailz3.com` is the owner's personal domain**, not a project cost: its renewal is out of the budget, so G = C − GitHub spend (G = $10 today).
-  3. **C = $10:** Claude Pro billed monthly at $20 (ADR-0010). Whether 20 % VAT applies stays unverified; if it does, budgets and caps are recomputed.
+  3. **C = $10:** Claude Pro billed monthly at $20 (ADR-0010). (Superseded by the owner's note of the same day below: the VAT question no longer matters.)
   4. **VM-hour caps 80 h prod / 12 h nonprod**, project budgets $7 / $1.50, as recommended.
   5. **The brake is lifted only by the owner.**
   6. **GitHub:** the 90/100 % included-usage email is an extra signal next to ADR-0008's 80 % Revisit-if trigger. CI is not limited by the budget: if the allowance runs out, the owner makes the repository public or buys GitHub Pro.
   7. **Privacy page:** the required parts as recommended; the wording is drafted in task-40.
   8. The 30-minute wind-down accepted as proposed.
+- **2026-12-06, owner's budget note** (in chat: "reserve $10–15 for all other needs except Claude"): the AI subscription (Claude Pro monthly, $20 list price) is budgeted separately; everything else — Google Cloud, GitHub and any other paid service, the personal domain still excluded — has a ceiling of **$10/month** as the working target, extendable to **$15** only with an explicit owner decision in a PR. So **C = $10 stays**, and every cap, budget, brake and the kill switch at G = C − GitHub spend are unchanged. The contingency "if VAT applies, recompute with C ≈ $6" is removed: tax on the subscription does not touch C. Not an amendment by another ADR: the owner changed this ADR's input directly.

@@ -1,6 +1,6 @@
 # Backlog
 
-Tasks live in `backlog/tasks/` as one Markdown file each; finished tasks move to `backlog/completed/`. ADR-0009 (Proposed, revision 1) moves tasks to GitHub Issues with one Project as the board; task-107 runs that migration. Until it merges, this file format stays the rule; see `docs/research/005-backlog-tooling.md` → "Revision 1".
+Tasks live in `backlog/tasks/` as one Markdown file each; finished tasks move to `backlog/completed/`. ADR-0009 (Accepted 2026-12-06) moves tasks to GitHub Issues with one Project as the board; task-107 runs that migration. Until it merges, this file format stays the rule; see `docs/research/005-backlog-tooling.md` → "Revision 1".
 
 ## File name
 

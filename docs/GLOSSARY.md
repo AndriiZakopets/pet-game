@@ -48,9 +48,15 @@ One line per domain term: the preferred word, what it means here, the words to a
 - **`build`** — one built release of a deployable; a room is pinned to its build until it migrates. Avoid: "version" alone; revision (a Cloud Run revision runs one build). → [ADR-0017](adr/0017-platform-room-runtime.md), [ADR-0007](adr/0007-runtime-and-deploys.md)
 - **`protocol` / `gameProtocol`** — the platform wire protocol and a game's own message protocol; the server accepts N and N-1. → [ADR-0017](adr/0017-platform-room-runtime.md), [live-compatibility](standards/live-compatibility.md)
 - **`simVersion`** — the version of a game's simulation rules (the tick rate included); a mid-round move needs equal `simVersion`, a mismatched client draws server state only. Avoid: game version. → [ADR-0005](adr/0005-netcode-model.md), [ADR-0017](adr/0017-platform-room-runtime.md)
+- **product version** — the one SemVer version of the whole product, `vX.Y.Z` (from `0.1.0`; `1.0.0` at public launch), tagged when a Release PR merges; distinct from a deployable's `build`. Avoid: build, release number. → [ADR-0003](adr/0003-git-workflow.md)
 
 ## Netcode
 
 - **input delay** (D) — how many ticks ahead a client schedules its own inputs: auto ≈ RTT + 1 tick, capped at 100 ms. Avoid: lag, latency, frame delay. → [ADR-0005](adr/0005-netcode-model.md)
 - **snapshot** — a binary copy of state. Say which: a **netcode snapshot** (exact state each tick with relayed inputs, delta-encoded) or a **room snapshot** (versioned, taken at a safe point for hand-off and crash recovery). Avoid: save, state dump. → [ADR-0005](adr/0005-netcode-model.md), [ADR-0017](adr/0017-platform-room-runtime.md)
 - **keyframe** — a full, not delta-encoded, netcode snapshot, sent on (re)connect. Avoid: full sync, baseline. → [ADR-0005](adr/0005-netcode-model.md)
+
+## Git workflow
+
+- **topic branch** — a short-lived branch for one change, `<type>/<slug>` from `main`, merged by squash through a PR; `try/<slug>` branches only test topics together and are never merged. Avoid: feature branch, `next`. → [ADR-0003](adr/0003-git-workflow.md), [git-workflow](git-workflow.md)
+- **Release PR** — release-please's pull request that carries the next product version and changelog; the owner merges it to tag `vX.Y.Z` and promote the staged builds to production. Avoid: release branch, deploy PR. → [ADR-0003](adr/0003-git-workflow.md)

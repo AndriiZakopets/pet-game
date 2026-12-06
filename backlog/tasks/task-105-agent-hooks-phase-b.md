@@ -14,7 +14,7 @@ Give agents fast feedback once the toolchain exists: format and lint each edited
 
 ## Context
 
-- ADR-0010 (Proposed) section 4: Phase B hooks and `tdd-core`; `docs/standards/ai-agents.md` → Enforcement.
+- ADR-0010 (Accepted 2026-12-06) section 4: Phase B hooks and `tdd-core`; `docs/standards/ai-agents.md` → Enforcement.
 - `.claude/settings.json`, `.claude/hooks/` (the "Now" hooks from task-11).
 - ADR-0014, ADR-0006 test stack; `engineering.md` → Testing.
 - Claude Code hooks: https://code.claude.com/docs/en/hooks; best practices (a `Stop` hook is overridden after eight consecutive blocks): https://code.claude.com/docs/en/best-practices
@@ -37,3 +37,5 @@ Give agents fast feedback once the toolchain exists: format and lint each edited
 ## Notes
 
 - ADR-0010 also lists a `PreToolUse` block on `tofu apply` and `gcloud` writes outside CI; that one belongs to task-9's identities (ADR-0012, Accepted 2026-12-06; its `deploy-*` impersonation deny rule is a task-11 follow-up) and is not in this task.
+
+- Owner (2026-12-06, task-11 owner question 2, recommended option): ship the `Stop` hook here only if it stays under 60 s typical; measure first.

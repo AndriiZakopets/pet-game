@@ -1,6 +1,6 @@
 # Git workflow: how-to
 
-Commands for the workflow in [ADR-0003](adr/0003-git-workflow.md) (Proposed, final draft from task-7). Background and scenarios: [research 007](research/007-git-workflow.md).
+Commands for the workflow in [ADR-0003](adr/0003-git-workflow.md) (Accepted 2026-12-06). Background and scenarios: [research 007](research/007-git-workflow.md).
 
 Until task-12 adds `release.yml`, release-please and the PR checks, steps marked *(task-12)* describe the target and have no automation yet.
 

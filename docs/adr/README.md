@@ -10,14 +10,14 @@ Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
 |---|---|---|
 | [0001](0001-record-decisions-as-adrs.md) | Record decisions as ADRs | Accepted |
 | [0002](0002-repository-language.md) | Repository language | Accepted |
-| [0003](0003-git-workflow.md) | Git workflow: short-lived topic branches, squash merges, Release PR to production | Proposed (final draft, task-7) |
+| [0003](0003-git-workflow.md) | Git workflow: short-lived topic branches, squash merges, Release PR to production | Accepted |
 | [0004](0004-product-baseline.md) | Product baseline: browser, i18n, accessibility | Accepted |
 | [0005](0005-netcode-model.md) | Netcode model: authoritative server, input delay, shared present | Accepted |
 | [0006](0006-stack.md) | Technology stack | Accepted |
-| [0007](0007-runtime-and-deploys.md) | Google Cloud runtime and session-safe deploys | Accepted |
-| [0008](0008-code-hosting-ci.md) | Code hosting and CI/CD: GitHub Free, GitHub Actions, local guard for `main` | Accepted; amended by 0011 |
-| [0009](0009-backlog-tooling.md) | Backlog tooling: GitHub Issues and one Project as the single source of truth | Proposed |
-| [0010](0010-ai-dev-framework.md) | AI development framework: in-house skills, hooks and subagents on top of AGENTS.md | Proposed |
+| [0007](0007-runtime-and-deploys.md) | Google Cloud runtime and session-safe deploys | Accepted; amended by 0003 |
+| [0008](0008-code-hosting-ci.md) | Code hosting and CI/CD: GitHub Free, GitHub Actions, local guard for `main` | Accepted; amended by 0011, 0003 |
+| [0009](0009-backlog-tooling.md) | Backlog tooling: GitHub Issues and one Project as the single source of truth | Accepted |
+| [0010](0010-ai-dev-framework.md) | AI development framework: in-house skills, hooks and subagents on top of AGENTS.md | Accepted |
 | [0011](0011-environments-testing.md) | Environments and the testing strategy | Accepted |
 | [0012](0012-mcp-automation.md) | MCP servers and the automation security model | Accepted |
 | [0013](0013-observability-security-cost.md) | Observability, abuse protection and cost guards | Accepted; amended by 0011 |

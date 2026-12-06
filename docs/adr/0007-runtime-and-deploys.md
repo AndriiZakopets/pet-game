@@ -1,6 +1,6 @@
 # ADR-0007: Google Cloud runtime and session-safe deploys
 
-- **Status:** Accepted (2026-12-06, after task-20's spike results and the owner's review).
+- **Status:** Accepted (2026-12-06, after task-20's spike results and the owner's review). Amended by [ADR-0003](0003-git-workflow.md) (Accepted 2026-12-06): production promotion on release.
 - **Date:** 2026-12-05
 - **Research:** [docs/research/003-gcp-runtime-and-deploys.md](../research/003-gcp-runtime-and-deploys.md)
 - **Changes:**

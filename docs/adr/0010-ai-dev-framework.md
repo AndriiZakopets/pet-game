@@ -1,18 +1,18 @@
 # ADR-0010: AI development framework — in-house skills, hooks and subagents on top of AGENTS.md
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-06)
 - **Date:** 2026-12-06
 - **Research:** [docs/research/006-ai-dev-framework.md](../research/006-ai-dev-framework.md)
 
 ## Context
 
-Agents do almost all the work here, in short chats (one task = one chat, ROADMAP), loading decisions from files (ADR-0001) in English for token cost (ADR-0002). The total budget is $30/month **including** the AI subscription (VISION). The repository already has the spine of a spec-driven process: backlog tasks with acceptance criteria, research reports, ADRs, standards, a glossary and a 54-line AGENTS.md. What it lacks: the recurring procedures (start a task, write a report, run the docs sweep, open a PR, accept an ADR) are re-explained in every prompt, and deterministic rules are enforced only by the `main` git hooks.
+Agents do almost all the work here, in short chats (one task = one chat, ROADMAP), loading decisions from files (ADR-0001) in English for token cost (ADR-0002). The AI subscription is budgeted on its own; everything else has a ceiling of $10/month (VISION, owner 2026-12-06; the first draft assumed $30 in total including the subscription). The repository already has the spine of a spec-driven process: backlog tasks with acceptance criteria, research reports, ADRs, standards, a glossary and a 54-line AGENTS.md. What it lacks: the recurring procedures (start a task, write a report, run the docs sweep, open a PR, accept an ADR) are re-explained in every prompt, and deterministic rules are enforced only by the `main` git hooks.
 
 Occasional collaborators may use Codex, Copilot or Gemini, so instructions must not depend on one vendor.
 
 ## Options considered
 
-1. **GitHub Spec Kit** — strongest spec gates. Python/uv toolchain, `.specify/` duplicates backlog and ADRs, near-daily releases. $0.
+1. **GitHub Spec Kit** — strongest spec gates. Python/uv toolchain, `.specify/` duplicates backlog and ADRs, near-daily releases. $0. (Owner, 2026-12-06: trialled on the first Phase C feature, section 1.)
 2. **OpenSpec** — lightest framework, Node CLI, living specs plus delta specs per change. Duplicates task files; breaking v2.0 four weeks ago. $0.
 3. **BMAD Method** — persona agents and full agile ceremony. Highest token use, v7 rebuild one week old, writes into AGENTS.md. $0.
 4. **In-house lightweight setup** (chosen) — keep AGENTS.md + tasks + ADRs, add skills, hooks, subagents and a model-per-step policy. $0; about one task of writing.
@@ -22,11 +22,13 @@ Occasional collaborators may use Codex, Copilot or Gemini, so instructions must 
 
 ### 1. Framework
 
-No external spec-driven framework. Extend the existing process (option 4). We borrow ideas, not tools:
+No external spec-driven framework for now. Extend the existing process (option 4). We borrow ideas, not tools:
 
 - Spec Kit's clarify and analyze checklist goes into the `write-spec` skill.
 - BMAD's fast lane versus full track becomes the lanes in section 3.
 - OpenSpec's living behaviour specs are deferred to Phase C (owner question 3 in the report).
+
+**Spec Kit trial (owner, 2026-12-06).** GitHub Spec Kit (option 1) is trialled on the first Phase C feature: that one feature goes through Spec Kit's spec, plan and tasks flow, pinned to one release, instead of `write-spec`; the backlog task (issue after task-107) stays the task of record. After that feature merges, the owner decides whether to keep Spec Kit (then an ADR amends this section) or drop it (then the in-house lane F stays as written). Tracked in task-108; the first Phase C feature task carries a pointer to it.
 
 ### 2. Instruction layers (what is loaded when)
 
@@ -48,7 +50,7 @@ Rules:
 
 ### 3. Feature lifecycle
 
-Every piece of work starts from a task file (whatever backlog format task-5 settles on). The agent picks a lane at the start of `work-task`:
+Every piece of work starts from a task: a GitHub issue (ADR-0009), or a task file until task-107 migrates the backlog. The agent picks a lane at the start of `work-task`:
 
 | Step | Lane S: small change | Lane F: feature | Lane R: research or decision | Skill | Model, effort |
 |---|---|---|---|---|---|
@@ -69,7 +71,7 @@ Lane S fits within one chat and the task's existing criteria. Anything bigger is
 
 ### 4. Outputs to create
 
-This is the consumable list for task-11. "Now" means plain Markdown and POSIX `sh`, with no toolchain needed, so task-11 creates it. "Phase B" needs the Node toolchain, so task-11 specifies it and it becomes a Phase B task under task-12.
+This is the consumable list for task-11. "Now" means plain Markdown and POSIX `sh`, with no toolchain needed, so task-11 creates it. "Phase B" needs the Node toolchain, so task-11 specifies it and it becomes a Phase B task under the Bootstrap epic, blocked by task-12 (ADR-0009).
 
 **Skills** (`.claude/skills/<name>/SKILL.md`)
 
@@ -113,7 +115,7 @@ Test-output filtering: configure terse reporters (Vitest prints failures only) r
 | Skill lint: Agent Skills spec frontmatter, `name` equals the folder, description ≤ 1,024 characters, body ≤ 500 lines | CI | Phase B |
 | Markdown links resolve | CI | Phase B |
 | ADR index matches each ADR's status line; open tasks cite no stale ADR status | CI | Phase B |
-| Task lint: frontmatter fields and status values, unique ids, dependencies exist, ROADMAP row exists | CI | Phase B (after task-5) |
+| Issue-structure check (ADR-0009): every open non-epic issue has one parent epic, one priority label and a milestone | CI | Phase B (after task-107) |
 | Conventional Commits message | `commit-msg` git hook | Phase B, in the hook runner |
 | Format and lint staged files | `pre-commit` git hook | Phase B |
 
@@ -142,13 +144,13 @@ Defaults by kind of work:
 - No MCP server unless task-9 adopts it; prefer CLIs (`gh`, `gcloud`).
 - Parallel multi-agent runs are opt-in. Agent teams cost about 7× the tokens.
 
-### 6. Subscription (recommendation; the owner decides)
+### 6. Subscription
 
-**Claude Pro at $20/month**, billed monthly, as the single AI subscription. Prices exclude tax, so that leaves about $10 for infrastructure before tax, or about $6 if 20% Ukrainian VAT applies (**unverified**; owner question 1 in the report).
+**Claude Pro at $20/month** (list price), billed monthly, as the single AI subscription (owner, 2026-12-06). It is budgeted separately from everything else, so tax on it does not change the $10/month ceiling for the rest (VISION).
 
 - Switch to annual billing ($17/month, $200 up front) only after three months of fitting within Pro's limits.
-- Max ($100) and the $200 tier break the budget.
-- **Fallback:** GitHub Copilot Pro ($10) when Pro + tax + infrastructure exceeds $30/month. It has a much smaller agent allowance.
+- Max ($100) and the $200 tier are a different subscription decision for the owner; nothing in this ADR assumes them.
+- **Fallback:** GitHub Copilot Pro ($10) if Pro's limits block work (see Revisit). It has a much smaller agent allowance.
 
 Prices and sources are in the research report.
 
@@ -176,7 +178,8 @@ If a regular Codex collaborator appears, add an `.agents/skills/` mirror generat
 **Revisit when:**
 
 - a skill grows past 500 lines, or was not used in any PR during the last month (judged from the skills named in PR bodies by `open-pr`; merge or delete it);
-- Phase C starts (living specs);
+- Phase C starts (living specs; the Spec Kit trial, task-108);
+- the Spec Kit trial ends (task-108): keep (amend section 1) or drop;
 - Pro's limits block work for two weeks running;
 - a collaborator joins regularly with another tool.
 
@@ -194,5 +197,20 @@ Each is copied into the named task's Notes in the PR that accepts this ADR.
   - Write `tdd-core` with the real commands.
   - Move the `main` guard and the new `commit-msg` and `pre-commit` hooks into the hook runner.
 - **task-9:** the `PreToolUse` block on infrastructure writes outside CI, aligned with the agent identities.
-- **task-5:** task lint follows the backlog format it picks; `work-task` refers to that format.
-- **Owner:** choose the subscription (section 6) and update VISION if the budget split changes.
+- **task-5:** task lint follows the backlog format it picks; `work-task` refers to that format. (Superseded by ADR-0009: the issue-structure check in task-102; `work-task` switches to issues in task-107.)
+- **task-108** (new, owner 2026-12-06): trial Spec Kit on the first Phase C feature, then the owner decides keep or drop; the first Phase C feature task (task-45, first in C1) points to it.
+- **Owner:** choose the subscription (section 6) and update VISION if the budget split changes. (Done 2026-12-06: Claude Pro monthly, budgeted separately; VISION updated.)
+
+## Owner's verdict
+
+- **2026-12-06: accepted** (owner, in chat), with the option "trial Spec Kit on the first Phase C feature, then decide whether to keep it": the in-house setup (option 4) is the framework now, and Spec Kit (option 1) gets one trial in Phase C (section 1, task-108). Answers to research 006 → "Open questions for the owner", the recommended option for each:
+  1. **Subscription:** Claude Pro, $20 monthly. Budgeted separately (owner's budget change, 2026-12-06): everything except the AI subscription gets $10/month, up to $15 only with an explicit owner decision in a PR; whether VAT applies no longer matters.
+  2. **Pro's limits:** measure for two weeks with `/usage` and revisit.
+  3. **Living behaviour specs:** decide in Phase C, together with the Spec Kit trial.
+  4. **Second-opinion review by another vendor:** no, until a real bug escapes the reviewer subagent.
+  5. The agent's light choices in task-6 (`.claude/skills/` location, instruction budgets, skill and subagent names, no `.claude/rules/`, specs in the task's acceptance criteria): confirmed.
+
+## Revision log
+
+- 2026-12-06, first draft (task-6).
+- 2026-12-06, accepted: Spec Kit trial added to section 1 and Revisit; ADR-0009's changes applied (task issue, issue-structure check instead of task lint, Phase B tasks under the Bootstrap epic); subscription section and Context follow the owner's budget change (AI subscription budgeted separately; the VAT contingency removed).

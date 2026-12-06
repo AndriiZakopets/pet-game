@@ -333,6 +333,8 @@ Suggested initial priorities:
 5. **Project:** you create it and turn on auto-add in the UI in any case (the API cannot). Also grant the `project` scope to the migration run so it can create the views and backfill or verify membership with `gh project item-add` (recommended for one run), or set the views up yourself in the UI?
 6. **Google Cloud skill:** file a task to evaluate `google/skills` (gcloud) for the agent setup in task-12?
 
+**Owner's answers (2026-12-06):** 1 — labels; 2 — one combined epic; 3 — only `Epic` (added by the owner); 4 — delete, with `backlog/MIGRATED.md`; 5 — the owner granted the `project` scope (`gh auth refresh -s project`): the migration creates the Project and backfills with `gh project item-add`, and the owner turns on auto-add in the UI afterwards; 6 — evaluate it in task-12. ADR-0009 Accepted.
+
 ### Sources (revision 1)
 
 All accessed 2026-12-06.

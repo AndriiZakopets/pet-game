@@ -25,7 +25,7 @@ The functional core is a fixed set of paths. They carry the purity rules below a
 | `games/*/core/src/**` | each game's rules and simulation |
 | `games/*/definition/src/codec/**` | each game's pure snapshot and message codecs |
 
-- A package that mixes pure and shell code keeps the pure part under `src/core/` (decided by agent, 2026-12-06, owner to confirm).
+- A package that mixes pure and shell code keeps the pure part under `src/core/` (decided by agent, 2026-12-06; confirmed by the owner 2026-12-06).
 - Test files (`*.test.ts`, `*.property.test.ts`) and fixtures inside core paths are not core code; they may import test libraries.
 - Pure utilities live in a core path; there is no "utils" exception.
 

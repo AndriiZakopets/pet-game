@@ -31,7 +31,7 @@ The catalog mixes two kinds of games; the platform serves both without forcing o
 
 | Constraint | Value |
 |---|---|
-| Total monthly budget | ≤ $30 **including** the AI subscription → infrastructure target ≈ $0–10/month |
+| Monthly budget | The AI subscription (Claude Pro, monthly, $20 list price; ADR-0010) is budgeted separately. **Everything else ≤ $10/month** — Google Cloud, GitHub and any other paid service; the owner's personal domain is not a project cost. $10 is the working target; it may rise to at most **$15** only with an explicit owner decision in a PR (owner, 2026-12-06). |
 | Hosting | Google Cloud only, for everything (ADR-0016) |
 | Region | Closest to Ukraine (Google Cloud: `europe-central2`, Warsaw), unless research shows a cheaper location with acceptable latency |
 | Team | Solo developer (≈99%), occasional collaborator access |

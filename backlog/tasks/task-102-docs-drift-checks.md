@@ -15,7 +15,7 @@ Doc drift is the most frequent defect class in this repository. Implement the dr
 ## Context
 
 - `docs/standards/engineering.md` → Documentation stays current, Enforcement; `docs/standards/ai-agents.md` → Instruction layers, Branches and pull requests, Enforcement.
-- `backlog/README.md` (task format; task-5 / ADR-0009 may change it), `docs/adr/README.md` (index and statuses).
+- `backlog/README.md` (task format; ADR-0009, Accepted 2026-12-06, moves tasks to GitHub Issues in task-107), `docs/adr/README.md` (index and statuses).
 - `.github/pull_request_template.md` (headings the PR body must contain).
 - [task-27](task-27-docs-ci.md): its scripts and `.github/workflows/docs.yml` are the starting point if it lands first; do not duplicate them.
 - lychee: https://github.com/lycheeverse/lychee; Agent Skills spec: https://agentskills.io/specification
@@ -50,3 +50,5 @@ Scripts under one folder (for example `tools/checks/`), each a Node script with 
 
 - Specified by task-11 (2026-12-06). Coordinate with task-27: whichever lands first owns links, task and ADR consistency; the other extends it.
 - Item 3 excludes history: completed tasks, research reports and ADR revision logs.
+
+From ADR-0009 (Accepted 2026-12-06): the task-lint check (item 5) becomes the issue-structure check: every open non-epic issue has one parent epic, one priority label and a milestone (ADR-0010 section 4 row updated the same day). The skills, the reviewer agent, the PR template and `docs/standards/ai-agents.md` switch to issues in task-107.

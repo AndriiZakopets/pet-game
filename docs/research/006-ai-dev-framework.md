@@ -172,6 +172,8 @@ Notes:
 3. **Living behaviour specs** (OpenSpec-style `docs/specs/<capability>.md` updated by every PR) — adopt when Phase C starts, or never? Recommendation: decide in Phase C; not needed while there is no product code.
 4. **Second-opinion review by another vendor** (e.g. Copilot code review or Codex) on risky PRs — worth a paid add-on? Recommendation: no, until a real bug escapes the reviewer subagent.
 
+**Owner's answers (2026-12-06):** ADR-0010 accepted with a trial of GitHub Spec Kit on the first Phase C feature, then keep or drop (task-108). 1 — Claude Pro, $20 monthly; the owner changed the budget: the AI subscription is budgeted separately and everything else gets $10/month (up to $15 with an owner decision), so VAT on the subscription no longer matters; 2 — measure for two weeks; 3 — decide in Phase C; 4 — no.
+
 ## Sources
 
 All accessed 2026-12-06.

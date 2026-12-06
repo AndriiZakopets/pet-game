@@ -37,3 +37,5 @@ Make "core exhaustively tested" a build failure, not a hope: Vitest coverage thr
 
 - Thresholds from ADR-0011 (Accepted 2026-12-06), as accepted; the branch-coverage question stays with the owner (task-11 → Owner questions).
 - Owner question carried from task-11: raise branch coverage from 95% to 100% once the first core packages are stable? Recommendation: revisit after the first month of Phase C with real numbers.
+
+- Owner (2026-12-06, task-11 owner question 1, recommended option): keep branch coverage at 95 % and raise it after the first month of Phase C, with real numbers.

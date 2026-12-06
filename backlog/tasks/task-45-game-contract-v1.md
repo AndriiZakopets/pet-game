@@ -43,3 +43,5 @@ Replace the walking skeleton's minimal contract with the full `GameDefinition` a
 ## Notes
 
 - The definition object is shell glue and holds no logic (research 013 → section 4); every function it references is pure and covered by Stryker.
+
+- From ADR-0010 (Accepted 2026-12-06): this is expected to be the first Phase C feature, so its spec and plan are the GitHub Spec Kit trial (task-108) unless the owner starts another C1 feature first. Read task-108 before starting.
