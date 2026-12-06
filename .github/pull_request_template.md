@@ -8,7 +8,7 @@
 
 ## How it was tested
 
-<!-- Commands and results, test names, preview URL checks; or "docs only". -->
+<!-- Commands and results, test names; for behaviour tests do not cover, the environment (local or preview URL), the steps and what you observed (docs/standards/ai-agents.md → Verifying a change); or "docs only". -->
 
 ## Skills used
 

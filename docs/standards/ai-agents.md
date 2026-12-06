@@ -59,6 +59,13 @@ Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or
 6. **Never merge a `try/*` branch or a PR labelled `do-not-merge`**; agents never merge PRs at all (the owner merges).
 7. **One release per migration step**: an expand, migrate or contract step (`live-compatibility.md` rules 2 and 6) is released before the next step's PR merges.
 
+## Verifying a change
+
+Owner's decision (2026-12-06).
+
+1. **Run it, not only test it.** When automated tests do not cover a behaviour, the agent verifies the change by running it in a real environment: the local stack (`pnpm dev`, Phase B) or the PR's preview environment (ADR-0011). Where UI is involved, it drives a real browser through the Playwright or Chrome DevTools MCP servers (ADR-0012) and checks the flow, the console and the network.
+2. **Record what was checked** in the PR body under "How it was tested": the environment (local or preview URL), the steps, and what was observed. A behaviour checked only by hand also gets an automated test where one is feasible, or a task to add one (`engineering.md` → Testing 1).
+
 ## Decision policy
 
 1. Light and reversible choices (naming, layout, wording, one of two near-equal tools): the agent decides and records "decided by agent (YYYY-MM-DD), owner to confirm" in the task Notes and the PR body.
@@ -82,6 +89,7 @@ Every rule above is enforced by a named check, or marked review-only. "Now" exis
 | Branches 6: `do-not-merge` label blocks merging | `do-not-merge` job | CI | [task-103](../../backlog/tasks/task-103-commit-and-pr-checks.md) |
 | Format and lint the edited file | `PostToolUse` hook on Edit and Write | Claude Code | [task-105](../../backlog/tasks/task-105-agent-hooks-phase-b.md) |
 | Affected lint, typecheck and tests pass before a turn ends | `Stop` hook | Claude Code | [task-105](../../backlog/tasks/task-105-agent-hooks-phase-b.md), after measuring its cost |
+| Verifying 1–2: run the change in a real environment, record it in "How it was tested" | PR template section (presence only, `pr-body` job in [task-102](../../backlog/tasks/task-102-docs-drift-checks.md)) | — | review-only (whether the check was real and enough) |
 | Layers 1–2 and 5, model and session, Branches 1, 3 and 7, decision policy | — | — | review-only (`reviewer` subagent checks the PR) |
 
 Claude Code hooks are fast feedback, never the only enforcement: each rule they cover also lives in git hooks or CI, which bind every tool.
