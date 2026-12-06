@@ -60,7 +60,7 @@ Click path: repository → **Settings → General**.
 | Setting | Current | Wanted | Decision owner | Read |
 |---|---|---|---|---|
 | Visibility | `private` | `private` | ADR-0008 | `a general` (`.visibility`) |
-| Allow forking | `true` | `false` | #33 (agent recommendation, owner to confirm) → action 4 | `a general` (`.allow_forking`) |
+| Allow forking | `true` (the API returns the field, but GitHub documents the setting only for organisation-owned private repositories) | n/a on a personal account: only collaborators can fork, and removing a collaborator deletes their private fork | #33 | `a general` (`.allow_forking`) |
 | Wiki, Discussions | off, off | off, off (docs live in the repository) | #33 | `a general` |
 | Issues, Projects | on, on | on, on | ADR-0009 | `gh api $R --jq '{has_issues, has_projects}'` |
 | Allow squash merging | `true` | `true` | ADR-0003 | `a merge-methods` |
@@ -146,11 +146,6 @@ Each closes a difference above. Cost: $0/month for all. Apply in the UI, then ru
    ```sh
    gh api -X PUT repos/AndriiZakopets/pet-game/vulnerability-alerts   # Dependabot alerts; switch the dependency graph on in the UI
    ```
-4. **Forking off** (#33, agent recommendation). **Settings → General → Features:** uncheck "Allow forking". Risk closed: a future collaborator's fork keeps a copy of the private code outside this repository's settings. Reversible at any time.
-   ```sh
-   gh api -X PATCH repos/AndriiZakopets/pet-game -F allow_forking=false
-   ```
-
 ## Owner checks
 
 Not readable by agents; the owner looks once and records the result (yes/no, names, dates; never values) in #33's Notes.
@@ -175,6 +170,7 @@ Read 2026-12-07 on docs.github.com; "source" is the docs page's own text in the 
 | Secret scanning, push protection | no, and not purchasable for a personal account: user-owned repositories get it only on Enterprise Cloud with Enterprise Managed Users; organisation-owned private repositories need GitHub Secret Protection ($19 per active committer per month) on Team or Enterprise. Push protection for users covers public repositories. | [About secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning), [About push protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection), [GitHub security plans](https://github.com/security/plans); source `secret-scanning.md`, `secret-protection.md`, `push-protection-for-users.md` |
 | Code scanning | no: public repositories, or organisation-owned with GitHub Code Security ($30 per active committer per month) | [About GitHub Advanced Security](https://docs.github.com/en/get-started/learning-about-github/about-github-advanced-security); source `code-scanning.md` |
 | Private vulnerability reporting | no: "available for public repositories" | [Privately reporting a security vulnerability](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability); source `private-vulnerability-reporting.md` |
+| Forking policy ("Allow forking") | no: documented for "a specific private … repository owned by an organization"; for a personal repository, forks are limited to collaborators and "If the repository is private and the person has created a fork, then that fork is also deleted" when the collaborator is removed | [Managing the forking policy for your repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-the-forking-policy-for-your-repository), [Permission levels for a personal account repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository#access-after-removing-a-collaborator); source `content/repositories/…/managing-the-forking-policy-for-your-repository.md`, `permission-levels-for-a-personal-account-repository.md` |
 | Environment secrets, deployment branches | no (Pro, Team or Enterprise for private repositories) | [Managing environments for deployment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments); source `environments.md` |
 | Actions settings: allowed actions, SHA pinning, `GITHUB_TOKEN` default, PR creation, fork PR workflows, retention 1–400 days for private repositories (from 2026-10-01 also for checks, runs and statuses) | yes | [Managing GitHub Actions settings for a repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository); source `data/reusables/actions/about-artifact-log-retention.md`, `actions-use-policy-settings.md` |
 | Actions storage | 500 MB shared by artifacts and GitHub Packages; logs do not count | [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
