@@ -8,7 +8,7 @@ One foundation step = one backlog task = one fresh chat. Start each chat with:
 
 The agent researches, writes `docs/research/NNN-*.md` and a Proposed ADR. The owner reviews, decides, and the ADR becomes Accepted (or Rejected with the reason).
 
-Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are optional experiments), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last. Repository readiness (A12–A18) runs alongside: A12, A13 and A14 any time; A15 and A16 (research, owner decides) before Phase B; A17 after A11; A18 after A13 and A14. A17's contributing guide points to A11's PR template; A18 is the first slice of A11's doc-drift checks. A5a (backlog migration to GitHub Issues) runs first once ADR-0009 is accepted, when no open PR edits task files.
+Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are optional experiments), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last. Repository readiness (A12–A18) runs alongside: A12, A13 and A14 any time; A15 and A16 (research, owner decides) before Phase B; A17 after A11; A18 after A13 and A14. A17's contributing guide points to A11's PR template; A18 is the first slice of A11's doc-drift checks. A5a (backlog migration to GitHub Issues) runs first now that ADR-0009 is accepted (2026-12-06), when no open PR edits task files.
 
 ## Phase A — Foundation decisions
 
@@ -27,20 +27,20 @@ Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b 
 | A3 | Google Cloud runtime and session-safe deploy strategy | [task-3](../backlog/completed/task-3-gcp-runtime-and-deploys.md) | Done — ADR-0007 Accepted |
 | A3a | Live deploy spike: redeploy while a bot plays, on Cloud Run and the realtime VM (temporary cloud resources) | [task-20](../backlog/completed/task-20-deploy-spike.md) | Done — results in research 003 |
 | A4 | Code hosting and CI/CD | [task-4](../backlog/completed/task-4-code-hosting-ci.md) | Done — ADR-0008 Accepted; GitHub Actions, local hooks guard `main` |
-| A5 | Backlog tooling | [task-5](../backlog/tasks/task-5-backlog-tooling.md) | In review — ADR-0009 Proposed (revision 1: GitHub Issues) |
-| A5a | Migrate the backlog to GitHub Issues and freeze `backlog/` (P0 once ADR-0009 is accepted) | [task-107](../backlog/tasks/task-107-migrate-backlog-to-github-issues.md) | To Do |
-| A6 | AI development framework | [task-6](../backlog/tasks/task-6-ai-dev-framework.md) | In review — ADR-0010 Proposed |
-| A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/tasks/task-7-git-workflow.md) | In review — ADR-0003 final draft (Proposed) |
+| A5 | Backlog tooling | [task-5](../backlog/completed/task-5-backlog-tooling.md) | Done — ADR-0009 Accepted (GitHub Issues and one Project) |
+| A5a | Migrate the backlog to GitHub Issues and freeze `backlog/` (P0) | [task-107](../backlog/tasks/task-107-migrate-backlog-to-github-issues.md) | To Do |
+| A6 | AI development framework | [task-6](../backlog/completed/task-6-ai-dev-framework.md) | Done — ADR-0010 Accepted; Spec Kit trial on the first Phase C feature ([task-108](../backlog/tasks/task-108-spec-kit-trial.md)) |
+| A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/completed/task-7-git-workflow.md) | Done — ADR-0003 Accepted; squash-only merge setting is an owner action |
 | A8 | Environments and testing strategy (incl. agent testing on real envs) | [task-8](../backlog/completed/task-8-environments-testing.md) | Done — ADR-0011 Accepted |
 | A9 | MCP servers and automation security model | [task-9](../backlog/completed/task-9-mcp-automation.md) | Done — ADR-0012 Accepted; the owner merges every PR, no merge bot |
 | A10 | Observability, security hardening, cost guards | [task-10](../backlog/completed/task-10-observability-security-cost.md) | Done — ADR-0013 Accepted |
-| A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/tasks/task-11-ai-rules-standards.md) | In review — rests on Proposed ADR-0010 (ADR-0011 Accepted); standards, skills, subagents, agent hooks and PR template drafted; Phase B checks specified as task-100–106 |
+| A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/completed/task-11-ai-rules-standards.md) | Done — standards, skills, subagents, agent hooks and PR template; Phase B checks specified as task-100–106; reviewed by the owner (2026-12-06) |
 
 ADR numbers named in the open tasks (0009–0013, and 0018–0019 for task-64 and task-65) are reserved for those tasks, so parallel chats never collide.
 
 ### A12+ Repository readiness
 
-Gaps in the repository itself, found in a review on 2026-12-06 and not covered by A0–A11. Small tasks; all should be Done before Phase B starts. (Subsection and its place in the order decided by agent (2026-12-06), owner to confirm.)
+Gaps in the repository itself, found in a review on 2026-12-06 and not covered by A0–A11. Small tasks; all should be Done before Phase B starts. (Subsection and its place in the order decided by agent (2026-12-06), confirmed by the owner 2026-12-06.)
 
 | Step | Topic | Task | Status |
 |---|---|---|---|
@@ -81,6 +81,8 @@ Vertical slices on top of the walking skeleton, each one task and one focused ch
 | C5 | Releases never drop a game: version negotiation, lobbies and joiners during a drain, N-1 suite and rollback drill | [task-57](../backlog/tasks/task-57-version-negotiation-ux.md), [task-58](../backlog/tasks/task-58-lobbies-survive-drain.md), [task-59](../backlog/tasks/task-59-compat-suite-and-rollback-drill.md) | C4 | To Do |
 | C6 | Round flow and the second sync kit: results, rematch, back to lobby; `sync-event` with a hidden fixture game | [task-60](../backlog/tasks/task-60-round-end-results-rematch.md), [task-61](../backlog/tasks/task-61-sync-event-kit.md) | C2 | To Do |
 
+The first Phase C feature (task-45, first in C1) is also the GitHub Spec Kit trial ([task-108](../backlog/tasks/task-108-spec-kit-trial.md), ADR-0010); the owner decides afterwards whether Spec Kit stays.
+
 Accounts, friends and spectating as a feature stay in Phase E.
 
 ## Phase D — First game
@@ -99,7 +101,7 @@ Suggested order after task-12, two tracks at once: platform C1 (task-45 first) �
 
 ## Phase F — Second game
 
-An original team word-explaining party game (working id `team-words` until task-86 names it): one player explains a hidden word without saying it, teammates guess aloud before the turn timer ends. Event-driven, so it runs on the standard pool with the `sync-event` kit and needs no realtime VM. Phase F keeps the letter after Phase D so Phase E stays "Later" and every existing "Phase E" reference stays true (decided by agent (2026-12-06), owner to confirm).
+An original team word-explaining party game (working id `team-words` until task-86 names it): one player explains a hidden word without saying it, teammates guess aloud before the turn timer ends. Event-driven, so it runs on the standard pool with the `sync-event` kit and needs no realtime VM. Phase F keeps the letter after Phase D so Phase E stays "Later" and every existing "Phase E" reference stays true (decided by agent (2026-12-06), confirmed by the owner 2026-12-06).
 
 F1 and task-88 need no code and can start any time; task-87, task-89 and task-90 need the repository and CI from task-12; F3 needs the `sync-event` kit (task-61); F4 and F5 start only after the platform milestones C1, C2, C4, C5 and C6 are done.
 

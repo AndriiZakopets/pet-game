@@ -2,7 +2,7 @@
 
 How agents (and humans) work in this repository: which instructions load when, the skills and subagents, the hooks, and the rules for branches and pull requests.
 
-> **Rests on Proposed ADRs.** This standard implements [ADR-0010](../adr/0010-ai-dev-framework.md) (AI development framework, task-6) and the agent rules of [ADR-0003](../adr/0003-git-workflow.md)'s final draft (git workflow, task-7; commands in [docs/git-workflow.md](../git-workflow.md)). Both are **Proposed**; revisit this file if the owner changes them.
+> **Rests on [ADR-0010](../adr/0010-ai-dev-framework.md)** (AI development framework, task-6) and the agent rules of **[ADR-0003](../adr/0003-git-workflow.md)** (git workflow, task-7; commands in [docs/git-workflow.md](../git-workflow.md)), both Accepted on 2026-12-06. ADR-0010's Spec Kit trial (task-108) may change lane F after the first Phase C feature.
 
 ## Instruction layers
 
@@ -54,7 +54,7 @@ Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or
 1. **Topic branch per task**: `<type>/task-N-<slug>` from `origin/main` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `revert`).
 2. **Never commit, merge or push on `main`; never `--no-verify`; never repoint `core.hooksPath`.**
 3. **Rebase onto `origin/main` before asking for a merge**; never merge `main` into a topic.
-4. **The PR title is a Conventional Commit**: with squash merges it becomes the commit on `main` (ADR-0003 final draft).
+4. **The PR title is a Conventional Commit**: with squash merges it becomes the commit on `main` (ADR-0003).
 5. **The PR body has every section of `.github/pull_request_template.md`**, with "none" and a reason rather than a dropped heading. `gh pr create --body` skips the template, so agents write the headings themselves (`open-pr`).
 6. **Never merge a `try/*` branch or a PR labelled `do-not-merge`**; agents never merge PRs at all (the owner merges).
 7. **One release per migration step**: an expand, migrate or contract step (`live-compatibility.md` rules 2 and 6) is released before the next step's PR merges.

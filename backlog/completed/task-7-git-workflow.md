@@ -1,7 +1,7 @@
 ---
 id: task-7
 title: Finalize the git workflow
-status: In Progress
+status: Done
 phase: A
 labels: [research, process]
 dependencies: [task-4]
@@ -28,8 +28,8 @@ Review and finalize the proposed git.git-inspired workflow so it supports releas
 
 - [x] Report checks the proposal against `gitworkflows(7)` and against trunk-based development, with the trade-offs for a solo developer working through AI agents.
 - [x] Walks through scenarios end to end: normal feature, two features cooking at once, feature abandoned while in `next`, hotfix during a cooking feature, revert of a released feature, protocol-breaking change.
-- [ ] Defines branch protection, required checks, merge methods, versioning/tagging and changelog generation for the chosen host.
-- [ ] Owner's verdict recorded in ADR-0003.
+- [x] Defines branch protection, required checks, merge methods, versioning/tagging and changelog generation for the chosen host. — `docs/adr/0003-git-workflow.md` → "Protection and required checks", "Merge method", "Versions, tags, changelog"; research 007 → "Branch protection, checks, merge methods, versions, changelog"; the owner chose option C with squash only on 2026-12-06.
+- [x] Owner's verdict recorded in ADR-0003. — `docs/adr/0003-git-workflow.md` → Status `Accepted (2026-12-06)` and "Owner's verdict" (owner, chat 2026-12-06).
 
 ## Notes
 
@@ -51,7 +51,7 @@ Review and finalize the proposed git.git-inspired workflow so it supports releas
 
 Option C: short-lived topic branches from `main`, squash merges, per-PR previews, `main` on staging, release-please Release PR as the production gate; no long-lived `next` (throw-away `try/*` branches instead). Key finding: ADR-0007 (Accepted) already puts staging between `main` and production with build-once promotion, so a `next` on staging would need an ADR-0007 amendment, a token secret, `next` hooks and conflicts resolved twice in CI.
 
-#### Decided by agent (2026-12-06), owner to confirm
+#### Decided by agent (2026-12-06), confirmed by the owner (2026-12-06)
 
 - Topic branch naming `<type>/<slug>` with Conventional Commit types, optional `task-N-` prefix; throw-away branches `try/<slug>`.
 - `rerere` recommended per clone, not relied on in CI.
@@ -105,3 +105,20 @@ ADR-0003's follow-ups (owner, task-12, task-8, task-5, task-11, ADR-0007 and ADR
 - ADR-0003 task-12 follow-up: `queue: max` (up to 100 pending, with `cancel-in-progress: false`) as an option that makes catch-up a fallback.
 
 - From ADR-0011 (Accepted 2026-12-06, task-8): ADR-0003's flow must match ADR-0011 (staging on every merge to `main`, production at the release tag); previews for draft PRs only with the `preview` or `do-not-merge` label; if `next` stays, give it its own lineage `next` in nonprod.
+
+### Closing (2026-12-06, owner's verdict in chat)
+
+Owner: "ADR-0003 Accepted with the recommended options: no long-lived `next`; production gate = Release PR via release-please (option C); merge method squash only." Owner questions 4 (`0.1.0`, `1.0.0` at launch) and 5 (no GitHub App token for Release PR CI) take the recommended options; the decided-by-agent items above are confirmed.
+
+Done in the accepting PR (skill `accept-adr`):
+- ADR-0003: status `Accepted (2026-12-06)`, Decision without "(proposed)", Owner's verdict, revision-log line; branch slug carries the issue number (ADR-0009, accepted the same day; `task-N-` until task-107); the task-5 follow-up moved to task-107.
+- ADR-0007 status line: `Amended by ADR-0003 (Accepted 2026-12-06): production promotion on release`. ADR-0008 status line: `Amended by ADR-0003 (Accepted 2026-12-06): release gate for squash and Release PR commits; release-please files exempt from root-file rule`. ADR index rows 0003, 0007, 0008.
+- AGENTS.md Conventions: "ADR-0003 (Accepted)". `docs/git-workflow.md`: "(Accepted 2026-12-06)". `docs/standards/ai-agents.md`: "Rests on Proposed ADRs" note rewritten; rule 4 cites ADR-0003. `open-pr` skill. ROADMAP A7 row Done.
+- Glossary: topic branch, Release PR, product version added (ADR-0003 follow-up).
+- Research 007: owner's answers appended under its open questions.
+
+Follow-ups copied (From ADR-0003, Accepted 2026-12-06): task-12 (release-please, `release.yml` promote job and checks; plus the task-8 follow-up, since task-8 is Done); task-107 (branch slug and `Closes #N`, replacing the task-5 line); task-11 (agent rules: already in `docs/standards/ai-agents.md` → Branches and pull requests, rules 3, 4, 6, 7); task-23 and task-26 (merge-method setting, squash, changelog).
+
+**Owner action (agents must not do it):** GitHub → Settings → General → Pull Requests: allow squash merging only (disable merge commits and rebase merging), squash commit title = PR title, message = PR body; keep delete-branch-on-merge on and auto-merge off. Also listed in task-23 and the PR body.
+
+Docs sweep: see task-11 → "Closing" (one sweep for the PR that accepted ADR-0003, ADR-0009 and ADR-0010).

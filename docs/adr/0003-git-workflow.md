@@ -1,11 +1,11 @@
 # ADR-0003: Git workflow — short-lived topic branches, squash merges, Release PR to production
 
-- **Status:** Proposed (final draft from task-7, 2026-12-06)
+- **Status:** Accepted (2026-12-06)
 - **Date:** 2026-12-05 (first draft); 2026-12-06 (final draft)
 - **Research:** [docs/research/007-git-workflow.md](../research/007-git-workflow.md)
 - **Changes:**
-  - [ADR-0007](0007-runtime-and-deploys.md) → "Build once, promote": production promotion no longer follows every staging deploy. It runs only in the push-to-`main` run of `release.yml` that merges a Release PR (release-please's `release_created` output), and promotes the digests already on staging. Build once and same-digest promotion still hold. Applies only if the owner picks the Release PR gate (decision 2 below); ADR-0007's status line gets `Amended by ADR-0003: production promotion on release` when this is accepted with it.
-  - [ADR-0008](0008-code-hosting-ci.md) → release gate: nothing is overruled; the gate is narrowed. "The merge commit of a pull request" includes a squash commit, and a Release PR commit, which has no PR CI run (default token), is gated on the `ci.yml` run of its push to `main`. Production credentials stay bound to `release.yml` on `refs/heads/main`. Deploy only what changed: release-please's own files (`CHANGELOG.md`, `.release-please-manifest.json`, `release-please-config.json`, the root `package.json` version) are exempt from the root-file "everything affected" rule. ADR-0008's status line gets `Amended by ADR-0003: release gate for squash and Release PR commits; release-please files exempt from root-file rule` when this is accepted.
+  - [ADR-0007](0007-runtime-and-deploys.md) → "Build once, promote": production promotion no longer follows every staging deploy. It runs only in the push-to-`main` run of `release.yml` that merges a Release PR (release-please's `release_created` output), and promotes the digests already on staging. Build once and same-digest promotion still hold. ADR-0007's status line says `Amended by ADR-0003: production promotion on release`.
+  - [ADR-0008](0008-code-hosting-ci.md) → release gate: nothing is overruled; the gate is narrowed. "The merge commit of a pull request" includes a squash commit, and a Release PR commit, which has no PR CI run (default token), is gated on the `ci.yml` run of its push to `main`. Production credentials stay bound to `release.yml` on `refs/heads/main`. Deploy only what changed: release-please's own files (`CHANGELOG.md`, `.release-please-manifest.json`, `release-please-config.json`, the root `package.json` version) are exempt from the root-file "everything affected" rule. ADR-0008's status line says `Amended by ADR-0003: release gate for squash and Release PR commits; release-please files exempt from root-file rule`.
 
 ## Context
 
@@ -31,20 +31,20 @@ What the draft's `next` would cost here (research → "Checking the proposal"):
 4. **D — GitFlow.** Built for release trains of versioned software. Too heavy for one live version.
 5. **E — GitHub Flow without staging.** Contradicts ADR-0007's staging stage.
 
-## Decision (proposed)
+## Decision
 
-The owner picks three things (research → "Open questions for the owner"); the recommendation for each is written as the decision below.
+Option C. The owner chose (2026-12-06, see Owner's verdict):
 
-1. **Branches:** no long-lived `next` (recommended), or keep `next` (option A).
-2. **Production gate:** Release PR (option C, recommended), or every merge (option B).
-3. **Merge method** (repository setting): squash only (recommended), merge commit only, or both.
+1. **Branches:** no long-lived `next`.
+2. **Production gate:** Release PR (option C).
+3. **Merge method** (repository setting): squash only.
 
 ### Branches
 
 | Branch | Role | Lifetime | Environment |
 |---|---|---|---|
 | `main` | Integration and release truth. Always releasable. | permanent | **staging** on every merge; **production** at each release tag |
-| topic: `<type>/<slug>` (`feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`, `ci/`, `revert/`; optional `task-N-` prefix in the slug) | One change. Based on `main`. | hours to a few days | per-PR **preview** |
+| topic: `<type>/<slug>` (`feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`, `ci/`, `revert/`; the slug starts with the issue number, `<type>/<N>-<slug>` (ADR-0009), or `task-N-` while tasks are still files, until task-107) | One change. Based on `main`. | hours to a few days | per-PR **preview** |
 | throw-away integration: `try/<slug>` | Tests two or more unmerged topics together. Never merged, never a base for work. | until the test is done | preview via a draft PR labelled `do-not-merge` |
 | `release-please--branches--main` | release-please's Release PR branch (bot-managed) | until the next release | none |
 
@@ -93,7 +93,7 @@ If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the sam
 - **Changelog:** `CHANGELOG.md` at the root, maintained by release-please, plus the GitHub Release notes.
 - **Build identity stays per deployable** (ADR-0007: deployable + commit + run, e.g. `std-1a2b3c4-r57`); the production release manifest records which builds a version promoted. A digest rollback (runbook scenario D) is a new build, not a new version.
 
-### If the owner keeps `next` (option A instead)
+### Option A (not chosen; kept for reference)
 
 - Add `next` to all three hooks, with the CI merge job as the only writer; label `cook` on a PR triggers a workflow that merges the topic into `next` with a GitHub App token (secret, owner action) and deploys a `next` environment; `scripts/rebuild-next` resets `next` to `main` and re-merges the PRs labelled `cook`.
 - Amend ADR-0007 (staging from `next`, or a separate `next` lineage) and accept that production digests differ from what was tested on `next` unless rebuilt from `main`.
@@ -120,7 +120,7 @@ If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the sam
 - **Owner:** set the merge-method settings above (GitHub repository settings).
 - **task-12:** release-please config (root component, `0.1.0`, minor bump for breaking changes before 1.0), `release.yml` split by job inside the one push-to-`main` run (release-please runs there; when the push is a Release PR merge its `release_created` output is `true` and a promote job promotes the staged digests to production, still `release.yml` on `refs/heads/main`, so ADR-0008's production identity binding holds; a release event is not used, because releases made with the default token start no workflow and would run on `refs/tags/vX.Y.Z`); release-please's own files (`CHANGELOG.md`, `.release-please-manifest.json`, `release-please-config.json`, the root `package.json` version) do not mark anything affected, so the Release PR commit skips build and staging, and promotion uses the staging release manifest as of the previous commit; the promote check (on the Release PR's push run and on a `workflow_dispatch` retry alike) passes only when the staging release manifest's commit is the tag commit or the tag's parent and the `release.yml` staging jobs (deploy, smoke, canary) of the run that wrote that manifest succeeded; it then promotes exactly that manifest generation, and otherwise fails loudly and promotes nothing; `release.yml` uses one concurrency group on `main` with `cancel-in-progress: false`, so staging deploys and promotion run one at a time (a Release PR merged while staging runs waits for it, and a topic merged after it cannot rewrite `staging.json` mid-promotion); GitHub keeps only one pending run per group and cancels older pending ones, so a dropped staging run is caught up by the next run, whose affected set is computed against the commit in the staging manifest rather than the previous commit (task-12 may instead set `queue: max`, which keeps up to 100 pending runs and is allowed with `cancel-in-progress: false`, so catch-up becomes a fallback rather than the normal path); if promotion failed, nothing reached production: once staging is green at the tag commit or its parent, a `workflow_dispatch` of `release.yml` on `main` (still `release.yml` on `refs/heads/main`) runs the same check and promotes the tag; if staging has moved past the tag (another topic merged), the old tag is not promoted, and the release goes out with the next Release PR (patch); release gate handling of Release PR commits, `pr-title` and `do-not-merge` checks, `CHANGELOG.md`.
 - **task-8:** staging holds `main`'s tip continuously and production the latest tag; previews for `try/*` draft PRs.
-- **task-5:** task ↔ branch/PR link uses the branch slug `<type>/task-N-<slug>` and the PR title.
+- **task-107** (replaces the task-5 line, per ADR-0009): task ↔ branch/PR link uses the branch slug `<type>/<N>-<slug>` with the issue number and `Closes #N` or `Refs #N` in the PR body.
 - **task-11:** agent rules: rebase before merge, PR title as Conventional Commit, never merge `try/*`, one release per migration step.
 - **ADR-0007:** status line `Amended by ADR-0003: production promotion on release` (if the Release PR gate is chosen).
 - **ADR-0008:** status line `Amended by ADR-0003: release gate for squash and Release PR commits; release-please files exempt from root-file rule`.
@@ -134,9 +134,16 @@ If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the sam
 
 ## Owner's verdict
 
-- Pending (final draft 2026-12-06, task-7).
+- **2026-12-06: accepted with the recommended options** (owner, in chat):
+  1. **Branches:** no long-lived `next`; throw-away `try/*` branches for testing topics together.
+  2. **Production gate:** Release PR via release-please (option C).
+  3. **Merge method:** squash only; squash commit title = PR title, message = PR body. **Owner action** (agents must not do it): set it in GitHub → Settings → General → Pull Requests (disable merge commits and rebase merging).
+  4. **Versions:** start at `0.1.0`, `1.0.0` at public launch (recommended option).
+  5. **CI on Release PRs:** no PR CI run; the release gate checks the `ci.yml` run of the push to `main`; no GitHub App token (recommended option).
+  6. The agent's light choices in task-7 (branch naming, `rerere` per clone, `try/*` rebuild instead of "rebuild `next`", check names `pr-title` and `do-not-merge`, `.githooks/` unchanged): confirmed.
 
 ## Revision log
 
 - 2026-12-05, first draft: topic branches graduating through a long-lived `next` on staging to `main` = production; merge commits; `hotfix/*` fast track; `next` rebuilt by script; semver from Conventional Commits.
 - 2026-12-06, final draft (task-7): `next` dropped in favour of previews, throw-away `try/*` branches and staging on `main`; Release PR (release-please) as the production gate; squash merges; versions, tags, changelog and protection on GitHub Free defined. Option A keeps the first draft available to the owner.
+- 2026-12-06, accepted: decision written as the owner's choice; branch slug carries the issue number (ADR-0009, accepted the same day) instead of `task-N-` once task-107 migrates the backlog; the task-5 follow-up moved to task-107.

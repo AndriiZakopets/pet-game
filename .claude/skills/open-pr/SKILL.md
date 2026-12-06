@@ -25,7 +25,7 @@ Never merge `main` into the branch, never push to `main`, never use `--no-verify
 
 ## 3. Title
 
-A Conventional Commit, because with squash merges it becomes the commit on `main` (ADR-0003 final draft): `docs(task-11): finalize agent rules and standards`.
+A Conventional Commit, because with squash merges it becomes the commit on `main` (ADR-0003): `docs(task-11): finalize agent rules and standards`.
 
 ## 4. Body
 

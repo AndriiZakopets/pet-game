@@ -249,6 +249,8 @@ The `ci.yml` jobs of ADR-0008 (`affected`, `checks`, `mutation`, `e2e`, `preview
 4. **Version start and 1.0.0:** start at `0.1.0` and go to `1.0.0` at public launch? Recommendation: yes.
 5. **Token for CI on Release PRs:** release-please's PRs made with the default token get no CI run. Accept that (the release gate checks CI on the push to `main`) or create a GitHub App token (secret, owner action). Recommendation: accept, no new secret.
 
+**Owner's answers (2026-12-06):** 1 — drop `next`; 2 — Release PR via release-please (C); 3 — squash only, title = PR title, message = PR body (the owner sets it in repository settings); 4 — yes, `0.1.0`, `1.0.0` at launch; 5 — accept, no new secret. ADR-0003 Accepted.
+
 ## Sources
 
 Accessed 2026-12-06.

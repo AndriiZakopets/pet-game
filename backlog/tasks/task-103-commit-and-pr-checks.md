@@ -15,8 +15,8 @@ Make the commit and PR conventions mechanical: a `commit-msg` hook, a `pre-commi
 ## Context
 
 - `docs/standards/ai-agents.md` → Branches and pull requests, Enforcement; `docs/standards/engineering.md` → Change management.
-- ADR-0008 (`.githooks/` guard; task-12 may move it into a hook runner, same rules); ADR-0003 final draft (Proposed): squash merges, PR title becomes the commit, `pr-title` and `do-not-merge` checks, release-please.
-- ADR-0010 (Proposed) section 4: `commit-msg` and `pre-commit` rows.
+- ADR-0008 (`.githooks/` guard; task-12 may move it into a hook runner, same rules); ADR-0003 (Accepted 2026-12-06): squash merges, PR title becomes the commit, `pr-title` and `do-not-merge` checks, release-please.
+- ADR-0010 (Accepted 2026-12-06) section 4: `commit-msg` and `pre-commit` rows.
 - task-22: gitleaks in `pre-commit` and `pre-push`; it moves with the hooks.
 - Conventional Commits: https://www.conventionalcommits.org/en/v1.0.0/; commitlint: https://commitlint.js.org/guides/getting-started.html; lefthook: https://github.com/evilmartians/lefthook
 
@@ -42,4 +42,4 @@ Make the commit and PR conventions mechanical: a `commit-msg` hook, a `pre-commi
 
 ## Notes
 
-- Rests on ADR-0003's final draft and ADR-0010, both Proposed; if the owner keeps merge commits instead of squash, every topic commit must be Conventional and `pr-title` matters less.
+- Rests on ADR-0003 and ADR-0010, both Accepted 2026-12-06 with squash-only merges, so `pr-title` is the check that matters for the commit on `main`.

@@ -331,6 +331,8 @@ Budget picture with C = $10 (Claude Pro monthly, $20): Google Cloud ≈ $1.5 idl
 
 **Owner's answers (2026-12-06):** 1 — yes, keep the kill switch (warnings can be missed), tested in nonprod in simulation mode first; 2 — C = $10 (Claude Pro monthly; VAT unverified); 3 — 80 h / 12 h; 4 — only the owner lifts the brake; 5 — the native email plus a monthly look; CI is not limited by the budget: if the allowance runs out, the repository goes public or GitHub Pro is bought; 6 — the required parts as recommended, wording in task-40; 7 — not a project cost: `snailz3.com` is the owner's personal domain.
 
+**Owner's budget change (2026-12-06), answering question 2 for good:** the AI subscription is budgeted separately; everything else has $10/month (up to $15 only with an owner decision in a PR). C = $10 stays with every cap and budget above; the C ≈ $6 VAT case no longer applies.
+
 ## Sources
 
 All accessed 2026-12-06. `cloud.google.com/…/docs` pages redirect to `docs.cloud.google.com`.

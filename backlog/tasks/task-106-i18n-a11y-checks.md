@@ -38,4 +38,4 @@ Automate what can be automated in `i18n.md` and `accessibility.md`: catalog cons
 ## Notes
 
 - Where e2e runs comes from ADR-0011 (Accepted 2026-12-06).
-- The `translate="no"` allowlist was decided by task-11 (decided by agent, 2026-12-06, owner to confirm).
+- The `translate="no"` allowlist was decided by task-11 (decided by agent, 2026-12-06; confirmed by the owner 2026-12-06).

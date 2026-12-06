@@ -9,7 +9,7 @@ Condenses `docs/research/README.md`, `docs/adr/README.md` and `docs/adr/template
 
 ## 1. Frame
 
-- Write the question and the constraints that matter: budget (`docs/VISION.md`, ≤ $30/month total), live compatibility, solo-developer effort, agent friendliness, lock-in, the accepted ADRs it must respect.
+- Write the question and the constraints that matter: budget (`docs/VISION.md`: ≤ $10/month besides the AI subscription), live compatibility, solo-developer effort, agent friendliness, lock-in, the accepted ADRs it must respect.
 - Report number = task number (task-8 → `docs/research/008-<slug>.md`). The ADR number is the one reserved in the task file or `docs/adr/README.md`; otherwise the next free one.
 
 ## 2. Gather facts

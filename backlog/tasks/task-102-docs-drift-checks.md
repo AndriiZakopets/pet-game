@@ -15,7 +15,7 @@ Doc drift is the most frequent defect class in this repository. Implement the dr
 ## Context
 
 - `docs/standards/engineering.md` → Documentation stays current, Enforcement; `docs/standards/ai-agents.md` → Instruction layers, Branches and pull requests, Enforcement.
-- `backlog/README.md` (task format; task-5 / ADR-0009 may change it), `docs/adr/README.md` (index and statuses).
+- `backlog/README.md` (task format; ADR-0009, Accepted 2026-12-06, moves tasks to GitHub Issues in task-107), `docs/adr/README.md` (index and statuses).
 - `.github/pull_request_template.md` (headings the PR body must contain).
 - [task-27](task-27-docs-ci.md): its scripts and `.github/workflows/docs.yml` are the starting point if it lands first; do not duplicate them.
 - lychee: https://github.com/lycheeverse/lychee; Agent Skills spec: https://agentskills.io/specification
@@ -32,7 +32,7 @@ Scripts under one folder (for example `tools/checks/`), each a Node script with 
 6. **Instruction budget:** AGENTS.md ≤ 120 lines and ≤ 8 KB; nested AGENTS.md ≤ 40 lines.
 7. **Skill lint:** each `.claude/skills/<name>/SKILL.md` has only Agent Skills spec fields, `name` equals the folder, description ≤ 1,024 characters, body ≤ 500 lines; each subagent file has `name`, `description`, `tools`, `model`.
 8. **PR body:** a `pull_request` job fails when the body lacks a heading of the PR template.
-9. **`.mcp.json` secrets** (only if ADR-0012 is accepted): every credential value is an `${ENV}` reference, never a literal.
+9. **`.mcp.json` secrets** (ADR-0012, Accepted 2026-12-06): every credential value is an `${ENV}` reference, never a literal.
 10. **Glossary words to avoid** (warning only, not a failure): living docs that use a word the glossary lists under "Avoid" for a term (task-18 suggestion).
 11. **Hook tests:** `sh .claude/hooks/guard-bash.test.sh` and any later hook tests.
 
@@ -50,3 +50,5 @@ Scripts under one folder (for example `tools/checks/`), each a Node script with 
 
 - Specified by task-11 (2026-12-06). Coordinate with task-27: whichever lands first owns links, task and ADR consistency; the other extends it.
 - Item 3 excludes history: completed tasks, research reports and ADR revision logs.
+
+From ADR-0009 (Accepted 2026-12-06): the task-lint check (item 5) becomes the issue-structure check: every open non-epic issue has one parent epic, one priority label and a milestone (ADR-0010 section 4 row updated the same day). The skills, the reviewer agent, the PR template and `docs/standards/ai-agents.md` switch to issues in task-107.

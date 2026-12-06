@@ -38,7 +38,7 @@ Each has a full standard in `docs/standards/`.
 - **Platform core stays game-agnostic.** Games are packages implementing the platform's game contract. → `engineering.md`
 - **Functional core, imperative shell.** Business and game logic are pure functions over data; I/O lives in a thin shell. Everything is tested — core exhaustively. → `engineering.md`
 - **Documentation is always current.** A change updates every doc that describes it in the same PR. → `engineering.md`
-- **Budget: total ≤ $30/month including the AI subscription.** Every paid resource is justified with its monthly cost in the PR. → `docs/VISION.md`
+- **Budget: the AI subscription plus ≤ $10/month for everything else (up to $15 only with the owner's approval in a PR).** Every paid resource is justified with its monthly cost in the PR. → `docs/VISION.md`
 - **Production changes ship only through the CI/CD pipeline.** Agents work against local, preview and staging.
 - **Secrets live in a secret manager or CI secrets**, referenced by name.
 
@@ -46,7 +46,7 @@ Each has a full standard in `docs/standards/`.
 
 - Repository language is English: code, docs, commits, task files. Ukrainian lives in locale files. Talk to the owner in Ukrainian. (ADR-0002)
 - One monorepo for platform, games, shared packages, infrastructure and docs (ADR-0015), hosted privately at `github.com/AndriiZakopets/pet-game` (`origin`).
-- Commits follow Conventional Commits. Branching follows ADR-0003 (Proposed, final draft from task-7): short-lived topic branches from `main`, no long-lived `next`; commands in `docs/git-workflow.md`. Work reaches `main` only through a GitHub pull request (`gh pr create`) whose title is a Conventional Commit and whose body has every section of `.github/pull_request_template.md`; never merge into `main` locally.
+- Commits follow Conventional Commits. Branching follows ADR-0003 (Accepted): short-lived topic branches from `main`, no long-lived `next`; commands in `docs/git-workflow.md`. Work reaches `main` only through a GitHub pull request (`gh pr create`) whose title is a Conventional Commit and whose body has every section of `.github/pull_request_template.md`; never merge into `main` locally.
 - Every behaviour change ships with tests at the lowest level that can catch its failure.
 - Original content only: the first game shares a genre and mechanics with existing co-op platformers but has its own name, art, audio and levels.
 

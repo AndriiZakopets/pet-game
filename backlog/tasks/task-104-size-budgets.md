@@ -33,5 +33,5 @@ Two budgets in `engineering.md` are requirements with numbers; make them fail th
 
 ## Notes
 
-- The shell and game budgets were set by task-11 (decided by agent, 2026-12-06, owner to confirm) from the spike's ≈ 86 KB shell and web.dev's 170 KB baseline.
+- The shell and game budgets were set by task-11 (decided by agent, 2026-12-06; confirmed by the owner 2026-12-06) from the spike's ≈ 86 KB shell and web.dev's 170 KB baseline.
 - Real-network egress (UDP/DTLS/SCTP headers, WebSocket fallback) is measured on staging by task-12; this test covers the encoder.
