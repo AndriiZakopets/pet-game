@@ -1,7 +1,7 @@
 ---
 id: task-107
 title: Migrate the backlog to GitHub Issues and freeze backlog/
-status: To Do
+status: In Progress
 phase: A
 labels: [process, repo, owner-action]
 dependencies: [task-5]
@@ -153,3 +153,22 @@ From ADR-0009 (Accepted 2026-12-06):
 From ADR-0003 (Accepted 2026-12-06), replacing its task-5 follow-up: task ↔ branch/PR link uses the branch slug `<type>/<N>-<slug>` (issue number) and `Closes #N` / `Refs #N` in the PR body. ADR-0003's branch table already says so; `docs/git-workflow.md` and `docs/standards/ai-agents.md` (branch rule 1) switch in step 7.
 
 From ADR-0010 (Accepted 2026-12-06): its "task file" → "task issue", the issue-structure check instead of task lint, and "under the Bootstrap epic, blocked by task-12" are already applied in ADR-0010 by the accepting PR; step 7's ADR-0010 item is done. New task-108 (Spec Kit trial) is open and migrates with the rest (P3, Phase C).
+
+### Phase 1: checks, snapshot, dry run (2026-12-06)
+
+Scope of this phase: plan steps 1–3 only. No GitHub write except the branch push and a draft PR; apply (step 4) waits for the owner's approval of the plan.
+
+- **Step 1.2 check** (`gh api graphql -f query='{ repository(owner:"AndriiZakopets", name:"pet-game"){ issueTypes(first:20){ nodes{ name } } } }'`): `{"data":{"repository":{"issueTypes":{"nodes":[{"name":"Task"},{"name":"Bug"},{"name":"Feature"},{"name":"Epic"}]}}}}` — `Epic` present.
+- **Step 1.5 check** (`gh auth status`, token masked): `Logged in to github.com account AndriiZakopets (keyring)`, `Token scopes: 'gist', 'project', 'read:org', 'repo', 'workflow'` — `project` present.
+- Repository state before apply (read-only): `gh label list` shows the 10 defaults (`accessibility`, `bug`, `documentation`, `duplicate`, `enhancement`, `good first issue`, `help wanted`, `invalid`, `question`, `wontfix`); milestones 0; issues 0; pull requests 19 (so the first issue is #20 or later; the dry-run PR takes the next number).
+- **Step 2 snapshot:** `origin/main` = `5215e8b46d526b463a4b8a40d760484554d93d52` (2026-12-06): 79 open task files, 17 completed.
+- **Step 3 script:** `scripts/backlog-migration/` (Node 24, no dependencies; `jq` is not installed on the owner's machine and task-12's toolchain does not exist yet; decided by agent 2026-12-06, owner to confirm). `node scripts/backlog-migration/migrate.mjs --snapshot 5215e8b46d526b463a4b8a40d760484554d93d52` → `89 issues, 133 edges, 0 warnings`, all 9 checks pass; `node --test scripts/backlog-migration/plan.test.mjs` → 8 pass, 0 fail. Plan: `scripts/backlog-migration/plan.md` (owner summary on top) and `plan.json` (what `--apply` executes).
+- **Plan totals:** 6 epics + 79 tasks + 4 refinement issues = 89 issues; 34 `Feature`, 49 `Task` (plus 6 `Epic`); p0 1, p1 9, p2 10, p3 63; 44 labels created, 2 renamed, 2 deleted, 6 kept; 19 milestones; 133 blocked-by edges (119 from frontmatter, 14 added); 23 frontmatter dependencies dropped (target completed).
+- **Decided by agent (2026-12-06), owner to confirm:**
+  - `phase-b` (7 tasks) is not migrated as a label: it is a phase label and ADR-0009 §1 has none; milestone B carries it. `accessibility` in task-106 maps to `a11y`.
+  - Feature vs Task: rule plus 11 overrides to `Task` for developer-facing work in phases C, D, F (task-45, 51, 59, 61, 66, 67, 71, 76, 83, 93, 98); `content` also forces `Task` (ADR-0009 §1 lists content under `Task`). Full list in `plan.md` → Feature vs Task.
+  - Milestones of the refinement issues: global and platform → C1, first game → D1, second game → F1. Global refinement's parent: Platform and site (task default).
+  - task-107's issue is created first (right after the epics), then tasks in ascending number, then the refinement issues.
+  - Project views: the API cannot set grouping, so the owner sets group-by and roadmap markers in the UI (listed in `plan.md` → Project).
+- **Owner question:** task-66 (determinism harness, D2) and task-108 (Spec Kit trial) depend only on task-12, so they are not behind any refinement; task-66 would show as next before the first-game refinement closes, which ADR-0009 §7 wants to avoid ("no game or site work shows up as next before its refinement closes"). Options: (a) add task-66 blocked by "Detailed refinement: first game" (recommended); (b) leave as planned (ROADMAP says D2 can run in parallel with Phase C).
+- Docs sweep for this phase: no value, term or rule changed yet (the plan is a proposal); only this task's status and its ROADMAP row (`In Progress — dry-run plan in review`). The full sweep runs in step 7.
