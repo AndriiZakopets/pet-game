@@ -65,4 +65,4 @@ Docs sweep (2026-12-06):
 
 - `git grep -n -i "cloud armor\|budget alert\|0013\|task-10\|privacy page\|analytics\|error reporting\|sentry"` (excluding completed tasks and research reports): hits in ADR-0007/0008/0016/0017, task-12, standards and prototypes all describe the open follow-up or are history; none contradicts a Proposed ADR. Changed: `docs/adr/README.md` (row 0013 Proposed), `docs/ROADMAP.md` (A10 "In review — ADR-0013 Proposed").
 - The reserved-numbers lines (`docs/ROADMAP.md`, `docs/adr/README.md`, ADR-0014) stay true: 0013 is used by this task as reserved.
-- Standards and VISION unchanged until the owner accepts ADR-0013 (list above).
+- Standards, VISION and `docs/GLOSSARY.md` unchanged until the owner accepts ADR-0013 (on acceptance add "cost brake", "kill switch", "VM-hour cap", "egress guard" to the glossary).
