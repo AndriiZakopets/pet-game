@@ -20,6 +20,7 @@ Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
 | [0010](0010-ai-dev-framework.md) | AI development framework: in-house skills, hooks and subagents on top of AGENTS.md | Proposed |
 | [0011](0011-environments-testing.md) | Environments and the testing strategy | Proposed |
 | [0012](0012-mcp-automation.md) | MCP servers and the automation security model | Proposed |
+| [0013](0013-observability-security-cost.md) | Observability, abuse protection and cost guards | Proposed |
 | [0014](0014-functional-core-imperative-shell.md) | Functional core, imperative shell, and the testing bar | Proposed |
 | [0015](0015-monorepo.md) | One monorepo | Accepted |
 | [0016](0016-google-cloud.md) | Google Cloud is the only hosting platform | Accepted |
