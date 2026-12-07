@@ -8,7 +8,7 @@ Tasks live in GitHub Issues (ADR-0009, `backlog/README.md`): every phase below h
 
 Old `task-N` names map to issues in [backlog/MIGRATED.md](../backlog/MIGRATED.md). For a foundation step, the agent researches, writes `docs/research/NNN-*.md` and a Proposed ADR. The owner reviews, decides, and the ADR becomes Accepted (or Rejected with the reason).
 
-Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are not planned), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last. Repository readiness (A12–A19) runs alongside: A12, A13 and A14 any time; A15 and A16 (research, owner decides) before Phase B; A17 after A11; A18 after A13 and A14. A17's contributing guide points to A11's PR template; A18 is the first slice of A11's doc-drift checks. A5a (backlog migration to GitHub Issues) ran first after ADR-0009 was accepted (2026-12-06). Phase A and A12+ are done (epic [#21](https://github.com/AndriiZakopets/pet-game/issues/21) closed 2026-12-07); next come the reference research issues ([#122](https://github.com/AndriiZakopets/pet-game/issues/122), [#123](https://github.com/AndriiZakopets/pet-game/issues/123), [#124](https://github.com/AndriiZakopets/pet-game/issues/124)), then the global refinement ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)) and Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)).
+Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are not planned), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last. Repository readiness (A12–A19) runs alongside: A12, A13 and A14 any time; A15 and A16 (research, owner decides) before Phase B; A17 after A11; A18 after A13 and A14. A17's contributing guide points to A11's PR template; A18 is the first slice of A11's doc-drift checks. A5a (backlog migration to GitHub Issues) ran first after ADR-0009 was accepted (2026-12-06). Phase A and A12+ are done (epic [#21](https://github.com/AndriiZakopets/pet-game/issues/21) closed 2026-12-07); next come the reference research issues ([#122](https://github.com/AndriiZakopets/pet-game/issues/122), [#123](https://github.com/AndriiZakopets/pet-game/issues/123), [#124](https://github.com/AndriiZakopets/pet-game/issues/124)), then the global refinement ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)), then Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)).
 
 ## Phase A — Foundation decisions
 
@@ -56,6 +56,8 @@ Gaps in the repository itself, found in a review on 2026-12-06 and not covered b
 | A17 | Contributing guide (security policy dropped by the owner, 2026-12-07) — Done, [CONTRIBUTING.md](../CONTRIBUTING.md) | [#36](https://github.com/AndriiZakopets/pet-game/issues/36) |
 | A18 | Minimal docs and secrets CI on every pull request — Done, `.github/workflows/docs.yml` (links, ADR index, file policy, gitleaks) | [#37](https://github.com/AndriiZakopets/pet-game/issues/37) |
 | A19 | Agents merge their own PRs after an independent review loop — Done, ADR-0021 Accepted (`review-change` skill) | [#117](https://github.com/AndriiZakopets/pet-game/issues/117) |
+
+Also in the milestone: [#118](https://github.com/AndriiZakopets/pet-game/issues/118), proportionate security and process in the vision and a trimmed backlog — Done.
 
 ## Phase B — Bootstrap
 
