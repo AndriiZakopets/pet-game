@@ -65,11 +65,11 @@ The checks and agent tooling specified by task-11 are sibling issues under the s
 
 ## Phase C — Platform core
 
-Vertical slices on top of the walking skeleton, each one issue and one focused chat. Epics [#23](https://github.com/AndriiZakopets/pet-game/issues/23) (Platform and site, C1) and [#24](https://github.com/AndriiZakopets/pet-game/issues/24) (Room platform, C2–C6). Dependencies inside a milestone are blocked-by links on the issues. Platform work starts after the refinement issues: the global one ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)), then platform and site ([#107](https://github.com/AndriiZakopets/pet-game/issues/107)).
+Vertical slices on top of the walking skeleton, each one issue and one focused chat. Epics [#23](https://github.com/AndriiZakopets/pet-game/issues/23) (Platform and site, C1) and [#24](https://github.com/AndriiZakopets/pet-game/issues/24) (Room platform, C2–C6). Dependencies inside a milestone are blocked-by links on the issues. Platform work starts with research into the reference site's platform flow ([#123](https://github.com/AndriiZakopets/pet-game/issues/123)), which feeds the refinement issues: the global one ([#106](https://github.com/AndriiZakopets/pet-game/issues/106), which uses all three reference research issues [#122](https://github.com/AndriiZakopets/pet-game/issues/122), [#123](https://github.com/AndriiZakopets/pet-game/issues/123) and [#124](https://github.com/AndriiZakopets/pet-game/issues/124)), then platform and site ([#107](https://github.com/AndriiZakopets/pet-game/issues/107)).
 
 | Milestone | Delivers | Depends on |
 |---|---|---|
-| [C1](https://github.com/AndriiZakopets/pet-game/milestone/4) | Platform shell, identity and game contract: UI kit, locale routing, browser identity and nickname, catalog, player settings, contract v1 and conformance kit | [#28](https://github.com/AndriiZakopets/pet-game/issues/28); the platform refinement ([#107](https://github.com/AndriiZakopets/pet-game/issues/107)) |
+| [C1](https://github.com/AndriiZakopets/pet-game/milestone/4) | Platform shell, identity and game contract: UI kit, locale routing, browser identity and nickname, catalog, player settings, contract v1 and conformance kit | [#28](https://github.com/AndriiZakopets/pet-game/issues/28); the reference research ([#123](https://github.com/AndriiZakopets/pet-game/issues/123)), then the platform refinement ([#107](https://github.com/AndriiZakopets/pet-game/issues/107)) |
 | [C2](https://github.com/AndriiZakopets/pet-game/milestone/5) | Rooms: create, join by code or link, lobby, ready-check and host controls, closing, abuse protection | [#28](https://github.com/AndriiZakopets/pet-game/issues/28), C1 |
 | [C3](https://github.com/AndriiZakopets/pet-game/milestone/6) | Starting and capacity: VM pre-start on realtime lobby create, Starting with the 90 s timeout, "all game servers are busy" | C2 |
 | [C4](https://github.com/AndriiZakopets/pet-game/milestone/7) | Reconnect and seat hold: resume in every state, second-tab takeover, spectators after the seat hold, crash recovery | C2 (lobby) |
@@ -82,13 +82,13 @@ Accounts, friends and spectating as a feature stay in Phase E.
 
 ## Phase D — First game
 
-Epic [#25](https://github.com/AndriiZakopets/pet-game/issues/25). Design starts after the first-game refinement ([#108](https://github.com/AndriiZakopets/pet-game/issues/108)).
+Epic [#25](https://github.com/AndriiZakopets/pet-game/issues/25). Design starts with research into the reference game's mechanics ([#122](https://github.com/AndriiZakopets/pet-game/issues/122)), which feeds the first-game refinement ([#108](https://github.com/AndriiZakopets/pet-game/issues/108)) and the global one ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)).
 
 The original co-op puzzle platformer (working id `skyline` until [#61](https://github.com/AndriiZakopets/pet-game/issues/61) names it), on the `sync-realtime` kit and the realtime pool. D1 needs no code and can run while [#28](https://github.com/AndriiZakopets/pet-game/issues/28) is built; D2 can run in parallel with Phase C.
 
 | Milestone | Delivers | Depends on |
 |---|---|---|
-| [D1](https://github.com/AndriiZakopets/pet-game/milestone/10) | Design decisions with the owner: design document, name, art and audio direction, level authoring | the first-game refinement ([#108](https://github.com/AndriiZakopets/pet-game/issues/108)); can run during [#28](https://github.com/AndriiZakopets/pet-game/issues/28) |
+| [D1](https://github.com/AndriiZakopets/pet-game/milestone/10) | Design decisions with the owner: design document, name, art and audio direction, level authoring | the reference research ([#122](https://github.com/AndriiZakopets/pet-game/issues/122)), then the first-game refinement ([#108](https://github.com/AndriiZakopets/pet-game/issues/108)); can run during [#28](https://github.com/AndriiZakopets/pet-game/issues/28) |
 | [D2](https://github.com/AndriiZakopets/pet-game/milestone/11) | Engine: determinism harness, level format and tiles, movement and assists, stacking, codecs within the wire budget, crates | [#28](https://github.com/AndriiZakopets/pet-game/issues/28); [#60](https://github.com/AndriiZakopets/pet-game/issues/60) for movement rules |
 | [D3](https://github.com/AndriiZakopets/pet-game/milestone/12) | Mechanics: buttons, plates and gates; key and door; moving platforms; all-at-exit, respawn and level sequence | D2 |
 | [D4](https://github.com/AndriiZakopets/pet-game/milestone/13) | Client and platform integration: game on the realtime pool, renderer and camera, input actions, HUD and menu, audio and visual cues | D3, [#42](https://github.com/AndriiZakopets/pet-game/issues/42), [#43](https://github.com/AndriiZakopets/pet-game/issues/43), [#53](https://github.com/AndriiZakopets/pet-game/issues/53), [#58](https://github.com/AndriiZakopets/pet-game/issues/58), [#61](https://github.com/AndriiZakopets/pet-game/issues/61) |
@@ -98,7 +98,7 @@ Suggested order after [#28](https://github.com/AndriiZakopets/pet-game/issues/28
 
 ## Phase F — Second game
 
-Epic [#26](https://github.com/AndriiZakopets/pet-game/issues/26). Design starts after the second-game refinement ([#109](https://github.com/AndriiZakopets/pet-game/issues/109)).
+Epic [#26](https://github.com/AndriiZakopets/pet-game/issues/26). Design starts with research into the reference site's games and mechanics ([#124](https://github.com/AndriiZakopets/pet-game/issues/124)), which feeds the second-game refinement ([#109](https://github.com/AndriiZakopets/pet-game/issues/109)) and the global one ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)).
 
 An original team word-explaining party game (working id `team-words` until [#84](https://github.com/AndriiZakopets/pet-game/issues/84) names it): one player explains a hidden word without saying it, teammates guess aloud before the turn timer ends. Event-driven, so it runs on the standard pool with the `sync-event` kit and needs no realtime VM. Phase F keeps the letter after Phase D so Phase E stays "Later" and every existing "Phase E" reference stays true (decided by agent (2026-12-06), confirmed by the owner 2026-12-06).
 
@@ -106,7 +106,7 @@ F1 and [#86](https://github.com/AndriiZakopets/pet-game/issues/86) need no code 
 
 | Milestone | Delivers | Depends on |
 |---|---|---|
-| [F1](https://github.com/AndriiZakopets/pet-game/milestone/15) | Design decisions with the owner: rules and trust model, name | the second-game refinement ([#109](https://github.com/AndriiZakopets/pet-game/issues/109)) |
+| [F1](https://github.com/AndriiZakopets/pet-game/milestone/15) | Design decisions with the owner: rules and trust model, name | the reference research ([#124](https://github.com/AndriiZakopets/pet-game/issues/124)), then the second-game refinement ([#109](https://github.com/AndriiZakopets/pet-game/issues/109)) |
 | [F2](https://github.com/AndriiZakopets/pet-game/milestone/16) | Word content: pack format, validator and live-room safety (Proposed ADR), licensing and curation policy, Ukrainian and English launch packs | [#83](https://github.com/AndriiZakopets/pet-game/issues/83); [#28](https://github.com/AndriiZakopets/pet-game/issues/28) ([#85](https://github.com/AndriiZakopets/pet-game/issues/85), [#87](https://github.com/AndriiZakopets/pet-game/issues/87), [#88](https://github.com/AndriiZakopets/pet-game/issues/88)) |
 | [F3](https://github.com/AndriiZakopets/pet-game/milestone/17) | Rules as a pure core: setup, teams and rotation; turn, marking, final word, review and scoring | F1, [#85](https://github.com/AndriiZakopets/pet-game/issues/85), [#59](https://github.com/AndriiZakopets/pet-game/issues/59) |
 | [F4](https://github.com/AndriiZakopets/pet-game/milestone/18) | Platform integration and client: definition on the standard pool with per-seat views and absences, team setup, turn views and scoreboard, adjustable timing, localization | F3, C1, C2, C4, C6 ([#38](https://github.com/AndriiZakopets/pet-game/issues/38), [#39](https://github.com/AndriiZakopets/pet-game/issues/39), [#42](https://github.com/AndriiZakopets/pet-game/issues/42), [#43](https://github.com/AndriiZakopets/pet-game/issues/43), [#46](https://github.com/AndriiZakopets/pet-game/issues/46), [#47](https://github.com/AndriiZakopets/pet-game/issues/47), [#53](https://github.com/AndriiZakopets/pet-game/issues/53), [#58](https://github.com/AndriiZakopets/pet-game/issues/58), [#59](https://github.com/AndriiZakopets/pet-game/issues/59)) |
