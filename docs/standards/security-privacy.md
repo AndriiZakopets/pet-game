@@ -23,7 +23,7 @@ Not required, and not to be proposed (owner, 2026-12-07): certifications or comp
 1. No secrets in the repository, logs, client bundles or error messages. Secrets come from Secret Manager or CI secrets by name.
 2. CI authenticates to the cloud without long-lived keys (workload identity federation).
 3. Least-privilege service accounts per environment; agents get no production write access.
-4. Dependencies are pinned via lockfile, scanned by a CI check that fails the build (no alert emails) and updated automatically on a calm schedule ([#34](https://github.com/AndriiZakopets/pet-game/issues/34)).
+4. Dependencies are pinned via lockfile, scanned by `pnpm audit` in CI, which fails the build (no Dependabot alert emails), and updated monthly by Dependabot (ADR-0020).
 
 ## Personal data (GDPR applies: EU players)
 
