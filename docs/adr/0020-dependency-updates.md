@@ -44,7 +44,7 @@ Scanning options were Dependabot alerts (blind to pnpm 12's npm dependencies), `
    - GitHub Actions, bumping the SHA pins and their `# vX.Y.Z` comments;
    - Docker base images;
    - OpenTofu providers and their lock file.
-3. **Major versions get their own PR**, with a 7-day `cooldown`. Minor and patch versions wait 3 days. npm's cooldown is never shorter than pnpm's `minimumReleaseAge`.
+3. **Major versions get their own PR**, with a 7-day `cooldown`. npm minor and patch wait 3 days; npm majors and the other ecosystems wait 7. npm's cooldown is never shorter than pnpm's `minimumReleaseAge`.
 4. **CI runs on every bot PR**, the full pipeline, like any PR.
 5. **Green:** the PR is reviewed and merged like any other PR (see Merging). Auto-merge is not available on a private Free repository.
 6. **Red** (for example, a breaking change):
@@ -67,7 +67,7 @@ Titles are Conventional Commits: `chore(deps)` and `chore(deps-dev)` for npm, Do
 
 ### Merging
 
-- Bot PRs follow the same rule as every PR: an agent merges after an independent fresh-context review, unless the owner has open questions. That rule is being written into ADR-0012 by a separate task.
+- Bot PRs follow the same rule as every PR: an agent merges after an independent fresh-context review, unless the owner has open questions. That rule is ADR-0021 ([#117](https://github.com/AndriiZakopets/pet-game/issues/117), PR #119), which amends ADR-0012; it applies to bot PRs once #119 merges.
 - Bot PRs are exempt from the branch-name, PR-template and `Closes #N` rules (see Changes).
 - **Preview fallback:** if Dependabot-triggered runs cannot authenticate to Google Cloud, the `preview` job is skipped for `dependabot[bot]`. A skipped job leaves the run green, so ADR-0008's release gate still holds.
 
@@ -109,7 +109,7 @@ Titles are Conventional Commits: `chore(deps)` and `chore(deps-dev)` for npm, Do
 2. **Cadence:** everything **monthly** (option b, ≈ 245 minutes a month), not weekly: "not that often".
 3. **`pnpm audit` severity:** fails CI from `high`.
 4. **Dependabot alerts and security updates:** declined. They are only email notifications ("spam"), and GitHub cannot read the pnpm 12 lockfile anyway. `pnpm audit` in CI is the vulnerability scanner. The dependency graph is enabled.
-5. **Merging:** agents merge PRs after an independent review unless the owner has open questions (new process, recorded in ADR-0012 by a separate task). Bot PRs follow the same rule.
+5. **Merging:** agents merge PRs after an independent review unless the owner has open questions (new process: ADR-0021, issue #117, PR #119, amending ADR-0012). Bot PRs follow the same rule.
 6. **#28's dependency on #34:** added by the orchestrator.
 
 The owner also asked for the "How updates work" section, and for the process to stay proportionate.

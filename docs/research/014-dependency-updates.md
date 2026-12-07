@@ -20,7 +20,7 @@
 | ≤ $10/month besides the AI subscription | VISION | Paid security products (GitHub Code Security, $30 per committer per month) are out. |
 | GitHub Free, private repository; Actions allowance $12 of compute ≈ 2,000 Linux 2-core minutes; 1,450–1,700 already planned in an active month | ADR-0008 | Update PRs run the same CI as any PR, so their count matters. No rulesets, required checks or protected branches. |
 | CI is never cut for budget; if the allowance runs out, the owner makes the repository public or buys GitHub Pro | ADR-0011 | Fewer update PRs is a legitimate lever; skipping CI jobs on update PRs is not. |
-| The owner merges every PR; no merge bot; auto-merge off | ADR-0012, ADR-0003 | Update PRs never merge by themselves. |
+| The owner merges every PR; no merge bot; auto-merge off | ADR-0012, ADR-0003 | Update PRs never merge by themselves. (Superseded by the owner, 2026-12-07: agents merge after an independent review, ADR-0021.) |
 | pnpm 12 workspaces, one lockfile, catalogs; `minimumReleaseAge` and `allowBuilds` stay on; Node 26; Turborepo 2 | ADR-0006 | The bot must update catalog entries in `pnpm-workspace.yaml` and must never propose a version that pnpm refuses because it is too new. |
 | Container images on a glibc Node 26 base; OpenTofu in `infra/` | ADR-0007 | Base image tags and OpenTofu providers (with `.terraform.lock.hcl`) need updates too. |
 | Actions pinned by full commit SHA ("require SHA-pinned actions" with the first workflow) | ADR-0008, #37 | The bot must bump the SHA and the `# vX.Y.Z` comment together. |
@@ -168,6 +168,8 @@ Requires GitHub Code Security on a private repository: $30 per committer per mon
 
 ## Update PR flow and merging
 
+Superseded where the owner's verdict differs: monthly cadence, alerts and security updates off, agents merge after review (ADR-0020 → Owner's verdict).
+
 - **Branches:** Dependabot pushes `dependabot/<ecosystem>/<...>` branches from `main` and opens PRs into `main`. They are short-lived topic branches in ADR-0003's sense, with bot-generated names.
 - **Titles:** `commit-message.prefix: chore` with `include: scope` makes titles like `chore(deps): bump the npm-minor-patch group ...`, a valid Conventional Commit. The owner's squash merge keeps it as the commit on `main`. Actions updates use `ci`.
 - **Bodies:** Dependabot writes its own body. It has no template sections and no `Closes #N`, because update PRs have no issue. The ADR records this as an allowed exception to the branch and PR-body rules in ADR-0003, ADR-0009, AGENTS.md and `docs/standards/ai-agents.md` → Branches and pull requests, for bot PRs only.
@@ -197,7 +199,7 @@ Per update PR, everything is affected. The per-job figures come from research 00
 | Weekly `audit.yml` (one job, 1-core runner) | 4 runs | **≈ 4** |
 | Dependabot's own jobs | — | **0** |
 | **Total, proposed cadence** | | **≈ 440** |
-| Alternative: everything monthly | ≈ 4 + 1 PRs | 5 × 48 + 4 = **≈ 245** |
+| Alternative: everything monthly (chosen by the owner) | ≈ 4 groups + 1 npm-major PR; no security PRs (off) | 5 × 48 + 4 = **≈ 245** |
 
 **Total against the allowance.** ADR-0008's active month (1,450–1,700) plus ≈ 440 comes to **≈ 1,890–2,140 minutes**, which is 95–107 % of 2,000. With monthly cadence everywhere it is ≈ 1,695–1,945 (85–97 %).
 
@@ -207,6 +209,8 @@ Per update PR, everything is affected. The per-job figures come from research 00
 - CI on update PRs is not trimmed.
 
 ## Recommendation
+
+Superseded where the owner's verdict differs: monthly cadence, alerts and security updates off, agents merge after review (ADR-0020 → Owner's verdict).
 
 1. **Updates: Dependabot version updates (A).** It covers all four ecosystems, including pnpm 12 catalogs, SHA-pinned actions and the OpenTofu lock file. It costs no money and no minutes for its own jobs, and needs no app, no token and no secret.
    - Renovate's real advantages are reading pnpm's `minimumReleaseAge` and richer grouping. They do not outweigh giving a third party write access to the repository (B), or keeping a write-scoped token in Actions secrets (C), under ADR-0012's least-privilege model. `cooldown` covers release age if it is set at least as long as pnpm's setting.
@@ -333,8 +337,11 @@ After the verdict (2026-12-07) none remain: version updates start when #28 commi
 ## Open questions for the owner
 
 1. **Update bot:** Dependabot (recommended: $0, no third-party access, no token), the Renovate app (better pnpm fit, but Mend gets write access), or self-hosted Renovate (needs a write-scoped token in Actions secrets)?
+   - **Owner (2026-12-07):** Dependabot version updates, accepted (ADR-0020). Agents merge bot PRs after an independent review, like any PR.
 2. **Cadence:** npm weekly with Actions, Docker and OpenTofu monthly (recommended, ≈ 440 minutes a month), or everything monthly (≈ 245 minutes; slower fixes for non-security bugs)? Security fixes do not wait for the cadence: Dependabot security updates open at once where the dependency graph sees the dependency; for npm under the two-document lockfile, the weekly or PR `pnpm audit` flags the problem and an agent opens the fix PR.
+   - **Owner (2026-12-07):** everything **monthly** (≈ 245 minutes), "not that often". Dependabot alerts and security updates declined (email-only, and they cannot read the pnpm 12 lockfile); `pnpm audit` in CI is the scanner.
 3. **Severity that fails `pnpm audit`:** `high` (recommended; fewer false alarms) or `moderate`?
+   - **Owner (2026-12-07):** `high`.
 
 ## Sources
 
