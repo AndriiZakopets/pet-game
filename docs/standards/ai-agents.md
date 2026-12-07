@@ -69,7 +69,7 @@ Owner's decision (2026-12-06).
 ## Decision policy
 
 1. Light and reversible choices (naming, layout, wording, one of two near-equal tools): the agent decides and records "decided by agent (YYYY-MM-DD), owner to confirm" in the task Notes and the PR body.
-2. Costly to reverse, or touching budget, security, production or the owner's accounts: an owner question with options and a recommendation. The agent does not decide.
+2. Costly to reverse, or touching budget, security, production or the owner's accounts: an owner question with options and a recommendation. The agent does not decide. A new security or process control is proposed only if it passes `docs/VISION.md` → Proportionate security and process ("would a solo hobby developer do this?"); one that fails is dropped, not asked.
 3. Agents never create or change cloud resources, spend money, create secrets or tokens, or change GitHub repository or account settings.
 
 ## Enforcement

@@ -6,7 +6,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 
 ## Map
 
-- `docs/VISION.md` — scope, non-goals, budget, region, and the reference products for the games and the platform UX (References). Read when scoping work or weighing a trade-off.
+- `docs/VISION.md` — scope, non-goals, budget, region, and the reference products for the games and the platform UX (References). Read when scoping work, weighing a trade-off or proposing a security or process control.
 - `docs/ROADMAP.md` — phases and foundation steps with their tasks.
 - `docs/GLOSSARY.md` — domain terms, one line each, with the preferred word and words to avoid. Read before naming anything in code or docs.
 - `backlog/README.md` — tasks live in GitHub Issues (ADR-0009): conventions and `gh` commands, including the next-task command. Read it before creating or editing an issue. `backlog/MIGRATED.md` maps old `task-N` names to issues; `backlog/completed/` is history.
