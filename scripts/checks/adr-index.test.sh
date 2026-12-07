@@ -82,10 +82,5 @@ d=$(fixture)
 printf '# ADR\n\nNo status here.\n' > "$d/0001-first.md"
 expect 1 "$d" 'docs/adr/0001-first.md: no "- **Status:**" line' "an ADR without a status line fails"
 
-total=$((total + 1))
-if ! out=$(sh "$here/adr-index.sh"); then
-  echo "FAIL this repository's docs/adr passes"; printf '%s\n' "$out"; fail=1
-fi
-
 [ "$fail" -eq 0 ] && echo "adr-index: all $total cases passed"
 exit "$fail"

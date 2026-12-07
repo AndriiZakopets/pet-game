@@ -75,10 +75,5 @@ if [ "$code" -ne 1 ] || ! printf '%s\n' "$out" | grep -qF "winget install --id l
   echo "FAIL a missing lychee fails with the install command: exit $code"; printf '%s\n' "$out"; fail=1
 fi
 
-total=$((total + 1))
-if ! out=$(sh "$here/links.sh" 2>&1); then
-  echo "FAIL this repository's links resolve"; printf '%s\n' "$out"; fail=1
-fi
-
 [ "$fail" -eq 0 ] && echo "links: all $total cases passed"
 exit "$fail"

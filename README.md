@@ -28,6 +28,8 @@ They block commits, local merges and pushes on `main`, so every change goes thro
 
 Prerequisite: [gitleaks](https://github.com/gitleaks/gitleaks) 8.19 or later on `PATH` (Windows: `winget install --id Gitleaks.Gitleaks -e`, no admin rights; macOS: `brew install gitleaks`). The same hooks scan every commit and push for secrets with it and refuse to run without it ([#32](https://github.com/AndriiZakopets/pet-game/issues/32)).
 
+For the docs checks (`sh scripts/checks/all.sh`, the same checks CI runs on every pull request in [`.github/workflows/docs.yml`](.github/workflows/docs.yml)): [lychee](https://github.com/lycheeverse/lychee) 0.24 or later (Windows: `winget install --id lycheeverse.lychee -e`; macOS: `brew install lychee`). Only the link check needs it ([#37](https://github.com/AndriiZakopets/pet-game/issues/37)).
+
 ### Line endings and file modes
 
 The owner works on Windows; agents and CI work on Linux. The repository keeps files identical on both:
