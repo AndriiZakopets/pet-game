@@ -24,14 +24,12 @@ a token             "$R/actions/permissions/workflow"
 a retention         "$R/actions/permissions/artifact-and-log-retention"
 a fork-pr-private   "$R/actions/permissions/fork-pr-workflows-private-repos"
 a actions-access    "$R/actions/permissions/access"
-a workflows         "$R/actions/workflows" --jq .total_count
 a dependency-graph  "$R/dependency-graph/sbom" --jq '.sbom.packages | length'
 a dependabot-alerts "$R/vulnerability-alerts"
 a dependabot-fixes  "$R/automated-security-fixes"
 a secret-scanning   "$R/secret-scanning/alerts" --jq length
 a code-scanning     "$R/code-scanning/alerts" --jq length
 a private-vuln-rep  "$R/private-vulnerability-reporting"
-a immutable-release "$R/immutable-releases"
 a collaborators     "$R/collaborators" --jq '[.[] | "\(.login):\(.role_name)"]'
 a invitations       "$R/invitations" --jq length
 a deploy-keys       "$R/keys" --jq length
@@ -42,7 +40,6 @@ a actions-variables "$R/actions/variables" --jq .total_count
 a dependabot-secret "$R/dependabot/secrets" --jq .total_count
 a runners           "$R/actions/runners" --jq .total_count
 a pages             "$R/pages" --jq .html_url
-a owner-2fa         user --jq 'if .two_factor_authentication == null then "not readable (token lacks the user scope)" else .two_factor_authentication end'
 ```
 
 ## Expected values
@@ -65,15 +62,15 @@ a owner-2fa         user --jq 'if .two_factor_authentication == null then "not r
 | Fork PR workflows, access from other repositories | all off, `none` | #33 | `fork-pr-private`, `actions-access` |
 | Retention (checks, runs, statuses, artifacts, logs) | 90 days; heavy artifacts get a short `retention-days` in the workflow | owner, 2026-12-07 | `retention` |
 | Dependency graph (Security and quality → Advanced Security) | on | #34 | `dependency-graph` (package count) |
-| Dependabot alerts, security updates | off: declined by the owner (email noise); `pnpm audit` in CI covers it | owner, 2026-12-07; ADR-0020 (#34) | `dependabot-alerts`, `dependabot-fixes` |
-| Secret scanning, code scanning, private vulnerability reporting | not on this plan; gitleaks in hooks and CI instead (#32, #37) | #32, #36 | `secret-scanning`, `code-scanning`, `private-vuln-rep` |
+| Dependabot alerts, security updates | off: declined by the owner (email noise); `pnpm audit` in CI covers it (audit prints `ERROR: Vulnerability alerts are disabled.`) | owner, 2026-12-07; ADR-0020 (#34) | `dependabot-alerts`, `dependabot-fixes` |
+| Secret scanning, code scanning, private vulnerability reporting | not on this plan; gitleaks in hooks and CI instead (#32, #37) (audit prints `ERROR: …` for all three) | #32, #37 | `secret-scanning`, `code-scanning`, `private-vuln-rep` |
 | Collaborators | owner only | ADR-0008 | `collaborators`, `invitations` |
-| Deploy keys, webhooks, environments, runners, Pages | none | ADR-0008 | `deploy-keys`, `webhooks`, `environments`, `runners`, `pages` |
+| Deploy keys, webhooks, environments, runners, Pages | none (Pages: audit prints `ERROR: Not Found`) | ADR-0008 | `deploy-keys`, `webhooks`, `environments`, `runners`, `pages` |
 | Actions and Dependabot secrets, variables | none; never cloud keys (workload identity federation) | ADR-0008 | `actions-secrets`, `actions-variables`, `dependabot-secret` |
 | Account: two-factor authentication | on (owner, 2026-12-07) | owner | not readable; account → **Settings → Password and authentication** |
 | Account: installed GitHub Apps, authorized OAuth apps | none (owner, 2026-12-07) | owner | not readable; account → **Settings → Integrations → Applications** |
 | Account: budgets | $0 with "stop usage" for Actions, Codespaces, Git LFS, Packages and all AI credit SKUs (owner, 2026-12-07); free included usage still runs | ADR-0008 | not readable; account → **Settings → Billing and licensing → Budgets and alerts** |
-| Account: tokens | deferred: keep the `gh` login or switch to the ADR-0012 fine-grained token (owner to decide; recommendation: keep the `gh` login, delete any token you do not recognise) | owner | not readable; account → **Settings → Developer settings → Personal access tokens** |
+| Account: tokens | deferred: keep the `gh` login or switch to the ADR-0012 fine-grained token (owner to decide; recommendation: keep the `gh` login, delete any token you do not recognise; keeping it means a short amendment to ADR-0012, the `github` MCP server stays disconnected (`GITHUB_MCP_PAT` unset) and agents work through `gh`) | owner | not readable; account → **Settings → Developer settings → Personal access tokens** |
 
 ## Plan availability
 
