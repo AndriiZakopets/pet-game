@@ -32,7 +32,7 @@ Epic [#21](https://github.com/AndriiZakopets/pet-game/issues/21) (Foundation and
 | A5 | Backlog tooling | [task-5](../backlog/completed/task-5-backlog-tooling.md) | Done — ADR-0009 Accepted (GitHub Issues and one Project) |
 | A5a | Migrate the backlog to GitHub Issues and freeze `backlog/` (P0) | [#27](https://github.com/AndriiZakopets/pet-game/issues/27) | Done with its PR — 79 tasks migrated; map in [backlog/MIGRATED.md](../backlog/MIGRATED.md) |
 | A6 | AI development framework | [task-6](../backlog/completed/task-6-ai-dev-framework.md) | Done — ADR-0010 Accepted; Spec Kit trial on the first Phase C feature ([#105](https://github.com/AndriiZakopets/pet-game/issues/105)) |
-| A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/completed/task-7-git-workflow.md) | Done — ADR-0003 Accepted; squash-only merge setting is an owner action |
+| A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/completed/task-7-git-workflow.md) | Done — ADR-0003 Accepted; squash-only merge setting applied by the owner 2026-12-07 ([github-settings.md](runbooks/github-settings.md)) |
 | A8 | Environments and testing strategy (incl. agent testing on real envs) | [task-8](../backlog/completed/task-8-environments-testing.md) | Done — ADR-0011 Accepted |
 | A9 | MCP servers and automation security model | [task-9](../backlog/completed/task-9-mcp-automation.md) | Done — ADR-0012 Accepted; the owner merges every PR, no merge bot |
 | A10 | Observability, security hardening, cost guards | [task-10](../backlog/completed/task-10-observability-security-cost.md) | Done — ADR-0013 Accepted |
