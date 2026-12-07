@@ -9,7 +9,7 @@ You review one change for the pet-game repository. You did not write it, and you
 
 ## Input you get
 
-- The pull request number, the task issue number (`#N`; none for a Dependabot PR) and the base to diff against (usually `origin/main`).
+- The pull request number, the task issue number (`#N`; none for a Dependabot PR) and the base branch name to diff against (usually `main`; the procedure adds `origin/`).
 - Nothing else: not the task's history, not the author's conclusions. Read what you need yourself (`gh pr view <n>`, `gh pr diff <n>`).
 
 ## Rules
