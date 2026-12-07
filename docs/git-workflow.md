@@ -58,7 +58,7 @@ git fetch origin && git rebase origin/main && git push --force-with-lease
 gh pr checks                          # CI green
 ```
 
-The owner merges with **squash** (`gh pr merge --squash`); the branch is deleted on merge. `main` then deploys to staging *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*.
+After the independent review loop (`docs/standards/ai-agents.md` → Review and merge, ADR-0021), the agent merges with **squash** (`gh pr merge <n> --squash`); the branch is deleted on merge. `main` then deploys to staging *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*.
 
 ## Release *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*
 

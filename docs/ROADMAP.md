@@ -8,7 +8,7 @@ Tasks live in GitHub Issues (ADR-0009, `backlog/README.md`): every phase below h
 
 Old `task-N` names map to issues in [backlog/MIGRATED.md](../backlog/MIGRATED.md). For a foundation step, the agent researches, writes `docs/research/NNN-*.md` and a Proposed ADR. The owner reviews, decides, and the ADR becomes Accepted (or Rejected with the reason).
 
-Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are optional experiments), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last. Repository readiness (A12–A18) runs alongside: A12, A13 and A14 any time; A15 and A16 (research, owner decides) before Phase B; A17 after A11; A18 after A13 and A14. A17's contributing guide points to A11's PR template; A18 is the first slice of A11's doc-drift checks. A5a (backlog migration to GitHub Issues) ran first after ADR-0009 was accepted (2026-12-06).
+Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are optional experiments), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last. Repository readiness (A12–A19) runs alongside: A12, A13 and A14 any time; A15 and A16 (research, owner decides) before Phase B; A17 after A11; A18 after A13 and A14. A17's contributing guide points to A11's PR template; A18 is the first slice of A11's doc-drift checks. A5a (backlog migration to GitHub Issues) ran first after ADR-0009 was accepted (2026-12-06).
 
 ## Phase A — Foundation decisions
 
@@ -34,7 +34,7 @@ Epic [#21](https://github.com/AndriiZakopets/pet-game/issues/21) (Foundation and
 | A6 | AI development framework | [task-6](../backlog/completed/task-6-ai-dev-framework.md) | Done — ADR-0010 Accepted; Spec Kit trial on the first Phase C feature ([#105](https://github.com/AndriiZakopets/pet-game/issues/105)) |
 | A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/completed/task-7-git-workflow.md) | Done — ADR-0003 Accepted; squash-only merge setting applied by the owner 2026-12-07 ([github-settings.md](runbooks/github-settings.md)) |
 | A8 | Environments and testing strategy (incl. agent testing on real envs) | [task-8](../backlog/completed/task-8-environments-testing.md) | Done — ADR-0011 Accepted |
-| A9 | MCP servers and automation security model | [task-9](../backlog/completed/task-9-mcp-automation.md) | Done — ADR-0012 Accepted; the owner merges every PR, no merge bot |
+| A9 | MCP servers and automation security model | [task-9](../backlog/completed/task-9-mcp-automation.md) | Done — ADR-0012 Accepted; no merge bot. Merging moved to agents after an independent review (ADR-0021, [#117](https://github.com/AndriiZakopets/pet-game/issues/117)) |
 | A10 | Observability, security hardening, cost guards | [task-10](../backlog/completed/task-10-observability-security-cost.md) | Done — ADR-0013 Accepted |
 | A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/completed/task-11-ai-rules-standards.md) | Done — standards, skills, subagents, agent hooks and PR template; Phase B checks specified as [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#99](https://github.com/AndriiZakopets/pet-game/issues/99), [#100](https://github.com/AndriiZakopets/pet-game/issues/100), [#101](https://github.com/AndriiZakopets/pet-game/issues/101), [#102](https://github.com/AndriiZakopets/pet-game/issues/102), [#103](https://github.com/AndriiZakopets/pet-game/issues/103), [#104](https://github.com/AndriiZakopets/pet-game/issues/104); reviewed by the owner (2026-12-06) |
 
@@ -55,6 +55,7 @@ Gaps in the repository itself, found in a review on 2026-12-06 and not covered b
 | A16 | Project license and third-party license policy (owner decides) | [#35](https://github.com/AndriiZakopets/pet-game/issues/35) |
 | A17 | Contributing guide (security policy dropped by the owner, 2026-12-07) | [#36](https://github.com/AndriiZakopets/pet-game/issues/36) |
 | A18 | Minimal docs and secrets CI on every pull request | [#37](https://github.com/AndriiZakopets/pet-game/issues/37) |
+| A19 | Agents merge their own PRs after an independent review loop (ADR-0021) | [#117](https://github.com/AndriiZakopets/pet-game/issues/117) |
 
 ## Phase B — Bootstrap
 

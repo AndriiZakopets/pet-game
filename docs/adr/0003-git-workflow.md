@@ -1,6 +1,6 @@
 # ADR-0003: Git workflow — short-lived topic branches, squash merges, Release PR to production
 
-- **Status:** Accepted (2026-12-06). Amended by [ADR-0020](0020-dependency-updates.md) (Accepted 2026-12-07): Dependabot's branches and PR bodies are exempt from the branch-name, PR-template and `Closes #N` rules.
+- **Status:** Accepted (2026-12-06). Amended by [ADR-0020](0020-dependency-updates.md) (Accepted 2026-12-07): Dependabot's branches and PR bodies are exempt from the branch-name, PR-template and `Closes #N` rules. Amended by ADR-0021: agents merge topic PRs.
 - **Date:** 2026-12-05 (first draft); 2026-12-06 (final draft)
 - **Research:** [docs/research/007-git-workflow.md](../research/007-git-workflow.md)
 - **Changes:**

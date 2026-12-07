@@ -67,7 +67,7 @@ Titles are Conventional Commits: `chore(deps)` and `chore(deps-dev)` for npm, Do
 
 ### Merging
 
-- Bot PRs follow the same rule as every PR: an agent merges after an independent fresh-context review, unless the owner has open questions. That rule is ADR-0021 ([#117](https://github.com/AndriiZakopets/pet-game/issues/117), PR #119), which amends ADR-0012; it applies to bot PRs once #119 merges.
+- Bot PRs follow the same rule as every PR: an agent merges after an independent fresh-context review, unless the owner has open questions. That rule is ADR-0021 (Accepted 2026-12-07, [#117](https://github.com/AndriiZakopets/pet-game/issues/117)), which amends ADR-0012.
 - Bot PRs are exempt from the branch-name, PR-template and `Closes #N` rules (see Changes).
 - **Preview fallback:** if Dependabot-triggered runs cannot authenticate to Google Cloud, the `preview` job is skipped for `dependabot[bot]`. A skipped job leaves the run green, so ADR-0008's release gate still holds.
 

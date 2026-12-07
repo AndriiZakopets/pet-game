@@ -47,5 +47,5 @@ gh issue comment N --body "…"
 # Search open issues during a docs sweep
 gh issue list --search "<old value> in:body is:open" --limit 1000
 
-# Close: merge a PR whose body says "Closes #N" (the owner merges)
+# Close: merge a PR whose body says "Closes #N" (the agent, after the review loop: docs/standards/ai-agents.md)
 ```

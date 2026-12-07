@@ -31,15 +31,15 @@ Never work on `main`; the git hooks and `.claude/hooks/guard-bash.sh` block it a
 
 | Lane | When | Steps after this one |
 |---|---|---|
-| **S**: small change | fits one chat, criteria already in the issue | implement test-first → `review-change` (self-check) → `docs-sweep` → `open-pr` |
-| **F**: feature | new behaviour, or criteria missing or vague | `write-spec` (into the issue body) → plan → implement test-first → `review-change` with the `reviewer` subagent → `docs-sweep` → `open-pr` |
-| **R**: research or decision | the issue asks for a report or ADR | `research-report` → `review-change` → `docs-sweep` → `open-pr`; later `accept-adr` |
+| **S**: small change | fits one chat, criteria already in the issue | implement test-first → `docs-sweep` → `open-pr` → `review-change` (review loop, merge) |
+| **F**: feature | new behaviour, or criteria missing or vague | `write-spec` (into the issue body) → plan → implement test-first → `docs-sweep` → `open-pr` → `review-change` (review loop, merge) |
+| **R**: research or decision | the issue asks for a report or ADR | `research-report` → `docs-sweep` → `open-pr` → `review-change` (review loop; the Proposed ADR waits for the owner, no merge); later `accept-adr` |
 
 If the work does not fit one chat, split it into issues first (`backlog/README.md` → Conventions). Ideas outside the scope become new issues, not scope creep.
 
 ## 4. Define done
 
-Write down, before starting, how each acceptance criterion will be shown: a file path, a test name, a command and its output. A task is done when every criterion is checked off in the issue body with that evidence in the PR body, the docs sweep is recorded in the PR body, and the merged PR says `Closes #N` (research whose ADR awaits the owner: `Refs #N`, the issue stays open).
+Write down, before starting, how each acceptance criterion will be shown: a file path, a test name, a command and its output. A task is done when every criterion is checked off in the issue body with that evidence in the PR body, the docs sweep is recorded in the PR body, and the PR, merged by you after the review loop (`review-change`), says `Closes #N` (research whose ADR awaits the owner: `Refs #N`, the issue stays open).
 
 ## Decision policy
 
