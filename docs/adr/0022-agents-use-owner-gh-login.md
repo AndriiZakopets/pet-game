@@ -1,6 +1,6 @@
 # ADR-0022: Agents use the owner's `gh` login; no GitHub MCP server
 
-- **Status:** Accepted (2026-12-07, the owner's decision in chat, #33)
+- **Status:** Proposed (demo for #37, throwaway)
 - **Date:** 2026-12-07
 - **Research:** none; [ADR-0012](0012-mcp-automation.md) → Options considered, item 1, lists the identity options.
 - **Changes:**
