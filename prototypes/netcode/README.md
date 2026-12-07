@@ -1,6 +1,6 @@
 # Netcode prototype (task-1, throwaway)
 
-A throwaway prototype that tests the netcode model in [docs/research/001-netcode-architecture.md](../../docs/research/001-netcode-architecture.md). It is plain JavaScript with no build step and needs Node 20+. The simulated demo has no dependencies; the live server (task-14) uses `ws` and `node-datachannel`. ADR-0005 is accepted; the prototype stays until [#29](https://github.com/AndriiZakopets/pet-game/issues/29) (player-hosted rooms, which builds on it) is done or dropped, then [#28](https://github.com/AndriiZakopets/pet-game/issues/28) deletes or archives it. Nothing here is production code.
+A throwaway prototype that tests the netcode model in [docs/research/001-netcode-architecture.md](../../docs/research/001-netcode-architecture.md). It is plain JavaScript with no build step and needs Node 20+. The simulated demo has no dependencies; the live server (task-14) uses `ws` and `node-datachannel`. ADR-0005 is accepted; [#29](https://github.com/AndriiZakopets/pet-game/issues/29) (player-hosted rooms, which would build on it) is not planned (owner, 2026-12-07), so [#28](https://github.com/AndriiZakopets/pet-game/issues/28) deletes or archives it. Nothing here is production code.
 
 ## Run it
 

@@ -8,7 +8,7 @@ Tasks live in GitHub Issues (ADR-0009, `backlog/README.md`): every phase below h
 
 Old `task-N` names map to issues in [backlog/MIGRATED.md](../backlog/MIGRATED.md). For a foundation step, the agent researches, writes `docs/research/NNN-*.md` and a Proposed ADR. The owner reviews, decides, and the ADR becomes Accepted (or Rejected with the reason).
 
-Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are optional experiments), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last. Repository readiness (A12–A19) runs alongside: A12, A13 and A14 any time; A15 and A16 (research, owner decides) before Phase B; A17 after A11; A18 after A13 and A14. A17's contributing guide points to A11's PR template; A18 is the first slice of A11's doc-drift checks. A5a (backlog migration to GitHub Issues) ran first after ADR-0009 was accepted (2026-12-06).
+Recommended order: A0a first (backup), A0b and A0c any time; A1 → A1a → A1b → A2 → A3 → A3a (A1c and A1d are not planned), with A4, A5, A6 in parallel (no stack dependency); then A7 (after A4), A8, A9, A10, and A11 last. Repository readiness (A12–A19) runs alongside: A12, A13 and A14 any time; A15 and A16 (research, owner decides) before Phase B; A17 after A11; A18 after A13 and A14. A17's contributing guide points to A11's PR template; A18 is the first slice of A11's doc-drift checks. A5a (backlog migration to GitHub Issues) ran first after ADR-0009 was accepted (2026-12-06).
 
 ## Phase A — Foundation decisions
 
@@ -22,8 +22,8 @@ Epic [#21](https://github.com/AndriiZakopets/pet-game/issues/21) (Foundation and
 | A0c | Sync living docs with accepted ADRs; make the docs-current rule concrete | [task-19](../backlog/completed/task-19-docs-sync.md) | Done |
 | A1 | Multiplayer architecture and netcode (+ throwaway prototype) | [task-1](../backlog/completed/task-1-netcode-architecture.md) | Done — ADR-0005 Accepted |
 | A1a | Live netcode test on a real server, WebSocket vs UDP (temporary VM) | [task-14](../backlog/completed/task-14-live-netcode-spike.md) | Done — verdict given, temporary cloud resources removed (re-creatable with `prototypes/netcode/deploy/gcp.sh setup`) |
-| A1c | Experiment: player-hosted rooms (host runs the room, peers over WebRTC) | [#29](https://github.com/AndriiZakopets/pet-game/issues/29) | Open |
-| A1d | Spike: Rust simulation and room server, WebAssembly on the client (only if a trigger fires) | [#30](https://github.com/AndriiZakopets/pet-game/issues/30) | Open |
+| A1c | Experiment: player-hosted rooms (host runs the room, peers over WebRTC) | [#29](https://github.com/AndriiZakopets/pet-game/issues/29) | Not planned (owner, 2026-12-07); reopen if needed |
+| A1d | Spike: Rust simulation and room server, WebAssembly on the client (only if a trigger fires) | [#30](https://github.com/AndriiZakopets/pet-game/issues/30) | Not planned (owner, 2026-12-07); reopen if needed |
 | A1b | Platform room runtime vs per-game sync models (realtime vs event-driven games) | [task-13](../backlog/completed/task-13-platform-room-runtime.md) | Done — ADR-0017 Accepted |
 | A2 | Stack (languages, frameworks, rendering, i18n library, test tooling) | [task-2](../backlog/completed/task-2-stack.md) | Done — ADR-0006 Accepted |
 | A3 | Google Cloud runtime and session-safe deploy strategy | [task-3](../backlog/completed/task-3-gcp-runtime-and-deploys.md) | Done — ADR-0007 Accepted |

@@ -147,7 +147,7 @@ At the measured 39 ms round trip to Warsaw: 128/64 ≈ 70 ms, 256/128 ≈ 59 ms,
   - Real sockets, clock sync, the "reconnecting" state, and snapshot contract tests.
   - Delete or archive `prototypes/netcode/`.
 - **task-14:** live server in Warsaw over WebSocket and WebRTC DataChannel; owner's play test from two computers.
-- **task-15:** player-hosted rooms experiment.
+- **task-15:** player-hosted rooms experiment ([#29](https://github.com/AndriiZakopets/pet-game/issues/29); not planned, owner 2026-12-07; reopen if needed).
 - **task-2:** a faster server language (Rust) gives no measurable latency gain (a tick is microseconds; latency is network plus tick waiting); weigh it only for density, heavy physics or a shared WASM simulation.
 
 **Revisit if**
