@@ -34,7 +34,7 @@ Reference baseline: OWASP ASVS level 1 and the OWASP Top 10, applied proportiona
 ## Verification
 
 - Fuzz/property tests feed malformed and hostile messages to the server.
-- Dependency and secret scanning run in CI; secret scanning also runs in the `pre-commit` and `pre-push` git hooks.
+- Dependency and secret scanning run in CI; secret scanning also runs in the `pre-commit` and `pre-push` git hooks. GitHub's paid Secret Protection is not used: owner's decision, 2026-12-07, in [#32](https://github.com/AndriiZakopets/pet-game/issues/32) (a pet project needs no certification-grade scanning).
 
 | Rule | Check | Runs in | Status |
 |---|---|---|---|
