@@ -16,7 +16,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 - `docs/git-workflow.md` — branch, merge, release and hotfix commands (ADR-0003). Read before creating a branch or a PR.
 - `.claude/skills/` — procedures for recurring steps: `work-task`, `write-spec`, `research-report`, `docs-sweep`, `review-change`, `open-pr`, `accept-adr`. Whatever tool you use, read the matching `SKILL.md` before that step.
 - `CONTRIBUTING.md` — the human entry point; it only points to this file and its map.
-- `docs/runbooks/` — operational procedures: release and rollback; `github-settings.md` (repository and account settings, owner actions, a read-only `gh api` audit). Read before touching deploy pipelines, infrastructure or GitHub settings.
+- `docs/runbooks/` — operational procedures: release and rollback; `github-settings.md` (expected repository and account settings, a read-only `gh api` audit). Read before touching deploy pipelines, infrastructure or GitHub settings.
 - `prototypes/` — throwaway spikes from foundation tasks, each with a README. Never imported by product code; deleted or archived by the task its ADR names (its README says which).
 
 ## Working a task
