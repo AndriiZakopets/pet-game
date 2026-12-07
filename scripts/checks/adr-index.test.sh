@@ -85,6 +85,11 @@ expect 1 "$d" 'docs/adr/0001-first.md: status is "Accepted; amended by 0003,0004
   "two linked ADRs in one Amended by clause are both read"
 
 d=$(fixture)
+adr "$d" 0001-first.md "Accepted (2026-12-05). Amended by ADR-0004 on 2026-12-08: a dated change."
+sed 's/^| \[0001\](0001-first.md) | First | Accepted |$/| [0001](0001-first.md) | First | Accepted; amended by 0004 |/' "$d/README.md" > "$d/x" && mv "$d/x" "$d/README.md"
+expect 0 "$d" "" "a date after Amended by is not read as an ADR number"
+
+d=$(fixture)
 printf '# ADR\n\nNo status here.\n' > "$d/0001-first.md"
 expect 1 "$d" 'docs/adr/0001-first.md: no "- **Status:**" line' "an ADR without a status line fails"
 

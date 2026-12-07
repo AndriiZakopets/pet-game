@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: docs-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # a newer PR push replaces the old run; main runs all finish
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # a newer PR push cancels the running one; a running main run is never cancelled (a queued one may be replaced by a newer one)
 
 env:
   LYCHEE_VERSION: "0.24.2"
