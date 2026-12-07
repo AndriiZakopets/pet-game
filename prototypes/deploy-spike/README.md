@@ -1,6 +1,6 @@
 # Deploy spike (task-20, throwaway)
 
-A throwaway spike that checks on real Google Cloud resources whether the deploy strategy proposed in [ADR-0007](../../docs/adr/0007-runtime-and-deploys.md) keeps a room running through a release, on both host pools. The results are in [research 003 → Spike results](../../docs/research/003-gcp-runtime-and-deploys.md#spike-results). Nothing here is production code: [#28](https://github.com/AndriiZakopets/pet-game/issues/28) deletes this directory when it builds the real room servers and pipelines.
+A throwaway spike that checks on real Google Cloud resources whether the deploy strategy proposed in [ADR-0007](../../docs/adr/0007-runtime-and-deploys.md) keeps a room running through a release, on both host pools. The results are in [research 003 → Spike results](../../docs/research/003-gcp-runtime-and-deploys.md#spike-results-task-20). Nothing here is production code: [#28](https://github.com/AndriiZakopets/pet-game/issues/28) deletes this directory when it builds the real room servers and pipelines.
 
 ## What is here
 

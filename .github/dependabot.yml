@@ -1,0 +1,20 @@
+# Dependency updates (ADR-0020). Dependabot jobs do not use Actions minutes.
+# Only the github-actions block for now (#37); #28 adds npm, docker and opentofu from
+# research 014 → "Draft .github/dependabot.yml". Tool binaries pinned inside workflows
+# (lychee, gitleaks in docs.yml) are not covered and are bumped by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions # updates the SHA and the "# vX.Y.Z" comment
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Europe/Kyiv
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions: # majors stay separate PRs
+        update-types: [minor, patch]
+        patterns: ["*"]
