@@ -90,6 +90,11 @@ sed 's/^| \[0001\](0001-first.md) | First | Accepted |$/| [0001](0001-first.md) 
 expect 0 "$d" "" "a date after Amended by is not read as an ADR number"
 
 d=$(fixture)
+adr "$d" 0001-first.md "Accepted (2026-12-05). Amended by ADR-0003 (Accepted 2026-12-07) and ADR-0004: two, one with a date."
+sed 's/^| \[0001\](0001-first.md) | First | Accepted |$/| [0001](0001-first.md) | First | Accepted; amended by 0003, 0004 |/' "$d/README.md" > "$d/x" && mv "$d/x" "$d/README.md"
+expect 0 "$d" "" "an Amended by clause with a dated parenthesis reads every ADR after it"
+
+d=$(fixture)
 printf '# ADR\n\nNo status here.\n' > "$d/0001-first.md"
 expect 1 "$d" 'docs/adr/0001-first.md: no "- **Status:**" line' "an ADR without a status line fails"
 

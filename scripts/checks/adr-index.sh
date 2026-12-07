@@ -49,8 +49,8 @@ printf '%s\n' "$records" | awk -F '\t' -v index_file="$index" '
     s = tolower(unlink(s)); n = 0
     while ((i = index(s, "amended by")) > 0) {
       rest = substr(s, i + 10)
-      # The list runs until a sentence or clause ends: ":" or "." (a date "(" also stops it).
-      m = match(rest, /[:.(]/); if (m) rest = substr(rest, 1, m - 1)
+      # The list runs until the clause ends at ":" or "." (links are already reduced to text).
+      m = match(rest, /[:.]/); if (m) rest = substr(rest, 1, m - 1)
       # Whole 4-digit numbers only; a year followed by - (2026-12-08) is skipped.
       while (match(rest, /[0-9]+-?/)) {
         num = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
