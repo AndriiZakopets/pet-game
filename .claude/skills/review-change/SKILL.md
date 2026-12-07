@@ -9,7 +9,7 @@ Restates `docs/standards/ai-agents.md` → Review and merge (ADR-0021). When the
 
 ## 1. Get a fresh review
 
-The reviewer has none of the task's history. Give it only the PR number, the issue number and the base (`origin/main`); never your own conclusions, because a reviewer handed your hypothesis tends to confirm it.
+The reviewer has none of the task's history. Give it only the PR number, the issue number (none for a Dependabot PR) and the base (`origin/main`); never your own conclusions, because a reviewer handed your hypothesis tends to confirm it.
 
 - **Claude Code:** a new `reviewer` subagent call (never a continued one), or a fresh thread when the orchestrator runs one.
 - **Other tools:** a fresh chat that reads `.claude/agents/reviewer.md` and follows it.
