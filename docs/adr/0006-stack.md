@@ -216,7 +216,7 @@ All options are free and open source. The stack adds **$0/month**.
   - router choice;
   - the real skeleton, replacing the spike;
   - delete or archive `prototypes/stack-spike/`.
-- **task-16:** compares a Rust/WASM simulation against this TypeScript one if a trigger fires.
+- **task-16:** compares a Rust/WASM simulation against this TypeScript one if a trigger fires ([#30](https://github.com/AndriiZakopets/pet-game/issues/30); closed as not planned, owner 2026-12-07; reopen it if a trigger fires).
 
 **Revisit if**
 
