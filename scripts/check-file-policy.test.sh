@@ -110,6 +110,16 @@ stage_raw "$r" 100644 "assets/with space.webp" '\000\001\002\003\004\005'
 expect 1 "$r" "binaries total over 15 bytes (16)" "binaries over the total limit fail" FILE_POLICY_MAX_BINARY_TOTAL_BYTES=15
 expect 1 "$r" "binary over 5 bytes (6): assets/with space.webp" "paths with spaces are reported whole" FILE_POLICY_MAX_BINARY_BYTES=5
 
+# Default limits (no override): 5 MiB per binary file.
+r=$(new_repo default-limit)
+head -c 5242880 /dev/zero >"$r/at-limit.bin"
+head -c 5242881 /dev/zero >"$r/over-limit.bin"
+printf '*.bin binary\n' >>"$r/.gitattributes"
+git -C "$r" add .gitattributes at-limit.bin
+expect 0 "$r" "file policy: OK" "a 5 MiB binary passes the default limit"
+git -C "$r" add over-limit.bin
+expect 1 "$r" "binary over 5242880 bytes (5242881): over-limit.bin" "a binary over 5 MiB fails the default limit"
+
 r=$(new_repo subdir)
 stage_raw "$r" 100644 deploy/up.sh '#!/bin/sh\n'
 expect 1 "$r/deploy" "not executable (100644): deploy/up.sh" "run from a subdirectory checks the whole repository"

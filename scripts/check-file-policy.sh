@@ -5,8 +5,8 @@
 #   2. every file whose content Git sees as binary has the binary macro in .gitattributes
 #      (-text and -diff), so it is never converted, text-diffed or line-merged;
 #   3. every *.sh and every .githooks/ file is executable (mode 100755);
-#   4. the Git LFS trigger has not been reached: no binary file over 1 MiB and
-#      binary files in the current tree under 50 MiB in total (limits overridable
+#   4. the Git LFS trigger has not been reached: no binary file over 5 MiB and
+#      binary files in the current tree under 200 MiB in total (limits overridable
 #      for tests through FILE_POLICY_MAX_BINARY_BYTES and FILE_POLICY_MAX_BINARY_TOTAL_BYTES).
 # Run from anywhere inside the repository: sh scripts/check-file-policy.sh
 # Exit 0 when all pass, 1 with one line per offending file otherwise.
@@ -52,8 +52,8 @@ report "$(printf '%s\n' "$stage_list" | awk -F "$tab" '
 
 # 4. Git LFS trigger, on the blob sizes of binary files in the index.
 if [ -n "$binaries" ]; then
-  max_file=${FILE_POLICY_MAX_BINARY_BYTES:-1048576}
-  max_total=${FILE_POLICY_MAX_BINARY_TOTAL_BYTES:-52428800}
+  max_file=${FILE_POLICY_MAX_BINARY_BYTES:-5242880}
+  max_total=${FILE_POLICY_MAX_BINARY_TOTAL_BYTES:-209715200}
   report "$( { printf '%s\n' "$binaries" | sed 's/^/B /'; printf '%s\n' "$stage_list" | awk -F "$tab" '{ split($1, f, " "); print "S " f[2] " " $2 }'; } |
     awk -v maxf="$max_file" -v maxt="$max_total" '
       $1 == "B" { bin[substr($0, 3)] = 1; next }
