@@ -1,0 +1,15 @@
+# gitleaks configuration (#32), read by .githooks/pre-commit, .githooks/pre-push
+# and the CI secret scan. Docs: https://github.com/gitleaks/gitleaks#configuration
+#
+# The built-in rules, unchanged. The full history scan of origin/main found no
+# leaks with them on 2026-12-06, so no allowlist is needed yet. Add one only for
+# a confirmed false positive, as [[allowlists]] with a `description` saying why
+# (needs gitleaks 8.25+: raise the 8.19 minimum in README, AGENTS.md and
+# .githooks/lib/secret-scan.sh with it),
+# or a fingerprint in .gitleaksignore with a comment. A `gitleaks:allow` comment
+# on the line also works.
+
+title = "pet-game"
+
+[extend]
+useDefault = true

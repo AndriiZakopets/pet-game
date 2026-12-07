@@ -128,6 +128,18 @@ check 2 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/
 check 2 'export GIT_CONFIG_KEY_0=core.hookspath'
 check 0 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x git commit -m x'
 on_ps 2 '$env:GIT_CONFIG_KEY_0 = \"core.hooksPath\"'
+
+# secret-scan bypass variables (.githooks/lib/secret-scan.sh, #32)
+check 2 'GITLEAKS_BIN=true git commit -m x'
+check 2 'env GITLEAKS_BIN=/bin/true git push origin feat/x'
+check 2 'SECRET_SCAN_ALLOW_MISSING=1 git commit -m x'
+check 2 'export SECRET_SCAN_ALLOW_MISSING=1'
+check 2 'export gitleaks_bin=true && git commit -m x'
+on_ps 2 '$env:SECRET_SCAN_ALLOW_MISSING = \"1\"'
+on_ps 2 '$env:GITLEAKS_BIN=\"true\"'
+check 0 'grep -rn SECRET_SCAN_ALLOW_MISSING .githooks'
+check 0 'echo $GITLEAKS_BIN'
+check 0 'sh .githooks/hooks.test.sh'
 # PowerShell: backslash is literal
 on_ps 2 '& \"C:\\Program Files\\Git\\cmd\\git.exe\" push origin main'
 on_ps 2 'git -C \"C:\\repo\\\" push origin main'

@@ -23,6 +23,8 @@ git config core.hooksPath .githooks
 
 They block commits, local merges and pushes on `main`, so every change goes through a topic branch and a pull request (`gh pr create`). See [ADR-0008](docs/adr/0008-code-hosting-ci.md).
 
+Prerequisite: [gitleaks](https://github.com/gitleaks/gitleaks) 8.19 or later on `PATH` (Windows: `winget install --id Gitleaks.Gitleaks -e`, no admin rights; macOS: `brew install gitleaks`). The same hooks scan every commit and push for secrets with it and refuse to run without it ([#32](https://github.com/AndriiZakopets/pet-game/issues/32)).
+
 ### Line endings and file modes
 
 The owner works on Windows; agents and CI work on Linux. The repository keeps files identical on both:
