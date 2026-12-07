@@ -8,4 +8,5 @@ A one-person pet project. The rules live in [AGENTS.md](AGENTS.md) and the docum
 - **Pull request:** `gh pr create --base main`, title a Conventional Commit (it becomes the squash commit on `main`). The body uses every heading of [`.github/pull_request_template.md`](.github/pull_request_template.md); `gh pr create --body` skips the template, so whoever passes the body writes the headings.
 - **Language:** English in the repository; Ukrainian only in locale files ([ADR-0002](docs/adr/0002-repository-language.md)).
 - **Decisions:** [docs/adr/](docs/adr/); standards: [docs/standards/](docs/standards/).
+- **Licensing:** all rights reserved, no contributor agreement; dependency and asset license rules in [README.md → Licensing](README.md#licensing).
 - **Security problems:** tell the owner directly, not in an issue.

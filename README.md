@@ -14,6 +14,8 @@ First game: an original co-op puzzle platformer (up to ~8 players per room).
 - How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md)
 - Repository: [github.com/AndriiZakopets/pet-game](https://github.com/AndriiZakopets/pet-game) (private); changes reach `main` through pull requests
 
+Copyright © Andrii Zakopets. All rights reserved: see [Licensing](#licensing).
+
 ## Setup
 
 After cloning, enable the repository's git hooks once:
@@ -37,3 +39,12 @@ The owner works on Windows; agents and CI work on Linux. The repository keeps fi
 - **Git LFS: not now** (decided in [#31](https://github.com/AndriiZakopets/pet-game/issues/31) on 2026-12-06, confirmed with these thresholds by the owner 2026-12-07). Binary files are committed to Git directly. GitHub Free includes 10 GiB of LFS storage and 10 GiB of LFS bandwidth per month; with a $0 budget, LFS is blocked for the rest of the month once a quota runs out, and every CI checkout of LFS files counts against the bandwidth ([GitHub Docs: Git LFS billing](https://docs.github.com/en/billing/concepts/product-billing/git-lfs), accessed 2026-12-06). Without LFS, GitHub warns on files over 50 MiB, blocks files over 100 MiB and recommends keeping a repository under 1 GB ([GitHub Docs: About large files on GitHub](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github), accessed 2026-12-06). **Trigger that reopens the decision:** the first binary file over 5 MiB, or binary files in the current tree over 200 MiB in total (history keeps replaced versions, so also check `git count-objects -vH` against GitHub's 1 GB recommendation when binaries change often); `scripts/check-file-policy.sh` fails when either is reached. Adopting LFS rewrites history and uses a metered quota, so it gets its own ADR.
 
 AI agents get their MCP servers from [`.mcp.json`](.mcp.json) (chosen in [ADR-0012](docs/adr/0012-mcp-automation.md)); none needs a token and nothing secret is committed. For GitHub, agents use `gh` on the owner's login (`gh auth login`); there is no GitHub MCP server ([ADR-0022](docs/adr/0022-agents-use-owner-gh-login.md)).
+
+## Licensing
+
+Decided in [ADR-0023](docs/adr/0023-license-policy.md) (not legal advice):
+
+- **This project's own code, docs, art, audio, levels and names: all rights reserved.** There is no `LICENSE` file; a license is chosen only if the repository goes public.
+- **Contributions:** no formal terms (no DCO, no CLA).
+- **Dependencies:** permissive licenses only: `MIT`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `0BSD`, `MPL-2.0` (unmodified files); fonts `OFL-1.1`. GPL, LGPL, AGPL and unknown licenses are forbidden. CI enforces the list once [#28](https://github.com/AndriiZakopets/pet-game/issues/28) adds the check.
+- **Third-party assets:** only `CC0-1.0` or `CC-BY-4.0`, each file listed in a `CREDITS.md` next to the assets (file, source URL, author, license).
