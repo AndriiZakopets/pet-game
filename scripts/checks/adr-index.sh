@@ -28,12 +28,17 @@ records=$(
 )
 
 printf '%s\n' "$records" | awk -F '\t' -v index_file="$index" '
-  # Base status: markdown links reduced to their text, "ADR-" dropped, cut before "(", "." or ";".
-  function base(s) {
+  # Markdown links reduced to their text.
+  function unlink(s,   t) {
     while (match(s, /\[[^]]*\]\([^)]*\)/)) {
       t = substr(s, RSTART + 1); sub(/\].*/, "", t)
       s = substr(s, 1, RSTART - 1) t substr(s, RSTART + RLENGTH)
     }
+    return s
+  }
+  # Base status: links reduced to their text, "ADR-" dropped, cut before "(", "." or ";".
+  function base(s) {
+    s = unlink(s)
     gsub(/ADR-/, "", s)
     sub(/[(.;].*/, "", s)
     gsub(/^ +| +$/, "", s)
@@ -41,7 +46,7 @@ printf '%s\n' "$records" | awk -F '\t' -v index_file="$index" '
   }
   # Sorted, comma-joined ADR numbers that follow "amended by" (any case) in s.
   function amended(s,   n, i, j, k, nums, out, rest, m, tmp) {
-    s = tolower(s); n = 0
+    s = tolower(unlink(s)); n = 0
     while ((i = index(s, "amended by")) > 0) {
       rest = substr(s, i + 10)
       # The list runs until a sentence or clause ends: ":" or "." (a date "(" also stops it).

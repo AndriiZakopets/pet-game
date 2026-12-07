@@ -79,6 +79,12 @@ sed 's/^| \[0001\](0001-first.md) | First | Accepted |$/| [0001](0001-first.md) 
 expect 0 "$d" "" "a superseded ADR with a matching row passes"
 
 d=$(fixture)
+adr "$d" 0001-first.md "Accepted (2026-12-05). Amended by [ADR-0003](0003-third.md) and [ADR-0004](0004-fourth.md) (Accepted 2026-12-07): two at once."
+sed 's/^| \[0001\](0001-first.md) | First | Accepted |$/| [0001](0001-first.md) | First | Accepted; amended by 0003 |/' "$d/README.md" > "$d/x" && mv "$d/x" "$d/README.md"
+expect 1 "$d" 'docs/adr/0001-first.md: status is "Accepted; amended by 0003,0004" but its row in docs/adr/README.md says "Accepted; amended by 0003"' \
+  "two linked ADRs in one Amended by clause are both read"
+
+d=$(fixture)
 printf '# ADR\n\nNo status here.\n' > "$d/0001-first.md"
 expect 1 "$d" 'docs/adr/0001-first.md: no "- **Status:**" line' "an ADR without a status line fails"
 
