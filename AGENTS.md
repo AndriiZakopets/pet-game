@@ -54,4 +54,5 @@ Each has a full standard in `docs/standards/`.
 
 - **One-time setup per clone:** `git config core.hooksPath .githooks`. The hooks in `.githooks/` block commits, local merge commits and pushes (including force-push and deletion) on `main`; `git pull --ff-only` still works (ADR-0008). Never bypass them with `--no-verify`. Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)) may move them into the chosen hook runner.
 - **Project MCP servers** are listed in `.mcp.json` (ADR-0012). It holds no secrets: the GitHub server reads its token from the `GITHUB_MCP_PAT` environment variable; if it is unset, only the `github` server fails to connect ("Authorization header is badly formatted"), so set it before starting the agent. Branch writes go through `git` so the hooks run, never through the GitHub API.
+- **File policy** (LF line endings, binary types, executable scripts, Git LFS trigger; README → Setup → Line endings and file modes): `sh scripts/check-file-policy.sh`, tests `sh scripts/check-file-policy.test.sh`. A new `*.sh` needs `git add --chmod=+x <file>`.
 - Build, test and run commands are added in Phase B (bootstrap).
