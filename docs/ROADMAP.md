@@ -51,7 +51,7 @@ Gaps in the repository itself, found in a review on 2026-12-06 and not covered b
 | A12 | Line-ending, binary-file and file-mode policy for a Windows dev machine; Git LFS decision | [#31](https://github.com/AndriiZakopets/pet-game/issues/31) |
 | A13 | Secret scanning in the local hooks (no paid GitHub features); CI scan spec | [#32](https://github.com/AndriiZakopets/pet-game/issues/32) |
 | A14 | GitHub repository and account settings baseline (owner applies) | [#33](https://github.com/AndriiZakopets/pet-game/issues/33) |
-| A15 | Dependency update and vulnerability scanning automation | [#34](https://github.com/AndriiZakopets/pet-game/issues/34) |
+| A15 | Dependency update and vulnerability scanning automation — Done, ADR-0020 Accepted (Dependabot monthly, `pnpm audit`) | [#34](https://github.com/AndriiZakopets/pet-game/issues/34) |
 | A16 | Project license and third-party license policy (owner decides) | [#35](https://github.com/AndriiZakopets/pet-game/issues/35) |
 | A17 | Contributing guide (security policy dropped by the owner, 2026-12-07) | [#36](https://github.com/AndriiZakopets/pet-game/issues/36) |
 | A18 | Minimal docs and secrets CI on every pull request | [#37](https://github.com/AndriiZakopets/pet-game/issues/37) |

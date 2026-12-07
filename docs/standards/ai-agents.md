@@ -55,7 +55,7 @@ Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or
 2. **Never commit, merge or push on `main`; never `--no-verify`; never repoint `core.hooksPath`.**
 3. **Rebase onto `origin/main` before asking for a merge**; never merge `main` into a topic.
 4. **The PR title is a Conventional Commit**: with squash merges it becomes the commit on `main` (ADR-0003).
-5. **The PR body has every section of `.github/pull_request_template.md`**, with "none" and a reason rather than a dropped heading. `gh pr create --body` skips the template, so agents write the headings themselves (`open-pr`).
+5. **The PR body has every section of `.github/pull_request_template.md`**, with "none" and a reason rather than a dropped heading. Exception: Dependabot's PRs keep their own branch names and bodies (ADR-0020). `gh pr create --body` skips the template, so agents write the headings themselves (`open-pr`).
 6. **Never merge a `try/*` branch or a PR labelled `do-not-merge`**; agents never merge PRs at all (the owner merges).
 7. **One release per migration step**: an expand, migrate or contract step (`live-compatibility.md` rules 2 and 6) is released before the next step's PR merges.
 
