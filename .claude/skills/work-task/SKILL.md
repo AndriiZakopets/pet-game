@@ -44,6 +44,6 @@ Write down, before starting, how each acceptance criterion will be shown: a file
 ## Decision policy
 
 - Light and reversible (naming, layout, wording, one of two near-equal tools): decide, and record in the PR body as "decided by agent (YYYY-MM-DD), owner to confirm".
-- Costly to reverse, or touching budget, security, production or the owner's accounts: write an owner question with options and a recommendation; do not decide. Never create cloud resources, secrets or tokens, or change repository settings.
+- Costly to reverse, or touching budget, security, production or the owner's accounts: write an owner question with options and a recommendation; do not decide. Propose a new security or process control only if it passes `docs/VISION.md` → Proportionate security and process ("would a solo hobby developer do this?"); drop, not ask, one that fails the test and protects none of the listed harms. Never create cloud resources, secrets or tokens, or change repository settings.
 
 Model guidance (ADR-0010 section 5): keep the chat's model; Opus for specs, research and review, Sonnet for implementation from a clear spec.

@@ -41,6 +41,16 @@ The catalog mixes two kinds of games; the platform serves both without forcing o
 
 The budget implies: scale-to-zero services, free tiers, no always-on clusters or managed caches unless they fit the target.
 
+## Proportionate security and process
+
+Owner, 2026-12-07: this is a hobby project for friends, not a corporate product. It will never seek a certification such as SOC 2.
+
+- **Controls exist only where they prevent real damage:** leaked secrets, surprise bills, misuse of players' personal data, broken live games, and cheating past server authority. Every non-negotiable in `AGENTS.md` stays as it is; this section only trims ceremony around them.
+- **Not wanted:** certifications and compliance policies, a security contact or `SECURITY.md` disclosure policy, vulnerability response times (SLAs), bug bounties, paid security tiers (for example GitHub Secret Protection), audit-trail ceremonies, and alert or notification emails nobody acts on (the budget alerts that drive the cost guards stay).
+- **Free automated checks over procedures.** A check that fails a hook or a CI job is preferred to a rule that needs the owner's attention. Today: secret scanning in git hooks, a dependency audit in CI, automatic dependency updates, free GitHub settings and budgets with cost guards; the exact checks are in `docs/standards/security-privacy.md` → Verification.
+- **Process keeps the owner out of the loop**, not adds steps for the owner. A process step earns its place by catching real defects or saving the owner's time.
+- **Before proposing a control or a process step, agents ask: "would a solo hobby developer do this?"** If not, and it protects none of the things above, they drop it rather than ask.
+
 ## Non-goals (for now)
 
 - Native mobile apps, touch controls.

@@ -1,6 +1,8 @@
 # Security and privacy
 
-Reference baseline: OWASP ASVS level 1 and the OWASP Top 10, applied proportionally to a small anonymous game site.
+Scope: a friends-only hobby site (`docs/VISION.md` → Proportionate security and process). These rules protect what can cause real damage here: leaked secrets, surprise bills, players' personal data, broken live games and cheating past server authority. The OWASP Top 10 is a reading list for reviewers, not a compliance baseline.
+
+Not required, and not to be proposed (owner, 2026-12-07): certifications or compliance checklists, a security contact or disclosure policy (`SECURITY.md`), vulnerability response times, bug bounties, paid security tiers such as GitHub Secret Protection, and alert or notification emails nobody acts on (the budget alerts that drive the cost guards, ADR-0013, stay). A rule here is either enforced by a free automated check or marked review-only in Verification.
 
 ## Server authority
 
@@ -21,7 +23,7 @@ Reference baseline: OWASP ASVS level 1 and the OWASP Top 10, applied proportiona
 1. No secrets in the repository, logs, client bundles or error messages. Secrets come from Secret Manager or CI secrets by name.
 2. CI authenticates to the cloud without long-lived keys (workload identity federation).
 3. Least-privilege service accounts per environment; agents get no production write access.
-4. Dependencies are pinned via lockfile, scanned and updated automatically.
+4. Dependencies are pinned via lockfile, scanned by `pnpm audit` in CI, which fails the build (no Dependabot alert emails), and updated monthly by Dependabot (ADR-0020).
 
 ## Personal data (GDPR applies: EU players)
 
