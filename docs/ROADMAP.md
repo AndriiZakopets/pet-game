@@ -34,7 +34,7 @@ Epic [#21](https://github.com/AndriiZakopets/pet-game/issues/21) (Foundation and
 | A6 | AI development framework | [task-6](../backlog/completed/task-6-ai-dev-framework.md) | Done — ADR-0010 Accepted; Spec Kit trial on the first Phase C feature ([#105](https://github.com/AndriiZakopets/pet-game/issues/105)) |
 | A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/completed/task-7-git-workflow.md) | Done — ADR-0003 Accepted; squash-only merge setting applied by the owner 2026-12-07 ([github-settings.md](runbooks/github-settings.md)) |
 | A8 | Environments and testing strategy (incl. agent testing on real envs) | [task-8](../backlog/completed/task-8-environments-testing.md) | Done — ADR-0011 Accepted |
-| A9 | MCP servers and automation security model | [task-9](../backlog/completed/task-9-mcp-automation.md) | Done — ADR-0012 Accepted; no merge bot. Merging moved to agents after an independent review (ADR-0021, [#117](https://github.com/AndriiZakopets/pet-game/issues/117)) |
+| A9 | MCP servers and automation security model | [task-9](../backlog/completed/task-9-mcp-automation.md) | Done — ADR-0012 Accepted; no merge bot. Merging moved to agents after an independent review (ADR-0021, [#117](https://github.com/AndriiZakopets/pet-game/issues/117)); agents use the owner's `gh` login, no GitHub MCP server (ADR-0022, [#33](https://github.com/AndriiZakopets/pet-game/issues/33)) |
 | A10 | Observability, security hardening, cost guards | [task-10](../backlog/completed/task-10-observability-security-cost.md) | Done — ADR-0013 Accepted |
 | A11 | Final AI rules and standards (stack-specific) | [task-11](../backlog/completed/task-11-ai-rules-standards.md) | Done — standards, skills, subagents, agent hooks and PR template; Phase B checks specified as [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#99](https://github.com/AndriiZakopets/pet-game/issues/99), [#100](https://github.com/AndriiZakopets/pet-game/issues/100), [#101](https://github.com/AndriiZakopets/pet-game/issues/101), [#102](https://github.com/AndriiZakopets/pet-game/issues/102), [#103](https://github.com/AndriiZakopets/pet-game/issues/103), [#104](https://github.com/AndriiZakopets/pet-game/issues/104); reviewed by the owner (2026-12-06) |
 
@@ -50,7 +50,7 @@ Gaps in the repository itself, found in a review on 2026-12-06 and not covered b
 |---|---|---|
 | A12 | Line-ending, binary-file and file-mode policy for a Windows dev machine; Git LFS decision | [#31](https://github.com/AndriiZakopets/pet-game/issues/31) |
 | A13 | Secret scanning in the local hooks (no paid GitHub features); CI scan spec | [#32](https://github.com/AndriiZakopets/pet-game/issues/32) |
-| A14 | GitHub repository and account settings baseline (owner applies) | [#33](https://github.com/AndriiZakopets/pet-game/issues/33) |
+| A14 | GitHub repository and account settings baseline (owner applies) — Done, [runbook](runbooks/github-settings.md); agents keep the owner's `gh` login (ADR-0022) | [#33](https://github.com/AndriiZakopets/pet-game/issues/33) |
 | A15 | Dependency update and vulnerability scanning automation — Done, ADR-0020 Accepted (Dependabot monthly, `pnpm audit`) | [#34](https://github.com/AndriiZakopets/pet-game/issues/34) |
 | A16 | Project license and third-party license policy (owner decides) | [#35](https://github.com/AndriiZakopets/pet-game/issues/35) |
 | A17 | Contributing guide (security policy dropped by the owner, 2026-12-07) | [#36](https://github.com/AndriiZakopets/pet-game/issues/36) |

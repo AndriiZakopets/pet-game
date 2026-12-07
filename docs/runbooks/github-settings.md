@@ -70,7 +70,7 @@ a pages             "$R/pages" --jq .html_url
 | Account: two-factor authentication | on (owner, 2026-12-07) | owner | not readable; account → **Settings → Password and authentication** |
 | Account: installed GitHub Apps, authorized OAuth apps | none (owner, 2026-12-07) | owner | not readable; account → **Settings → Integrations → Applications** |
 | Account: budgets | $0 with "stop usage" for Actions, Codespaces, Git LFS, Packages and all AI credit SKUs (owner, 2026-12-07); free included usage still runs | ADR-0008 | not readable; account → **Settings → Billing and licensing → Budgets and alerts** |
-| Account: tokens | deferred: keep the `gh` login or switch to the ADR-0012 fine-grained token (owner to decide; recommendation: keep the `gh` login, delete any token you do not recognise; keeping it means a short amendment to ADR-0012, the `github` MCP server stays disconnected (`GITHUB_MCP_PAT` unset) and agents work through `gh`) | owner | not readable; account → **Settings → Developer settings → Personal access tokens** |
+| Account: tokens | agents use the owner's `gh` login (GitHub CLI OAuth token); no agent token is created; the owner deletes any token they do not recognise (owner, 2026-12-07; ADR-0022) | owner, ADR-0022 | not readable; account → **Settings → Developer settings → Personal access tokens** |
 
 ## Plan availability
 
