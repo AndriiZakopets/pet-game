@@ -11,7 +11,7 @@ First game: an original co-op puzzle platformer (up to ~8 players per room).
 - Decisions: [docs/adr/](docs/adr/)
 - Tasks: [GitHub Issues](https://github.com/AndriiZakopets/pet-game/issues) and the [pet-game Project](https://github.com/users/AndriiZakopets/projects/1); conventions in [backlog/README.md](backlog/README.md)
 - Rules for AI agents (and humans): [AGENTS.md](AGENTS.md)
-- How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md); report a vulnerability privately: [SECURITY.md](SECURITY.md)
+- How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md)
 - Repository: [github.com/AndriiZakopets/pet-game](https://github.com/AndriiZakopets/pet-game) (private); changes reach `main` through pull requests
 
 ## Setup

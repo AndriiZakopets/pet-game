@@ -4,6 +4,3 @@ contact_links:
   - name: Backlog conventions and commands
     url: https://github.com/AndriiZakopets/pet-game/blob/main/backlog/README.md
     about: Types, epics, milestones, priority labels, blocked-by links and the gh commands agents use.
-  - name: Report a vulnerability privately
-    url: https://github.com/AndriiZakopets/pet-game/blob/main/SECURITY.md
-    about: Never in an issue. SECURITY.md says whom to tell and what is in scope.
