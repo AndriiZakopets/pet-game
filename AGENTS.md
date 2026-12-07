@@ -56,6 +56,6 @@ Each has a full standard in `docs/standards/`.
 
 - **One-time setup per clone:** `git config core.hooksPath .githooks`. The hooks in `.githooks/` block commits, local merge commits and pushes (including force-push and deletion) on `main`; `git pull --ff-only` still works (ADR-0008). Never bypass them with `--no-verify`. Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)) may move them into the chosen hook runner.
 - **Prerequisite: [gitleaks](https://github.com/gitleaks/gitleaks) 8.19+ on `PATH`** (Windows: `winget install --id Gitleaks.Gitleaks -e`). `pre-commit` and `pre-push` scan for secrets with it (`.gitleaks.toml`) and block the commit or push if it is missing; hook tests: `sh .githooks/hooks.test.sh` (#32).
-- **Project MCP servers** are listed in `.mcp.json` (ADR-0012); it holds no secrets. GitHub work goes through `gh` on the owner's login (ADR-0022), branch writes through `git` so the hooks run, never through the GitHub API.
+- **Project MCP servers** are listed in `.mcp.json` (ADR-0012); it holds no secrets. GitHub work goes through `gh` on the owner's login (ADR-0022). Branch writes go through `git` so the hooks run, never through the GitHub API.
 - **File policy** (LF line endings, binary types, executable scripts, Git LFS trigger; README → Setup → Line endings and file modes): `sh scripts/check-file-policy.sh`, tests `sh scripts/check-file-policy.test.sh`. A new `*.sh` needs `git add --chmod=+x <file>`.
 - Build, test and run commands are added in Phase B (bootstrap).

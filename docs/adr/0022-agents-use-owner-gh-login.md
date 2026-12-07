@@ -4,7 +4,7 @@
 - **Date:** 2026-12-07
 - **Research:** none; [ADR-0012](0012-mcp-automation.md) → Options considered, item 1, lists the identity options.
 - **Changes:**
-  - [ADR-0012](0012-mcp-automation.md) → agent GitHub identity: option A (the owner's existing `gh` login) replaces option B (a fine-grained PAT for this repository). Verdict items 1 and 2, the `agent` row's GitHub cell in Identities, and the owner follow-up "create the fine-grained PAT" no longer hold. The `github` server leaves `.mcp.json` and the MCP servers table, so the follow-up that denies its branch-writing tools (task-11, now #103) is moot. Also no longer true: "Path from task to production" step 1 (the PR is opened with the owner's login, not an agent PAT); in Consequences, the excluded tools as a guard of `main`, the agent PAT among the credentials the owner manages, and the prompt-injection reach (now whatever the owner's login can do, see below); the task-12 example of the GitHub server's `projects` toolset. ADR-0012's status line says `Amended by ADR-0022: agents use the owner's gh login, no GitHub MCP server`.
+  - [ADR-0012](0012-mcp-automation.md) → agent GitHub identity: option A (the owner's existing `gh` login) replaces option B (a fine-grained PAT for this repository). Verdict items 1 and 2, the `agent` row's GitHub cell in Identities, and the owner follow-up "create the fine-grained PAT" no longer hold. The `github` server leaves `.mcp.json` and the MCP servers table, so the follow-up that denies its branch-writing tools (task-11, now #103) is moot. Also no longer true: "Path from task to production" step 1 (the PR is opened with the owner's login, not an agent PAT); in Consequences, the Easier bullet on the token reaching one repository, the excluded tools as a guard of `main`, the agent PAT among the credentials the owner manages, and the prompt-injection reach (now whatever the owner's login can do, see below); the task-12 example of the GitHub server's `projects` toolset. ADR-0012's status line says `Amended by ADR-0022: agents use the owner's gh login, no GitHub MCP server`.
   - [ADR-0009](0009-backlog-tooling.md) → Tools and the task-12 follow-up: the GitHub MCP `issues` toolset is gone; `gh` covers sub-issues, types and fields. ADR-0009's status line says `Amended by ADR-0022: no GitHub MCP toolset, agents use gh only`.
   - [ADR-0021](0021-agent-merges-after-review-loop.md) → Changes: the remark that the GitHub MCP server keeps `merge_pull_request` excluded is moot (no server). ADR-0021's status line says `Amended by ADR-0022: no GitHub MCP server`.
 
@@ -24,7 +24,7 @@ From ADR-0012 item 1; all $0.
 ## Decision
 
 1. Agents work on GitHub through `gh` on the owner's login, and through `git` for branch writes (hooks still run). No agent token is created.
-2. The `github` server is removed from `.mcp.json`: it could not connect without the token, and `gh` covers the same work. Re-adding it (with any token) needs a new amendment of ADR-0012.
+2. The `github` server is removed from `.mcp.json` (decided by agent, 2026-12-07, owner to confirm): it could not connect without the token, and `gh` covers the same work. Re-adding it (with any token) needs a new amendment of ADR-0012.
 3. Everything else in ADR-0012 not listed in Changes stands.
 
 ## Consequences
