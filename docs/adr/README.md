@@ -26,7 +26,7 @@ Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
 | [0016](0016-google-cloud.md) | Google Cloud is the only hosting platform | Accepted |
 | [0017](0017-platform-room-runtime.md) | Platform room runtime with opt-in sync kits and host pools | Accepted; amended by 0007, 0013 |
 | [0020](0020-dependency-updates.md) | Dependency updates with Dependabot, vulnerability scanning with `pnpm audit` | Accepted |
-| [0021](0021-agent-merges-after-review-loop.md) | Agents merge their own PRs after an independent review loop | Accepted |
+| [0021](0021-agent-merges-after-review-loop.md) | Agents merge their own PRs after an independent review loop | Accepted; amended by 0022 |
 | [0022](0022-agents-use-owner-gh-login.md) | Agents use the owner's `gh` login; no GitHub MCP server | Accepted |
 
 ADR-0018 is reserved for [#62](https://github.com/AndriiZakopets/pet-game/issues/62) and ADR-0019 for [#63](https://github.com/AndriiZakopets/pet-game/issues/63) (see each issue). Other new ADRs take the next number after the highest existing or reserved one.

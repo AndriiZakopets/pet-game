@@ -1,6 +1,6 @@
 # ADR-0021: Agents merge their own PRs after an independent review loop
 
-- **Status:** Accepted (2026-12-07, the owner's decision in chat)
+- **Status:** Accepted (2026-12-07, the owner's decision in chat). Amended by [ADR-0022](0022-agents-use-owner-gh-login.md): no GitHub MCP server.
 - **Date:** 2026-12-07
 - **Research:** none; ADR-0012 → Options considered, item 6, lists the merge-gate options.
 - **Changes:**
