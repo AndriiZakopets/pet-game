@@ -2,7 +2,7 @@
 
 - Issue: #34
 - Date: 2026-12-07
-- Outcome: [ADR-0020](../adr/0020-dependency-updates.md) **Proposed**
+- Outcome: [ADR-0020](../adr/0020-dependency-updates.md) **Accepted** (2026-12-07) with changes. All updates run **monthly**; Dependabot alerts and security updates stay **off**, so `pnpm audit` is the only scanner; agents merge after review. The draft config below matches the verdict; the analysis is kept as written.
 
 ## Question
 
@@ -233,9 +233,7 @@ updates:
   - package-ecosystem: npm            # pnpm 12 workspaces and catalogs
     directory: /
     schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
+      interval: monthly
       timezone: Europe/Kyiv
     cooldown:
       default-days: 3
@@ -253,9 +251,6 @@ updates:
         applies-to: version-updates
         update-types: [major]
         patterns: ["*"]
-      npm-security:
-        applies-to: security-updates
-        patterns: ["*"]
 
   - package-ecosystem: github-actions # updates the SHA and the "# vX.Y.Z" comment
     directory: /
@@ -268,7 +263,8 @@ updates:
       prefix: ci
       include: scope
     groups:
-      github-actions:
+      github-actions:                     # majors stay separate PRs
+        update-types: [minor, patch]
         patterns: ["*"]
 
   - package-ecosystem: docker         # glibc Node 26 base images (ADR-0007)
@@ -282,7 +278,8 @@ updates:
       prefix: chore
       include: scope
     groups:
-      docker:
+      docker:                     # majors stay separate PRs
+        update-types: [minor, patch]
         patterns: ["*"]
 
   - package-ecosystem: opentofu       # providers, modules and .terraform.lock.hcl
@@ -296,7 +293,8 @@ updates:
       prefix: chore
       include: scope
     groups:
-      opentofu:
+      opentofu:                     # majors stay separate PRs
+        update-types: [minor, patch]
         patterns: ["*"]
 ```
 
@@ -330,16 +328,7 @@ jobs:
 
 ## Owner actions
 
-None of these is needed before the ADR is accepted, and all are $0. Click paths are as of 2026-12-07; GitHub renames the settings pages from time to time. #33's `docs/runbooks/github-settings.md` will hold the full settings baseline once it exists.
-
-| # | Action | When | Click path | Cost |
-|---|---|---|---|---|
-| 1 | Turn on the dependency graph and **Dependabot alerts** | after accepting ADR-0020 | Repository → Settings → Security: "Advanced Security" (older UI: "Code security and analysis") → Dependency graph: Enable; Dependabot alerts: Enable | $0 |
-| 2 | Turn on **Dependabot security updates** and **grouped security updates** | when #28 merges `dependabot.yml` | same page → Dependabot security updates: Enable; Grouped security updates: Enable | $0 |
-| 3 | Keep **Allow auto-merge** off | — (already off; on private Free it is not offered) | Settings → General → Pull Requests | $0 |
-| 4 | Do **not** install the Renovate app, and create no token for a bot | — | — | $0 |
-| 5 | Merge the update PRs: about 2 a week (one npm group, sometimes a majors group), plus 3 monthly | ongoing | the PR page → "Squash and merge" once CI is green | time only |
-| 6 | Give the verdict on ADR-0020 and the open questions below | now | PR comment or chat | — |
+After the verdict (2026-12-07) none remain: version updates start when #28 commits `dependabot.yml` (no settings toggle). Dependabot alerts and security updates stay off (owner's choice), the dependency graph is on, "Allow auto-merge" stays off (not offered on private Free), and no Renovate app or bot token is created. #33's runbook records these values.
 
 ## Open questions for the owner
 

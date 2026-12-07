@@ -46,7 +46,7 @@ Each has a full standard in `docs/standards/`.
 
 - Repository language is English: code, docs, commits, issues. Ukrainian lives in locale files. Talk to the owner in Ukrainian. (ADR-0002)
 - One monorepo for platform, games, shared packages, infrastructure and docs (ADR-0015), hosted privately at `github.com/AndriiZakopets/pet-game` (`origin`).
-- Commits follow Conventional Commits. Branching follows ADR-0003 (Accepted): short-lived topic branches from `main`, no long-lived `next`; commands in `docs/git-workflow.md`. Work reaches `main` only through a GitHub pull request (`gh pr create`) whose title is a Conventional Commit and whose body has every section of `.github/pull_request_template.md`; never merge into `main` locally.
+- Commits follow Conventional Commits. Branching follows ADR-0003 (Accepted): short-lived topic branches from `main`, no long-lived `next`; commands in `docs/git-workflow.md`. Work reaches `main` only through a GitHub pull request (`gh pr create`) whose title is a Conventional Commit and whose body has every section of `.github/pull_request_template.md`; never merge into `main` locally. Dependabot's PRs are the exception: own branch names and bodies, Conventional Commit titles (ADR-0020).
 - Every behaviour change ships with tests at the lowest level that can catch its failure.
 - Original content only: the first game shares a genre and mechanics with existing co-op platformers but has its own name, art, audio and levels.
 

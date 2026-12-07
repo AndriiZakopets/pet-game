@@ -48,5 +48,5 @@ Reference baseline: OWASP ASVS level 1 and the OWASP Top 10, applied proportiona
 | Secrets 1: no secrets in the repository | gitleaks in `pre-commit` and `pre-push`, and in CI | git, CI | [#32](https://github.com/AndriiZakopets/pet-game/issues/32) |
 | Secrets 1: no literal tokens in `.mcp.json` | check that every credential value is an `${ENV}` reference | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
 | Secrets 2–3: keyless CI, least privilege, no agent production writes | — (IaC review) | — | review-only |
-| Secrets 4: lockfile, scanning, updates | `pnpm install --frozen-lockfile` in CI; dependency updates and vulnerability scan | CI | [#28](https://github.com/AndriiZakopets/pet-game/issues/28); [#34](https://github.com/AndriiZakopets/pet-game/issues/34) |
+| Secrets 4: lockfile, scanning, updates | `pnpm install --frozen-lockfile` in CI; Dependabot version updates, monthly (`.github/dependabot.yml`); `pnpm audit --audit-level=high` in `checks` and weekly `audit.yml` (ADR-0020) | CI | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) |
 | Personal data 1–3, 5 | room record TTL integration test; the rest | CI | [#28](https://github.com/AndriiZakopets/pet-game/issues/28); otherwise review-only |
