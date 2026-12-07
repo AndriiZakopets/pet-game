@@ -46,5 +46,5 @@ Decided in [ADR-0023](docs/adr/0023-license-policy.md) (not legal advice):
 
 - **This project's own code, docs, art, audio, levels and names: all rights reserved.** There is no `LICENSE` file; a license is chosen only if the repository goes public.
 - **Contributions:** no formal terms (no DCO, no CLA).
-- **Dependencies:** permissive licenses only: `MIT`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `0BSD`, `MPL-2.0` (unmodified files); fonts `OFL-1.1`. GPL, LGPL, AGPL and unknown licenses are forbidden. CI enforces the list once [#28](https://github.com/AndriiZakopets/pet-game/issues/28) adds the check.
-- **Third-party assets:** only `CC0-1.0` or `CC-BY-4.0`, each file listed in a `CREDITS.md` next to the assets (file, source URL, author, license).
+- **Dependencies:** permissive licenses only: `MIT`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `0BSD`, `MPL-2.0` (unmodified files), plus the permissive equivalents `MIT-0`, `BlueOak-1.0.0`, `Python-2.0`, `Unlicense`, `CC0-1.0` and `CC-BY-4.0` (data packages); fonts `OFL-1.1`, with `OFL.txt` kept next to the font files. GPL, LGPL, AGPL and unknown licenses are forbidden. Own workspace packages are `"private": true`, `"license": "UNLICENSED"`. CI enforces the list once [#28](https://github.com/AndriiZakopets/pet-game/issues/28) adds the check.
+- **Third-party assets:** only `CC0-1.0` or `CC-BY-4.0`, each file listed in a `CREDITS.md` next to the assets (file, source URL, author, license); CC BY credits are also shown to players.

@@ -24,7 +24,7 @@ Not required, and not to be proposed (owner, 2026-12-07): certifications or comp
 2. CI authenticates to the cloud without long-lived keys (workload identity federation).
 3. Least-privilege service accounts per environment; agents get no production write access.
 4. Dependencies are pinned via lockfile, scanned by `pnpm audit` in CI, which fails the build (no Dependabot alert emails), and updated monthly by Dependabot (ADR-0020).
-5. Dependency licenses come from the permissive allow list in ADR-0023 (README → Licensing); CI checks it once #28 adds the check.
+5. Dependency licenses come from the permissive allow list in ADR-0023 (README → Licensing); CI checks it once #28 adds the check, and the client build ships a third-party licenses file.
 
 ## Personal data (GDPR applies: EU players)
 
