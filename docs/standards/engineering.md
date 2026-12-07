@@ -85,9 +85,9 @@ Everything is tested: business logic, game rules, utilities, protocol, UI flows.
 4. **Follow-ups land where they are needed.** Each ADR follow-up is copied into the issue it names (Notes or a comment) in the same PR. "When accepted, also update …" lists in an issue are done before the issue is closed, not left behind.
 5. **History stays history.** Closed issues, `backlog/completed/`, `backlog/MIGRATED.md`, research reports and an ADR's revision log record what was true then and are not rewritten; living documents must reflect the current decision.
 6. Every PR description lists the docs it touched and the sweep searches, or states "no docs affected" with the reason. The PR template (`.github/pull_request_template.md`) has these sections.
-7. **Automated drift checks** ([#100](https://github.com/AndriiZakopets/pet-game/issues/100); [#37](https://github.com/AndriiZakopets/pet-game/issues/37)'s docs workflow is the first slice):
-   - relative Markdown links and anchors resolve (lychee, offline);
-   - every ADR's status line matches its row in `docs/adr/README.md`;
+7. **Automated drift checks** ([#100](https://github.com/AndriiZakopets/pet-game/issues/100); [#37](https://github.com/AndriiZakopets/pet-game/issues/37)'s docs workflow `.github/workflows/docs.yml` is the first slice and runs the first two now; locally `sh scripts/checks/all.sh`):
+   - relative Markdown links and anchors resolve (lychee, offline): `scripts/checks/links.sh`;
+   - every ADR's status line matches its row in `docs/adr/README.md`: `scripts/checks/adr-index.sh`;
    - living docs cite no stale ADR status ("ADR-0011 (Proposed" after it is Accepted);
    - every `pnpm <script>` named in a living doc exists in a `package.json`, and every repository path in backticks or links exists;
    - issue structure: every open non-epic issue has one parent epic, one `priority:` label and a milestone (ADR-0009; replaces the task-file lint);
@@ -159,7 +159,7 @@ Latest two versions of Chrome, Edge, Firefox, Safari (desktop).
 | Testing 5: flaky tests | Playwright `retries: 1`, `forbidOnly`; flaky list in the job summary | CI e2e | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) (ADR-0011) |
 | Testing 1: test at the lowest level; regression test first | — | — | review-only |
 | Docs 1–6 | PR template sections; `pr-body` job | GitHub, CI | Now (template), [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
-| Docs 7: drift checks | see the list above | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
+| Docs 7: drift checks | links and ADR index: `scripts/checks/` in `.github/workflows/docs.yml`; the rest of the list above | CI | Now (links, ADR index; [#37](https://github.com/AndriiZakopets/pet-game/issues/37)), [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
 | Wire-size budget | egress projection test | CI `checks` | [#102](https://github.com/AndriiZakopets/pet-game/issues/102) |
 | Shell and game KB budgets | size-limit | CI `checks` | [#102](https://github.com/AndriiZakopets/pet-game/issues/102) |
 | Other performance budgets (fps, tick time) | bot runs report them; no gate yet | bots | review-only until a gate is specified |
