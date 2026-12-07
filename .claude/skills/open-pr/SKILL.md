@@ -1,6 +1,6 @@
 ---
 name: open-pr
-description: Open a pull request into main for the current topic branch. Rebases on origin/main, writes the body with every section of the repository's PR template (summary, task, testing, skills used, docs touched, sweep, decided-by-agent items, owner questions, monthly cost, live-compatibility impact, merge order) and runs gh pr create. Use as the last step of every lane.
+description: Open a pull request into main for the current topic branch. Rebases on origin/main, writes the body with every section of the repository's PR template (summary, task, testing, skills used, docs touched, sweep, decided-by-agent items, owner questions, monthly cost, live-compatibility impact, merge order) and runs gh pr create. Use before review-change in every lane.
 ---
 
 # Open a pull request
@@ -49,4 +49,4 @@ End the body with the attribution line your tool requires, if any.
 gh pr create --base main --title "<title>" --body-file <file>
 ```
 
-The PR links the issue through `Closes #N` / `Refs #N`; nothing else to update. Do not merge; the owner merges (squash).
+The PR links the issue through `Closes #N` / `Refs #N`; nothing else to update. Do not merge yet: next comes the review loop in `review-change`, which ends with the merge.
