@@ -24,7 +24,7 @@ Not required, and not to be proposed (owner, 2026-12-07): certifications or comp
 2. CI authenticates to the cloud without long-lived keys (workload identity federation).
 3. Least-privilege service accounts per environment; agents get no production write access.
 4. Dependencies are pinned via lockfile, scanned by `pnpm audit` in CI, which fails the build (no Dependabot alert emails), and updated monthly by Dependabot (ADR-0020).
-5. Dependency licenses come from the permissive allow list in ADR-0023 (README → Licensing); CI checks it once #28 adds the check, and the client build ships a third-party licenses file.
+5. Dependency licenses come from the permissive allow list in ADR-0023 (README → Licensing); CI checks it once #28 adds the check, and the client build ships a third-party licenses file. Third-party assets are `CC0-1.0` or `CC-BY-4.0` and listed in the `CREDITS.md` of their folder, CC BY credits are shown to players, and fonts are `OFL-1.1` with `OFL.txt` next to them.
 
 ## Personal data (GDPR applies: EU players)
 
@@ -53,5 +53,6 @@ Not required, and not to be proposed (owner, 2026-12-07): certifications or comp
 | Secrets 1: no literal tokens in `.mcp.json` | check that every credential value is an `${ENV}` reference | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
 | Secrets 2–3: keyless CI, least privilege, no agent production writes | — (IaC review) | — | review-only |
 | Secrets 4: lockfile, scanning, updates | `pnpm install --frozen-lockfile` in CI; Dependabot version updates, monthly (`.github/dependabot.yml`); `pnpm audit --audit-level=high` in `checks` and weekly `audit.yml` (ADR-0020) | CI | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) |
-| Secrets 5: dependency licenses | a free license check (for example `pnpm licenses list --json` against the ADR-0023 allow list) | CI `checks` | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) |
+| Secrets 5: dependency licenses | a free license check (for example `pnpm licenses list --json` against the ADR-0023 allow list); the client build emits the third-party licenses file | CI `checks` | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) |
+| Secrets 5: assets and fonts (`CREDITS.md`, CC0 or CC BY, player-visible CC BY credits, `OFL.txt`) | — | — | review-only until [#62](https://github.com/AndriiZakopets/pet-game/issues/62) specifies a check that every asset file is listed in its `CREDITS.md` |
 | Personal data 1–3, 5 | room record TTL integration test; the rest | CI | [#28](https://github.com/AndriiZakopets/pet-game/issues/28); otherwise review-only |
