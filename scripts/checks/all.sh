@@ -1,0 +1,30 @@
+#!/bin/sh
+# Runs every repository check and the checks' own tests, the same list CI runs
+# (.github/workflows/docs.yml). Every check runs even after one fails.
+# Run from anywhere inside the repository: sh scripts/checks/all.sh
+# Needs lychee for the link check (scripts/checks/links.sh says how to install it).
+# The secret scan is not here: the git hooks run it on commit and push, CI on the pushed range.
+# Exit 0 when all pass, 1 otherwise; the failing ones are listed at the end.
+
+top=$(git rev-parse --show-toplevel) || exit 1
+cd "$top" || exit 1
+failed=""
+
+run() {
+  echo "== $*"
+  if ! sh "$@"; then failed="$failed
+  sh $*"; fi
+}
+
+run scripts/checks/links.sh
+run scripts/checks/adr-index.sh
+run scripts/check-file-policy.sh
+run scripts/checks/links.test.sh
+run scripts/checks/adr-index.test.sh
+run scripts/check-file-policy.test.sh
+
+if [ -n "$failed" ]; then
+  echo "== FAILED:$failed"
+  exit 1
+fi
+echo "== all checks passed"
