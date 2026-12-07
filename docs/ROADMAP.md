@@ -121,3 +121,5 @@ Suggested order: F1 and [#86](https://github.com/AndriiZakopets/pet-game/issues/
 - Mobile/touch adaptation per game.
 - Spectating as a feature (joining only to watch), voice chat.
 - More locales.
+
+Demo for #37 (throwaway, never merged): see [the plan](docs/no-such-plan.md).
