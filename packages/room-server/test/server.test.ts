@@ -1,0 +1,473 @@
+// Integration tests of the room server (ADR-0011 level 5): HTTP API, control channel, limits and
+// logs against the real server with in-memory adapters.
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { HOST_AWAY_MS, ROOM_CODE_ALPHABET } from "@pet-game/room-core";
+import type { RoomView, ServerMessage } from "@pet-game/room-protocol";
+import { afterEach, describe, expect, it } from "vitest";
+import { RECORD_TTL_MS, type RoomStore, fileRoomStore, memoryRoomStore } from "../src/index.ts";
+import { Client, type Harness, ORIGIN, createRoom, identity, startServer } from "./harness.ts";
+
+let h: Harness;
+const clients: Client[] = [];
+
+async function ready(): Promise<Client> {
+  const client = await Client.ready(h);
+  clients.push(client);
+  return client;
+}
+
+afterEach(async () => {
+  for (const c of clients.splice(0)) c.close();
+  await h?.close();
+});
+
+const isRoom = (m: ServerMessage): m is Extract<ServerMessage, { type: "room" }> => m.type === "room";
+const names = (room: RoomView) => room.members.map((m) => m.nickname);
+
+/** A code no room has: same alphabet, almost surely free. */
+const UNKNOWN_CODE = ROOM_CODE_ALPHABET.slice(-6);
+
+describe("health", () => {
+  it("answers 200 at /health", async () => {
+    h = await startServer();
+    const response = await fetch(`${h.url}/health`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ok", build: "test", pool: "standard" });
+  });
+});
+
+describe("create and join", () => {
+  it("creates a room, and two players see each other in the lobby", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    expect(code).toMatch(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/);
+
+    const host = await ready();
+    const first = await host.join(code, identity("Оля"));
+    expect(first.message).toMatchObject({
+      type: "room",
+      you: first.who.playerId,
+      room: { code, hostId: first.who.playerId },
+    });
+
+    const guest = await ready();
+    const second = await guest.join(`${code.slice(0, 3).toLowerCase()}-${code.slice(3)}`, identity("Andrii"));
+    expect(second.message.type).toBe("room");
+    if (second.message.type !== "room") return;
+    expect(names(second.message.room)).toEqual(["Оля", "Andrii"]);
+    expect(second.message.room.members.map((m) => m.seat)).toEqual([0, 1]);
+
+    const update = await host.next(
+      (m): m is Extract<ServerMessage, { type: "room" }> => isRoom(m) && m.room.members.length === 2,
+    );
+    expect(names(update.room)).toEqual(["Оля", "Andrii"]);
+    expect(update.seq).toBeGreaterThan(first.message.type === "room" ? first.message.seq : 0);
+  });
+
+  it("writes the room record on create and on join, with only the token's hash", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    expect(await h.store.get(code)).toMatchObject({
+      code,
+      status: "lobby",
+      members: [],
+      location: { pool: "standard", build: "test" },
+    });
+    const who = identity();
+    await (await ready()).join(code, who);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const record = await h.store.get(code);
+    expect(record?.members).toHaveLength(1);
+    expect(record?.hostId).toBe(who.playerId);
+    expect(JSON.stringify(record)).not.toContain(who.identityToken);
+  });
+
+  it("answers room-not-found for an unknown or malformed code", async () => {
+    h = await startServer();
+    const client = await ready();
+    expect((await client.join(UNKNOWN_CODE)).message).toEqual({ type: "error", reason: "room-not-found" });
+    expect((await client.join("nope")).message).toEqual({ type: "error", reason: "room-not-found" });
+  });
+
+  it("refuses an invalid nickname", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    expect((await (await ready()).join(code, identity("   "))).message).toEqual({
+      type: "error",
+      reason: "invalid-nickname",
+    });
+  });
+
+  it("refuses a second join on the same connection", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    const client = await ready();
+    await client.join(code);
+    expect((await client.join(code)).message).toEqual({ type: "error", reason: "invalid-message" });
+  });
+
+  it("refuses a join with a known playerId but another token", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    const who = identity();
+    await (await ready()).join(code, who);
+    const impostor = { ...who, identityToken: identity().identityToken };
+    expect((await (await ready()).join(code, impostor)).message).toEqual({
+      type: "error",
+      reason: "identity-mismatch",
+    });
+  });
+
+  it("refuses unknown games and malformed create requests", async () => {
+    h = await startServer();
+    const post = (body: string) =>
+      fetch(`${h.url}/api/rooms`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body,
+      });
+    expect((await post(JSON.stringify({ gameId: "chess" }))).status).toBe(400);
+    expect(await (await post(JSON.stringify({ gameId: "chess" }))).json()).toEqual({ error: "unknown-game" });
+    expect((await post("{")).status).toBe(400);
+    expect((await post(JSON.stringify({ gameId: "probe-event", extra: 1 }))).status).toBe(400);
+    expect((await post("x".repeat(2_000))).status).toBe(400);
+  });
+});
+
+describe("handshake and invalid messages", () => {
+  it("rejects a client whose protocol range is not supported and closes", async () => {
+    h = await startServer();
+    const client = await Client.open(h);
+    clients.push(client);
+    client.send({ type: "hello", protocol: { min: 99, max: 100 }, build: "future" });
+    expect(await client.next((m) => m.type === "reject")).toEqual({ type: "reject", reason: "protocol-unsupported" });
+    expect(await client.closed).toBe(1008);
+  });
+
+  it("drops messages before hello, malformed JSON, schema failures and oversized messages, and keeps the room", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    const early = await Client.open(h);
+    clients.push(early);
+    early.send({ type: "join", code, ...identity() });
+    expect(await early.next((m) => m.type === "error")).toEqual({ type: "error", reason: "invalid-message" });
+
+    const host = await ready();
+    await host.join(code);
+    for (const bad of [
+      "{",
+      JSON.stringify({ type: "kick", playerId: "not-a-uuid" }),
+      JSON.stringify({ type: "nope" }),
+      "x".repeat(5_000),
+    ]) {
+      host.send(bad);
+      expect(await host.next((m) => m.type === "error")).toEqual({ type: "error", reason: "invalid-message" });
+    }
+    const guest = await ready();
+    expect((await guest.join(code)).message.type).toBe("room");
+    expect(h.logs.some((l) => l.includes("invalid control message dropped"))).toBe(true);
+  });
+
+  it("closes a connection that sends a frame over 16 KiB", async () => {
+    h = await startServer();
+    const client = await ready();
+    client.send("x".repeat(17 * 1024));
+    expect(await client.closed).toBe(1009);
+  });
+});
+
+describe("origins", () => {
+  it("refuses a WebSocket upgrade from a foreign origin", async () => {
+    h = await startServer();
+    await expect(Client.open(h, "https://evil.example")).rejects.toThrow(/403/);
+  });
+
+  it("refuses API calls from a foreign origin and answers CORS preflights for allowed ones", async () => {
+    h = await startServer();
+    const foreign = await fetch(`${h.url}/api/rooms`, {
+      method: "POST",
+      headers: { origin: "https://evil.example" },
+      body: "{}",
+    });
+    expect(foreign.status).toBe(403);
+    const preflight = await fetch(`${h.url}/api/rooms`, { method: "OPTIONS", headers: { origin: ORIGIN } });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+    const code = await createRoom(h);
+    expect(code).toHaveLength(6);
+  });
+});
+
+describe("rate limits", () => {
+  it("refuses the 11th join attempt in a minute from one IP, and allows it again a minute later", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    const results: string[] = [];
+    for (let i = 0; i < 11; i++) {
+      const client = await ready();
+      const { message } = await client.join(code, identity(`p${i}`));
+      results.push(message.type === "error" ? message.reason : message.type);
+    }
+    expect(results.slice(0, 10)).toEqual(Array(10).fill("room"));
+    expect(results[10]).toBe("rate-limited");
+
+    h.clock.now += 60_000;
+    expect((await (await ready()).join(code)).message.type).toBe("room");
+    expect(h.logs.some((l) => l.includes('"action":"join"'))).toBe(true);
+  });
+
+  it("refuses join attempts past 60 an hour from one IP, even with the minute's limit unspent", async () => {
+    h = await startServer();
+    const client = await ready();
+    const reasons: string[] = [];
+    // Ten a minute for six minutes spends the 60; the hour bucket refills one a minute meanwhile.
+    for (let minute = 0; minute <= 6; minute++) {
+      for (let i = 0; i < 10; i++) {
+        const { message } = await client.join(UNKNOWN_CODE);
+        reasons.push(message.type === "error" ? message.reason : message.type);
+      }
+      h.clock.now += 60_000;
+    }
+    expect(reasons.slice(0, 66)).toEqual(Array(66).fill("room-not-found"));
+    expect(reasons.slice(66)).toEqual(Array(4).fill("rate-limited"));
+  });
+
+  it("does not charge a member's reconnects to the join limit", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    const who = identity();
+    for (let i = 0; i < 15; i++) expect((await (await ready()).join(code, who)).message.type).toBe("room");
+    expect((await (await ready()).join(code, identity("Sam"))).message.type).toBe("room");
+  });
+
+  it("refuses the 6th room created in a minute from one IP with 429", async () => {
+    h = await startServer();
+    for (let i = 0; i < 5; i++) await createRoom(h);
+    const response = await fetch(`${h.url}/api/rooms`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: ORIGIN },
+      body: JSON.stringify({ gameId: "probe-event" }),
+    });
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "rate-limited" });
+  });
+
+  it("refuses every lookup for the rest of the hour once failed lookups reach the cap", async () => {
+    // The real cap is 600 an hour; one test IP cannot get there under its own 60-an-hour join limit.
+    h = await startServer({ limits: { failedLookupsPerHour: 3 } });
+    const code = await createRoom(h);
+    const client = await ready();
+    for (let i = 0; i < 3; i++)
+      expect((await client.join(UNKNOWN_CODE)).message).toEqual({ type: "error", reason: "room-not-found" });
+    expect((await client.join(code)).message).toEqual({ type: "error", reason: "rate-limited" });
+    expect(h.logs.some((l) => l.includes('"severity":"ERROR"') && l.includes("hourly cap"))).toBe(true);
+
+    h.clock.now += 3_600_000; // the clock starts on the hour: this is the next hour
+    expect((await client.join(code)).message.type).toBe("room");
+  });
+});
+
+describe("browser identity across connections", () => {
+  it("moves the member to a second connection and tells the first it was replaced", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    const who = identity();
+    const firstTab = await ready();
+    await firstTab.join(code, who);
+    const secondTab = await ready();
+    const { message } = await secondTab.join(code, who);
+    expect(message).toMatchObject({ type: "room", room: { members: [{ playerId: who.playerId, connected: true }] } });
+    expect(await firstTab.next((m) => m.type === "removed")).toEqual({ type: "removed", reason: "replaced" });
+    expect(await firstTab.closed).toBe(1000);
+  });
+
+  it("keeps a disconnected member's seat and reconnects it with the same identity", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    const host = await ready();
+    const hostWho = identity("Host");
+    await host.join(code, hostWho);
+    const guestWho = identity("Guest");
+    const guest = await ready();
+    await guest.join(code, guestWho);
+    guest.close();
+    const away = await host.next(
+      (m): m is Extract<ServerMessage, { type: "room" }> =>
+        isRoom(m) && m.room.members.some((x) => x.playerId === guestWho.playerId && !x.connected),
+    );
+    expect(away.room.members[1]?.seat).toBe(1);
+    const back = await ready();
+    const { message } = await back.join(code, guestWho);
+    expect(message).toMatchObject({
+      type: "room",
+      room: { members: [{}, { playerId: guestWho.playerId, seat: 1, connected: true }] },
+    });
+  });
+
+  it("does not seat a connection that closed while its room was read from the store", async () => {
+    const shared = memoryRoomStore();
+    const first = await startServer({ store: shared });
+    const code = await createRoom(first);
+    await first.close();
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+    const slow: RoomStore = { ...shared, get: async (c) => gate.then(() => shared.get(c)) };
+    h = await startServer({ store: slow });
+    const gone = await ready();
+    gone.send({ type: "join", code, ...identity("Оля") });
+    await new Promise((resolve) => setTimeout(resolve, 50)); // the join is waiting on the store
+    gone.close();
+    await gone.closed;
+    await new Promise((resolve) => setTimeout(resolve, 50)); // the server saw the close
+    release();
+    const { message } = await (await ready()).join(code, identity("Sam"));
+    if (!isRoom(message)) throw new Error(`no lobby: ${JSON.stringify(message)}`);
+    expect(names(message.room)).toEqual(["Sam"]);
+  });
+
+  it("passes the host on after 30 s away", async () => {
+    h = await startServer({ tickMs: 20 });
+    const code = await createRoom(h);
+    const host = await ready();
+    const hostWho = identity("Host");
+    await host.join(code, hostWho);
+    const guest = await ready();
+    const guestWho = identity("Guest");
+    await guest.join(code, guestWho);
+    host.close();
+    await guest.next((m) => isRoom(m) && m.room.members.some((x) => !x.connected));
+    h.clock.now += HOST_AWAY_MS;
+    const update = await guest.next(
+      (m): m is Extract<ServerMessage, { type: "room" }> => isRoom(m) && m.room.hostId === guestWho.playerId,
+    );
+    expect(update.room.hostId).toBe(guestWho.playerId);
+  });
+});
+
+describe("leave and host actions", () => {
+  it("lets the host kick a member and refuses kicks from others", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    const host = await ready();
+    const hostWho = identity("Host");
+    await host.join(code, hostWho);
+    const guest = await ready();
+    const guestWho = identity("Guest");
+    await guest.join(code, guestWho);
+
+    guest.send({ type: "kick", playerId: hostWho.playerId });
+    expect(await guest.next((m) => m.type === "error")).toEqual({ type: "error", reason: "not-host" });
+
+    host.send({ type: "kick", playerId: guestWho.playerId });
+    expect(await guest.next((m) => m.type === "removed")).toEqual({ type: "removed", reason: "kicked" });
+    const update = await host.next(
+      (m): m is Extract<ServerMessage, { type: "room" }> => isRoom(m) && m.room.members.length === 1,
+    );
+    expect(names(update.room)).toEqual(["Host"]);
+  });
+
+  it("removes a member who leaves and hands the host role on", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    const host = await ready();
+    await host.join(code, identity("Host"));
+    const guest = await ready();
+    const guestWho = identity("Guest");
+    await guest.join(code, guestWho);
+    host.send({ type: "leave" });
+    expect(await host.next((m) => m.type === "removed")).toEqual({ type: "removed", reason: "left" });
+    const update = await guest.next(
+      (m): m is Extract<ServerMessage, { type: "room" }> => isRoom(m) && m.room.members.length === 1,
+    );
+    expect(update.room.hostId).toBe(guestWho.playerId);
+  });
+
+  it("refuses member actions from a connection that has not joined", async () => {
+    h = await startServer();
+    const client = await ready();
+    client.send({ type: "leave" });
+    expect(await client.next((m) => m.type === "error")).toEqual({ type: "error", reason: "not-a-member" });
+  });
+});
+
+describe("logs", () => {
+  it("never contain an identity token or the client's IP address", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    const who = identity("Оля");
+    const client = await ready();
+    await client.join(code, who);
+    // Invalid messages that carry the token must not echo it into the logs either.
+    client.send(JSON.stringify({ type: "join", code, ...who, extra: true }));
+    await client.next((m) => m.type === "error");
+    const other = await ready();
+    await other.join(code, { ...who, identityToken: identity().identityToken });
+    client.close();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(h.logs.length).toBeGreaterThan(3);
+    expect(h.logs.some((l) => l.includes(who.playerId))).toBe(true);
+    for (const line of h.logs) {
+      expect(line).not.toContain(who.identityToken);
+      expect(line).not.toContain("127.0.0.1");
+      expect(() => JSON.parse(line)).not.toThrow();
+    }
+  });
+});
+
+describe("file RoomStore", () => {
+  it("keeps records across a restart and serves the open room again", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "rooms-"));
+    try {
+      const path = join(dir, "rooms.json");
+      const clock = { now: Date.UTC(2026, 11, 8, 12) };
+      h = await startServer({ store: fileRoomStore(path), clock });
+      const code = await createRoom(h);
+      const who = identity("Оля");
+      const first = await ready();
+      await first.join(code, who);
+      first.close();
+      for (const c of clients.splice(0)) c.close();
+      await h.close();
+
+      h = await startServer({ store: fileRoomStore(path), clock });
+      const again = await ready();
+      const { message } = await again.join(code, who);
+      expect(message).toMatchObject({
+        type: "room",
+        room: { code, hostId: who.playerId, members: [{ playerId: who.playerId, seat: 0 }] },
+      });
+    } finally {
+      await h.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("deletes closed records 24 h after closing and never reissues a held code", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "rooms-"));
+    try {
+      const store = fileRoomStore(join(dir, "rooms.json"));
+      const record = {
+        code: "K7MQ4X",
+        gameId: "probe-event",
+        status: "closed" as const,
+        limits: { maxPlayers: 2, seatHoldMs: 60_000 },
+        hostId: null,
+        members: [],
+        location: { pool: "standard" as const, hostUrl: "http://localhost", build: "test" },
+        createdAt: 0,
+        lastActivityAt: 0,
+        closedAt: 1_000,
+      };
+      expect(await store.create(record)).toBe(true);
+      expect(await store.create({ ...record, status: "lobby", closedAt: null })).toBe(false);
+      expect(await store.deleteExpired(1_000 + RECORD_TTL_MS - 1)).toBe(0);
+      expect(await fileRoomStore(join(dir, "rooms.json")).get("K7MQ4X")).toMatchObject({ code: "K7MQ4X" });
+      expect(await store.deleteExpired(1_000 + RECORD_TTL_MS)).toBe(1);
+      expect(await fileRoomStore(join(dir, "rooms.json")).get("K7MQ4X")).toBeNull();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

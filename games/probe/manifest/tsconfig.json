@@ -1,0 +1,6 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "include": ["src"],
+  "compilerOptions": { "outDir": "dist/tsc" },
+  "references": [{ "path": "../../../packages/game-contract" }]
+}

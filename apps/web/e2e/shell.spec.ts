@@ -122,10 +122,22 @@ test("the home page is usable keyboard-only with a visible focus indicator", asy
   const englishButton = page.getByRole("button", { name: en["platform.locale.label"] });
   await expect(englishButton).toBeFocused();
 
-  // Tab reaches the footer link, then leaves the page: no keyboard trap. WebKit skips links on
-  // Tab by default (Safari's "Press Tab to highlight each item" setting is off, and Playwright's
-  // WebKit on Windows has no Option+Tab), so there Tab goes from the switch out of the page.
+  // Tab moves through the room controls (#138) to the footer link, then leaves the page: no
+  // keyboard trap. WebKit skips links on Tab by default (Safari's "Press Tab to highlight each
+  // item" setting is off, and Playwright's WebKit on Windows has no Option+Tab), so there the last
+  // stop on the page is the Join button.
   const licenses = page.getByRole("link", { name: en["platform.footer.licenses"] });
+  const joinButton = page.getByRole("button", { name: en["platform.play.join"] });
+  for (const control of [
+    page.getByLabel(en["platform.play.nickname"]),
+    page.getByRole("button", { name: en["platform.play.create"] }),
+    page.getByLabel(en["platform.play.code"]),
+    joinButton,
+  ]) {
+    await page.keyboard.press("Tab");
+    await expect(control).toBeFocused();
+    await expectVisibleFocus(page);
+  }
   if (browserName !== "webkit") {
     await page.keyboard.press("Tab");
     await expect(licenses).toBeFocused();
@@ -133,13 +145,20 @@ test("the home page is usable keyboard-only with a visible focus indicator", asy
   }
   await page.keyboard.press("Tab");
   await expect(licenses).not.toBeFocused();
-  await expect(englishButton).not.toBeFocused();
+  await expect(joinButton).not.toBeFocused();
+  // Shift+Tab comes back into the page. Headless Firefox resumes from the last text caret (the
+  // code field) once focus has left the document, so there only "back on a page control" holds.
+  if (browserName === "firefox") {
+    await page.keyboard.press("Shift+Tab");
+    expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+    return;
+  }
   if (browserName !== "webkit") {
     await page.keyboard.press("Shift+Tab");
     await expect(licenses).toBeFocused();
   }
   await page.keyboard.press("Shift+Tab");
-  await expect(englishButton).toBeFocused();
+  await expect(joinButton).toBeFocused();
 });
 
 /** The focused element draws an outline of at least 2 CSS px (accessibility.md rule 1). */

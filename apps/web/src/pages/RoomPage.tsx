@@ -1,0 +1,240 @@
+// The lobby, `/<locale>/rooms/<code>` (ADR-0017: the room page is the lobby): the room code, the
+// invite link, every member with host, you, spectator and away in text, and announcements of
+// changes in a live region (accessibility.md rule 6). The connection outlives a language switch:
+// the route element stays mounted while the locale segment changes (i18n.md rule 5).
+import { useEffect, useRef, useState } from "react";
+import { Button } from "react-aria-components";
+import { FormattedMessage } from "react-intl";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
+import type { MemberView, RoomView } from "@pet-game/room-protocol";
+import { type RoomCode, formatRoomCode, parseRoomCode } from "@pet-game/room-core";
+import { useIdentity } from "../identity-store.ts";
+import { DEFAULT_LOCALE } from "../locales.ts";
+import type { MessageId } from "../messages.ts";
+import { type Announcement, announcements } from "../room/announce.ts";
+import { useRoomConnection } from "../room/connection.ts";
+import type { Failure, RoomState } from "../room/state.ts";
+import { useTitle } from "../title.ts";
+
+const FAILURES: Readonly<Record<Failure, MessageId>> = {
+  "room-not-found": "platform.room.notFound",
+  "rate-limited": "platform.play.rateLimited",
+  unreachable: "platform.play.unreachable",
+  "protocol-unsupported": "platform.room.outdated",
+  "invalid-message": "platform.room.failed",
+  "invalid-nickname": "platform.room.failed",
+  "identity-mismatch": "platform.room.failed",
+  "not-a-member": "platform.room.failed",
+  "not-host": "platform.room.failed",
+  "invalid-target": "platform.room.failed",
+};
+
+const REMOVED: Readonly<Record<"left" | "kicked" | "replaced" | "closed", MessageId>> = {
+  left: "platform.room.left",
+  kicked: "platform.room.kicked",
+  replaced: "platform.room.replaced",
+  closed: "platform.room.closed",
+};
+
+const ANNOUNCEMENTS: Readonly<Record<Announcement["kind"], MessageId>> = {
+  joined: "platform.room.memberJoined",
+  left: "platform.room.memberLeft",
+  wentAway: "platform.room.memberAway",
+  cameBack: "platform.room.memberBack",
+  newHost: "platform.room.newHost",
+};
+
+export function RoomPage() {
+  useTitle("platform.room.documentTitle");
+  const params = useParams();
+  const locale = params.locale ?? DEFAULT_LOCALE;
+  const code = parseRoomCode(params["code"] ?? "");
+  const identity = useIdentity();
+  if (code === null) return <RoomMessage id="platform.room.notFound" locale={locale} />;
+  if (identity.nickname === null) return <Navigate replace to={`/${locale}/join/${code}`} />;
+  return <Lobby code={code} locale={locale} />;
+}
+
+function Lobby({ code, locale }: { readonly code: RoomCode; readonly locale: string }) {
+  const identity = useIdentity();
+  const navigate = useNavigate();
+  const { state, leave } = useRoomConnection(code, identity);
+  const room = state.phase === "joined" || state.phase === "reconnecting" ? state.room : null;
+  const you = state.phase === "joined" || state.phase === "reconnecting" ? state.you : null;
+
+  return (
+    <>
+      <h1>
+        <FormattedMessage
+          id="platform.room.title"
+          values={{
+            code: (
+              <span translate="no" className="room-code">
+                {formatRoomCode(code)}
+              </span>
+            ),
+          }}
+        />
+      </h1>
+      <Status state={state} />
+      <Announcer room={room} you={you} />
+      {(state.phase === "failed" || state.phase === "removed") && (
+        <p>
+          <Link to={`/${locale}/`}>
+            <FormattedMessage id="platform.notFound.home" />
+          </Link>
+        </p>
+      )}
+      {room !== null && you !== null && (
+        <>
+          <Invite code={code} locale={locale} />
+          <Members room={room} you={you} />
+          <Button
+            className="button"
+            onPress={() => {
+              leave();
+              void navigate(`/${locale}/`);
+            }}
+          >
+            <FormattedMessage id="platform.room.leave" />
+          </Button>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Connection state and final outcomes. Errors go to an alert, progress to a status region. */
+function Status({ state }: { readonly state: RoomState }) {
+  const progress: MessageId | null =
+    state.phase === "connecting"
+      ? "platform.room.connecting"
+      : state.phase === "reconnecting"
+        ? "platform.room.reconnecting"
+        : null;
+  const problem: MessageId | null =
+    state.phase === "failed" ? FAILURES[state.reason] : state.phase === "removed" ? REMOVED[state.reason] : null;
+  return (
+    <>
+      <p role="status" className="room-status">
+        {progress !== null && <FormattedMessage id={progress} />}
+      </p>
+      <p role="alert" className="form-error">
+        {problem !== null && <FormattedMessage id={problem} />}
+      </p>
+    </>
+  );
+}
+
+/** Announces joins, leaves, away, back and a new host; keeps the latest line in a live region. */
+function Announcer({ room, you }: { readonly room: RoomView | null; readonly you: string | null }) {
+  const previous = useRef<RoomView | null>(null);
+  const [latest, setLatest] = useState<{ readonly items: Announcement[]; readonly key: number }>({ items: [], key: 0 });
+  useEffect(() => {
+    if (room === null || you === null) return;
+    const found = announcements(previous.current, room, you);
+    previous.current = room;
+    if (found.length > 0) setLatest((l) => ({ items: found, key: l.key + 1 }));
+  }, [room, you]);
+  return (
+    <div className="visually-hidden" aria-live="polite" data-testid="announcements">
+      {latest.items.map((a, i) => (
+        <p key={`${latest.key}-${i}`}>
+          <FormattedMessage id={ANNOUNCEMENTS[a.kind]} values={{ name: <span translate="no">{a.nickname}</span> }} />
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function Invite({ code, locale }: { readonly code: RoomCode; readonly locale: string }) {
+  const link = `${window.location.origin}/${locale}/join/${code}`;
+  const [copied, setCopied] = useState<MessageId | null>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied("platform.room.copied");
+    } catch {
+      setCopied("platform.room.copyFailed");
+    }
+  };
+  return (
+    <section className="invite" aria-labelledby="invite-heading">
+      <h2 id="invite-heading">
+        <FormattedMessage id="platform.room.inviteHeading" />
+      </h2>
+      <p className="invite-link">
+        <span id="invite-label">
+          <FormattedMessage id="platform.room.inviteLink" />
+        </span>{" "}
+        <a href={link} aria-labelledby="invite-label invite-url" id="invite-url" translate="no">
+          {link}
+        </a>
+      </p>
+      <Button className="button" onPress={() => void copy()}>
+        <FormattedMessage id="platform.room.copyLink" />
+      </Button>
+      <p role="status" className="room-status">
+        {copied !== null && <FormattedMessage id={copied} />}
+      </p>
+    </section>
+  );
+}
+
+function Members({ room, you }: { readonly room: RoomView; readonly you: string }) {
+  const seated = room.members.filter((m) => m.seat !== null).length;
+  return (
+    <section className="members" aria-labelledby="members-heading">
+      <h2 id="members-heading">
+        <FormattedMessage id="platform.room.members" />
+      </h2>
+      <p>
+        <FormattedMessage id="platform.room.seats" values={{ taken: seated, max: room.maxPlayers }} />
+      </p>
+      <ul className="member-list">
+        {room.members.map((m) => (
+          <MemberItem key={m.playerId} member={m} isHost={m.playerId === room.hostId} isYou={m.playerId === you} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function MemberItem(props: { readonly member: MemberView; readonly isHost: boolean; readonly isYou: boolean }) {
+  const { member, isHost, isYou } = props;
+  const tags: MessageId[] = [];
+  if (isYou) tags.push("platform.room.you");
+  if (isHost) tags.push("platform.room.host");
+  if (member.seat === null) tags.push("platform.room.spectator");
+  if (!member.connected) tags.push("platform.room.away");
+  return (
+    <li className={member.connected ? "member" : "member away"}>
+      <span className="nickname" translate="no">
+        {member.nickname}
+      </span>
+      {tags.map((id) => (
+        <span key={id} className="tag">
+          <FormattedMessage id={id} />
+        </span>
+      ))}
+    </li>
+  );
+}
+
+function RoomMessage({ id, locale }: { readonly id: MessageId; readonly locale: string }) {
+  return (
+    <>
+      <h1>
+        <FormattedMessage id="platform.room.documentTitle" />
+      </h1>
+      <p role="alert">
+        <FormattedMessage id={id} />
+      </p>
+      <p>
+        <Link to={`/${locale}/`}>
+          <FormattedMessage id="platform.notFound.home" />
+        </Link>
+      </p>
+    </>
+  );
+}

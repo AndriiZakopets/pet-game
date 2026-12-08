@@ -1,14 +1,19 @@
 // The platform shell: routes, the locale layout and its pages.
 // Routing (React Router in declarative mode; ADR-0024): every page lives under `/:locale/`.
 // A path without a shipped locale redirects to the same path under the picked locale.
+// Pages: home (`/<locale>/`), the invite link (`/<locale>/join/<code>`), the lobby (`/<locale>/rooms/<code>`).
 import { useEffect } from "react";
 import { I18nProvider } from "react-aria-components";
-import { FormattedMessage, IntlProvider, useIntl } from "react-intl";
+import { FormattedMessage, IntlProvider } from "react-intl";
 import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router";
-import { MESSAGES, type MessageId } from "./messages.ts";
+import { MESSAGES } from "./messages.ts";
 import { LanguageSelect } from "./LanguageSelect.tsx";
 import { DEFAULT_LOCALE, isLocale, localizedPath, pickLocale } from "./locales.ts";
+import { HomePage } from "./pages/HomePage.tsx";
+import { JoinPage } from "./pages/JoinPage.tsx";
+import { RoomPage } from "./pages/RoomPage.tsx";
 import { readStoredLocale } from "./storage.ts";
+import { useTitle } from "./title.ts";
 
 /** Sends a path without a shipped locale to the same path under the picked one. */
 function ToLocale() {
@@ -48,28 +53,6 @@ function HtmlLang({ locale }: { readonly locale: string }) {
   return null;
 }
 
-/** Sets the localized document title; re-runs when the locale changes. */
-function useTitle(id: MessageId) {
-  const title = useIntl().formatMessage({ id });
-  useEffect(() => {
-    document.title = title;
-  }, [title]);
-}
-
-function HomePage() {
-  useTitle("platform.home.title");
-  return (
-    <>
-      <h1>
-        <FormattedMessage id="platform.home.title" />
-      </h1>
-      <p>
-        <FormattedMessage id="platform.home.intro" />
-      </p>
-    </>
-  );
-}
-
 function NotFoundPage() {
   useTitle("platform.notFound.title");
   const { locale } = useParams();
@@ -93,6 +76,8 @@ export function Shell() {
       <Routes>
         <Route path="/:locale" element={<LocaleLayout />}>
           <Route index element={<HomePage />} />
+          <Route path="join/:code" element={<JoinPage />} />
+          <Route path="rooms/:code" element={<RoomPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
         <Route path="*" element={<ToLocale />} />

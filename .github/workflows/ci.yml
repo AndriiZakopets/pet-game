@@ -39,7 +39,7 @@ jobs:
     outputs:
       base: ${{ steps.diff.outputs.base }}
       lockfile_changed: ${{ steps.diff.outputs.lockfile_changed }}
-      web: ${{ steps.web.outputs.web }}
+      e2e: ${{ steps.e2e.outputs.e2e }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,26 +71,27 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - name: Is the web shell affected? (Turborepo's package graph, no install)
-        id: web
+      - name: Are the web shell or the standard room server affected? (Turborepo's package graph, no install)
+        id: e2e
         env:
           BASE: ${{ steps.diff.outputs.base }}
         run: |
           set -eu
-          if [ -z "$BASE" ]; then web=true
+          if [ -z "$BASE" ]; then e2e=true
           else
             turbo_version=$(sed -n 's/^  turbo: //p' pnpm-workspace.yaml) # the catalog's exact version
             [ -n "$turbo_version" ] || { echo "turbo version not found in pnpm-workspace.yaml"; exit 1; }
             # Same rules as `pnpm test --affected`: a change in the package, a package it depends on,
             # or a global dependency in turbo.json (lockfile, root configs, this workflow).
             TURBO_SCM_BASE="$BASE" TURBO_TELEMETRY_DISABLED=1 npx --yes "turbo@$turbo_version" ls --affected --output=json > "$RUNNER_TEMP/affected.json"
-            web=$(node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(j.packages.items.some((p) => p.name === "@pet-game/web"))' "$RUNNER_TEMP/affected.json")
+            # The e2e tests run the web shell against the standard room server (apps/web/playwright.config.ts).
+            e2e=$(node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(j.packages.items.some((p) => ["@pet-game/web", "@pet-game/room-server-standard"].includes(p.name)))' "$RUNNER_TEMP/affected.json")
             # The web build and the e2e job's setup also run scripts outside the package (turbo.json →
             # "@pet-game/web#build" inputs; `pnpm run setup` installs the browsers); affectedness misses them.
-            if [ "$web" = false ] && ! git diff --quiet "$BASE" HEAD -- scripts/licenses scripts/setup; then web=true; fi
+            if [ "$e2e" = false ] && ! git diff --quiet "$BASE" HEAD -- scripts/licenses scripts/setup; then e2e=true; fi
           fi
-          echo "web=$web" >> "$GITHUB_OUTPUT"
-          echo "web shell affected: $web"
+          echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
+          echo "web shell or standard room server affected: $e2e"
 
   checks:
     needs: affected
@@ -189,9 +190,9 @@ jobs:
   e2e:
     # ADR-0011 level 8: Playwright with axe in Chromium on pull requests, against the production
     # build served locally until the preview environment exists (#141); Firefox and WebKit run
-    # on staging before production (ADR-0011). Runs when the web shell is affected.
+    # on staging before production (ADR-0011). Runs when the web shell or the standard room server is affected.
     needs: [affected, checks]
-    if: ${{ needs.affected.outputs.web == 'true' }}
+    if: ${{ needs.affected.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest # browsers need more than the 1-core runner
     timeout-minutes: 15
     steps:
@@ -216,7 +217,7 @@ jobs:
       - name: Build the web shell (with its third-party licenses file)
         run: pnpm --filter @pet-game/web build
 
-      - name: e2e (Chromium; Playwright serves the build)
+      - name: e2e (Chromium; Playwright serves the build and starts the standard room server)
         run: pnpm e2e
 
       - name: Keep the report and traces (3 days)

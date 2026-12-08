@@ -12,6 +12,9 @@
     "e2e:all": "playwright test"
   },
   "dependencies": {
+    "@pet-game/probe-manifest": "workspace:*",
+    "@pet-game/room-core": "workspace:*",
+    "@pet-game/room-protocol": "workspace:*",
     "react": "catalog:",
     "react-aria-components": "catalog:",
     "react-dom": "catalog:",

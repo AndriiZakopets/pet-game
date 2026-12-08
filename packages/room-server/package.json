@@ -1,0 +1,27 @@
+{
+  "name": "@pet-game/room-server",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pet-game/game-contract": "workspace:*",
+    "@pet-game/room-core": "workspace:*",
+    "@pet-game/room-protocol": "workspace:*",
+    "@pet-game/transport-ws": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@fast-check/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "@types/ws": "catalog:",
+    "fast-check": "catalog:",
+    "vitest": "catalog:",
+    "ws": "catalog:"
+  }
+}

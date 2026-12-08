@@ -2,7 +2,7 @@
 
 Browser platform of casual online games for friends: game catalog, anonymous sessions, join by code. Games plug into a shared platform core. First game: an original co-op puzzle platformer.
 
-**Stage: Phase B in progress.** Monorepo skeleton, CI and the platform web shell exist; rooms come next ([#138](https://github.com/AndriiZakopets/pet-game/issues/138)). Foundation decisions are made (Phase A and A12+ closed 2026-12-07) and the reference research is done ([#122](https://github.com/AndriiZakopets/pet-game/issues/122)–[#124](https://github.com/AndriiZakopets/pet-game/issues/124)). Next: the rest of Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28), ADR-0006). The refinement sessions ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)–[#109](https://github.com/AndriiZakopets/pet-game/issues/109)) stay open with their research questions and run when their area is next, not all at once (owner, 2026-12-08). Work moves through task issues on GitHub; research tasks end in a report and a Proposed ADR that the owner accepts or rejects.
+**Stage: Phase B in progress.** Monorepo skeleton, CI, the platform web shell and rooms on the standard pool (local) exist; the realtime pool comes next ([#139](https://github.com/AndriiZakopets/pet-game/issues/139)). Foundation decisions are made (Phase A and A12+ closed 2026-12-07) and the reference research is done ([#122](https://github.com/AndriiZakopets/pet-game/issues/122)–[#124](https://github.com/AndriiZakopets/pet-game/issues/124)). Next: the rest of Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28), ADR-0006). The refinement sessions ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)–[#109](https://github.com/AndriiZakopets/pet-game/issues/109)) stay open with their research questions and run when their area is next, not all at once (owner, 2026-12-08). Work moves through task issues on GitHub; research tasks end in a report and a Proposed ADR that the owner accepts or rejects.
 
 ## Map
 
@@ -59,5 +59,5 @@ Each has a full standard in `docs/standards/`.
 Prerequisites and details: `README.md` → Setup.
 
 - **Once per clone:** `git config core.hooksPath .githooks`. The hooks guard `main` and scan for secrets with gitleaks (ADR-0008); never bypass them with `--no-verify`.
-- **Code:** `pnpm run setup` once (also installs Chromium; `--all` adds Firefox and WebKit); `pnpm verify` before a PR (format, lint, typecheck, tests, licenses); `pnpm e2e` for the browser tests; `pnpm dev` for the web shell; `pnpm format` to fix.
+- **Code:** `pnpm run setup` once (also installs Chromium; `--all` adds Firefox and WebKit); `pnpm verify` before a PR (format, lint, typecheck, tests, licenses); `pnpm e2e` for the browser tests; `pnpm dev` for the web shell and the standard room server; `pnpm format` to fix.
 - **Docs checks:** `sh scripts/checks/all.sh` (links and anchors, ADR index, file policy; needs lychee). A new `*.sh` needs `git add --chmod=+x <file>`.

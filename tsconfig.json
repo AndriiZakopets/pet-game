@@ -1,4 +1,32 @@
 {
   "files": [],
-  "references": [{ "path": "apps/web" }, { "path": "packages/room-core" }, { "path": "scripts" }]
+  "references": [
+    {
+      "path": "apps/room-server-standard"
+    },
+    {
+      "path": "apps/web"
+    },
+    {
+      "path": "games/probe/manifest"
+    },
+    {
+      "path": "packages/game-contract"
+    },
+    {
+      "path": "packages/room-core"
+    },
+    {
+      "path": "packages/room-protocol"
+    },
+    {
+      "path": "packages/room-server"
+    },
+    {
+      "path": "packages/transport-ws"
+    },
+    {
+      "path": "scripts"
+    }
+  ]
 }
