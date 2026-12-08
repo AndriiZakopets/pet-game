@@ -1,6 +1,6 @@
 # ADR-0006: Technology stack
 
-- **Status:** Accepted (2026-12-05). Amended by [ADR-0017](0017-platform-room-runtime.md): rooms keep a durable room record in a shared store from the start (see Storage).
+- **Status:** Accepted (2026-12-05). Amended by [ADR-0017](0017-platform-room-runtime.md): rooms keep a durable room record in a shared store from the start (see Storage). Amended by [ADR-0024](0024-web-router.md): router (React Router 8 in declarative mode; fills "Router chosen in task-12").
 - **Date:** 2026-12-05
 - **Research:** [docs/research/002-stack.md](../research/002-stack.md); spike in [prototypes/stack-spike/](https://github.com/AndriiZakopets/pet-game/tree/45c737adffdd824b1009a4b44d1a9772504aff8e/prototypes/stack-spike/) (deleted by [#137](https://github.com/AndriiZakopets/pet-game/issues/137); the link points at the last commit that had it)
 

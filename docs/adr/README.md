@@ -13,7 +13,7 @@ Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
 | [0003](0003-git-workflow.md) | Git workflow: short-lived topic branches, squash merges, Release PR to production | Accepted; amended by 0020, 0021 |
 | [0004](0004-product-baseline.md) | Product baseline: browser, i18n, accessibility | Accepted |
 | [0005](0005-netcode-model.md) | Netcode model: authoritative server, input delay, shared present | Accepted |
-| [0006](0006-stack.md) | Technology stack | Accepted; amended by 0017 |
+| [0006](0006-stack.md) | Technology stack | Accepted; amended by 0017, 0024 |
 | [0007](0007-runtime-and-deploys.md) | Google Cloud runtime and session-safe deploys | Accepted; amended by 0003 |
 | [0008](0008-code-hosting-ci.md) | Code hosting and CI/CD: GitHub Free, GitHub Actions, local guard for `main` | Accepted; amended by 0011, 0003 |
 | [0009](0009-backlog-tooling.md) | Backlog tooling: GitHub Issues and one Project as the single source of truth | Accepted; amended by 0020, 0022 |
@@ -29,6 +29,6 @@ Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
 | [0021](0021-agent-merges-after-review-loop.md) | Agents merge their own PRs after an independent review loop | Accepted; amended by 0022 |
 | [0022](0022-agents-use-owner-gh-login.md) | Agents use the owner's `gh` login; no GitHub MCP server | Accepted |
 | [0023](0023-license-policy.md) | License policy: all rights reserved, permissive dependencies only | Accepted |
-| [0024](0024-web-router.md) | Router for the platform web shell: React Router in declarative mode | Proposed |
+| [0024](0024-web-router.md) | Router for the platform web shell: React Router in declarative mode | Accepted |
 
 ADR-0018 is reserved for [#62](https://github.com/AndriiZakopets/pet-game/issues/62) and ADR-0019 for [#63](https://github.com/AndriiZakopets/pet-game/issues/63) (see each issue). Other new ADRs take the next number after the highest existing or reserved one.

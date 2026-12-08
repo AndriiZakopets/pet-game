@@ -1,9 +1,9 @@
 # ADR-0024: Router for the platform web shell: React Router in declarative mode
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-08)
 - **Date:** 2026-12-08
 - **Research:** none; the measurements below were made in #137 with the shell's own build.
-- **Changes:** ADR-0006 → fills its deferred "Router chosen in task-12" (Platform UI) and closes that follow-up; on acceptance its status line gets `Amended by ADR-0024: router`.
+- **Changes:** ADR-0006 → fills its deferred "Router chosen in task-12" (Platform UI) and closes that follow-up; its status line gets `Amended by ADR-0024: router`.
 
 ## Context
 
@@ -41,3 +41,7 @@ All options are free ($0/month).
 - **Harder:** about 10 KB gzip more than wouter. If [#102](https://github.com/AndriiZakopets/pet-game/issues/102)'s budget for the shell cannot be met, wouter is the first swap: the router is used in `apps/web/src/shell.tsx` and `LanguageSelect.tsx` only.
 - **Follow-ups:** none beyond #102 setting the budget.
 - **Revisit if:** the shell's KB budget fails because of the router; or React Router drops declarative mode.
+
+## Owner's verdict
+
+- **2026-12-08, on PR [#146](https://github.com/AndriiZakopets/pet-game/pull/146) (relayed to the agent):** accepted, "keep React Router (declarative mode)". Owner question 1 (React Router declarative / wouter / TanStack Router): option (a), React Router 8 in declarative mode, as recommended.
