@@ -2,7 +2,7 @@
 
 Browser platform of casual online games for friends: game catalog, anonymous sessions, join by code. Games plug into a shared platform core. First game: an original co-op puzzle platformer.
 
-**Stage: foundation done, before Phase B.** No application code yet; foundation decisions are made (Phase A and A12+ closed 2026-12-07). Next: reference research ([#122](https://github.com/AndriiZakopets/pet-game/issues/122)–[#124](https://github.com/AndriiZakopets/pet-game/issues/124)), the global refinement ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)), then Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)) sets up the chosen stack (ADR-0006). Work moves through task issues on GitHub; research tasks end in a report and a Proposed ADR that the owner accepts or rejects.
+**Stage: foundation and reference research done, starting Phase B.** No application code yet; foundation decisions are made (Phase A and A12+ closed 2026-12-07) and the reference research is done ([#122](https://github.com/AndriiZakopets/pet-game/issues/122)–[#124](https://github.com/AndriiZakopets/pet-game/issues/124), reports 015–017, 2026-12-08). Next: Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)) sets up the chosen stack (ADR-0006). The refinement sessions ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)–[#109](https://github.com/AndriiZakopets/pet-game/issues/109)) stay open with their research questions and run when their area is next, not all at once (owner, 2026-12-08). Work moves through task issues on GitHub; research tasks end in a report and a Proposed ADR that the owner accepts or rejects.
 
 ## Map
 

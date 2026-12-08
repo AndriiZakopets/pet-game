@@ -4,7 +4,7 @@ A browser platform of casual online games for friends. Pick a game, create a ses
 
 First game: an original co-op puzzle platformer (up to ~8 players per room).
 
-**Status:** foundation decisions done (Phase A and A12+, 2026-12-07); next come the reference research, the global refinement, then Phase B. No application code yet.
+**Status:** foundation decisions (Phase A and A12+, 2026-12-07) and reference research (2026-12-08) done; next is Phase B (bootstrap). No application code yet.
 
 - Product scope and constraints: [docs/VISION.md](docs/VISION.md)
 - Plan: [docs/ROADMAP.md](docs/ROADMAP.md)
