@@ -2,22 +2,23 @@
 
 Browser platform of casual online games for friends: game catalog, anonymous sessions, join by code. Games plug into a shared platform core. First game: an original co-op puzzle platformer.
 
-**Stage: Phase B in progress.** Monorepo skeleton and CI exist; no product code yet. Foundation decisions are made (Phase A and A12+ closed 2026-12-07) and the reference research is done ([#122](https://github.com/AndriiZakopets/pet-game/issues/122)–[#124](https://github.com/AndriiZakopets/pet-game/issues/124)). Next: the rest of Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28), ADR-0006). The refinement sessions ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)–[#109](https://github.com/AndriiZakopets/pet-game/issues/109)) stay open with their research questions and run when their area is next, not all at once (owner, 2026-12-08). Work moves through task issues on GitHub; research tasks end in a report and a Proposed ADR that the owner accepts or rejects.
+**Stage: Phase B in progress.** Monorepo skeleton and CI exist; no product code yet. Foundation decisions are made (Phase A and A12+ closed 2026-12-07) and the reference research is done ([#122](https://github.com/AndriiZakopets/pet-game/issues/122)–[#124](https://github.com/AndriiZakopets/pet-game/issues/124)). Next: the rest of Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28), ADR-0006). The refinement sessions ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)–[#109](https://github.com/AndriiZakopets/pet-game/issues/109)) stay open and run when their area is next, not all at once (owner, 2026-12-08). Work moves through task issues on GitHub; research tasks end in a report and a Proposed ADR that the owner accepts or rejects.
 
 ## Map
 
-- `docs/VISION.md` — scope, non-goals, budget, region, and the reference products for the games and the platform UX (References). Read when scoping work, weighing a trade-off or proposing a security or process control.
+- `docs/VISION.md` — scope, non-goals, budget, region, reference products (References). Read when scoping work, weighing a trade-off or proposing a security or process control.
 - `docs/ROADMAP.md` — phases and foundation steps with their tasks.
-- `docs/GLOSSARY.md` — domain terms, one line each, with the preferred word and words to avoid. Read before naming anything in code or docs.
-- `backlog/README.md` — tasks live in GitHub Issues (ADR-0009): conventions and `gh` commands, including the next-task command. Read it before creating or editing an issue. `backlog/MIGRATED.md` maps old `task-N` names to issues; `backlog/completed/` is history.
+- `docs/GLOSSARY.md` — domain terms with the preferred word and words to avoid. Read before naming anything in code or docs.
+- `backlog/README.md` — issue conventions and `gh` commands, including the next-task command (ADR-0009). Read before creating or editing an issue. `backlog/MIGRATED.md` maps old `task-N` names to issues.
 - `docs/adr/` — decisions. Read the relevant ADR before touching anything it covers; draft a new one for any choice that is costly to reverse.
 - `docs/research/` — research reports. Read `docs/research/README.md` before writing one.
-- `docs/standards/` — the standards below, in full, each with how its rules are enforced. Read the matching file when work touches its area; `ai-agents.md` covers how agents work here.
+- `docs/standards/` — the standards below, in full, with how each rule is enforced. Read the matching file when work touches its area; `ai-agents.md` covers how agents work here.
 - `docs/git-workflow.md` — branch, merge, release and hotfix commands (ADR-0003). Read before creating a branch or a PR.
+- `README.md` → Setup — clone setup, prerequisites (gitleaks, lychee, Node, pnpm), file policy, MCP servers. Read when a tool is missing or a check fails.
 - `.claude/skills/` — procedures for recurring steps: `work-task`, `write-spec`, `research-report`, `docs-sweep`, `review-change`, `open-pr`, `accept-adr`. Whatever tool you use, read the matching `SKILL.md` before that step.
-- `CONTRIBUTING.md` — the human entry point; it only points to this file and its map.
-- `docs/runbooks/` — operational procedures: release and rollback; `github-settings.md` (expected repository and account settings, a read-only `gh api` audit). Read before touching deploy pipelines, infrastructure or GitHub settings.
-- `prototypes/` — throwaway spikes from foundation tasks, each with a README. Never imported by product code; deleted or archived by the task its ADR names (its README says which).
+- `docs/runbooks/` — release, rollback, `github-settings.md` (expected repository settings, read-only audit). Read before touching deploy pipelines, infrastructure or GitHub settings.
+- `prototypes/` — throwaway spikes, each with a README. Never imported by product code; deleted or archived by the task its ADR names (its README says which).
+- `CONTRIBUTING.md` — the human entry point; it only points here.
 
 ## Working a task
 
@@ -48,15 +49,15 @@ Each has a full standard in `docs/standards/`.
 
 - Repository language is English: code, docs, commits, issues. Ukrainian lives in locale files. Talk to the owner in Ukrainian. (ADR-0002)
 - One monorepo for platform, games, shared packages, infrastructure and docs (ADR-0015), hosted privately at `github.com/AndriiZakopets/pet-game` (`origin`).
-- Commits follow Conventional Commits. Branching follows ADR-0003 (Accepted): short-lived topic branches from `main`, no long-lived `next`; commands in `docs/git-workflow.md`. Work reaches `main` only through a GitHub pull request (`gh pr create`) whose title is a Conventional Commit and whose body has every section of `.github/pull_request_template.md`; never merge into `main` locally. Dependabot's PRs are the exception: own branch names and bodies, Conventional Commit titles (ADR-0020).
+- Work reaches `main` only through a pull request from a short-lived topic branch (ADR-0003); never merge into `main` locally. Commits and PR titles are Conventional Commits; the PR body has every section of `.github/pull_request_template.md` (`ai-agents.md` → Branches and pull requests).
+- GitHub work goes through `gh` on the owner's login (ADR-0022); branch writes go through `git` so the hooks run, never through the GitHub API.
 - Every behaviour change ships with tests at the lowest level that can catch its failure.
 - Original content only: the first game shares a genre and mechanics with existing co-op platformers but has its own name, art, audio and levels.
 
 ## Commands
 
-- **One-time setup per clone:** `git config core.hooksPath .githooks`. The hooks in `.githooks/` block commits, local merge commits and pushes (including force-push and deletion) on `main`; `git pull --ff-only` still works (ADR-0008). Never bypass them with `--no-verify`. Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)) may move them into the chosen hook runner.
-- **Prerequisite: [gitleaks](https://github.com/gitleaks/gitleaks) 8.19+ on `PATH`** (Windows: `winget install --id Gitleaks.Gitleaks -e`). `pre-commit` and `pre-push` scan for secrets with it (`.gitleaks.toml`) and block the commit or push if it is missing; hook tests: `sh .githooks/hooks.test.sh` (#32).
-- **Project MCP servers** are listed in `.mcp.json` (ADR-0012); it holds no secrets. GitHub work goes through `gh` on the owner's login (ADR-0022). Branch writes go through `git` so the hooks run, never through the GitHub API.
-- **File policy** (LF line endings, binary types, executable scripts, Git LFS trigger; README → Setup → Line endings and file modes): `sh scripts/check-file-policy.sh`, tests `sh scripts/check-file-policy.test.sh`. A new `*.sh` needs `git add --chmod=+x <file>`.
-- **Docs checks** (relative links and anchors, ADR index, file policy, and their tests): `sh scripts/checks/all.sh`; needs [lychee](https://github.com/lycheeverse/lychee) 0.24+ (Windows: `winget install --id lycheeverse.lychee -e`).
-- **Code:** Node 26 (`.node-version`) and pnpm 12 (`packageManager`). `pnpm run setup` once, `pnpm verify` before a PR (format, lint, typecheck, tests, licenses), `pnpm format` to fix. A new workspace package joins the root `tsconfig.json` references. CI: `.github/workflows/ci.yml`.
+Prerequisites and details: `README.md` → Setup.
+
+- **Once per clone:** `git config core.hooksPath .githooks`. The hooks guard `main` and scan for secrets with gitleaks (ADR-0008); never bypass them with `--no-verify`.
+- **Code:** `pnpm run setup` once; `pnpm verify` before a PR (format, lint, typecheck, tests, licenses); `pnpm format` to fix.
+- **Docs checks:** `sh scripts/checks/all.sh` (links and anchors, ADR index, file policy; needs lychee). A new `*.sh` needs `git add --chmod=+x <file>`.
