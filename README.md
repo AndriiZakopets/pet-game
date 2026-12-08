@@ -24,9 +24,9 @@ After cloning, enable the repository's git hooks once:
 git config core.hooksPath .githooks
 ```
 
-They block commits, local merges and pushes on `main`, so every change goes through a topic branch and a pull request (`gh pr create`). See [ADR-0008](docs/adr/0008-code-hosting-ci.md).
+They block commits, local merge commits and pushes (including force-push and deletion) on `main`, so every change goes through a topic branch and a pull request (`gh pr create`); `git pull --ff-only` still works. Never bypass them with `--no-verify`. See [ADR-0008](docs/adr/0008-code-hosting-ci.md); Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)) may move them into the chosen hook runner.
 
-Prerequisite: [gitleaks](https://github.com/gitleaks/gitleaks) 8.19 or later on `PATH` (Windows: `winget install --id Gitleaks.Gitleaks -e`, no admin rights; macOS: `brew install gitleaks`). The same hooks scan every commit and push for secrets with it and refuse to run without it ([#32](https://github.com/AndriiZakopets/pet-game/issues/32)).
+Prerequisite: [gitleaks](https://github.com/gitleaks/gitleaks) 8.19 or later on `PATH` (Windows: `winget install --id Gitleaks.Gitleaks -e`, no admin rights; macOS: `brew install gitleaks`). The same hooks (`pre-commit` and `pre-push`) scan every commit and push for secrets with it (rules in [`.gitleaks.toml`](.gitleaks.toml)) and block the commit or push without it ([#32](https://github.com/AndriiZakopets/pet-game/issues/32)). Hook tests: `sh .githooks/hooks.test.sh`.
 
 For the docs checks (`sh scripts/checks/all.sh`, the same checks CI runs on every pull request in [`.github/workflows/ci.yml`](.github/workflows/ci.yml)): [lychee](https://github.com/lycheeverse/lychee) 0.24 or later (Windows: `winget install --id lycheeverse.lychee -e`; macOS: `brew install lychee`). Only the link check needs it ([#37](https://github.com/AndriiZakopets/pet-game/issues/37)).
 
@@ -45,9 +45,12 @@ For the code: [Node](https://nodejs.org/) 26 (the version in [`.node-version`](.
 ```sh
 pnpm run setup   # checks Node, installs from the lockfile
 pnpm verify      # format, lint, typecheck, tests, dependency licenses: what CI's checks job runs
+pnpm format      # fix formatting
 ```
 
-AI agents get their MCP servers from [`.mcp.json`](.mcp.json) (chosen in [ADR-0012](docs/adr/0012-mcp-automation.md)); none needs a token and nothing secret is committed. For GitHub, agents use `gh` on the owner's login (`gh auth login`); there is no GitHub MCP server ([ADR-0022](docs/adr/0022-agents-use-owner-gh-login.md)).
+A new workspace package joins the references in the root [`tsconfig.json`](tsconfig.json).
+
+AI agents get their MCP servers from [`.mcp.json`](.mcp.json) (chosen in [ADR-0012](docs/adr/0012-mcp-automation.md)); none needs a token and nothing secret is committed. For GitHub, agents use `gh` on the owner's login (`gh auth login`); there is no GitHub MCP server ([ADR-0022](docs/adr/0022-agents-use-owner-gh-login.md)). Branch writes go through `git`, never through the GitHub API, so the hooks run.
 
 ## Licensing
 
