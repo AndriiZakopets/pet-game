@@ -19,6 +19,9 @@ service-account*.json
 *.tfstate
 *.tfstate.*
 
+# Local stack data (pnpm dev: the file RoomStore; delete to start empty)
+.local/
+
 # Test artifacts
 playwright-report/
 test-results/

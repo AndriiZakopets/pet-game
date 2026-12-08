@@ -9,5 +9,16 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "outDir": "dist/tsc/app"
-  }
+  },
+  "references": [
+    {
+      "path": "../../games/probe/manifest"
+    },
+    {
+      "path": "../../packages/room-core"
+    },
+    {
+      "path": "../../packages/room-protocol"
+    }
+  ]
 }

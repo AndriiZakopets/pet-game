@@ -29,19 +29,19 @@ Canvas games cannot meet WCAG wholesale; each game meets this baseline instead:
 Where each check runs: ADR-0011 (Accepted 2026-12-06).
 
 - **Lint:** every `jsx-a11y` rule oxlint implements, at error, on `apps/web` and game `client` packages. Disabling one needs a reason comment (`engineering.md` → Lint and format).
-- **axe** (`@axe-core/playwright`) with tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` on every platform route × `uk`, `en` × light, dark. Zero violations; no global rule disables; a single-element exclusion names an issue (`#N`). Runs today on the home page (both locales, both schemes, and with the language list open) and the not-found page (`apps/web/e2e/shell.spec.ts`, CI `e2e`).
+- **axe** (`@axe-core/playwright`) with tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` on every platform route × `uk`, `en` × light, dark. Zero violations; no global rule disables; a single-element exclusion names an issue (`#N`). Runs today on the home page (both locales, both schemes, with the language list open, and with field errors), the not-found page, the invite page and the lobby (both locales, both schemes) (`apps/web/e2e/shell.spec.ts`, `apps/web/e2e/rooms.spec.ts`, CI `e2e`).
 - **Keyboard-only walkthrough** of the main flows (create room, join by code, switch language, start a probe game) in e2e, with a visible focus indicator at every step.
 
 ### Platform UI
 
 | Rule | Check | Status |
 |---|---|---|
-| 1: keyboard, focus, no traps | e2e keyboard walkthrough; `jsx-a11y` interaction rules | Now for the home page and the language switch (`apps/web/e2e/shell.spec.ts`, [#137](https://github.com/AndriiZakopets/pet-game/issues/137)); the room flows with them ([#138](https://github.com/AndriiZakopets/pet-game/issues/138), [#139](https://github.com/AndriiZakopets/pet-game/issues/139)); [#98](https://github.com/AndriiZakopets/pet-game/issues/98) (lint) |
+| 1: keyboard, focus, no traps | e2e keyboard walkthrough; `jsx-a11y` interaction rules | Now for the home page and the language switch (`apps/web/e2e/shell.spec.ts`, [#137](https://github.com/AndriiZakopets/pet-game/issues/137)); create room and join by code with a visible focus indicator at every stop (`apps/web/e2e/rooms.spec.ts`, [#138](https://github.com/AndriiZakopets/pet-game/issues/138)); start a probe game ([#139](https://github.com/AndriiZakopets/pet-game/issues/139)); [#98](https://github.com/AndriiZakopets/pet-game/issues/98) (lint) |
 | 2: semantic HTML, ARIA only where needed | `jsx-a11y` ARIA rules; axe ARIA rules | [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
-| 3: contrast | axe `color-contrast` in light and dark | Now for the home and not-found pages (`apps/web/e2e/shell.spec.ts`, [#137](https://github.com/AndriiZakopets/pet-game/issues/137)); every route: [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
+| 3: contrast | axe `color-contrast` in light and dark | Now for the home, not-found, invite and lobby pages (`apps/web/e2e/shell.spec.ts`, [#137](https://github.com/AndriiZakopets/pet-game/issues/137); `apps/web/e2e/rooms.spec.ts`, [#138](https://github.com/AndriiZakopets/pet-game/issues/138)); every route: [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
 | 4: not color alone | — | review-only |
 | 5: accessible names, `alt` | axe; `jsx-a11y` `alt-text` and label rules | [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
-| 6: live-region announcements | e2e asserts the live region text for player joined, game starting and errors | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
+| 6: live-region announcements | e2e asserts the live region text for player joined, game starting and errors | Partly now: the lobby's live region names a player who joined or went away, and a missing room is an alert (`apps/web/e2e/rooms.spec.ts`, [#138](https://github.com/AndriiZakopets/pet-game/issues/138)); the full check: [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
 | 7: reduced motion, color scheme | e2e with `reducedMotion: 'reduce'` and both color schemes emulated | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
 | 8: 200% zoom, 320 CSS px | e2e at 320 CSS px width: no horizontal scroll, no clipped content | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
 | 9: target size ≥ 24×24 | axe `target-size` (in `wcag22aa`) | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |

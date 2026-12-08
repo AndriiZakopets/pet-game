@@ -5,9 +5,15 @@ import { probeEvent } from "@pet-game/probe-manifest";
 import { createRoomServer, fileRoomStore, jsonLogger, memoryRoomStore } from "@pet-game/room-server";
 import { parseConfig } from "./config.ts";
 
+/** Local e2e only: every browser context shares one IP, and the suite creates and joins many rooms. */
+const RELAXED_LIMITS = {
+  createPerIp: [{ capacity: 1_000, perMs: 60_000 }],
+  joinPerIp: [{ capacity: 1_000, perMs: 60_000 }],
+};
+
 const defaultStoreFile = fileURLToPath(new URL("../../../.local/rooms.json", import.meta.url));
 const config = parseConfig(process.argv.slice(2), process.env, defaultStoreFile);
-const logger = jsonLogger({ build: config.build, pool: "standard" });
+const logger = jsonLogger({ env: config.lineage, build: config.build, pool: "standard" });
 
 const server = createRoomServer({
   build: config.build,
@@ -18,6 +24,7 @@ const server = createRoomServer({
   allowedOrigins: config.allowedOrigins,
   trustProxy: config.trustProxy,
   logger,
+  ...(config.relaxedLimits ? { limits: RELAXED_LIMITS } : {}),
 });
 
 await server.listen(config.port);

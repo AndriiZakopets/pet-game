@@ -4,10 +4,14 @@
 export interface Config {
   readonly port: number;
   readonly build: string;
+  /** The lineage (GLOSSARY): `local`, `ci`, `pr-<n>`, `staging`, `production`; the `env` field of every log line. */
+  readonly lineage: string;
   readonly publicUrl: string;
   readonly allowedOrigins: readonly string[];
   readonly trustProxy: boolean;
-  /** `file`: the file `RoomStore` at `storeFile` (local default); `memory`: nothing kept (tests). */
+  /** Create and join limits raised for local e2e runs, where every browser shares one IP. */
+  readonly relaxedLimits: boolean;
+  /** `file`: the file `RoomStore` at `path` (local default); `memory`: nothing kept (tests). */
   readonly store: { readonly kind: "file"; readonly path: string } | { readonly kind: "memory" };
 }
 
@@ -18,7 +22,9 @@ export const DEFAULT_PORT = 8787;
 /**
  * Flags win over environment variables:
  * `--port=` / `PORT`, `--store=file|memory` / `ROOM_STORE`, `--store-file=` / `ROOM_STORE_FILE`,
- * `ALLOWED_ORIGINS` (comma-separated), `BUILD`, `PUBLIC_URL`, `TRUST_PROXY=1`.
+ * `ALLOWED_ORIGINS` (comma-separated), `BUILD`, `LINEAGE`, `PUBLIC_URL`, `TRUST_PROXY=1`. `--relaxed-limits` (a flag
+ * only, so no deployed environment variable can turn it on) raises the per-IP create and join
+ * limits for local e2e runs.
  */
 export function parseConfig(
   argv: readonly string[],
@@ -26,9 +32,11 @@ export function parseConfig(
   defaultStoreFile: string,
 ): Config {
   const flags = new Map<string, string>();
+  let relaxedLimits = false;
   for (const arg of argv) {
     const match = /^--([a-z-]+)=(.*)$/.exec(arg);
     if (match?.[1] !== undefined && match[2] !== undefined) flags.set(match[1], match[2]);
+    else if (arg === "--relaxed-limits") relaxedLimits = true;
     else if (arg.startsWith("--")) throw new Error(`unknown argument ${arg}; flags take the form --name=value`);
   }
   for (const name of flags.keys()) {
@@ -53,9 +61,11 @@ export function parseConfig(
   return {
     port,
     build: env["BUILD"] ?? "local",
+    lineage: env["LINEAGE"] ?? "local",
     publicUrl: env["PUBLIC_URL"] ?? `http://localhost:${port}`,
     allowedOrigins: origins === undefined || origins.length === 0 ? LOCAL_ORIGINS : origins,
     trustProxy: env["TRUST_PROXY"] === "1",
+    relaxedLimits,
     store,
   };
 }

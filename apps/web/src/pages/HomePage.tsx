@@ -1,0 +1,128 @@
+// The home page (GLOSSARY → home page): for now the site's title and the way into a room —
+// a nickname, "Create room", and the room code box. The catalog (#41) comes in Phase C.
+import { type FormEvent, useRef, useState } from "react";
+import { Button, FieldError, Form, Input, Label, Text, TextField } from "react-aria-components";
+import { FormattedMessage } from "react-intl";
+import { useNavigate, useParams } from "react-router";
+import { probeEvent } from "@pet-game/probe-manifest";
+import { normalizeNickname, parseRoomCode } from "@pet-game/room-core";
+import { getIdentity, setNickname } from "../identity-store.ts";
+import { DEFAULT_LOCALE } from "../locales.ts";
+import type { MessageId } from "../messages.ts";
+import { createRoom } from "../room/api.ts";
+import { useTitle } from "../title.ts";
+import { NicknameField } from "./NicknameField.tsx";
+
+const CREATE_ERRORS = {
+  "rate-limited": "platform.play.rateLimited",
+  unreachable: "platform.play.unreachable",
+  failed: "platform.play.createFailed",
+} as const satisfies Record<string, MessageId>;
+
+export function HomePage() {
+  useTitle("platform.home.title");
+  const navigate = useNavigate();
+  const locale = useParams().locale ?? DEFAULT_LOCALE;
+  const [nickname, setNicknameText] = useState(() => getIdentity().nickname ?? "");
+  const [nicknameInvalid, setNicknameInvalid] = useState(false);
+  const [code, setCode] = useState("");
+  const [codeInvalid, setCodeInvalid] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<MessageId | null>(null);
+  const nicknameRef = useRef<HTMLDivElement>(null);
+
+  /** Saves a valid nickname, or marks the field and moves focus to it. */
+  const takeNickname = (): boolean => {
+    const name = normalizeNickname(nickname);
+    setNicknameInvalid(name === null);
+    if (name === null) {
+      nicknameRef.current?.querySelector("input")?.focus();
+      return false;
+    }
+    setNickname(name);
+    return true;
+  };
+
+  const create = async () => {
+    setCreateError(null);
+    if (!takeNickname()) return;
+    setCreating(true);
+    const result = await createRoom(probeEvent.id);
+    setCreating(false);
+    if (result.ok) await navigate(`/${locale}/rooms/${result.code}`);
+    else setCreateError(CREATE_ERRORS[result.reason]);
+  };
+
+  const join = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const parsed = parseRoomCode(code);
+    setCodeInvalid(parsed === null);
+    if (parsed === null) {
+      event.currentTarget.querySelector("input")?.focus();
+      return;
+    }
+    if (!takeNickname()) return;
+    await navigate(`/${locale}/rooms/${parsed}`);
+  };
+
+  return (
+    <>
+      <h1>
+        <FormattedMessage id="platform.home.title" />
+      </h1>
+      <p>
+        <FormattedMessage id="platform.home.intro" />
+      </p>
+      <section className="play" aria-labelledby="play-heading">
+        <h2 id="play-heading">
+          <FormattedMessage id="platform.play.heading" />
+        </h2>
+        <div ref={nicknameRef}>
+          <NicknameField
+            value={nickname}
+            onChange={(value) => {
+              setNicknameText(value);
+              if (nicknameInvalid) setNicknameInvalid(normalizeNickname(value) === null);
+            }}
+            invalid={nicknameInvalid}
+          />
+        </div>
+        <div className="actions">
+          <Button className="button primary" onPress={() => void create()} isPending={creating}>
+            <FormattedMessage id={creating ? "platform.play.creating" : "platform.play.create"} />
+          </Button>
+        </div>
+        <div role="alert" className="form-error">
+          {createError !== null && <FormattedMessage id={createError} />}
+        </div>
+        <Form className="join-form" validationBehavior="aria" onSubmit={(event) => void join(event)}>
+          <TextField
+            className="field"
+            name="code"
+            value={code}
+            onChange={(value) => {
+              setCode(value);
+              if (codeInvalid) setCodeInvalid(parseRoomCode(value) === null);
+            }}
+            isInvalid={codeInvalid}
+            autoComplete="off"
+          >
+            <Label>
+              <FormattedMessage id="platform.play.code" />
+            </Label>
+            <Input className="code-input" maxLength={16} autoCapitalize="characters" spellCheck={false} />
+            <Text slot="description">
+              <FormattedMessage id="platform.play.codeHint" values={{ example: <span translate="no">K7M-Q4X</span> }} />
+            </Text>
+            <FieldError>
+              <FormattedMessage id="platform.play.codeInvalid" />
+            </FieldError>
+          </TextField>
+          <Button className="button" type="submit">
+            <FormattedMessage id="platform.play.join" />
+          </Button>
+        </Form>
+      </section>
+    </>
+  );
+}

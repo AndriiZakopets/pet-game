@@ -4,7 +4,7 @@ A browser platform of casual online games for friends. Pick a game, create a ses
 
 First game: an original co-op puzzle platformer (up to ~8 players per room).
 
-**Status:** foundation decisions (Phase A and A12+, 2026-12-07) and reference research (2026-12-08) done; Phase B, bootstrap ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)), is in progress: the monorepo skeleton, CI checks and the platform web shell (`apps/web`) exist; rooms come next ([#138](https://github.com/AndriiZakopets/pet-game/issues/138)).
+**Status:** foundation decisions (Phase A and A12+, 2026-12-07) and reference research (2026-12-08) done; Phase B, bootstrap ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)), is in progress: the monorepo skeleton, CI checks, the platform web shell (`apps/web`) and rooms on the standard pool, run locally (create a room, join by code or invite link; [#138](https://github.com/AndriiZakopets/pet-game/issues/138)), exist; the realtime pool comes next ([#139](https://github.com/AndriiZakopets/pet-game/issues/139)).
 
 - Product scope and constraints: [docs/VISION.md](docs/VISION.md)
 - Plan: [docs/ROADMAP.md](docs/ROADMAP.md)
@@ -45,12 +45,14 @@ For the code: [Node](https://nodejs.org/) 26 (the version in [`.node-version`](.
 ```sh
 pnpm run setup   # checks Node, installs from the lockfile and Chromium for e2e (`-- --all`: Firefox and WebKit too)
 pnpm verify      # format, lint, typecheck, tests, dependency licenses: what CI's checks job runs
-pnpm e2e         # builds the web shell and runs the Playwright + axe tests in Chromium: what CI's e2e job runs
-pnpm dev         # the web shell at http://localhost:5173 (redirects to /uk/ or /en/)
+pnpm e2e         # builds the web shell, starts the standard room server in memory and runs the Playwright + axe tests in Chromium: what CI's e2e job runs
+pnpm dev         # the web shell at http://localhost:5173 (redirects to /uk/ or /en/) and the standard room server at http://localhost:8787
 pnpm format      # fix formatting
 ```
 
 A new workspace package joins the references in the root [`tsconfig.json`](tsconfig.json).
+
+`pnpm dev` keeps room records in `.local/rooms.json` (the file `RoomStore`, [ADR-0011](docs/adr/0011-environments-testing.md)), so a room survives a restart of the room server; delete `.local/` to start empty. To try a room, open http://localhost:5173 in two browser windows that do not share storage (for example a normal and a private window): each window is a separate player. Stop `pnpm dev` before `pnpm e2e`: the e2e run reuses a room server already on port 8787, and `pnpm dev`'s keeps the normal per-IP limits.
 
 AI agents get their MCP servers from [`.mcp.json`](.mcp.json) (chosen in [ADR-0012](docs/adr/0012-mcp-automation.md)); none needs a token and nothing secret is committed. For GitHub, agents use `gh` on the owner's login (`gh auth login`); there is no GitHub MCP server ([ADR-0022](docs/adr/0022-agents-use-owner-gh-login.md)). Branch writes go through `git`, never through the GitHub API, so the hooks run.
 

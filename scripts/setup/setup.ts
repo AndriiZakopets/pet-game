@@ -2,7 +2,8 @@
 // Plain Node with no dependencies, because it runs before `pnpm install`.
 // Checks Node against .node-version, installs from the lockfile, then installs the Playwright
 // browsers for e2e: Chromium by default, all three with `--all`, none with `--no-browsers`.
-// The `.local/` config is added with the dev-stack slice of #28.
+// `.local/` holds the local stack's data: the room server of `pnpm dev` creates `.local/rooms.json`
+// (the file RoomStore) on first use, so there is no config to write here yet.
 import { readFileSync } from "node:fs";
 import { parseSetupArgs, playwrightInstallArgs } from "./browsers.ts";
 import { checkNodeVersion } from "./node-version.ts";

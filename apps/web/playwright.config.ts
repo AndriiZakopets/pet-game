@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// End-to-end tests of the built shell (ADR-0006, ADR-0011 level 8). `pnpm e2e` runs Chromium,
+// End-to-end tests of the built shell and the standard room server (ADR-0006, ADR-0011 level 8). `pnpm e2e` runs Chromium,
 // as CI does on pull requests; `pnpm --filter @pet-game/web e2e:all` runs all three browsers
 // (install them with `pnpm run setup -- --all`). The web server is the production build served
 // by `vite preview`, so the tests also see what the build emits (the third-party licenses file).
@@ -14,12 +14,22 @@ export default defineConfig({
   reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",
   // Ukrainian browser by default: the primary locale. Tests that need another one set it.
   use: { baseURL: `http://localhost:${port}`, locale: "uk-UA", trace: "retain-on-failure" },
-  webServer: {
-    command: ci ? "pnpm run preview" : "pnpm run build && pnpm run preview",
-    url: `http://localhost:${port}`,
-    reuseExistingServer: !ci,
-    timeout: 120_000,
-  },
+  // The local stack: the built shell, and the standard room server it reaches through
+  // public/config.json (in memory, with the per-IP limits raised: every context shares one IP).
+  webServer: [
+    {
+      command: ci ? "pnpm run preview" : "pnpm run build && pnpm run preview",
+      url: `http://localhost:${port}`,
+      reuseExistingServer: !ci,
+      timeout: 120_000,
+    },
+    {
+      command: "node ../room-server-standard/src/main.ts --store=memory --relaxed-limits",
+      url: "http://localhost:8787/health",
+      reuseExistingServer: !ci,
+      timeout: 30_000,
+    },
+  ],
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },

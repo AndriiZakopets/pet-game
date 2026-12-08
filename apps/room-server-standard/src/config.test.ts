@@ -8,9 +8,11 @@ describe("parseConfig", () => {
     expect(parseConfig([], {}, FILE)).toEqual({
       port: DEFAULT_PORT,
       build: "local",
+      lineage: "local",
       publicUrl: `http://localhost:${DEFAULT_PORT}`,
       allowedOrigins: LOCAL_ORIGINS,
       trustProxy: false,
+      relaxedLimits: false,
       store: { kind: "file", path: FILE },
     });
   });
@@ -45,6 +47,11 @@ describe("parseConfig", () => {
       FILE,
     );
     expect(config).toMatchObject({ port: 1234, store: { kind: "file", path: "/tmp/r.json" } });
+  });
+
+  it("turns relaxed limits on only by flag", () => {
+    expect(parseConfig(["--relaxed-limits"], {}, FILE).relaxedLimits).toBe(true);
+    expect(parseConfig([], { RELAXED_LIMITS: "1" }, FILE).relaxedLimits).toBe(false);
   });
 
   it.each([

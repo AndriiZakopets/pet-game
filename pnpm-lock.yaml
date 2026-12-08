@@ -297,6 +297,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@pet-game/probe-manifest':
+        specifier: workspace:*
+        version: link:../../games/probe/manifest
+      '@pet-game/room-core':
+        specifier: workspace:*
+        version: link:../../packages/room-core
+      '@pet-game/room-protocol':
+        specifier: workspace:*
+        version: link:../../packages/room-protocol
       react:
         specifier: 'catalog:'
         version: 19.3.1
