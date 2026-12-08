@@ -71,7 +71,7 @@ Working id `skyline` until #61 names it. Rules land in its design document (#60)
 - **moving platform** — a solid or one-way platform on a path that carries what stands on it. Avoid: elevator; "lift" for the platform (it reads as lifting a player). → [research 015](research/015-pico-park-mechanics.md)
 - **respawn / team restart** — one fallen player returns at a respawn point / the whole level resets for everyone; which one the game uses is the owner's call (#60). Avoid: death, lives, checkpoint. → [research 015](research/015-pico-park-mechanics.md)
 - **escort loop** — the first game's core loop: the group gets the key carrier to the key, then to the locked door, and everyone to the exit. Avoid: key run. → [research 015](research/015-pico-park-mechanics.md)
-- **quick message** — a preset, localized message a player sends to the room instead of typing (an open question for the platform, #108). Avoid: emote, chat. → [research 015](research/015-pico-park-mechanics.md)
+- **quick message** — a preset, localized message a player sends to the room instead of typing (an open question for the platform, #106). Avoid: emote, chat. → [research 015](research/015-pico-park-mechanics.md)
 - **tether** — a link that keeps players within a distance of each other; proposed out of launch scope (owner to confirm in #108). Avoid: rope, chain. → [research 015](research/015-pico-park-mechanics.md)
 
 ## Git workflow

@@ -36,7 +36,7 @@ Facts with a source are cited `[Sn]`. Everything else is marked ***unverified***
 - **Releases.** An original PC release (2016) [S2, S5]; a Switch version (2019) [S4, S5]; a new PC version with built-in online play (2021-05-07) [S1, S5]; a "classic" edition of the 2016 game, later made free and delisted in June 2026 [S2, S5]; a sequel (2024) [S3, S6].
 - **Player counts.** 2–8 players locally or online for the main game and the sequel [S1, S3, S4]; 2–10 for the classic edition [S2]. Every store page states a minimum of 2. Whether one player can start a level is *unverified*.
 - **Scaling with player count.** The sequel states that all its levels can be played with any number of players [S3]. Whether layouts or requirements change with the count (for example a crate needing more pushers in a bigger group) is *unverified*.
-- **Goal of a level.** Get the key or keys, unlock the door, and have everyone reach the goal [S1, S4]. "All the keys" [S1] means a level may hold more than one key.
+- **Goal of a level.** Get the key or keys, unlock the door, and have everyone reach the exit [S1, S4]. "All the keys" [S1] means a level may hold more than one key.
 - **Progression.** The main game's level mode has 48 levels in 12 level groups of 4. Each group is built around one theme, and the last group combines earlier ones with harder variants [S5, S7]. Groups unlock in order (*unverified*: exact unlock rule and level-select screen).
 - **Failure and retry.** A player-review summary says one player's mistake restarts the level for everyone [S8]. No lives, checkpoints or score loss are mentioned anywhere (*unverified*). Retry is reported as quick, which keeps failure cheap (*unverified*).
 - **Leaving and joining mid-level.** *Unverified.* A third-party guide says that when the online host leaves, the others must create a new session and share its ID again [S9].
@@ -104,6 +104,7 @@ Facts with a source are cited `[Sn]`. Everything else is marked ***unverified***
 - **Controls:** few actions; remapping in the sequel [S3]; Xbox controllers supported, more than five need an extra driver feature [S1].
 - **Colour:** each player has a colour (*unverified*: whether shapes or patterns also tell them apart). Our baseline needs more than colour (`accessibility.md` → Games: accessibility baseline; #71 already asks for a non-colour key-carrier marker).
 - **Onboarding:** minimal text; mechanics are learned by doing (*unverified*).
+- **Readability:** simple flat shapes on plain backgrounds, so players, keys and doors stand out (*unverified*: no source describes it). Numbers shown on objects, as on crates that need several pushers, must stay readable at any screen size and in both languages; whether we show them is [open question 5](#open-questions-for-the-owner).
 - **Languages:** the main game's interface is English only [S1]; the sequel has nine interface languages [S3]. Ours ships Ukrainian and English (`i18n.md`).
 - **Communication:** a few preset quick messages [S5]. For mixed groups that are not on voice chat, a small set of localized preset messages would be cheap for us (open question).
 
