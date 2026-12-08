@@ -1,7 +1,0 @@
-node_modules/
-dist/
-reports/
-.stryker-tmp/
-test-results/
-playwright-report/
-.turbo/

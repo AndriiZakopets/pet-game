@@ -7,6 +7,7 @@
   },
   "rules": {
     "typescript/no-floating-promises": "error",
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
     "vitest/no-focused-tests": "error",
     "vitest/no-standalone-expect": ["error", { "additionalTestBlockFunctions": ["test.prop", "it.prop"] }]
   },

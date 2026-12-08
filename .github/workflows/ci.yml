@@ -1,7 +1,8 @@
 # CI (ADR-0008): runs on every pull request, every push to main and weekly. It always runs;
-# jobs are skipped with `if:`. Today: `affected` → `checks`. Later slices of #28 add
-# `mutation`, `e2e` and `preview`; #98–#104 add their checks to `checks`.
-# Locally: `pnpm verify` (code) and `sh scripts/checks/all.sh` (docs); the secret scan runs in the git hooks.
+# jobs are skipped with `if:`. Today: `affected` → `checks` → `e2e`. Later slices of #28 add
+# `mutation` and `preview`; #98–#104 add their checks to `checks`.
+# Locally: `pnpm verify` (code), `pnpm e2e` (browser tests) and `sh scripts/checks/all.sh` (docs);
+# the secret scan runs in the git hooks.
 # Actions are GitHub's own, pinned by full commit SHA (repository setting, docs/runbooks/github-settings.md);
 # Dependabot updates the pins (.github/dependabot.yml). Tool binaries are pinned by version and
 # SHA-256 below and bumped by hand (gitleaks: also the hook help text and README → Setup).
@@ -36,6 +37,7 @@ jobs:
     outputs:
       base: ${{ steps.diff.outputs.base }}
       lockfile_changed: ${{ steps.diff.outputs.lockfile_changed }}
+      web: ${{ steps.web.outputs.web }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,6 +64,27 @@ jobs:
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "lockfile_changed=$lockfile" >> "$GITHUB_OUTPUT"
           echo "base: ${base:-none (everything affected)}; lockfile changed: $lockfile"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Is the web shell affected? (Turborepo's package graph, no install)
+        id: web
+        env:
+          BASE: ${{ steps.diff.outputs.base }}
+        run: |
+          set -eu
+          if [ -z "$BASE" ]; then web=true
+          else
+            turbo_version=$(sed -n 's/^  turbo: //p' pnpm-workspace.yaml) # the catalog's exact version
+            # Same rules as `pnpm test --affected`: a change in the package, a package it depends on,
+            # or a global dependency in turbo.json (lockfile, root configs, this workflow).
+            TURBO_SCM_BASE="$BASE" TURBO_TELEMETRY_DISABLED=1 npx --yes "turbo@$turbo_version" ls --affected --output=json > "$RUNNER_TEMP/affected.json"
+            web=$(node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(j.packages.items.some((p) => p.name === "@pet-game/web"))' "$RUNNER_TEMP/affected.json")
+          fi
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "web shell affected: $web"
 
   checks:
     needs: affected
@@ -122,10 +145,10 @@ jobs:
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-
 
-      - name: Setup (Node check, frozen install)
+      - name: Setup (Node check, frozen install; browsers are the e2e job's)
         id: setup
         if: ${{ !cancelled() }}
-        run: pnpm run setup
+        run: pnpm run setup --no-browsers
 
       - name: Format
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
@@ -156,3 +179,46 @@ jobs:
       - name: Dependency audit (lockfile changed; ADR-0020)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.affected.outputs.lockfile_changed == 'true' }}
         run: pnpm audit --audit-level=high
+
+  e2e:
+    # ADR-0011 level 8: Playwright with axe in Chromium on pull requests, against the production
+    # build served locally until the preview environment exists (#141); Firefox and WebKit run
+    # on staging before production (ADR-0011). Runs when the web shell is affected.
+    needs: [affected, checks]
+    if: ${{ needs.affected.outputs.web == 'true' }}
+    runs-on: ubuntu-latest # browsers need more than the 1-core runner
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Install pnpm (the version in package.json → packageManager)
+        run: |
+          set -eu
+          version=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
+          npm install --global "pnpm@$version"
+          pnpm --version
+
+      - name: Setup (frozen install, Chromium with its system libraries)
+        run: pnpm run setup
+
+      - name: Build the web shell (with its third-party licenses file)
+        run: pnpm --filter @pet-game/web build
+
+      - name: e2e (Chromium; Playwright serves the build)
+        run: pnpm e2e
+
+      - name: Keep the report and traces (3 days)
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 3

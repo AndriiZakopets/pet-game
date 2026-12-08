@@ -59,5 +59,5 @@ Each has a full standard in `docs/standards/`.
 Prerequisites and details: `README.md` → Setup.
 
 - **Once per clone:** `git config core.hooksPath .githooks`. The hooks guard `main` and scan for secrets with gitleaks (ADR-0008); never bypass them with `--no-verify`.
-- **Code:** `pnpm run setup` once; `pnpm verify` before a PR (format, lint, typecheck, tests, licenses); `pnpm format` to fix.
+- **Code:** `pnpm run setup` once (also installs Chromium; `--all` adds Firefox and WebKit); `pnpm verify` before a PR (format, lint, typecheck, tests, licenses); `pnpm e2e` for the browser tests; `pnpm dev` for the web shell; `pnpm format` to fix.
 - **Docs checks:** `sh scripts/checks/all.sh` (links and anchors, ADR index, file policy; needs lychee). A new `*.sh` needs `git add --chmod=+x <file>`.

@@ -109,13 +109,13 @@ describe("parsePnpmLicensesJson", () => {
   it("accepts the documented shape", () => {
     const text = JSON.stringify({
       MIT: [
-        { name: "a", versions: ["1.0.0"], license: "MIT", homepage: "x" },
-        { name: "b", versions: [] },
+        { name: "a", versions: ["1.0.0"], license: "MIT", homepage: "x", paths: ["/p/a"], author: "y" },
+        { name: "b", versions: [], paths: [1] },
       ],
     });
     expect(parsePnpmLicensesJson(text)).toEqual({
       MIT: [
-        { name: "a", versions: ["1.0.0"], license: "MIT" },
+        { name: "a", versions: ["1.0.0"], license: "MIT", homepage: "x", paths: ["/p/a"] },
         { name: "b", versions: [] },
       ],
     });

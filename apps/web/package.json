@@ -1,0 +1,33 @@
+{
+  "name": "@pet-game/web",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node ../../scripts/licenses/emit-notices.ts dist/third-party-licenses.txt",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "vitest run",
+    "e2e": "playwright test --project=chromium",
+    "e2e:all": "playwright test"
+  },
+  "dependencies": {
+    "react": "catalog:",
+    "react-aria-components": "catalog:",
+    "react-dom": "catalog:",
+    "react-intl": "catalog:",
+    "react-router": "catalog:"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@fast-check/vitest": "catalog:",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "fast-check": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

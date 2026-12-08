@@ -29,14 +29,14 @@ Canvas games cannot meet WCAG wholesale; each game meets this baseline instead:
 Where each check runs: ADR-0011 (Accepted 2026-12-06).
 
 - **Lint:** every `jsx-a11y` rule oxlint implements, at error, on `apps/web` and game `client` packages. Disabling one needs a reason comment (`engineering.md` → Lint and format).
-- **axe** (`@axe-core/playwright`) with tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` on every platform route × `uk`, `en` × light, dark. Zero violations; no global rule disables; a single-element exclusion names an issue (`#N`).
+- **axe** (`@axe-core/playwright`) with tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` on every platform route × `uk`, `en` × light, dark. Zero violations; no global rule disables; a single-element exclusion names an issue (`#N`). Runs today on the home page (both locales, both schemes, and with the language list open) and the not-found page (`apps/web/e2e/shell.spec.ts`, CI `e2e`).
 - **Keyboard-only walkthrough** of the main flows (create room, join by code, switch language, start a probe game) in e2e, with a visible focus indicator at every step.
 
 ### Platform UI
 
 | Rule | Check | Status |
 |---|---|---|
-| 1: keyboard, focus, no traps | e2e keyboard walkthrough; `jsx-a11y` interaction rules | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) (e2e), [#98](https://github.com/AndriiZakopets/pet-game/issues/98) (lint) |
+| 1: keyboard, focus, no traps | e2e keyboard walkthrough; `jsx-a11y` interaction rules | Now for the home page and the language switch (`apps/web/e2e/shell.spec.ts`, [#137](https://github.com/AndriiZakopets/pet-game/issues/137)); the room flows with them ([#138](https://github.com/AndriiZakopets/pet-game/issues/138), [#139](https://github.com/AndriiZakopets/pet-game/issues/139)); [#98](https://github.com/AndriiZakopets/pet-game/issues/98) (lint) |
 | 2: semantic HTML, ARIA only where needed | `jsx-a11y` ARIA rules; axe ARIA rules | [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
 | 3: contrast | axe `color-contrast` in light and dark | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
 | 4: not color alone | — | review-only |

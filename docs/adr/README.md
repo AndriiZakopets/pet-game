@@ -29,5 +29,6 @@ Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
 | [0021](0021-agent-merges-after-review-loop.md) | Agents merge their own PRs after an independent review loop | Accepted; amended by 0022 |
 | [0022](0022-agents-use-owner-gh-login.md) | Agents use the owner's `gh` login; no GitHub MCP server | Accepted |
 | [0023](0023-license-policy.md) | License policy: all rights reserved, permissive dependencies only | Accepted |
+| [0024](0024-web-router.md) | Router for the platform web shell: React Router in declarative mode | Proposed |
 
 ADR-0018 is reserved for [#62](https://github.com/AndriiZakopets/pet-game/issues/62) and ADR-0019 for [#63](https://github.com/AndriiZakopets/pet-game/issues/63) (see each issue). Other new ADRs take the next number after the highest existing or reserved one.
