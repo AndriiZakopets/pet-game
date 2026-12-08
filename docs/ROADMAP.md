@@ -119,7 +119,7 @@ Suggested order: F1 and [#86](https://github.com/AndriiZakopets/pet-game/issues/
 ## Phase E — Later (ideas)
 
 - Optional accounts, friends list, stats.
-- More games after the second game (Phase F).
+- More games after the second game (Phase F). Ideas from the reference research, **not committed**, ranked by fun against build cost ([research 017 → section 5](research/017-pidval-games-mechanics.md#5-candidate-ideas-for-future-games-and-mechanics)): a spy-at-a-location bluffing game, a team clue grid, a team code-words game, a hot-potato category game, a who-am-I game, an impostor drawing game. The owner picks, if any, in [#106](https://github.com/AndriiZakopets/pet-game/issues/106).
 - Mobile/touch adaptation per game.
 - Spectating as a feature (joining only to watch), voice chat.
 - More locales.

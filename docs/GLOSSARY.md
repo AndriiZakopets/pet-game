@@ -85,6 +85,21 @@ Working id `skyline` until #61 names it. Rules land in its design document (#60)
 - **quick message** — a preset, localized message a player sends to the room instead of typing (an open question for the platform, #106). Avoid: emote, chat. → [research 015](research/015-pico-park-mechanics.md)
 - **tether** — a link that keeps players within a distance of each other; proposed out of launch scope (owner to confirm in #108). Avoid: rope, chain. → [research 015](research/015-pico-park-mechanics.md)
 
+## Word game
+
+Game terms of the second game, until its design document ([#83](https://github.com/AndriiZakopets/pet-game/issues/83)) defines them; the reference analysis is in [research 017](research/017-pidval-games-mechanics.md).
+
+- **explainer** — the player who sees the word during a turn and explains it to their team without saying it. Avoid: speaker, presenter, host (that is the room's host). → [research 017](research/017-pidval-games-mechanics.md)
+- **guesser** — a player on the explainer's team during a turn; never sees the word. Avoid: guessing player, agent. → [research 017](research/017-pidval-games-mechanics.md)
+- **watcher** — a seated player of another team during a turn; may see the word to keep explanations fair. Not a spectator (a member without a seat). Avoid: observer, viewer. → [#83](https://github.com/AndriiZakopets/pet-game/issues/83), [research 017](research/017-pidval-games-mechanics.md)
+- **turn** — one team's timed go with one explainer; game-internal, not a platform state. Avoid: move, round. → [research 017](research/017-pidval-games-mechanics.md)
+- **game round** — every team taking the same number of turns; ends in the platform's Intermission. Say "round" alone only inside one game's docs. Avoid: cycle, set. → [research 017](research/017-pidval-games-mechanics.md)
+- **word pack** — one curated, versioned list of words in one locale with a difficulty per word; the room's **deck** is drawn from it at game start (proposed, owner to confirm in [#109](https://github.com/AndriiZakopets/pet-game/issues/109)). Avoid: dictionary, card set. → [#85](https://github.com/AndriiZakopets/pet-game/issues/85), [research 017](research/017-pidval-games-mechanics.md)
+- **final word** — the word still showing when the turn timer ends, and the rule for whether it can still score. Avoid: last word. → [#83](https://github.com/AndriiZakopets/pet-game/issues/83), [research 017](research/017-pidval-games-mechanics.md)
+- **turn review** — the step after a turn where marks can be corrected before the score changes. Avoid: dispute, appeal. → [#83](https://github.com/AndriiZakopets/pet-game/issues/83), [research 017](research/017-pidval-games-mechanics.md)
+- **skip penalty** — the points a skipped word costs (0 when skips are free). Avoid: pass penalty, fine. → [#83](https://github.com/AndriiZakopets/pet-game/issues/83), [research 017](research/017-pidval-games-mechanics.md)
+- **target score** — the score that ends a game when a team reaches it; a room setting next to the number of rounds. Avoid: points to win, goal. → [#83](https://github.com/AndriiZakopets/pet-game/issues/83), [research 017](research/017-pidval-games-mechanics.md)
+
 ## Git workflow
 
 - **topic branch** — a short-lived branch for one change, `<type>/<slug>` from `main`, merged by squash through a PR; `try/<slug>` branches only test topics together and are never merged. Avoid: feature branch, `next`. → [ADR-0003](adr/0003-git-workflow.md), [git-workflow](git-workflow.md)
