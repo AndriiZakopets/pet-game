@@ -1,5 +1,5 @@
 // The platform shell: routes, the locale layout and its pages.
-// Routing (React Router in declarative mode; ADR-0006): every page lives under `/:locale/`.
+// Routing (React Router in declarative mode; ADR-0024): every page lives under `/:locale/`.
 // A path without a shipped locale redirects to the same path under the picked locale.
 import { useEffect } from "react";
 import { I18nProvider } from "react-aria-components";

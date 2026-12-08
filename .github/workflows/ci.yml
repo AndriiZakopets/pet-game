@@ -84,6 +84,9 @@ jobs:
             # or a global dependency in turbo.json (lockfile, root configs, this workflow).
             TURBO_SCM_BASE="$BASE" TURBO_TELEMETRY_DISABLED=1 npx --yes "turbo@$turbo_version" ls --affected --output=json > "$RUNNER_TEMP/affected.json"
             web=$(node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(j.packages.items.some((p) => p.name === "@pet-game/web"))' "$RUNNER_TEMP/affected.json")
+            # The web build also runs scripts outside its package (turbo.json → "@pet-game/web#build"
+            # inputs: scripts/licenses/**, scripts/setup/pnpm.ts); package affectedness misses them.
+            if [ "$web" = false ] && ! git diff --quiet "$BASE" HEAD -- scripts/licenses scripts/setup/pnpm.ts; then web=true; fi
           fi
           echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "web shell affected: $web"
