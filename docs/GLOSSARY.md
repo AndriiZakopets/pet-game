@@ -23,7 +23,7 @@ One line per domain term: the preferred word, what it means here, the words to a
 - **rules page** — a page that explains one game's rules outside any room (proposed; #107 decides whether the platform has them). Avoid: manual, tutorial (that is the first-time guide). → [research 016](research/016-pidval-platform-ux.md)
 - **first-time guide** — a short step-by-step explanation of a game shown once per browser when a player first enters its room (proposed; #107 decides whether it is a platform feature). Avoid: tutorial, onboarding. → [research 016](research/016-pidval-platform-ux.md)
 - **invite link** — the URL `/<locale>/join/<code>` that opens a room's join flow; shared instead of, or beside, the room code. Avoid: share link, room URL. → [ADR-0017](adr/0017-platform-room-runtime.md)
-- **team** — a game-defined group of seats (for example two teams in a word-explaining game); the game owns teams, the platform only knows seats. Avoid: squad, side. → [research 013](research/013-platform-room-runtime.md), [research 016](research/016-pidval-platform-ux.md)
+- **team** — a game-defined group of seats (for example two teams in a word-explaining game); the game owns teams, the platform only knows seats. "Team restart" in the first game means the whole room. Avoid: squad, side. → [research 013](research/013-platform-room-runtime.md), [research 016](research/016-pidval-platform-ux.md)
 
 ## Room lifecycle
 
