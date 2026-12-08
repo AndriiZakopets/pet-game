@@ -2,7 +2,7 @@
 
 Browser platform of casual online games for friends: game catalog, anonymous sessions, join by code. Games plug into a shared platform core. First game: an original co-op puzzle platformer.
 
-**Stage: Phase B in progress.** Monorepo skeleton and CI exist; no product code yet. Foundation decisions are made (Phase A and A12+ closed 2026-12-07) and the reference research is done ([#122](https://github.com/AndriiZakopets/pet-game/issues/122)–[#124](https://github.com/AndriiZakopets/pet-game/issues/124)). Next: the rest of Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28), ADR-0006). The refinement sessions ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)–[#109](https://github.com/AndriiZakopets/pet-game/issues/109)) stay open and run when their area is next, not all at once (owner, 2026-12-08). Work moves through task issues on GitHub; research tasks end in a report and a Proposed ADR that the owner accepts or rejects.
+**Stage: Phase B in progress.** Monorepo skeleton and CI exist; no product code yet. Foundation decisions are made (Phase A and A12+ closed 2026-12-07) and the reference research is done ([#122](https://github.com/AndriiZakopets/pet-game/issues/122)–[#124](https://github.com/AndriiZakopets/pet-game/issues/124)). Next: the rest of Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28), ADR-0006). The refinement sessions ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)–[#109](https://github.com/AndriiZakopets/pet-game/issues/109)) stay open with their research questions and run when their area is next, not all at once (owner, 2026-12-08). Work moves through task issues on GitHub; research tasks end in a report and a Proposed ADR that the owner accepts or rejects.
 
 ## Map
 
@@ -16,7 +16,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 - `docs/git-workflow.md` — branch, merge, release and hotfix commands (ADR-0003). Read before creating a branch or a PR.
 - `README.md` → Setup — clone setup, prerequisites (gitleaks, lychee, Node, pnpm), file policy, MCP servers. Read when a tool is missing or a check fails.
 - `.claude/skills/` — procedures for recurring steps: `work-task`, `write-spec`, `research-report`, `docs-sweep`, `review-change`, `open-pr`, `accept-adr`. Whatever tool you use, read the matching `SKILL.md` before that step.
-- `docs/runbooks/` — release, rollback, `github-settings.md` (expected repository settings, read-only audit). Read before touching deploy pipelines, infrastructure or GitHub settings.
+- `docs/runbooks/` — release, rollback, `github-settings.md` (expected repository and account settings, read-only audit). Read before touching deploy pipelines, infrastructure or GitHub settings.
 - `prototypes/` — throwaway spikes, each with a README. Never imported by product code; deleted or archived by the task its ADR names (its README says which).
 - `CONTRIBUTING.md` — the human entry point; it only points here.
 
