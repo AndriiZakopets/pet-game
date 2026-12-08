@@ -146,6 +146,13 @@ test("the home page is usable keyboard-only with a visible focus indicator", asy
   await page.keyboard.press("Tab");
   await expect(licenses).not.toBeFocused();
   await expect(joinButton).not.toBeFocused();
+  // Shift+Tab comes back into the page. Headless Firefox resumes from the last text caret (the
+  // code field) once focus has left the document, so there only "back on a page control" holds.
+  if (browserName === "firefox") {
+    await page.keyboard.press("Shift+Tab");
+    expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+    return;
+  }
   if (browserName !== "webkit") {
     await page.keyboard.press("Shift+Tab");
     await expect(licenses).toBeFocused();
