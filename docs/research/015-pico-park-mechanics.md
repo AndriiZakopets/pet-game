@@ -19,7 +19,7 @@ Every later first-game task (#60, #64–#73, #75, #76, #80, #81) starts from thi
 | Wire budget ≤ 0.5 GB per 8-player room-hour | `engineering.md` → Netcode, #69 | Every mechanic's state is a snapshot cost. Small discrete state (on/off, carrier seat, counter) is cheap; many moving bodies are not. |
 | Shared camera in the authoritative state; players cannot leave its bounds | Owner decision 2026-12-06 in #60, VISION → References | Settled for us; the reference is only checked for what it does at the edges. |
 | Rooms of ~8 friends, join by room code, host transfer, seat hold | VISION, ADR-0017 | Online flow is the platform's, not the game's. The reference's online flow is compared, not copied. |
-| Browser, keyboard and gamepad, input actions only; touch later | VISION → Platform, `accessibility.md` → Games baseline | Controls must fit a few actions and be remappable. |
+| Browser, keyboard and gamepad, input actions only; touch later | VISION → Platform, `accessibility.md` → Games: accessibility baseline | Controls must fit a few actions and be remappable. |
 | Proportionate | VISION → Proportionate security and process, issue #122 | Enough for later tasks to start, not a thesis. |
 
 ## How the facts were gathered
@@ -37,7 +37,7 @@ Facts with a source are cited `[Sn]`. Everything else is marked ***unverified***
 - **Player counts.** 2–8 players locally or online for the main game and the sequel [S1, S3, S4]; 2–10 for the classic edition [S2]. Every store page states a minimum of 2. Whether one player can start a level is *unverified*.
 - **Scaling with player count.** The sequel states that all its levels can be played with any number of players [S3]. Whether layouts or requirements change with the count (for example a crate needing more pushers in a bigger group) is *unverified*.
 - **Goal of a level.** Get the key or keys, unlock the door, and have everyone reach the goal [S1, S4]. "All the keys" [S1] means a level may hold more than one key.
-- **Progression.** The main game's level mode has 48 levels in 12 sets of 4. Each set is built around one theme, and the last set combines earlier ones with harder variants [S5, S7]. Sets unlock in order (*unverified*: exact unlock rule and level-select screen).
+- **Progression.** The main game's level mode has 48 levels in 12 level groups of 4. Each group is built around one theme, and the last group combines earlier ones with harder variants [S5, S7]. Groups unlock in order (*unverified*: exact unlock rule and level-select screen).
 - **Failure and retry.** A player-review summary says one player's mistake restarts the level for everyone [S8]. No lives, checkpoints or score loss are mentioned anywhere (*unverified*). Retry is reported as quick, which keeps failure cheap (*unverified*).
 - **Leaving and joining mid-level.** *Unverified.* A third-party guide says that when the online host leaves, the others must create a new session and share its ID again [S9].
 
@@ -49,8 +49,8 @@ Facts with a source are cited `[Sn]`. Everything else is marked ***unverified***
 
 ## 3. Player interaction
 
-- **Stacking.** Players stand on each other's heads to reach high ledges; a sequel review summary lists stacking, synchronised movement and passing objects as common mechanics [S11, weak: source page not identified]. Whether a carrier can jump with a rider on top, and whether riders move with the carrier, is *unverified*. Our rules are already set by the owner (research 001: riders attached, nobody lifts anybody).
-- **Pushing together.** Heavy crates need several players pushing on the same side (*unverified* for the main game; a spin-off's reviews mention numbered blocks and platforms [S12]).
+- **Stacking.** Players stand on each other's heads to reach high ledges (*unverified*: no source read confirms it; owner to confirm). Whether a carrier can jump with a rider on top, and whether riders move with the carrier, is *unverified*. Our rules are already set by the owner (research 001: riders attached, nobody lifts anybody).
+- **Pushing together.** Heavy crates need several players pushing on the same side (*unverified* for the main game; a spin-off's reviews mention numbered blocks and platforms [S11]).
 - **Carrying.** Players carry the key (see the catalogue). Whether players carry each other is *unverified*.
 - **Shared camera.** All players share one screen (shared-screen co-op is a listed feature [S1, S2]). How the camera follows the group, whether a player at the screen edge blocks the group or is dragged along, and whether some levels scroll by themselves (an endless mode's name suggests auto-scrolling [S5]) are *unverified*. For us these points are the open half of the owner's camera decision (#60 → Notes).
 - **Dying and respawning.** Falling into a pit or touching a hazard fails the level for everyone [S8, weak]. Per-player respawn is *unverified* and probably absent.
@@ -65,20 +65,20 @@ Facts with a source are cited `[Sn]`. Everything else is marked ***unverified***
 | Key | Lies in the level; a player picks it up by touching it and carries it to the door. | 1 carrier, whole group to reach it | Escort: the group gets one player to the key and then to the door. Whether the key can be passed or taken is *unverified*. | [S1, S4] |
 | Several keys | A level may need all of several keys before the door opens. | 1 per key | Split up and regroup. | [S1] |
 | Door (exit) | Unlocked by the key; the level ends when every player has entered. | All | Nobody may be left behind. | [S1, S4, S5] |
-| Stacking | Players stand on each other to form a tower. | 2+ | Who goes at the bottom; moving a tower without dropping riders. | [S11, weak] |
-| Heavy crate | A crate that moves only when enough players push it the same way; may show the number needed. | N (shown) | Gather enough pushers; synchronised pushing. | *unverified*; [S12] for a spin-off |
-| Button or plate | A switch held by a player (or object) that opens a gate or moves something. | 1+ | One player stays behind to hold it, then others free them. | *unverified*; [S12] for a spin-off |
+| Stacking | Players stand on each other to form a tower. | 2+ | Who goes at the bottom; moving a tower without dropping riders. | *unverified* (owner to confirm) |
+| Heavy crate | A crate that moves only when enough players push it the same way; may show the number needed. | N (shown) | Gather enough pushers; synchronised pushing. | *unverified*; [S11] for a spin-off |
+| Button or plate | A plate held down by a player (or object), or a button pressed by one, that opens a gate or moves something. | 1+ | One player stays behind to hold it, then others free them. | *unverified*; [S11] for a spin-off |
 | Moving platform | A platform that moves on its own, or only with enough players on it. | 1 to N | Board together; weigh it down. | *unverified* |
-| Tether | In one themed set, all players are tied together, so one player's movement pulls the others. | All | Move as one; one player's fall drags others. | [S5, S7] |
-| Time limit | A themed set must be finished within a time limit. | All | Speed with no stragglers. | [S5, S7] |
-| Ball | A themed set built around a ball the group moves through the level. | All | Steering a shared physics object. Exact rules *unverified*. | [S5, S7] |
-| Pull gun | In one themed set, each character can suck in or absorb another character. | 2+ | Pulling teammates across gaps. Exact rules *unverified*. | [S7, snippet] |
-| Per-player roles | In one themed set, each character has a special function, different per level; one level borrows a flap-to-fly style. | All | Each player is needed for their role. | [S7, snippet] |
-| Retro block puzzle | A themed set styled after a falling-block puzzle. | All | *unverified* | [S5] |
+| Tether | In one level group, all players are tied together, so one player's movement pulls the others. | All | Move as one; one player's fall drags others. | [S5, S7] |
+| Time limit | A level group must be finished within a time limit. | All | Speed with no stragglers. | [S5, S7] |
+| Ball | A level group built around a ball the group moves through the level. | All | Steering a shared physics object. Exact rules *unverified*. | [S5, S7] |
+| Pull gun | In one level group, each character can suck in or absorb another character. | 2+ | Pulling teammates across gaps. Exact rules *unverified*. | [S7, snippet] |
+| Per-player roles | In one level group, each character has a special function, different per level; one level borrows a flap-to-fly style. | All | Each player is needed for their role. | [S7, snippet] |
+| Retro block puzzle | A level group styled after a falling-block puzzle. | All | *unverified* | [S5] |
 
 ## 5. Level design patterns
 
-- **One theme per set, then combine.** Each set of four introduces and varies one theme; the last set combines them with harder variants [S5, S7]. The store page says new mechanics "designed for multiplayer" appear as the levels progress [S1].
+- **One theme per level group, then combine.** Each group of four introduces and varies one theme; the last group combines them with harder variants [S5, S7]. The store page says new mechanics "designed for multiplayer" appear as the levels progress [S1].
 - **Teach without text.** Levels open with the new element in a safe place, so the group finds out what it does by trying (*unverified*: no text tutorial is mentioned in any source).
 - **Every level needs everyone.** The exit rule (all players at the door) and the key escort make every level a group problem, even when only one player carries the key [S1, S4].
 - **Scale by count.** The sequel claims every level works for 2–8 [S3]; how (numbers on crates, more plates) is *unverified*.
@@ -88,7 +88,7 @@ Facts with a source are cited `[Sn]`. Everything else is marked ***unverified***
 
 - **Battle mode:** short competitive mini-games, unlocked after the co-op levels; for example, stopping a timer closest to a target time [S1, S5].
 - **Endless mode:** cooperative high-score runs (jumping, puzzle, auto-scroll, flying) [S1, S5].
-- **Sequel:** adds a harder "unfair" mode [S3].
+- **Sequel:** adds a harder difficulty mode [S3].
 - **Relevance to us:** out of launch scope. Short competitive mini-games fit our platform better as **separate games in the catalog** (each with its own game definition, ADR-0017) than as modes of this game. An endless mode could be a later addition once levels and scoring exist. Both are recorded as open questions, not new tasks.
 
 ## 7. Online and local play
@@ -102,14 +102,14 @@ Facts with a source are cited `[Sn]`. Everything else is marked ***unverified***
 ## 8. Accessibility and UX
 
 - **Controls:** few actions; remapping in the sequel [S3]; Xbox controllers supported, more than five need an extra driver feature [S1].
-- **Colour:** each player has a colour (*unverified*: whether shapes or patterns also tell them apart). Our baseline needs more than colour (`accessibility.md` → Games baseline; #71 already asks for a non-colour key-carrier marker).
+- **Colour:** each player has a colour (*unverified*: whether shapes or patterns also tell them apart). Our baseline needs more than colour (`accessibility.md` → Games: accessibility baseline; #71 already asks for a non-colour key-carrier marker).
 - **Onboarding:** minimal text; mechanics are learned by doing (*unverified*).
 - **Languages:** the main game's interface is English only [S1]; the sequel has nine interface languages [S3]. Ours ships Ukrainian and English (`i18n.md`).
 - **Communication:** a few preset quick messages [S5]. For mixed groups that are not on voice chat, a small set of localized preset messages would be cheap for us (open question).
 
 ## 9. Implications for us
 
-For each mechanic: what it costs in our simulation (ADR-0005), in the codecs and egress budget (#69), and for bots (#81). **Keep** = in the launch candidate list for #60; **change** = keep the idea with a simpler rule; **drop** = not for launch.
+For each mechanic: what it costs in our simulation (ADR-0005), in the codecs and egress budget (#69), and for bots (#81). **Keep** = in the launch candidate list for #60; **change** = keep the idea with a simpler rule; **drop** = not for launch. All verdicts are proposals for the owner (#108, #60).
 
 | Mechanic | Simulation (ADR-0005) | Codec and egress (#69) | Bots (#81) | Verdict |
 |---|---|---|---|---|
@@ -119,7 +119,7 @@ For each mechanic: what it costs in our simulation (ADR-0005), in the codecs and
 | Key and door | Discrete state: on the ground or carried by seat N; pickup tie broken by seat. | A few bytes on change. | A solution replay escorts the carrier. | **Keep** (#71). Open: passing, several keys. |
 | Exit with everyone | A per-tick check over seated players. | One bit per seat. | Completion is the bot's success signal. | **Keep** (#73). |
 | Heavy crate (N pushers) | Count pushers in a deterministic order; fixed-point movement. | One body per crate. | Several bots must push together; good stress test. | **Keep** (#68), N from a rule over player count. |
-| Button, plate, gate | Pure signal step; cycle-free by validation. | A bit per switch, a position per gate. | Bots hold plates for each other. | **Keep** (#70). |
+| Button, plate, gate | Pure signal step; cycle-free by validation. | A bit per plate or button, a position per gate. | Bots hold plates for each other. | **Keep** (#70). |
 | Moving platform | Carry plus crush cases; the hardest determinism case (#72). | One position per platform. | Timing-sensitive replays. | **Keep** (#72). Open: a platform that moves only with N players on it. |
 | Tether | A distance constraint between every pair of neighbours; solving it exactly and order-independently at 256 Hz is a new physics problem. | Small (positions already sent). | Replays fragile under constraint changes. | **Change or drop:** if wanted, a simple "maximum distance from the group" rule is far cheaper than a rope. Not for launch. |
 | Time limit | A tick counter. | A few bytes. | Replays must finish in time. | **Keep as an option** per level; cheap. |
@@ -138,7 +138,7 @@ Two cross-cutting points:
 ## Recommendation
 
 - Take from the reference: the **escort loop** (key, door, everyone at the exit), **one mechanic per level group, then combinations**, the **shared camera**, **stacking**, **group-sized pushing**, **plates and gates**, **moving platforms**, **fast retries** and **text-free teaching**.
-- Do differently: **per-player respawn instead of a team restart** stays the recommendation in #60 (to be confirmed by the owner, below); **no** tether, ball, pull or role mechanics at launch; **no** battle or endless modes in this game; online flow is the platform's (room codes, host transfer, seat hold, N-1 compatibility); every player is told apart by more than colour; Ukrainian and English from the start.
+- Do differently (proposals; the owner decides in #108 and #60): **per-player respawn instead of a team restart** stays the recommendation in #60 (to be confirmed by the owner, below); **no** tether, ball, pull or role mechanics at launch; **no** battle or endless modes in this game; online flow is the platform's (room codes, host transfer, seat hold, N-1 compatibility); every player is told apart by more than colour; Ukrainian and English from the start.
 - No ADR: nothing here is costly to reverse. The choices land in the design document (#60) with the owner's decisions.
 
 ## Open questions for the owner
@@ -170,5 +170,4 @@ All accessed 2026-12-08.
 - [S8] Player-review summary (search snippet only, secondary): https://vaporlens.app/app/1509960/pico_park
 - [S9] Third-party multiplayer troubleshooting guide (search snippet only, secondary): https://macmyths.com/how-to-fix-pico-park-multiplayer-connection-and-lobby-problems/
 - [S10] The owner's play over Steam Remote Play: [research 001](001-netcode-architecture.md), [ADR-0005](../adr/0005-netcode-model.md) → Context.
-- [S11] Review aggregate snippet for the sequel (weak: the sentence's page was not identified): https://www.metacritic.com/ search results for PICO PARK 2.
-- [S12] Reviews of a spin-off in the same series, mentioning buttons and numbered blocks (search snippet only, a different game): https://www.metacritic.com/game/sonic-pico-park/
+- [S11] Reviews of a spin-off in the same series, mentioning buttons and numbered blocks (search snippet only, a different game): https://www.metacritic.com/game/sonic-pico-park/
