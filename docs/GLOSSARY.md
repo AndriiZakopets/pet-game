@@ -17,10 +17,11 @@ One line per domain term: the preferred word, what it means here, the words to a
 ## Site and catalog
 
 - **catalog** — the list of games a player can start, built only from game manifests; the home page shows it. In the i18n standard "catalog" means a translation file; say **message catalog** where both could be meant. Avoid: game list, store, library. → [#41](https://github.com/AndriiZakopets/pet-game/issues/41), [research 016](research/016-pidval-platform-ux.md)
-- **game card** — one game's entry in the catalog: title, short pitch, player range, tags and a "create room" action. Avoid: tile, thumbnail. → [research 016](research/016-pidval-platform-ux.md)
-- **game page** — the page per game at `/<locale>/games/<id>` with its description and "create room". Avoid: landing page, game screen (that is in-game). → [#41](https://github.com/AndriiZakopets/pet-game/issues/41)
-- **rules page** — a page that explains one game's rules outside any room. Avoid: manual, tutorial (that is the first-time guide). → [research 016](research/016-pidval-platform-ux.md)
-- **first-time guide** — a short step-by-step explanation of a game shown once per browser when a player first enters its room. Avoid: tutorial, onboarding. → [research 016](research/016-pidval-platform-ux.md)
+- **home page** — the page at `/<locale>/`: the catalog and the room code box. Avoid: landing page, start page. → [#41](https://github.com/AndriiZakopets/pet-game/issues/41), [research 016](research/016-pidval-platform-ux.md)
+- **game card** — one game's entry in the catalog: title, short pitch, player range and tags; a one-click "create room" on the card is proposed (#107 decides). Avoid: tile, thumbnail. → [research 016](research/016-pidval-platform-ux.md)
+- **game page** — the page per game at `/<locale>/games/<id>` with its description and "create room". Avoid: game screen (that is in-game). → [#41](https://github.com/AndriiZakopets/pet-game/issues/41)
+- **rules page** — a page that explains one game's rules outside any room (proposed; #107 decides whether the platform has them). Avoid: manual, tutorial (that is the first-time guide). → [research 016](research/016-pidval-platform-ux.md)
+- **first-time guide** — a short step-by-step explanation of a game shown once per browser when a player first enters its room (proposed; #107 decides whether it is a platform feature). Avoid: tutorial, onboarding. → [research 016](research/016-pidval-platform-ux.md)
 - **invite link** — the URL `/<locale>/join/<code>` that opens a room's join flow; shared instead of, or beside, the room code. Avoid: share link, room URL. → [ADR-0017](adr/0017-platform-room-runtime.md)
 - **team** — a game-defined group of seats (for example two teams in a word-explaining game); the game owns teams, the platform only knows seats. Avoid: squad, side. → [research 013](research/013-platform-room-runtime.md), [research 016](research/016-pidval-platform-ux.md)
 
