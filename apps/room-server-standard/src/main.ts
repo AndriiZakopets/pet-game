@@ -9,6 +9,7 @@ import { parseConfig } from "./config.ts";
 const RELAXED_LIMITS = {
   createPerIp: [{ capacity: 1_000, perMs: 60_000 }],
   joinPerIp: [{ capacity: 1_000, perMs: 60_000 }],
+  connectionsPerIp: 1_000,
 };
 
 const defaultStoreFile = fileURLToPath(new URL("../../../.local/rooms.json", import.meta.url));
@@ -27,7 +28,7 @@ const server = createRoomServer({
   ...(config.relaxedLimits ? { limits: RELAXED_LIMITS } : {}),
 });
 
-await server.listen(config.port);
+await server.listen(config.port, config.host);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {

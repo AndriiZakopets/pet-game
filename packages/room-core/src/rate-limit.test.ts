@@ -1,6 +1,6 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
-import { type Bucket, type Rate, countInWindow, currentWindow, takeToken } from "./index.ts";
+import { type Bucket, type Rate, bucketsRefilled, countInWindow, currentWindow, takeToken } from "./index.ts";
 
 const PER_MINUTE: Rate = { capacity: 10, perMs: 60_000 };
 const PER_HOUR: Rate = { capacity: 60, perMs: 3_600_000 };
@@ -91,4 +91,24 @@ describe("window counts", () => {
     expect(currentWindow(w, HOUR, HOUR + 5)).toEqual({ windowStart: HOUR, count: 0 });
     expect(currentWindow(undefined, HOUR, 5)).toEqual({ windowStart: 0, count: 0 });
   });
+});
+
+describe("bucketsRefilled", () => {
+  it("is false until every bucket has had its full refill time since the last take", () => {
+    const { buckets } = takeMany(10, [], [PER_MINUTE, PER_HOUR], 0);
+    expect(bucketsRefilled(buckets, [PER_MINUTE, PER_HOUR], 0)).toBe(false);
+    expect(bucketsRefilled(buckets, [PER_MINUTE, PER_HOUR], 60_000)).toBe(false);
+    expect(bucketsRefilled(buckets, [PER_MINUTE, PER_HOUR], 3_600_000)).toBe(true);
+    expect(bucketsRefilled([], [PER_MINUTE], 0)).toBe(true);
+  });
+
+  test.prop([fc.integer({ min: 0, max: 80 }), fc.integer({ min: 0, max: 7_200_000 })])(
+    "forgetting refilled buckets changes no later decision",
+    (taken, later) => {
+      const rates = [PER_MINUTE, PER_HOUR];
+      const { buckets } = takeMany(taken, [], rates, 0);
+      if (!bucketsRefilled(buckets, rates, later)) return;
+      expect(takeToken(buckets, rates, later)).toEqual(takeToken([], rates, later));
+    },
+  );
 });

@@ -3,13 +3,15 @@
 
 export interface Config {
   readonly port: number;
+  /** The address to listen on: loopback locally; `HOST=0.0.0.0` in a container (Cloud Run). */
+  readonly host: string;
   readonly build: string;
   /** The lineage (GLOSSARY): `local`, `ci`, `pr-<n>`, `staging`, `production`; the `env` field of every log line. */
   readonly lineage: string;
   readonly publicUrl: string;
   readonly allowedOrigins: readonly string[];
   readonly trustProxy: boolean;
-  /** Create and join limits raised for local e2e runs, where every browser shares one IP. */
+  /** Create, join and connection limits raised for local e2e runs, where every browser shares one IP. */
   readonly relaxedLimits: boolean;
   /** `file`: the file `RoomStore` at `path` (local default); `memory`: nothing kept (tests). */
   readonly store: { readonly kind: "file"; readonly path: string } | { readonly kind: "memory" };
@@ -18,12 +20,13 @@ export interface Config {
 /** The web shell's local origins: Vite's dev server and `vite preview`. */
 export const LOCAL_ORIGINS = ["http://localhost:5173", "http://localhost:4173"] as const;
 export const DEFAULT_PORT = 8787;
+export const DEFAULT_HOST = "127.0.0.1";
 
 /**
  * Flags win over environment variables:
- * `--port=` / `PORT`, `--store=file|memory` / `ROOM_STORE`, `--store-file=` / `ROOM_STORE_FILE`,
+ * `--port=` / `PORT`, `HOST`, `--store=file|memory` / `ROOM_STORE`, `--store-file=` / `ROOM_STORE_FILE`,
  * `ALLOWED_ORIGINS` (comma-separated), `BUILD`, `LINEAGE`, `PUBLIC_URL`, `TRUST_PROXY=1`. `--relaxed-limits` (a flag
- * only, so no deployed environment variable can turn it on) raises the per-IP create and join
+ * only, so no deployed environment variable can turn it on) raises the per-IP create, join and connection
  * limits for local e2e runs.
  */
 export function parseConfig(
@@ -60,6 +63,7 @@ export function parseConfig(
     .filter((o) => o !== "");
   return {
     port,
+    host: env["HOST"] ?? DEFAULT_HOST,
     build: env["BUILD"] ?? "local",
     lineage: env["LINEAGE"] ?? "local",
     publicUrl: env["PUBLIC_URL"] ?? `http://localhost:${port}`,

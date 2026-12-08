@@ -8,12 +8,14 @@ import type { GameManifest, HostPool } from "@pet-game/game-contract";
 import {
   type Bucket,
   DEFAULT_SEAT_HOLD_MS,
+  type Rate,
   type Room,
   type RoomCode,
   type RoomEffect,
   type RoomEvent,
   type RoomRejection,
   type WindowCount,
+  bucketsRefilled,
   countInWindow,
   createRoom,
   currentWindow,
@@ -74,6 +76,8 @@ interface Session {
   /** Set once the session joined a room. */
   member: { readonly code: RoomCode; readonly playerId: string } | null;
   messages: readonly (Bucket | undefined)[];
+  /** Set when the connection closed; a join that was waiting on the store then stops. */
+  closed: boolean;
   /** Messages are handled one at a time, in order. */
   queue: Promise<void>;
 }
@@ -94,6 +98,11 @@ const REJECTION_ERRORS: Readonly<Record<RoomRejection, ErrorReason>> = {
   "not-host": "not-host",
   "invalid-target": "invalid-target",
 };
+
+/** Whether `playerId` is a member of `live` with this token hash. */
+function isMember(live: LiveRoom | undefined, playerId: string, tokenHash: string): boolean {
+  return live?.room.members.some((m) => m.playerId === playerId && m.tokenHash === tokenHash) ?? false;
+}
 
 function send(session: Session, message: ServerMessage): void {
   session.connection.send(JSON.stringify(message));
@@ -120,18 +129,25 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   const rooms = new Map<RoomCode, LiveRoom>();
   /** Rooms being read back from the store, so two joins never restore one room twice. */
   const restoring = new Map<RoomCode, Promise<LiveRoom | null>>();
-  const buckets = new Map<string, readonly (Bucket | undefined)[]>();
+  /** Rate-limit buckets by key, with their rates so idle ones can be pruned. */
+  const buckets = new Map<string, { readonly rates: readonly Rate[]; readonly buckets: readonly Bucket[] }>();
   const connectionsPerIp = new Map<string, number>();
   let failedLookups: WindowCount | undefined;
 
   // --- limits -------------------------------------------------------------------------------
 
   /** Takes a token for `key` under `rates`; logs a refusal at most every 10 s per action. */
-  function allow(key: string, rates: Parameters<typeof takeToken>[1], action: string): boolean {
-    const taken = takeToken(buckets.get(key) ?? [], rates, now());
-    buckets.set(key, taken.buckets);
+  function allow(key: string, rates: readonly Rate[], action: string): boolean {
+    const taken = takeToken(buckets.get(key)?.buckets ?? [], rates, now());
+    buckets.set(key, { rates, buckets: taken.buckets });
     if (!taken.allowed && logOnce(`refused:${action}`)) logger.log("WARNING", "rate limit refused", { action });
     return taken.allowed;
+  }
+
+  /** Drops buckets that are full again: keeping them changes nothing, and IP hashes rotate daily. */
+  function pruneBuckets(): void {
+    const t = now();
+    for (const [key, entry] of buckets) if (bucketsRefilled(entry.buckets, entry.rates, t)) buckets.delete(key);
   }
 
   function lookupsPaused(): boolean {
@@ -244,16 +260,22 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
 
   async function handleJoin(session: Session, message: Extract<ClientMessage, { type: "join" }>): Promise<void> {
     if (session.member !== null) return send(session, { type: "error", reason: "invalid-message" });
-    if (!allow(`join:${session.ipHash}`, limits.joinPerIp, "join") || lookupsPaused()) {
-      return send(session, { type: "error", reason: "rate-limited" });
+    const code = parseRoomCode(message.code);
+    const tokenHash = hashToken(message.identityToken);
+    // A member coming back to a room this process holds resolves no unknown code: no join charge.
+    const returning = code !== null && isMember(rooms.get(code), message.playerId, tokenHash);
+    if (!returning) {
+      if (!allow(`join:${session.ipHash}`, limits.joinPerIp, "join") || lookupsPaused())
+        return send(session, { type: "error", reason: "rate-limited" });
+      if (!allow("lookups", limits.lookupsPerProcess, "lookup"))
+        return send(session, { type: "error", reason: "rate-limited" });
     }
-    if (!allow("lookups", limits.lookupsPerProcess, "lookup"))
-      return send(session, { type: "error", reason: "rate-limited" });
     const nickname = normalizeNickname(message.nickname);
     if (nickname === null) return send(session, { type: "error", reason: "invalid-nickname" });
 
-    const code = parseRoomCode(message.code);
     const live = code === null ? null : await findRoom(code);
+    // The connection may have closed while the store was read; its onClose saw no member.
+    if (session.closed) return;
     if (live === null) {
       countFailedLookup();
       return send(session, { type: "error", reason: "room-not-found" });
@@ -263,7 +285,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       type: "join",
       playerId,
       nickname,
-      tokenHash: hashToken(message.identityToken),
+      tokenHash,
       now: now(),
     });
     if (!outcome.ok) {
@@ -328,6 +350,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       protocol: null,
       member: null,
       messages: [],
+      closed: false,
       queue: Promise.resolve(),
     };
 
@@ -344,6 +367,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     });
 
     connection.onClose(() => {
+      session.closed = true;
       const left = (connectionsPerIp.get(ipHash) ?? 1) - 1;
       if (left <= 0) connectionsPerIp.delete(ipHash);
       else connectionsPerIp.set(ipHash, left);
@@ -469,6 +493,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     for (const live of rooms.values()) apply(live, { type: "tick", now: now() });
   }, tickMs);
   ticker.unref();
+  const pruner = setInterval(pruneBuckets, 60_000);
+  pruner.unref();
 
   async function sweep(): Promise<void> {
     try {
@@ -495,6 +521,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       }),
     close: async () => {
       clearInterval(ticker);
+      clearInterval(pruner);
       clearInterval(sweeper);
       ws.close();
       await new Promise<void>((resolve) => http.close(() => resolve()));

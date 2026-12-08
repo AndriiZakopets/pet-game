@@ -34,6 +34,21 @@ export function takeToken(buckets: readonly (Bucket | undefined)[], rates: reado
   return { allowed, buckets: allowed ? filled.map((b) => ({ ...b, tokens: b.tokens - 1 })) : filled };
 }
 
+/**
+ * Whether every bucket is full again at `now` (a bucket refills completely within its `perMs`), so
+ * forgetting the buckets would change no later decision.
+ */
+export function bucketsRefilled(
+  buckets: readonly (Bucket | undefined)[],
+  rates: readonly Rate[],
+  now: number,
+): boolean {
+  return rates.every((rate, i) => {
+    const bucket = buckets[i];
+    return bucket === undefined || now - bucket.updatedAt >= rate.perMs;
+  });
+}
+
 /** A count that resets at fixed window boundaries, e.g. "failed lookups this hour". */
 export interface WindowCount {
   readonly windowStart: number;

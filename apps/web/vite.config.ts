@@ -5,4 +5,8 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react()],
   build: { target: "es2024" },
+  // Fixed ports: the room server allows only these origins (5173 dev, 4173 preview), so a busy port
+  // fails loudly instead of moving to one whose requests would all be refused.
+  server: { port: 5173, strictPort: true },
+  preview: { port: 4173, strictPort: true },
 });

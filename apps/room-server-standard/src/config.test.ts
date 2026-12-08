@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PORT, LOCAL_ORIGINS, parseConfig } from "./config.ts";
+import { DEFAULT_HOST, DEFAULT_PORT, LOCAL_ORIGINS, parseConfig } from "./config.ts";
 
 const FILE = "/repo/.local/rooms.json";
 
@@ -7,6 +7,7 @@ describe("parseConfig", () => {
   it("defaults to the local stack", () => {
     expect(parseConfig([], {}, FILE)).toEqual({
       port: DEFAULT_PORT,
+      host: DEFAULT_HOST,
       build: "local",
       lineage: "local",
       publicUrl: `http://localhost:${DEFAULT_PORT}`,
@@ -22,6 +23,7 @@ describe("parseConfig", () => {
       [],
       {
         PORT: "9000",
+        HOST: "0.0.0.0",
         BUILD: "b-1",
         PUBLIC_URL: "https://x.run.app",
         ALLOWED_ORIGINS: "https://a.example, https://b.example,",
@@ -32,6 +34,7 @@ describe("parseConfig", () => {
     );
     expect(config).toMatchObject({
       port: 9000,
+      host: "0.0.0.0",
       build: "b-1",
       publicUrl: "https://x.run.app",
       allowedOrigins: ["https://a.example", "https://b.example"],

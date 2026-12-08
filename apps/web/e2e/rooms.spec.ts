@@ -3,7 +3,7 @@
 // identity), the lobby's member list and announcements, a language switch that keeps the room,
 // keyboard-only use, and axe at WCAG 2.2 AA on the new pages.
 import { AxeBuilder } from "@axe-core/playwright";
-import { type Browser, type Locator, type Page, expect, test } from "@playwright/test";
+import { type Browser, type BrowserContext, type Locator, type Page, expect, test } from "@playwright/test";
 import en from "../src/messages/en.json" with { type: "json" };
 import uk from "../src/messages/uk.json" with { type: "json" };
 
@@ -20,8 +20,16 @@ function pattern(text: string): RegExp {
 /** A new player: a fresh browser context, so a fresh browser identity. */
 async function newPlayer(browser: Browser, locale = "uk-UA"): Promise<Page> {
   const context = await browser.newContext({ locale });
+  players.push(context);
   return context.newPage();
 }
+
+// Contexts made with `browser.newContext()` outlive the test unless closed: their lobbies would
+// keep sockets open and slow later tests down (WebKit timed out under that load).
+const players: BrowserContext[] = [];
+test.afterEach(async () => {
+  await Promise.all(players.splice(0).map((context) => context.close()));
+});
 
 async function createRoom(page: Page, nickname: string, locale: Locale = "uk"): Promise<string> {
   const m = MESSAGES[locale];
@@ -183,6 +191,7 @@ async function tabTo(page: Page, target: Locator) {
 test("create and join work keyboard-only with a visible focus indicator", async ({ browser }) => {
   const host = await newPlayer(browser);
   await host.goto("/uk/");
+  await expect(host.getByLabel(uk["platform.play.nickname"])).toBeVisible();
   await host.keyboard.press("Tab"); // the language switch
   await host.keyboard.press("Tab");
   await expect(host.getByLabel(uk["platform.play.nickname"])).toBeFocused();

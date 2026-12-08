@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { HOST_AWAY_MS, ROOM_CODE_ALPHABET } from "@pet-game/room-core";
 import type { RoomView, ServerMessage } from "@pet-game/room-protocol";
 import { afterEach, describe, expect, it } from "vitest";
-import { RECORD_TTL_MS, fileRoomStore } from "../src/index.ts";
+import { RECORD_TTL_MS, type RoomStore, fileRoomStore, memoryRoomStore } from "../src/index.ts";
 import { Client, type Harness, ORIGIN, createRoom, identity, startServer } from "./harness.ts";
 
 let h: Harness;
@@ -218,6 +218,30 @@ describe("rate limits", () => {
     expect(h.logs.some((l) => l.includes('"action":"join"'))).toBe(true);
   });
 
+  it("refuses join attempts past 60 an hour from one IP, even with the minute's limit unspent", async () => {
+    h = await startServer();
+    const client = await ready();
+    const reasons: string[] = [];
+    // Ten a minute for six minutes spends the 60; the hour bucket refills one a minute meanwhile.
+    for (let minute = 0; minute <= 6; minute++) {
+      for (let i = 0; i < 10; i++) {
+        const { message } = await client.join(UNKNOWN_CODE);
+        reasons.push(message.type === "error" ? message.reason : message.type);
+      }
+      h.clock.now += 60_000;
+    }
+    expect(reasons.slice(0, 66)).toEqual(Array(66).fill("room-not-found"));
+    expect(reasons.slice(66)).toEqual(Array(4).fill("rate-limited"));
+  });
+
+  it("does not charge a member's reconnects to the join limit", async () => {
+    h = await startServer();
+    const code = await createRoom(h);
+    const who = identity();
+    for (let i = 0; i < 15; i++) expect((await (await ready()).join(code, who)).message.type).toBe("room");
+    expect((await (await ready()).join(code, identity("Sam"))).message.type).toBe("room");
+  });
+
   it("refuses the 6th room created in a minute from one IP with 429", async () => {
     h = await startServer();
     for (let i = 0; i < 5; i++) await createRoom(h);
@@ -280,6 +304,26 @@ describe("browser identity across connections", () => {
       type: "room",
       room: { members: [{}, { playerId: guestWho.playerId, seat: 1, connected: true }] },
     });
+  });
+
+  it("does not seat a connection that closed while its room was read from the store", async () => {
+    const shared = memoryRoomStore();
+    const first = await startServer({ store: shared });
+    const code = await createRoom(first);
+    await first.close();
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+    const slow: RoomStore = { ...shared, get: async (c) => gate.then(() => shared.get(c)) };
+    h = await startServer({ store: slow });
+    const gone = await ready();
+    gone.send({ type: "join", code, ...identity("Оля") });
+    await new Promise((resolve) => setTimeout(resolve, 50)); // the join is waiting on the store
+    gone.close();
+    await gone.closed;
+    await new Promise((resolve) => setTimeout(resolve, 50)); // the server saw the close
+    release();
+    const { message } = await (await ready()).join(code, identity("Sam"));
+    if (!isRoom(message)) throw new Error(`no lobby: ${JSON.stringify(message)}`);
+    expect(names(message.room)).toEqual(["Sam"]);
   });
 
   it("passes the host on after 30 s away", async () => {

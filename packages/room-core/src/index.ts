@@ -13,6 +13,7 @@ export {
   type Rate,
   type Taken,
   type WindowCount,
+  bucketsRefilled,
   countInWindow,
   currentWindow,
   takeToken,

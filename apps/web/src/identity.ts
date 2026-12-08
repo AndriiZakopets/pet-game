@@ -2,6 +2,9 @@
 // `identityToken` and the nickname, kept in `localStorage` and replaced after 30 days without use.
 // The rules are pure functions; `identity-store.ts` does the storage.
 
+import { normalizeNickname } from "@pet-game/room-core";
+import { IDENTITY_TOKEN_PATTERN, PLAYER_ID_PATTERN } from "@pet-game/room-protocol";
+
 export const IDENTITY_TTL_MS = 30 * 86_400_000;
 
 export interface BrowserIdentity {
@@ -24,7 +27,9 @@ function isIdentity(value: unknown): value is BrowserIdentity {
   const { playerId, identityToken, nickname, lastUsedAt } = value;
   return (
     typeof playerId === "string" &&
+    PLAYER_ID_PATTERN.test(playerId) &&
     typeof identityToken === "string" &&
+    IDENTITY_TOKEN_PATTERN.test(identityToken) &&
     (nickname === null || typeof nickname === "string") &&
     typeof lastUsedAt === "number" &&
     Number.isFinite(lastUsedAt)
@@ -33,11 +38,14 @@ function isIdentity(value: unknown): value is BrowserIdentity {
 
 /**
  * The identity to use now: the stored one with `lastUsedAt` moved to `now`, or a fresh one (no
- * nickname) when nothing usable is stored or it was last used 30 days ago or more.
+ * nickname) when nothing usable is stored or it was last used 30 days ago or more. A stored
+ * nickname that is not a valid, normalized nickname is dropped (asked again); the ids are kept.
  */
 export function currentIdentity(stored: unknown, now: number, fresh: () => FreshIds): BrowserIdentity {
   if (isIdentity(stored) && now - stored.lastUsedAt < IDENTITY_TTL_MS && stored.lastUsedAt <= now) {
-    return { ...stored, lastUsedAt: now };
+    const nickname =
+      stored.nickname !== null && normalizeNickname(stored.nickname) === stored.nickname ? stored.nickname : null;
+    return { ...stored, nickname, lastUsedAt: now };
   }
   return { ...fresh(), nickname: null, lastUsedAt: now };
 }
