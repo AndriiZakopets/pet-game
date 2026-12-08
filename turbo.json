@@ -11,6 +11,11 @@
     ".github/workflows/ci.yml"
   ],
   "tasks": {
-    "test": { "outputs": [] }
+    "test": { "outputs": [] },
+    "build": { "outputs": ["dist/**"] },
+    "@pet-game/web#build": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/licenses/**", "$TURBO_ROOT$/scripts/setup/pnpm.ts"],
+      "outputs": ["dist/**"]
+    }
   }
 }

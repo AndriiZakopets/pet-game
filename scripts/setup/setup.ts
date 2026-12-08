@@ -1,10 +1,18 @@
 // `pnpm run setup` (ADR-0011): the one setup entry point on every machine, sandbox and CI job.
 // Plain Node with no dependencies, because it runs before `pnpm install`.
-// Today: checks Node against .node-version and installs from the lockfile. Playwright browsers
-// (`--all` for all three) and the `.local/` config are added with the e2e and dev-stack slices of #28.
+// Checks Node against .node-version, installs from the lockfile, then installs the Playwright
+// browsers for e2e: Chromium by default, all three with `--all`, none with `--no-browsers`.
+// The `.local/` config is added with the dev-stack slice of #28.
 import { readFileSync } from "node:fs";
+import { parseSetupArgs, playwrightInstallArgs } from "./browsers.ts";
 import { checkNodeVersion } from "./node-version.ts";
 import { runPnpm } from "./pnpm.ts";
+
+const options = parseSetupArgs(process.argv.slice(2));
+if ("error" in options) {
+  console.error(`setup: ${options.error}`);
+  process.exit(2);
+}
 
 const problem = checkNodeVersion(process.version, readFileSync(".node-version", "utf8"));
 if (problem !== null) {
@@ -13,4 +21,11 @@ if (problem !== null) {
 }
 
 runPnpm(["install", "--frozen-lockfile"], { stdio: "inherit" });
+
+const install = playwrightInstallArgs(options.browsers, {
+  platform: process.platform,
+  canInstallSystemPackages: process.getuid?.() === 0 || process.env["CI"] === "true",
+});
+if (install !== null) runPnpm(["--filter", "@pet-game/web", "exec", "playwright", ...install], { stdio: "inherit" });
+
 console.log("setup: done. Next: pnpm verify");

@@ -9,12 +9,15 @@
   },
   "scripts": {
     "setup": "node scripts/setup/setup.ts",
+    "dev": "pnpm --filter @pet-game/web dev",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm licenses:check",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint --type-aware --disable-nested-config",
     "typecheck": "tsc -b",
     "test": "turbo run test",
+    "build": "turbo run build",
+    "e2e": "pnpm --filter @pet-game/web e2e",
     "licenses:check": "node scripts/licenses/check.ts"
   },
   "devDependencies": {

@@ -1,7 +1,0 @@
-{
-  "app.title": "Stack check",
-  "hud.players": "{count, plural, one {# player} other {# players}} in the room",
-  "hud.hash": "Simulation hash: {hash}",
-  "settings.language": "Language",
-  "game.canvasLabel": "Game field: {count, plural, one {# square} other {# squares}}"
-}

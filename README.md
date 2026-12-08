@@ -4,7 +4,7 @@ A browser platform of casual online games for friends. Pick a game, create a ses
 
 First game: an original co-op puzzle platformer (up to ~8 players per room).
 
-**Status:** foundation decisions (Phase A and A12+, 2026-12-07) and reference research (2026-12-08) done; Phase B, bootstrap ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)), is in progress: the monorepo skeleton and CI checks exist, no product code yet.
+**Status:** foundation decisions (Phase A and A12+, 2026-12-07) and reference research (2026-12-08) done; Phase B, bootstrap ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)), is in progress: the monorepo skeleton, CI checks and the platform web shell (`apps/web`) exist; rooms come next ([#138](https://github.com/AndriiZakopets/pet-game/issues/138)).
 
 - Product scope and constraints: [docs/VISION.md](docs/VISION.md)
 - Plan: [docs/ROADMAP.md](docs/ROADMAP.md)
@@ -43,8 +43,10 @@ The owner works on Windows; agents and CI work on Linux. The repository keeps fi
 For the code: [Node](https://nodejs.org/) 26 (the version in [`.node-version`](.node-version); installs refuse other versions) and pnpm 12 (`npm install -g pnpm@12.26.0`, the version in `package.json` → `packageManager`). An older standalone pnpm (for example 10.x in `%LOCALAPPDATA%\pnpm\pnpm.exe`) that comes first on `PATH` cannot switch to pnpm 12 and makes every `pnpm` command fail: uninstall it or take it off `PATH` first, install pnpm 12 (`npm install -g pnpm@12.26.0`, or the install script with `PNPM_VERSION=12.26.0`), and check that `pnpm --version` prints `12.26.0`. Then:
 
 ```sh
-pnpm run setup   # checks Node, installs from the lockfile
+pnpm run setup   # checks Node, installs from the lockfile and Chromium for e2e (`-- --all`: Firefox and WebKit too)
 pnpm verify      # format, lint, typecheck, tests, dependency licenses: what CI's checks job runs
+pnpm e2e         # builds the web shell and runs the Playwright + axe tests in Chromium: what CI's e2e job runs
+pnpm dev         # the web shell at http://localhost:5173 (redirects to /uk/ or /en/)
 pnpm format      # fix formatting
 ```
 
@@ -58,5 +60,5 @@ Decided in [ADR-0023](docs/adr/0023-license-policy.md) (not legal advice):
 
 - **This project's own code, docs, art, audio, levels and names: all rights reserved.** There is no `LICENSE` file; a license is chosen only if the repository goes public.
 - **Contributions:** no formal terms (no DCO, no CLA).
-- **Dependencies:** permissive licenses only: `MIT`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `0BSD`, `MPL-2.0` (unmodified, no patches), plus the permissive equivalents `MIT-0`, `BlueOak-1.0.0`, `Python-2.0`, `Unlicense`, `CC0-1.0` and `CC-BY-4.0` (named data packages only); fonts `OFL-1.1`, listed in `CREDITS.md`, with `OFL.txt` kept next to the font files. GPL, LGPL, AGPL and unknown licenses are forbidden. Own workspace packages are `"private": true`, `"license": "UNLICENSED"`. CI enforces the list: `pnpm licenses:check` ([`scripts/licenses/`](scripts/licenses/)).
+- **Dependencies:** permissive licenses only: `MIT`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `0BSD`, `MPL-2.0` (unmodified, no patches), plus the permissive equivalents `MIT-0`, `BlueOak-1.0.0`, `Python-2.0`, `Unlicense`, `CC0-1.0` and `CC-BY-4.0` (named data packages only); fonts `OFL-1.1`, listed in `CREDITS.md`, with `OFL.txt` kept next to the font files. GPL, LGPL, AGPL and unknown licenses are forbidden. Own workspace packages are `"private": true`, `"license": "UNLICENSED"`. CI enforces the list: `pnpm licenses:check` ([`scripts/licenses/`](scripts/licenses/)). The web build writes the license notices of the packages it ships to `third-party-licenses.txt`, linked from the site's footer.
 - **Third-party assets:** only `CC0-1.0` or `CC-BY-4.0`, each file listed in a `CREDITS.md` next to the assets (file, source URL, author, license); CC BY credits are also shown to players.

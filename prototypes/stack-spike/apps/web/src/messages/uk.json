@@ -1,7 +1,0 @@
-{
-  "app.title": "Перевірка стеку",
-  "hud.players": "{count, plural, one {# гравець} few {# гравці} many {# гравців} other {# гравця}} у кімнаті",
-  "hud.hash": "Хеш симуляції: {hash}",
-  "settings.language": "Мова",
-  "game.canvasLabel": "Ігрове поле: {count, plural, one {# квадрат} few {# квадрати} many {# квадратів} other {# квадрата}}"
-}

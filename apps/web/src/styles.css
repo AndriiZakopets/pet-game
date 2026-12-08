@@ -1,0 +1,149 @@
+/* Platform shell styles. Light and dark follow prefers-color-scheme; every text colour pair
+   keeps a contrast of at least 4.5:1 and the focus ring at least 3:1 (docs/standards/accessibility.md). */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #f2f4f7;
+  --text: #1a1d23;
+  --muted: #4a5160;
+  --link: #0b57d0;
+  --border: #6b7280;
+  --focus: #0b57d0;
+  --selected-bg: #0b57d0;
+  --selected-text: #ffffff;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c;
+    --surface: #222731;
+    --text: #eef0f3;
+    --muted: #b8bfcc;
+    --link: #8ab4f8;
+    --border: #9aa3b2;
+    --focus: #8ab4f8;
+    --selected-bg: #8ab4f8;
+    --selected-text: #14171c;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+a {
+  color: var(--link);
+}
+
+:focus-visible,
+[data-focus-visible] {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.site-header,
+.site-main,
+.site-footer {
+  width: 100%;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.site-header {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.site-main {
+  flex: 1;
+}
+
+.site-footer {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* Language switch (React Aria Select). */
+.language-select {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.language-select .react-aria-Button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.75rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.react-aria-Popover {
+  min-width: var(--trigger-width);
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+}
+
+.react-aria-ListBox {
+  padding: 0.25rem;
+  outline: none;
+}
+
+.react-aria-ListBoxItem {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+.react-aria-ListBoxItem[data-focused] {
+  background: var(--surface);
+}
+
+.react-aria-ListBoxItem[data-selected] {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
+.react-aria-ListBoxItem[data-focus-visible] {
+  outline-offset: -3px;
+}
+
+.react-aria-ListBoxItem[data-selected][data-focus-visible] {
+  outline-color: var(--selected-text);
+}

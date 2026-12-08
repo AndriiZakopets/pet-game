@@ -45,9 +45,16 @@ export interface Violation {
 }
 
 /** The JSON of `pnpm licenses list --json`: license string → packages using it. */
-export type PnpmLicensesJson = Readonly<
-  Record<string, readonly { name: string; versions: string[]; license?: string }[]>
->;
+export type PnpmLicensesJson = Readonly<Record<string, readonly PnpmLicenseEntry[]>>;
+
+/** One package in that JSON. `paths` are its install folders, where its license file lives. */
+export interface PnpmLicenseEntry {
+  name: string;
+  versions: string[];
+  license?: string;
+  homepage?: string;
+  paths?: string[];
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -58,15 +65,17 @@ const isStringArray = (value: unknown): value is string[] =>
 export function parsePnpmLicensesJson(text: string): PnpmLicensesJson {
   const json: unknown = JSON.parse(text);
   if (!isRecord(json)) throw new Error("pnpm licenses list --json: expected an object");
-  const result: Record<string, { name: string; versions: string[]; license?: string }[]> = {};
+  const result: Record<string, PnpmLicenseEntry[]> = {};
   for (const [license, packages] of Object.entries(json)) {
     if (!Array.isArray(packages)) throw new Error(`pnpm licenses list --json: "${license}" is not a list`);
     result[license] = packages.map((p: unknown) => {
       if (!isRecord(p) || typeof p["name"] !== "string" || !isStringArray(p["versions"]))
         throw new Error(`pnpm licenses list --json: unexpected entry under "${license}"`);
-      return typeof p["license"] === "string"
-        ? { name: p["name"], versions: p["versions"], license: p["license"] }
-        : { name: p["name"], versions: p["versions"] };
+      const entry: PnpmLicenseEntry = { name: p["name"], versions: p["versions"] };
+      if (typeof p["license"] === "string") entry.license = p["license"];
+      if (typeof p["homepage"] === "string") entry.homepage = p["homepage"];
+      if (isStringArray(p["paths"])) entry.paths = p["paths"];
+      return entry;
     });
   }
   return result;

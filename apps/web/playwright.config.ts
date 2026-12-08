@@ -1,0 +1,28 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// End-to-end tests of the built shell (ADR-0006, ADR-0011 level 8). `pnpm e2e` runs Chromium,
+// as CI does on pull requests; `pnpm --filter @pet-game/web e2e:all` runs all three browsers
+// (install them with `pnpm run setup -- --all`). The web server is the production build served
+// by `vite preview`, so the tests also see what the build emits (the third-party licenses file).
+const port = 4173;
+const ci = process.env["CI"] !== undefined;
+
+export default defineConfig({
+  testDir: "e2e",
+  forbidOnly: ci,
+  retries: ci ? 1 : 0, // a pass on retry is reported as flaky and gets a task (ADR-0011)
+  reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",
+  // Ukrainian browser by default: the primary locale. Tests that need another one set it.
+  use: { baseURL: `http://localhost:${port}`, locale: "uk-UA", trace: "retain-on-failure" },
+  webServer: {
+    command: ci ? "pnpm run preview" : "pnpm run build && pnpm run preview",
+    url: `http://localhost:${port}`,
+    reuseExistingServer: !ci,
+    timeout: 120_000,
+  },
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
+});

@@ -10,14 +10,25 @@ packages:
 # Exact versions. Every dependency here must pass the license check (ADR-0023,
 # `pnpm licenses:check`). Dependabot proposes updates monthly (ADR-0020).
 catalog:
+  "@axe-core/playwright": 4.14.1
   "@fast-check/vitest": 0.6.1
+  "@playwright/test": 1.65.2
   "@types/node": 26.6.11
+  "@types/react": 19.3.3
+  "@types/react-dom": 19.3.0
+  "@vitejs/plugin-react": 6.3.1
   fast-check: 4.11.0
   oxfmt: 0.81.0
   oxlint: 1.96.0
   oxlint-tsgolint: 7.0.2009
+  react: 19.3.1
+  react-aria-components: 1.23.0
+  react-dom: 19.3.1
+  react-intl: 12.2.3
+  react-router: 8.5.3
   turbo: 2.11.13
   typescript: 7.0.2
+  vite: 8.4.1
   vitest: 5.1.2
 
 # Supply-chain defaults stay on (ADR-0006): pnpm's default minimumReleaseAge, and no

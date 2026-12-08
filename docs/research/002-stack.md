@@ -3,7 +3,7 @@
 - Task: task-2
 - Date: 2026-12-05
 - Outcome: [ADR-0006](../adr/0006-stack.md) **Accepted** (2026-12-05), with oxfmt as the formatter
-- Spike: [`prototypes/stack-spike/`](../../prototypes/stack-spike/) (throwaway) — the proposed stack built and run end to end on 2026-12-05 versions
+- Spike: [`prototypes/stack-spike/`](https://github.com/AndriiZakopets/pet-game/tree/45c737adffdd824b1009a4b44d1a9772504aff8e/prototypes/stack-spike/) (throwaway; deleted by [#137](https://github.com/AndriiZakopets/pet-game/issues/137), the links point at the last commit that had it) — the proposed stack built and run end to end on 2026-12-05 versions
 
 ## Question
 
@@ -558,4 +558,4 @@ All accessed 2026-12-05.
   - https://github.com/grafana/k6/releases
   - https://grafana.com/docs/k6/latest/using-k6/javascript-typescript-compatibility-mode/
   - https://www.artillery.io/docs/reference/engines/websocket
-- **Spike output** (including the oxfmt vs Prettier comparison): [`prototypes/stack-spike/README.md`](../../prototypes/stack-spike/README.md)
+- **Spike output** (including the oxfmt vs Prettier comparison): [`prototypes/stack-spike/README.md`](https://github.com/AndriiZakopets/pet-game/blob/45c737adffdd824b1009a4b44d1a9772504aff8e/prototypes/stack-spike/README.md)
