@@ -1,0 +1,160 @@
+// Test harness: a real room server on a free port with an in-memory (or given) store, a fake
+// clock, captured log lines and WebSocket clients that record what they receive.
+import { randomUUID } from "node:crypto";
+import type { GameManifest } from "@pet-game/game-contract";
+import { PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
+import { rawText } from "@pet-game/transport-ws";
+import { WebSocket } from "ws";
+import {
+  type RoomServer,
+  type RoomServerOptions,
+  type RoomStore,
+  createRoomServer,
+  jsonLogger,
+  memoryRoomStore,
+} from "../src/index.ts";
+
+export const ORIGIN = "http://localhost:5173";
+
+export const GAME: GameManifest = {
+  id: "probe-event",
+  players: { min: 1, max: 2 },
+  hosting: { pool: "standard" },
+  catalog: { hidden: true },
+};
+
+export interface Harness {
+  readonly url: string;
+  readonly wsUrl: string;
+  readonly logs: string[];
+  readonly clock: { now: number };
+  readonly server: RoomServer;
+  readonly store: RoomStore;
+  close(): Promise<void>;
+}
+
+export async function startServer(
+  options: { store?: RoomStore; tickMs?: number; clock?: { now: number }; limits?: RoomServerOptions["limits"] } = {},
+): Promise<Harness> {
+  const logs: string[] = [];
+  const clock = options.clock ?? { now: Date.UTC(2026, 11, 8, 12) };
+  const store = options.store ?? memoryRoomStore();
+  const server = createRoomServer({
+    build: "test",
+    pool: "standard",
+    publicUrl: "http://localhost:0",
+    games: [GAME],
+    store,
+    allowedOrigins: [ORIGIN],
+    trustProxy: false,
+    logger: jsonLogger(
+      { build: "test" },
+      (line) => logs.push(line),
+      () => clock.now,
+    ),
+    now: () => clock.now,
+    tickMs: options.tickMs ?? 60_000,
+    ...(options.limits === undefined ? {} : { limits: options.limits }),
+  });
+  const address = await server.listen(0, "127.0.0.1");
+  const url = `http://127.0.0.1:${address.port}`;
+  return { url, wsUrl: `ws://127.0.0.1:${address.port}/ws`, logs, clock, server, store, close: () => server.close() };
+}
+
+export async function createRoom(h: Harness, gameId = GAME.id): Promise<string> {
+  const response = await fetch(`${h.url}/api/rooms`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: ORIGIN },
+    body: JSON.stringify({ gameId }),
+  });
+  if (response.status !== 201) throw new Error(`create failed: ${response.status}`);
+  const body: unknown = await response.json();
+  if (typeof body !== "object" || body === null || !("code" in body) || typeof body.code !== "string")
+    throw new Error("no code");
+  return body.code;
+}
+
+/** A browser identity as `apps/web` makes it. */
+export function identity(nickname = "Оля") {
+  const token = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
+  return { playerId: randomUUID(), identityToken: token, nickname };
+}
+
+export class Client {
+  readonly received: ServerMessage[] = [];
+  private waiters: { match: (m: ServerMessage) => boolean; resolve: (m: ServerMessage) => void }[] = [];
+  closed: Promise<number>;
+
+  readonly socket: WebSocket;
+
+  private constructor(socket: WebSocket) {
+    this.socket = socket;
+    socket.on("message", (data) => {
+      const message: ServerMessage = JSON.parse(rawText(data));
+      this.received.push(message);
+      this.waiters = this.waiters.filter((w) => {
+        if (!w.match(message)) return true;
+        w.resolve(message);
+        return false;
+      });
+    });
+    this.closed = new Promise((resolve) => socket.on("close", (code) => resolve(code)));
+  }
+
+  static async open(h: Harness, origin: string | undefined = ORIGIN): Promise<Client> {
+    const socket = new WebSocket(h.wsUrl, origin === undefined ? {} : { origin });
+    await new Promise<void>((resolve, reject) => {
+      socket.once("open", () => resolve());
+      socket.once("error", reject);
+    });
+    return new Client(socket);
+  }
+
+  /** Opens a connection and completes the handshake. */
+  static async ready(h: Harness): Promise<Client> {
+    const client = await Client.open(h);
+    client.send({ type: "hello", protocol: { min: PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "test" });
+    await client.next((m) => m.type === "welcome");
+    return client;
+  }
+
+  send(message: unknown): void {
+    this.socket.send(typeof message === "string" ? message : JSON.stringify(message));
+  }
+
+  /** The first message (already received or still to come) that matches. */
+  next<T extends ServerMessage>(match: (m: ServerMessage) => m is T): Promise<T>;
+  next(match: (m: ServerMessage) => boolean): Promise<ServerMessage>;
+  next(match: (m: ServerMessage) => boolean): Promise<ServerMessage> {
+    const seen = this.received.find(match);
+    if (seen !== undefined) {
+      this.received.splice(this.received.indexOf(seen), 1);
+      return Promise.resolve(seen);
+    }
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error(`no matching message; got ${JSON.stringify(this.received)}`)),
+        2_000,
+      );
+      this.waiters.push({
+        match,
+        resolve: (m) => {
+          clearTimeout(timer);
+          this.received.splice(this.received.indexOf(m), 1);
+          resolve(m);
+        },
+      });
+    });
+  }
+
+  /** Joins and waits for the first lobby view. */
+  async join(code: string, who = identity()) {
+    this.send({ type: "join", code, ...who });
+    const message = await this.next((m) => m.type === "room" || m.type === "error");
+    return { who, message };
+  }
+
+  close(): void {
+    this.socket.close();
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@pet-game/game-contract",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

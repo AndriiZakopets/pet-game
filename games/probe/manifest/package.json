@@ -1,0 +1,12 @@
+{
+  "name": "@pet-game/probe-manifest",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pet-game/game-contract": "workspace:*"
+  }
+}

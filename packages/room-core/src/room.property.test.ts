@@ -1,0 +1,112 @@
+// Invariants of the room state machine under random event sequences (engineering.md → Testing:
+// property-based tests for invariants; security-privacy.md → Server authority 3).
+import { fc, test } from "@fast-check/vitest";
+import { expect } from "vitest";
+import { HOST_AWAY_MS, type Room, type RoomEvent, createRoom, parseRoomCode, reduceRoom } from "./index.ts";
+
+const CODE = (() => {
+  const code = parseRoomCode("K7MQ4X");
+  if (code === null) throw new Error("test code is invalid");
+  return code;
+})();
+
+const playerId = fc.constantFrom("a", "b", "c", "d", "e");
+const token = fc.constantFrom("t1", "t2");
+const step = fc.integer({ min: 0, max: 40_000 });
+
+/** An event without its time; the time is a running sum of steps, so it never goes back. */
+const eventShape = fc.oneof(
+  fc.record({ type: fc.constant("join" as const), playerId, tokenHash: token, nickname: fc.constantFrom("A", "B") }),
+  fc.record({ type: fc.constant("disconnect" as const), playerId }),
+  fc.record({ type: fc.constant("leave" as const), playerId }),
+  fc.record({ type: fc.constant("kick" as const), by: playerId, target: playerId }),
+  fc.record({ type: fc.constant("transferHost" as const), by: playerId, target: playerId }),
+  fc.record({ type: fc.constant("tick" as const) }),
+);
+
+const scenario = fc.record({
+  maxPlayers: fc.integer({ min: 1, max: 4 }),
+  seatHoldMs: fc.integer({ min: 0, max: 120_000 }),
+  events: fc.array(fc.tuple(eventShape, step), { maxLength: 40 }),
+});
+
+type Scenario = typeof scenario extends fc.Arbitrary<infer T> ? T : never;
+
+/** Every room the scenario passes through, with the event that led to it. */
+function run({ maxPlayers, seatHoldMs, events }: Scenario): { room: Room; event: RoomEvent | null }[] {
+  let room = createRoom({ code: CODE, gameId: "probe-event", limits: { maxPlayers, seatHoldMs }, now: 0 });
+  const seen: { room: Room; event: RoomEvent | null }[] = [{ room, event: null }];
+  let now = 0;
+  for (const [shape, dt] of events) {
+    now += dt;
+    const event = { ...shape, now } as RoomEvent;
+    const outcome = reduceRoom(room, event);
+    if (outcome.ok) room = outcome.room;
+    seen.push({ room, event });
+  }
+  return seen;
+}
+
+test.prop([scenario])("seats are unique and never more than the game's maximum", (s) => {
+  for (const { room } of run(s)) {
+    const seats = room.members.flatMap((m) => (m.seat === null ? [] : [m.seat]));
+    expect(new Set(seats).size).toBe(seats.length);
+    expect(seats.length).toBeLessThanOrEqual(s.maxPlayers);
+    for (const seat of seats) expect(seat).toBeLessThan(s.maxPlayers);
+  }
+});
+
+test.prop([scenario])("the host is a member, and there is one whenever the room has members", (s) => {
+  for (const { room } of run(s)) {
+    if (room.members.length === 0) expect(room.hostId).toBeNull();
+    else expect(room.members.some((m) => m.playerId === room.hostId)).toBe(true);
+  }
+});
+
+test.prop([scenario])("playerIds are unique among members", (s) => {
+  for (const { room } of run(s)) {
+    const ids = room.members.map((m) => m.playerId);
+    expect(new Set(ids).size).toBe(ids.length);
+  }
+});
+
+test.prop([scenario])("only the host can kick or transfer the host role", (s) => {
+  const seen = run(s);
+  for (let i = 1; i < seen.length; i++) {
+    const before = seen[i - 1]?.room;
+    const event = seen[i]?.event;
+    if (before === undefined || event === null || event === undefined) continue;
+    if ((event.type === "kick" || event.type === "transferHost") && before.hostId !== event.by) {
+      expect(reduceRoom(before, event).ok).toBe(false);
+    }
+  }
+});
+
+test.prop([scenario])("after a tick, an away host is replaced when a member is connected", (s) => {
+  for (const { room, event } of run(s)) {
+    if (event?.type !== "tick" || room.status === "closed") continue;
+    const host = room.members.find((m) => m.playerId === room.hostId);
+    const awayTooLong = host !== undefined && host.awaySince !== null && event.now - host.awaySince >= HOST_AWAY_MS;
+    if (awayTooLong) expect(room.members.some((m) => m.connected)).toBe(false);
+  }
+});
+
+test.prop([scenario])("a member's token hash never changes while it stays in the room", (s) => {
+  const firstHash = new Map<string, string>();
+  for (const { room } of run(s)) {
+    for (const id of firstHash.keys()) if (!room.members.some((m) => m.playerId === id)) firstHash.delete(id);
+    for (const m of room.members) {
+      const known = firstHash.get(m.playerId);
+      if (known === undefined) firstHash.set(m.playerId, m.tokenHash);
+      else expect(m.tokenHash).toBe(known);
+    }
+  }
+});
+
+test.prop([scenario])("a closed room stays closed", (s) => {
+  let closed = false;
+  for (const { room } of run(s)) {
+    if (closed) expect(room.status).toBe("closed");
+    closed = room.status === "closed";
+  }
+});

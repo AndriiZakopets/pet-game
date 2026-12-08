@@ -1,0 +1,101 @@
+// The `RoomStore` port and the room record (ADR-0017 → Room record; ADR-0011: a file adapter
+// locally, Firestore in the cloud). The record is the room's durable copy: written on create and
+// on member, host and status changes, never per message.
+import type { HostPool } from "@pet-game/game-contract";
+import {
+  type Member,
+  type Room,
+  type RoomCode,
+  type RoomLimits,
+  type RoomStatus,
+  isRoomCode,
+} from "@pet-game/room-core";
+
+/** Closed records are deleted this long after closing (ADR-0017; security-privacy.md → Personal data 3). */
+export const RECORD_TTL_MS = 24 * 3_600_000;
+
+export interface MemberRecord {
+  readonly playerId: string;
+  readonly nickname: string;
+  readonly tokenHash: string;
+  readonly seat: number | null;
+  readonly lastSeat: number | null;
+  readonly joinedAt: number;
+  readonly seatedAt: number | null;
+}
+
+/** Where the live room runs: the process that holds it. */
+export interface RoomLocation {
+  readonly pool: HostPool;
+  readonly hostUrl: string;
+  readonly build: string;
+}
+
+export interface RoomRecord {
+  readonly code: string;
+  readonly gameId: string;
+  readonly status: RoomStatus;
+  readonly limits: RoomLimits;
+  readonly hostId: string | null;
+  readonly members: readonly MemberRecord[];
+  readonly location: RoomLocation;
+  readonly createdAt: number;
+  readonly lastActivityAt: number;
+  /** When the room closed; the store deletes the record `RECORD_TTL_MS` later. */
+  readonly closedAt: number | null;
+}
+
+export interface RoomStore {
+  /** Writes a new record. `false` when a record with that code exists, open or closed, so codes are not reissued within 24 h. */
+  create(record: RoomRecord): Promise<boolean>;
+  get(code: string): Promise<RoomRecord | null>;
+  /** Replaces the record with the same code. */
+  put(record: RoomRecord): Promise<void>;
+  /** Deletes records closed at least `RECORD_TTL_MS` before `now`; returns how many. */
+  deleteExpired(now: number): Promise<number>;
+}
+
+export function recordFromRoom(room: Room, location: RoomLocation, closedAt: number | null): RoomRecord {
+  return {
+    code: room.code,
+    gameId: room.gameId,
+    status: room.status,
+    limits: room.limits,
+    hostId: room.hostId,
+    members: room.members.map(({ playerId, nickname, tokenHash, seat, lastSeat, joinedAt, seatedAt }) => ({
+      playerId,
+      nickname,
+      tokenHash,
+      seat,
+      lastSeat,
+      joinedAt,
+      seatedAt,
+    })),
+    location,
+    createdAt: room.createdAt,
+    lastActivityAt: room.lastActivityAt,
+    closedAt,
+  };
+}
+
+/** The live room again from its record, e.g. after a restart: every member starts disconnected now. */
+export function roomFromRecord(record: RoomRecord, now: number): Room {
+  if (!isRoomCode(record.code)) throw new Error("room record has an invalid code");
+  const code: RoomCode = record.code;
+  const members = record.members.map((m): Member => ({ ...m, connected: false, awaySince: now }));
+  return {
+    code,
+    gameId: record.gameId,
+    status: record.status,
+    limits: record.limits,
+    hostId: record.hostId,
+    members,
+    createdAt: record.createdAt,
+    lastActivityAt: record.lastActivityAt,
+    emptySince: now,
+  };
+}
+
+export function isExpired(record: RoomRecord, now: number): boolean {
+  return record.closedAt !== null && now - record.closedAt >= RECORD_TTL_MS;
+}
