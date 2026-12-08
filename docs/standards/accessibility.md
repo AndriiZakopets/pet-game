@@ -38,7 +38,7 @@ Where each check runs: ADR-0011 (Accepted 2026-12-06).
 |---|---|---|
 | 1: keyboard, focus, no traps | e2e keyboard walkthrough; `jsx-a11y` interaction rules | Now for the home page and the language switch (`apps/web/e2e/shell.spec.ts`, [#137](https://github.com/AndriiZakopets/pet-game/issues/137)); the room flows with them ([#138](https://github.com/AndriiZakopets/pet-game/issues/138), [#139](https://github.com/AndriiZakopets/pet-game/issues/139)); [#98](https://github.com/AndriiZakopets/pet-game/issues/98) (lint) |
 | 2: semantic HTML, ARIA only where needed | `jsx-a11y` ARIA rules; axe ARIA rules | [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
-| 3: contrast | axe `color-contrast` in light and dark | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
+| 3: contrast | axe `color-contrast` in light and dark | Now for the home and not-found pages (`apps/web/e2e/shell.spec.ts`, [#137](https://github.com/AndriiZakopets/pet-game/issues/137)); every route: [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
 | 4: not color alone | — | review-only |
 | 5: accessible names, `alt` | axe; `jsx-a11y` `alt-text` and label rules | [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |
 | 6: live-region announcements | e2e asserts the live region text for player joined, game starting and errors | [#104](https://github.com/AndriiZakopets/pet-game/issues/104) |

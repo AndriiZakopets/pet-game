@@ -156,7 +156,7 @@ Latest two versions of Chrome, Edge, Firefox, Safari (desktop).
 | Inline disable has a reason; no `.only`; skip names an issue (`#N`) | oxlint (`no-focused-tests`, disable-directive check) + a grep check | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
 | Testing 3: coverage | Vitest `coverage.thresholds` per core glob | CI `checks` | [#99](https://github.com/AndriiZakopets/pet-game/issues/99) |
 | Testing 4: mutation | StrykerJS `thresholds.break` | CI `mutation`, weekly | [#99](https://github.com/AndriiZakopets/pet-game/issues/99) |
-| Testing 5: flaky tests | Playwright `retries: 1`, `forbidOnly`; flaky list in the job summary | CI e2e | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) (ADR-0011) |
+| Testing 5: flaky tests | Playwright `retries: 1`, `forbidOnly`; flaky list in the job summary | CI e2e | Now: `retries: 1`, `forbidOnly` (`apps/web/playwright.config.ts`, [#137](https://github.com/AndriiZakopets/pet-game/issues/137)); flaky list in the job summary: [#28](https://github.com/AndriiZakopets/pet-game/issues/28) (ADR-0011) |
 | Testing 1: test at the lowest level; regression test first | — | — | review-only |
 | Docs 1–6 | PR template sections; `pr-body` job | GitHub, CI | Now (template), [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
 | Docs 7: drift checks | links and ADR index: `scripts/checks/` in `.github/workflows/ci.yml` → `checks`; the rest of the list above | CI | Now (links, ADR index; [#37](https://github.com/AndriiZakopets/pet-game/issues/37)), [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |

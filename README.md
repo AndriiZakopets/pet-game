@@ -4,7 +4,7 @@ A browser platform of casual online games for friends. Pick a game, create a ses
 
 First game: an original co-op puzzle platformer (up to ~8 players per room).
 
-**Status:** foundation decisions (Phase A and A12+, 2026-12-07) and reference research (2026-12-08) done; Phase B, bootstrap ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)), is in progress: the monorepo skeleton and CI checks exist, no product code yet.
+**Status:** foundation decisions (Phase A and A12+, 2026-12-07) and reference research (2026-12-08) done; Phase B, bootstrap ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)), is in progress: the monorepo skeleton, CI checks and the platform web shell (`apps/web`) exist; rooms come next ([#138](https://github.com/AndriiZakopets/pet-game/issues/138)).
 
 - Product scope and constraints: [docs/VISION.md](docs/VISION.md)
 - Plan: [docs/ROADMAP.md](docs/ROADMAP.md)

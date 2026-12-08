@@ -6,6 +6,8 @@
 # Actions are GitHub's own, pinned by full commit SHA (repository setting, docs/runbooks/github-settings.md);
 # Dependabot updates the pins (.github/dependabot.yml). Tool binaries are pinned by version and
 # SHA-256 below and bumped by hand (gitleaks: also the hook help text and README → Setup).
+# Turborepo in `affected` runs through `npx` at the exact catalog version (pnpm-workspace.yaml), not a
+# SHA: npm versions are immutable once published, and Dependabot bumps the catalog.
 name: ci
 
 on:
