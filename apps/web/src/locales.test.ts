@@ -34,6 +34,7 @@ describe("localizedPath", () => {
     ["/fr/games/x", "uk", "/uk/fr/games/x"],
     ["/games/x", "en", "/en/games/x"],
     ["/en/", "en", "/en/"],
+    ["/UK/", "uk", "/uk/UK/"], // locales are lower case: /UK/ is a page under /uk/ (not found)
   ] as const)("%s in %s → %s", (path, locale, expected) => {
     expect(localizedPath(path, locale)).toBe(expected);
   });
