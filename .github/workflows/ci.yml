@@ -1,0 +1,155 @@
+# CI (ADR-0008): runs on every pull request, every push to main and weekly. It always runs;
+# jobs are skipped with `if:`. Today: `affected` → `checks`. Later slices of #28 add
+# `mutation`, `e2e` and `preview`; #98–#104 add their checks to `checks`.
+# Locally: `pnpm verify` (code) and `sh scripts/checks/all.sh` (docs); the secret scan runs in the git hooks.
+# Actions are GitHub's own, pinned by full commit SHA (repository setting, docs/runbooks/github-settings.md);
+# Dependabot updates the pins (.github/dependabot.yml). Tool binaries are pinned by version and
+# SHA-256 below and bumped by hand (gitleaks: also the hook help text and README → Setup).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * 1" # Mondays: full-history secret scan with the pinned rules, full test run (ADR-0011)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # a newer PR push cancels the running one; a running main run is never cancelled (a queued one may be replaced by a newer one)
+
+env:
+  LYCHEE_VERSION: "0.24.2"
+  LYCHEE_SHA256: 1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a # lychee-x86_64-unknown-linux-gnu.tar.gz
+  GITLEAKS_VERSION: "8.30.1"
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb # gitleaks_8.30.1_linux_x64.tar.gz
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  affected:
+    runs-on: ubuntu-slim # 1 vCPU, the smallest hosted runner (ADR-0008: light jobs on a 1-core runner)
+    timeout-minutes: 5
+    outputs:
+      base: ${{ steps.diff.outputs.base }}
+      lockfile_changed: ${{ steps.diff.outputs.lockfile_changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Compare with the base
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -eu
+          # PR: the merge base with the target; push: the previous tip of main. Weekly, manual,
+          # or a base that is missing (first push, force push): no base, so everything counts as changed.
+          base=""
+          case "$EVENT" in
+            pull_request) base=$(git merge-base "$PR_BASE" HEAD) ;;
+            push) git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null && base="$PUSH_BEFORE" || true ;;
+          esac
+          if [ -z "$base" ] || ! git diff --quiet "$base" HEAD -- pnpm-lock.yaml; then lockfile=true; else lockfile=false; fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "lockfile_changed=$lockfile" >> "$GITHUB_OUTPUT"
+          echo "base: ${base:-none (everything affected)}; lockfile changed: $lockfile"
+
+  checks:
+    needs: affected
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the secret scan reads history (whole repository ≈ 8 MB); turbo --affected needs the base
+          persist-credentials: false
+
+      - name: Install lychee and gitleaks (pinned, SHA-256 verified)
+        run: |
+          set -eu
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; cd "$RUNNER_TEMP"
+          lychee=lychee-x86_64-unknown-linux-gnu.tar.gz
+          gitleaks=gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz
+          curl -sSfLo "$lychee" "https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/$lychee"
+          curl -sSfLo "$gitleaks" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$gitleaks"
+          printf '%s  %s\n%s  %s\n' "$LYCHEE_SHA256" "$lychee" "$GITLEAKS_SHA256" "$gitleaks" | sha256sum -c -
+          tar -xzf "$lychee" -C "$bin" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
+          tar -xzf "$gitleaks" -C "$bin" gitleaks
+          echo "$bin" >> "$GITHUB_PATH"
+          "$bin/lychee" --version; "$bin/gitleaks" version
+
+      - name: Docs checks and their tests
+        run: sh scripts/checks/all.sh
+
+      - name: Secret scan (pull request commits)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gitleaks git --config .gitleaks.toml --redact --verbose --no-banner --exit-code 1 --log-opts="$BASE_SHA..$HEAD_SHA" .
+
+      - name: Secret scan (full history)
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        run: gitleaks git --config .gitleaks.toml --redact --verbose --no-banner --exit-code 1 --log-opts="$GITHUB_SHA" .
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: ${{ !cancelled() }}
+        with:
+          node-version-file: .node-version
+
+      - name: Install pnpm (the version in package.json → packageManager)
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          version=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
+          npm install --global "pnpm@$version"
+          pnpm --version
+
+      - name: Turborepo cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+
+      - name: Setup (Node check, frozen install)
+        id: setup
+        if: ${{ !cancelled() }}
+        run: pnpm run setup
+
+      - name: Format
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm format:check
+
+      - name: Lint
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm lint
+
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm typecheck
+
+      - name: Tests (affected packages; all when there is no base)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        env:
+          BASE: ${{ needs.affected.outputs.base }}
+        run: |
+          if [ -n "$BASE" ]; then TURBO_SCM_BASE="$BASE" pnpm test --affected; else pnpm test; fi
+
+      - name: Dependency licenses (ADR-0023)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm licenses:check
+
+      - name: Dependency audit (lockfile changed; ADR-0020)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.affected.outputs.lockfile_changed == 'true' }}
+        run: pnpm audit --audit-level=high

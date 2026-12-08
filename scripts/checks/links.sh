@@ -4,7 +4,7 @@
 # checked (--offline): that saves CI minutes and avoids flaky failures. Code blocks are skipped.
 # Needs lychee (https://github.com/lycheeverse/lychee) 0.24 or later on PATH, or LYCHEE_BIN set:
 #   Windows: winget install --id lycheeverse.lychee -e   macOS: brew install lychee
-# CI installs a pinned, checksum-verified binary (.github/workflows/docs.yml).
+# CI installs a pinned, checksum-verified binary (.github/workflows/ci.yml).
 # Run from anywhere inside the repository: sh scripts/checks/links.sh
 # Exit 0 when every link resolves, 1 with one line per broken link (file and link) otherwise.
 # Tests: sh scripts/checks/links.test.sh
@@ -13,7 +13,7 @@ lychee=${LYCHEE_BIN:-lychee}
 if ! command -v "$lychee" > /dev/null 2>&1; then
   echo "links: lychee is not installed. Install it (0.24 or later), then rerun:"
   echo "  Windows: winget install --id lycheeverse.lychee -e   macOS: brew install lychee"
-  echo "  Linux:   see .github/workflows/docs.yml for the release tarball and its SHA-256"
+  echo "  Linux:   see .github/workflows/ci.yml for the release tarball and its SHA-256"
   exit 1
 fi
 

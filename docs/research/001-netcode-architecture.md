@@ -9,7 +9,7 @@
   - an authoritative room server on Node, on Google Cloud.
 
   The recommendation below was written at 128/64 Hz; the tick and snapshot rate changed after the live test (Part 4).
-- Prototype: [`prototypes/netcode/`](../../prototypes/netcode/) (throwaway); measurements in [`prototypes/netcode/bench/results.md`](../../prototypes/netcode/bench/results.md)
+- Prototype: [`prototypes/netcode/`](https://github.com/AndriiZakopets/pet-game/tree/909decce2e573a107ca5e6e04025c5ff0032569c/prototypes/netcode/) (throwaway; deleted by [#28](https://github.com/AndriiZakopets/pet-game/issues/28), the links point at the last commit that had it); measurements in [`prototypes/netcode/bench/results.md`](https://github.com/AndriiZakopets/pet-game/blob/909decce2e573a107ca5e6e04025c5ff0032569c/prototypes/netcode/bench/results.md)
 
 ## Question
 

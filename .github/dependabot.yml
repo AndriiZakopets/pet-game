@@ -1,9 +1,33 @@
 # Dependency updates (ADR-0020). Dependabot jobs do not use Actions minutes.
-# Only the github-actions block for now (#37); #28 adds npm, docker and opentofu from
-# research 014 → "Draft .github/dependabot.yml". Tool binaries pinned inside workflows
-# (lychee, gitleaks in docs.yml) are not covered and are bumped by hand.
+# Draft: research 014 → "Draft .github/dependabot.yml". The docker block lands with the first
+# Dockerfile and the opentofu block with infra/ (both later slices of #28): Dependabot fails on
+# directories that hold no manifest. Tool binaries pinned inside workflows (lychee, gitleaks in
+# ci.yml) are not covered and are bumped by hand.
+# The npm cooldown must stay >= pnpm's minimumReleaseAge (pnpm default: 1 day).
 version: 2
 updates:
+  - package-ecosystem: npm # pnpm 12 workspaces and catalogs (pnpm-workspace.yaml)
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Europe/Kyiv
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope # → "chore(deps): ..." / "chore(deps-dev): ..."
+    groups:
+      npm-minor-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+        patterns: ["*"]
+      npm-major:
+        applies-to: version-updates
+        update-types: [major]
+        patterns: ["*"]
+
   - package-ecosystem: github-actions # updates the SHA and the "# vX.Y.Z" comment
     directory: /
     schedule:

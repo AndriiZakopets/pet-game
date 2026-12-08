@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs the docs and file-policy checks and their tests, the same list CI runs
-# (.github/workflows/docs.yml). Every check runs even after one fails.
+# (.github/workflows/ci.yml → checks). Every check runs even after one fails.
 # Run from anywhere inside the repository: sh scripts/checks/all.sh
 # Needs lychee for the link check (scripts/checks/links.sh says how to install it).
 # Hook tests (.githooks/hooks.test.sh, .claude/hooks/guard-bash.test.sh) join in #100.

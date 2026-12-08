@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-12-05, revision 4, after four rounds of owner feedback and a live play test)
 - **Date:** 2026-12-05
-- **Research:** [docs/research/001-netcode-architecture.md](../research/001-netcode-architecture.md); prototype in [prototypes/netcode/](../../prototypes/netcode/)
+- **Research:** [docs/research/001-netcode-architecture.md](../research/001-netcode-architecture.md); prototype in [prototypes/netcode/](https://github.com/AndriiZakopets/pet-game/tree/909decce2e573a107ca5e6e04025c5ff0032569c/prototypes/netcode/) (deleted by [#28](https://github.com/AndriiZakopets/pet-game/issues/28); the link points at the last commit that had it)
 
 ## Context
 

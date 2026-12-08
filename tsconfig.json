@@ -1,0 +1,4 @@
+{
+  "files": [],
+  "references": [{ "path": "packages/room-core" }, { "path": "scripts" }]
+}

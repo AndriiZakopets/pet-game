@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "vitest", "promise"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "vitest/no-focused-tests": "error",
+    "vitest/no-standalone-expect": ["error", { "additionalTestBlockFunctions": ["test.prop", "it.prop"] }]
+  },
+  "ignorePatterns": ["prototypes/**", "scripts/backlog-migration/**", "**/dist/**", "**/coverage/**"]
+}

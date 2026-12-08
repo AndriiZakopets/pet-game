@@ -4,7 +4,7 @@ A browser platform of casual online games for friends. Pick a game, create a ses
 
 First game: an original co-op puzzle platformer (up to ~8 players per room).
 
-**Status:** foundation decisions (Phase A and A12+, 2026-12-07) and reference research (2026-12-08) done; next is Phase B, bootstrap ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)). No application code yet.
+**Status:** foundation decisions (Phase A and A12+, 2026-12-07) and reference research (2026-12-08) done; Phase B, bootstrap ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)), is in progress: the monorepo skeleton and CI checks exist, no product code yet.
 
 - Product scope and constraints: [docs/VISION.md](docs/VISION.md)
 - Plan: [docs/ROADMAP.md](docs/ROADMAP.md)
@@ -28,7 +28,7 @@ They block commits, local merges and pushes on `main`, so every change goes thro
 
 Prerequisite: [gitleaks](https://github.com/gitleaks/gitleaks) 8.19 or later on `PATH` (Windows: `winget install --id Gitleaks.Gitleaks -e`, no admin rights; macOS: `brew install gitleaks`). The same hooks scan every commit and push for secrets with it and refuse to run without it ([#32](https://github.com/AndriiZakopets/pet-game/issues/32)).
 
-For the docs checks (`sh scripts/checks/all.sh`, the same checks CI runs on every pull request in [`.github/workflows/docs.yml`](.github/workflows/docs.yml)): [lychee](https://github.com/lycheeverse/lychee) 0.24 or later (Windows: `winget install --id lycheeverse.lychee -e`; macOS: `brew install lychee`). Only the link check needs it ([#37](https://github.com/AndriiZakopets/pet-game/issues/37)).
+For the docs checks (`sh scripts/checks/all.sh`, the same checks CI runs on every pull request in [`.github/workflows/ci.yml`](.github/workflows/ci.yml)): [lychee](https://github.com/lycheeverse/lychee) 0.24 or later (Windows: `winget install --id lycheeverse.lychee -e`; macOS: `brew install lychee`). Only the link check needs it ([#37](https://github.com/AndriiZakopets/pet-game/issues/37)).
 
 ### Line endings and file modes
 
@@ -37,8 +37,15 @@ The owner works on Windows; agents and CI work on Linux. The repository keeps fi
 - **Line endings.** [`.gitattributes`](.gitattributes) stores every text file with LF and checks it out with LF, Windows included. Shell scripts (`*.sh`, `.githooks/*`) are always LF; Windows-only scripts (`*.cmd`, `*.bat`) are checked out with CRLF. [`.editorconfig`](.editorconfig) makes editors write UTF-8 with the same line endings. Leave `core.autocrlf` at `false` or unset (`git config core.autocrlf false`): the `eol` rules in `.gitattributes` take precedence over it, so `true` adds nothing here and only makes the setup harder to reason about.
 - **Binary files.** Every binary type the stack uses (images, fonts, audio, video, `*.glb`, `*.pdf`, archives) is marked `binary` in `.gitattributes`: never converted, never text-diffed, never merged line by line. `*.svg` stays text so it can be diffed. Adding a new binary type means adding a line to `.gitattributes`; keep file extensions lower case, because Linux matches attribute patterns case-sensitively.
 - **Executable scripts.** Every `*.sh` and every `.githooks/` file is tracked as executable (mode `100755`). On Windows `core.fileMode` is `false`, so Git stores a new script as `100644`. Mark it before committing: `git add --chmod=+x path/to/script.sh` (for a file already tracked: `git update-index --chmod=+x path/to/script.sh`), then check with `git ls-files -s path/to/script.sh`.
-- **Check:** `sh scripts/check-file-policy.sh` fails on CRLF or mixed line endings in the index, a binary file of a type `.gitattributes` does not list, a script that is not executable, or a reached Git LFS trigger. Its tests: `sh scripts/check-file-policy.test.sh`. CI runs both on every pull request (`.github/workflows/docs.yml`, [#37](https://github.com/AndriiZakopets/pet-game/issues/37)); locally `sh scripts/checks/all.sh` runs them with the other docs checks.
+- **Check:** `sh scripts/check-file-policy.sh` fails on CRLF or mixed line endings in the index, a binary file of a type `.gitattributes` does not list, a script that is not executable, or a reached Git LFS trigger. Its tests: `sh scripts/check-file-policy.test.sh`. CI runs both on every pull request (`.github/workflows/ci.yml`, [#37](https://github.com/AndriiZakopets/pet-game/issues/37)); locally `sh scripts/checks/all.sh` runs them with the other docs checks.
 - **Git LFS: not now** (decided in [#31](https://github.com/AndriiZakopets/pet-game/issues/31) on 2026-12-06, confirmed with these thresholds by the owner 2026-12-07). Binary files are committed to Git directly. GitHub Free includes 10 GiB of LFS storage and 10 GiB of LFS bandwidth per month; with a $0 budget, LFS is blocked for the rest of the month once a quota runs out, and every CI checkout of LFS files counts against the bandwidth ([GitHub Docs: Git LFS billing](https://docs.github.com/en/billing/concepts/product-billing/git-lfs), accessed 2026-12-06). Without LFS, GitHub warns on files over 50 MiB, blocks files over 100 MiB and recommends keeping a repository under 1 GB ([GitHub Docs: About large files on GitHub](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github), accessed 2026-12-06). **Trigger that reopens the decision:** the first binary file over 5 MiB, or binary files in the current tree over 200 MiB in total (history keeps replaced versions, so also check `git count-objects -vH` against GitHub's 1 GB recommendation when binaries change often); `scripts/check-file-policy.sh` fails when either is reached. Adopting LFS rewrites history and uses a metered quota, so it gets its own ADR.
+
+For the code: [Node](https://nodejs.org/) 26 (the version in [`.node-version`](.node-version); installs refuse other versions) and pnpm 12 (`npm install -g pnpm@12.26.0`, the version in `package.json` → `packageManager`). Then:
+
+```sh
+pnpm run setup   # checks Node, installs from the lockfile
+pnpm verify      # format, lint, typecheck, tests, dependency licenses: what CI's checks job runs
+```
 
 AI agents get their MCP servers from [`.mcp.json`](.mcp.json) (chosen in [ADR-0012](docs/adr/0012-mcp-automation.md)); none needs a token and nothing secret is committed. For GitHub, agents use `gh` on the owner's login (`gh auth login`); there is no GitHub MCP server ([ADR-0022](docs/adr/0022-agents-use-owner-gh-login.md)).
 
@@ -48,5 +55,5 @@ Decided in [ADR-0023](docs/adr/0023-license-policy.md) (not legal advice):
 
 - **This project's own code, docs, art, audio, levels and names: all rights reserved.** There is no `LICENSE` file; a license is chosen only if the repository goes public.
 - **Contributions:** no formal terms (no DCO, no CLA).
-- **Dependencies:** permissive licenses only: `MIT`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `0BSD`, `MPL-2.0` (unmodified, no patches), plus the permissive equivalents `MIT-0`, `BlueOak-1.0.0`, `Python-2.0`, `Unlicense`, `CC0-1.0` and `CC-BY-4.0` (named data packages only); fonts `OFL-1.1`, listed in `CREDITS.md`, with `OFL.txt` kept next to the font files. GPL, LGPL, AGPL and unknown licenses are forbidden. Own workspace packages are `"private": true`, `"license": "UNLICENSED"`. CI enforces the list once [#28](https://github.com/AndriiZakopets/pet-game/issues/28) adds the check.
+- **Dependencies:** permissive licenses only: `MIT`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `0BSD`, `MPL-2.0` (unmodified, no patches), plus the permissive equivalents `MIT-0`, `BlueOak-1.0.0`, `Python-2.0`, `Unlicense`, `CC0-1.0` and `CC-BY-4.0` (named data packages only); fonts `OFL-1.1`, listed in `CREDITS.md`, with `OFL.txt` kept next to the font files. GPL, LGPL, AGPL and unknown licenses are forbidden. Own workspace packages are `"private": true`, `"license": "UNLICENSED"`. CI enforces the list: `pnpm licenses:check` ([`scripts/licenses/`](scripts/licenses/)).
 - **Third-party assets:** only `CC0-1.0` or `CC-BY-4.0`, each file listed in a `CREDITS.md` next to the assets (file, source URL, author, license); CC BY credits are also shown to players.

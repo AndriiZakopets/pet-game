@@ -56,7 +56,7 @@ a pages             "$R/pages" --jq .html_url
 | Branch protection, rulesets, CODEOWNERS | not on this plan (`403`); `main` is guarded by `.githooks/`; no CODEOWNERS file | ADR-0008 | `protection`, `rulesets` |
 | Actions permissions (Actions → General) | `selected`: actions by GitHub only, Marketplace verified creators off, allow list starts empty | #33 | `actions`, `actions-selected` |
 | Require full-length commit SHA pinning | on | ADR-0008 (applied early, before #37's first workflow) | `actions` |
-| Allow list entries | none: `docs.yml` (#37) uses only `actions/checkout` and runs lychee and gitleaks as checksum-verified binaries; a later workflow PR (#28) that needs a third-party action asks the owner to add it | #37, #28 | `actions-selected` |
+| Allow list entries | none: `ci.yml` and `audit.yml` (#37, #28) use only GitHub's own `actions/checkout`, `actions/setup-node` and `actions/cache`, install pnpm with `npm`, and run lychee and gitleaks as checksum-verified binaries; a later workflow PR (#28) that needs a third-party action asks the owner to add it | #37, #28 | `actions-selected` |
 | Default `GITHUB_TOKEN` | `read` | ADR-0008 | `token` |
 | Allow Actions to create and approve PRs | off; #28 turns it on when it adds release-please (default token, ADR-0003) | owner, 2026-12-07 | `token` |
 | Fork PR workflows, access from other repositories | all off, `none` | #33 | `fork-pr-private`, `actions-access` |
