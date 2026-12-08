@@ -3,6 +3,7 @@
   "globalDependencies": [
     "package.json",
     "pnpm-workspace.yaml",
+    "pnpm-lock.yaml",
     "tsconfig.base.json",
     ".oxlintrc.json",
     ".oxfmtrc.json",

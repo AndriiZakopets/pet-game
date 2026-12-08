@@ -12,7 +12,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "23 5 * * 1" # Mondays: full-history secret scan with the pinned rules, full test run (ADR-0011)
+    - cron: "23 5 * * 1" # Mondays: full-history secret scan with the pinned rules, all tests without the Turborepo cache (ADR-0011)
   workflow_dispatch:
 
 permissions:
@@ -111,7 +111,7 @@ jobs:
         run: |
           set -eu
           version=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
-          npm install --global "pnpm@$version"
+          npm install --global --ignore-scripts "pnpm@$version" # pnpm runs without its install scripts
           pnpm --version
 
       - name: Turborepo cache
@@ -143,8 +143,11 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         env:
           BASE: ${{ needs.affected.outputs.base }}
+          EVENT: ${{ github.event_name }}
         run: |
-          if [ -n "$BASE" ]; then TURBO_SCM_BASE="$BASE" pnpm test --affected; else pnpm test; fi
+          if [ "$EVENT" = schedule ]; then pnpm test --force
+          elif [ -n "$BASE" ]; then TURBO_SCM_BASE="$BASE" pnpm test --affected
+          else pnpm test; fi
 
       - name: Dependency licenses (ADR-0023)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}

@@ -28,7 +28,7 @@ jobs:
         run: |
           set -eu
           version=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
-          npm install --global "pnpm@$version"
+          npm install --global --ignore-scripts "pnpm@$version" # pnpm runs without its install scripts
 
       - name: Audit (high and critical fail)
         run: pnpm audit --audit-level=high
