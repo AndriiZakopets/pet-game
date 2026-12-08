@@ -111,7 +111,7 @@ jobs:
         run: |
           set -eu
           version=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
-          npm install --global --ignore-scripts "pnpm@$version" # pnpm runs without its install scripts
+          npm install --global "pnpm@$version" # keep pnpm's install script: it puts the native binary in place (with --ignore-scripts turbo cannot spawn pnpm)
           pnpm --version
 
       - name: Turborepo cache
