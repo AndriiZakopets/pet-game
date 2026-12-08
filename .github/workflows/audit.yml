@@ -1,0 +1,34 @@
+# Weekly dependency audit (ADR-0020): catches advisories published after a lockfile change was
+# checked in ci.yml. A failed scheduled run emails the owner (GitHub notifies the user who last
+# changed the schedule); if that email does not arrive, open an issue (ADR-0020 follow-up).
+name: audit
+
+on:
+  schedule:
+    - cron: "41 5 * * 1" # Mondays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-slim # 1 vCPU (ADR-0008: light jobs on a 1-core runner)
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Install pnpm (the version in package.json → packageManager)
+        run: |
+          set -eu
+          version=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
+          npm install --global "pnpm@$version" # keep pnpm's install script: it puts the native binary in place (with --ignore-scripts turbo cannot spawn pnpm)
+
+      - name: Audit (high and critical fail)
+        run: pnpm audit --audit-level=high

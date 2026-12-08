@@ -2,7 +2,7 @@
 
 Commands for the workflow in [ADR-0003](adr/0003-git-workflow.md) (Accepted 2026-12-06). Background and scenarios: [research 007](research/007-git-workflow.md).
 
-Until [#28](https://github.com/AndriiZakopets/pet-game/issues/28) adds `release.yml`, release-please and the full PR checks (today only `.github/workflows/docs.yml` runs, [#37](https://github.com/AndriiZakopets/pet-game/issues/37)), steps marked *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))* describe the target and have no automation yet.
+Until [#28](https://github.com/AndriiZakopets/pet-game/issues/28) adds `release.yml`, release-please and the full PR checks (today `.github/workflows/ci.yml` runs the docs, secret, format, lint, type, test and license checks), steps marked *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))* describe the target and have no automation yet.
 
 ## Once per clone
 

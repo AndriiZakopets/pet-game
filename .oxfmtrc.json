@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "**/*.md",
+    "**/*.yml",
+    "**/*.yaml",
+    "**/*.toml",
+    "**/*.html",
+    "prototypes/**",
+    "backlog/**",
+    "scripts/backlog-migration/**",
+    ".claude/**",
+    ".github/**",
+    "pnpm-lock.yaml"
+  ]
+}

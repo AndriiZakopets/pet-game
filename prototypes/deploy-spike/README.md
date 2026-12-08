@@ -14,13 +14,13 @@ A throwaway spike that checks on real Google Cloud resources whether the deploy 
 - `src/decide.mjs`: the pure decisions (join, claim, hand-off, drain target), unit-tested.
 - `src/io.mjs`: the room record store (local files, or Firestore over REST) and the manifest reader (a local file, or Cloud Storage), authenticated through the metadata server.
 - `src/bot.mjs`: a bot that creates or joins a room and logs every disconnect, how long it lasted and the seq gap. It resolves the room through the room record on every reconnect.
-- `deploy/spike.sh`: the temporary project, with `setup`, the deploy commands for both pools and `teardown`, in the style of `prototypes/netcode/deploy/gcp.sh`.
+- `deploy/spike.sh`: the temporary project, with `setup`, the deploy commands for both pools and `teardown`, in the style of `prototypes/netcode/deploy/gcp.sh` (the netcode prototype was deleted by #28; [last commit that had it](https://github.com/AndriiZakopets/pet-game/tree/909decce2e573a107ca5e6e04025c5ff0032569c/prototypes/netcode/)).
 - `deploy/vm-startup.sh`: the realtime VM (Container-Optimized OS). It runs:
   - a Caddy proxy that routes `/b/<build>/` to each build's container;
   - an optional A record upsert for TLS through a domain;
   - a supervisor that follows the manifest (`build` and `candidate`), removes drained empty containers and stops an idle VM.
 - `deploy/run-metrics.py`: Cloud Run instance count and billable instance time per revision, from Cloud Monitoring.
-- `netcode.Dockerfile`: the task-14 netcode live server in a container, used for the 8-player CPU test and for WebRTC inside a container.
+- `netcode.Dockerfile`: the task-14 netcode live server in a container (its build context `prototypes/netcode/` was deleted by #28; [last commit that had it](https://github.com/AndriiZakopets/pet-game/tree/909decce2e573a107ca5e6e04025c5ff0032569c/prototypes/netcode/)), used for the 8-player CPU test and for WebRTC inside a container.
 
 ## Run it locally
 

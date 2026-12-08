@@ -1,0 +1,27 @@
+# pnpm workspace (ADR-0006): one lockfile, one version per dependency through the catalog,
+# workspace packages linked with `workspace:` and consumed as TypeScript source.
+# Layout: ADR-0017 as amended by ADR-0007 (packages/*, apps/*, games/<id>/<part>).
+packages:
+  - apps/*
+  - packages/*
+  - games/*/*
+  - scripts
+
+# Exact versions. Every dependency here must pass the license check (ADR-0023,
+# `pnpm licenses:check`). Dependabot proposes updates monthly (ADR-0020).
+catalog:
+  "@fast-check/vitest": 0.6.1
+  "@types/node": 26.6.11
+  fast-check: 4.11.0
+  oxfmt: 0.81.0
+  oxlint: 1.96.0
+  oxlint-tsgolint: 7.0.2009
+  turbo: 2.11.13
+  typescript: 7.0.2
+  vitest: 5.1.2
+
+# Supply-chain defaults stay on (ADR-0006): pnpm's default minimumReleaseAge, and no
+# dependency runs install scripts unless it is listed here with `true` and a reason.
+allowBuilds: {}
+
+engineStrict: true
