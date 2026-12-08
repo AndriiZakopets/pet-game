@@ -156,7 +156,7 @@ Compared with the recommendations already in #83 (decided by agent 2026-12-06, o
 
 ## 4. Fit with our platform
 
-All 17 games are **event-driven**: state changes on a player action or a timer, and none needs the realtime VM. 15 fit `sync-event` on the **standard pool** (ADR-0017) as designed; the drawing game (stroke streaming) and the shape collage (action rate) need more than the kit plans, an open question for #106 (section 6). Teams, roles, eliminations and votes are game state, in line with research 013 → section 7.
+All 17 games are **event-driven**: state changes on a player action or a timer, and none needs the realtime VM. 15 fit `sync-event` on the **standard pool** (ADR-0017) as designed. The drawing game (stroke streaming) and the shape collage (action rate) **do not fit the kit as designed** (owner, 2026-12-08; section 6). Teams, roles, eliminations and votes are game state, in line with research 013 → section 7.
 
 How the contract (#43, ADR-0017 → Game contract) maps:
 
@@ -177,8 +177,8 @@ How the contract (#43, ADR-0017 → Game contract) maps:
 | Contact | `sync-event` / standard | Many concurrent cards in a queue; 10 s windows | Voice is central to the hints |
 | Association board | `sync-event` / standard | Pairing of boards across players; drag and rotate is client-only until "check" | none |
 | Secret-rule sorting | `sync-event` / standard | Rules hidden from all but the expert | none (rules *unverified*) |
-| Shape collage | `sync-event` / standard | Every shape move is an action; the guessers see the collage live | Higher action rate than the kit's rate limits assume; time-lapse needs the action log |
-| Drawing, two modes | `sync-event` / standard, or the `game-reliable` channel | Strokes streamed to others in near-real time | **Stroke streaming**: tens of points a second per artist; needs batching or a stream message outside `reduce` |
+| Shape collage | **does not fit `sync-event` as designed** (owner, 2026-12-08) / standard | Every shape move is an action; the guessers see the collage live | Higher action rate than the kit's rate limits assume; time-lapse needs the action log |
+| Drawing, two modes | **does not fit `sync-event` as designed** (owner, 2026-12-08) / standard | Strokes streamed to others in near-real time | **Stroke streaming**: tens of points a second per artist; needs batching or a stream message outside `reduce` |
 | Mafia | `sync-event` / standard | Narrator as a seat with a privileged view; long sessions | Voice; a narrator role outside the seat count |
 | Survival vote | `sync-event` / standard | Game master with an undo of one step | GM role separate from host (game rule, fine) |
 | Secret government | `sync-event` / standard | *unverified* rules | Licence check before any similar game (*unverified*: the original is published under a non-commercial share-alike licence) |
@@ -199,7 +199,7 @@ Input for the owner, **no commitments**. Ranked by fun with friends against buil
 | 3 | **Code words**: teams give clues to a secret code while rivals intercept | high | medium | Reuses word packs and teams; two simultaneous phases |
 | 4 | **Hot potato with categories** | high | low–medium | Very short rules; needs a category list per locale and a peer-foul rule |
 | 5 | **Who am I** | medium–high | low | Content comes from the players; needs a text filter |
-| 6 | **Impostor drawing** (everyone draws, one does not know the word) | high | high | Stroke streaming and a canvas UI; strong accessibility work |
+| 6 | **Impostor drawing** (everyone draws, one does not know the word) | high | high | Stroke streaming does not fit `sync-event` as designed; a canvas UI; strong accessibility work |
 | 7 | **Association board** | medium | medium–high | Drag-and-rotate UI; pairs scoring is a nice twist |
 | 8 | **Hidden-role day and night** (Mafia-like) with a narrator | high for big groups | medium | Needs 6+ players and voice; long sessions |
 | 9 | **Buzzer quiz** | high | high | Fair buzzer is easy; question content, media and import are not |
@@ -228,7 +228,7 @@ For #106 (global):
 1. Which candidate games (section 5) should be named as the next ones, if any, and in what order?
 2. Do we ever want voice or an in-room text chat? Several reference games assume voice; ours rely on an outside call (#83).
 3. Is a game-master role (narrator, referee with undo) a platform concept or always a game rule? This report recommends a game rule.
-4. Should the platform plan for higher-rate event games (drawing, live collage) in the `sync-event` kit, or leave them for later?
+4. ~~Should the platform plan for higher-rate event games (drawing, live collage) in the `sync-event` kit?~~ **Decided (owner, 2026-12-08):** these two don't fit the kit as designed; revisit only if we ever build them.
 5. Confirm that the reference's public room list, user-made packs, synchronised media, paid supporter tier and streaming integration stay out of scope.
 
 ## Sources
