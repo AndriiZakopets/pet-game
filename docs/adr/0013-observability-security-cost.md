@@ -78,7 +78,7 @@
    - **Wind-down** (30 minutes, safe point after 20; proposed by the agent, accepted with this ADR): a localized banner with a countdown, announced through an ARIA live region ("The game servers are pausing to stay within budget. This game ends in 30 minutes."); the room ends at its next safe point after 20 minutes and at 30 minutes at the latest, with a localized "ended: server limit reached" message; the VM idle-stops 15 minutes later. One event costs at most 0.75 VM-hours + 0.5 Cloud Run instance-hours ≈ $0.08. For the VM-hour cap that tail is already inside the cap (it starts 0.75 h early), under the cap-to-brake margin ($0.36 prod ≈ 6.4 VM-hours, $0.13 nonprod). A brake-triggered tail lands above the brake point, so it is paid from the brakes-to-kill-switch headroom, G − $8.50 = $1.50, shared by both projects and by billing lag: many events fit (≤ $0.08 each). Rooms have no maximum length (ADR-0017), so without this a scripted room would keep the VM up all month (≈ $41). It is an announced budget stop, not a release dropping a game; a deploy during a wind-down still migrates rooms (`live-compatibility.md`).
 4. **Cloud Run spend-cap budgets:** $1 in prod, $0.50 in nonprod (about 3× the reference). From 2027-09, with the VM at its cap, Cloud Run reaches the prod brake at $0.68, before this cap; before 2027-09 there is $1.73 of room under the brake, so this spend cap fires first. New Cloud Run requests pause; open sockets finish (rooms on the standard pool end at the latest at the 60-minute cut); VM rooms play on; nothing is deleted.
 5. **Kill switch** (owner, 2026-12-06: bills must never exceed the limit, and warnings can be missed): the guard function detaches billing from both projects when `infra-total` reaches **100 % of G** actual. Every room drops and the site goes offline; resources may be deleted; recovery may take 24 h. Built with Google's `SIMULATE_DEACTIVATION` flag on and tested in nonprod before it is armed. Its identity gets the narrowest role that can unlink billing (task-12 checks whether that is less than `roles/billing.admin`).
-6. **GitHub Actions:** CI is not limited by this budget (owner, 2026-12-06). The account never bills by surprise (no payment method, or a $0 budget with "Stop usage", ADR-0008); if the allowance runs out, the owner makes the repository public or buys GitHub Pro (ADR-0008's Revisit-if options), and any GitHub spend is then subtracted from C to give G. GitHub's included-usage email at 90 % and 100 % is an extra signal; ADR-0008's 80 % Revisit-if trigger stays as written and is checked by a monthly look at the usage page.
+6. **GitHub Actions:** CI is not limited by this budget (owner, 2026-12-06). The account never bills by surprise (no payment method, or a $0 budget with "Stop usage", ADR-0008); if the allowance runs out, the owner makes the repository public or buys GitHub Pro (ADR-0008's Revisit-if options), and any GitHub spend is then subtracted from C to give G. GitHub's included-usage email at 90 % and 100 % is an extra signal; ADR-0008's 80 % Revisit-if mark is an early look, checked monthly on the usage page. The CI levers are optional optimisations, off by default and keyed to no usage mark; CI is never cut for budget. *(Amended by ADR-0011, 2026-12-06.)*
 
 ### Abuse protection
 
@@ -128,7 +128,7 @@ New spend: $0 now, ≤ $1.05 from 2027-09. Google Cloud stays ≈ $1.5 idle, $5.
 **Harder**
 
 - The room-server shell owns rate limiting, the VM-hour cap and the egress guard: more code and tests in task-12.
-- Budget numbers depend on the AI subscription. With C = $10 the reference busy month leaves ≈ $1.6–2.6 below the brakes; if VAT applies (C ≈ $6), the caps and budgets must be recomputed (research 010 → open question 2) (amended by ADR-0010).
+- C is its own ceiling, $10 a month (up to $15 only by an owner decision in a PR), independent of the AI subscription, so neither the subscription price nor VAT on it changes the caps. With C = $10 the reference busy month leaves ≈ $1.6–2.6 below the brakes. *(Amended by ADR-0010, 2026-12-06: budget input independent of the AI subscription; the VAT contingency is removed.)*
 - Alert policies start costing money on 2027-09-01; the reference count must stay small.
 - After a cap or brake, games in progress end within 30 minutes (announced); that is the price of a bounded bill.
 - A flood of bad codes can block joins by code for up to an hour (the price of a hard enumeration cap); members already in rooms are unaffected.
@@ -177,3 +177,8 @@ Copied into each task's Notes on acceptance (2026-12-06).
   6. **GitHub:** the 90/100 % included-usage email is an extra signal next to ADR-0008's 80 % Revisit-if trigger. CI is not limited by the budget: if the allowance runs out, the owner makes the repository public or buys GitHub Pro.
   7. **Privacy page:** the required parts as recommended; the wording is drafted in task-40.
   8. The 30-minute wind-down accepted as proposed.
+
+## Revision log
+
+- 2026-12-06, accepted (see Owner's verdict).
+- 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): Cost guards item 6 follows ADR-0011 (CI levers optional, never keyed to a usage mark); the budget consequence follows ADR-0010 (C independent of the AI subscription, no VAT contingency).

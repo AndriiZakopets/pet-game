@@ -1,6 +1,6 @@
 # ADR-0008: Code hosting and CI/CD — GitHub Free, GitHub Actions, local guard for `main`
 
-- **Status:** Accepted (2026-12-05). Amended by [ADR-0011](0011-environments-testing.md) (Accepted 2026-12-06): CI scope is never cut to save Actions minutes. The 80 % Revisit-if mark stays as an early look (ADR-0013: a monthly look, GitHub's 90/100 % email); only its precondition "after the mitigations (including e2e once per PR)" is dropped. When the allowance runs out, the owner makes the repository public or buys GitHub Pro. Amended by [ADR-0003](0003-git-workflow.md) (Accepted 2026-12-06): release gate for squash and Release PR commits; release-please files exempt from root-file rule.
+- **Status:** Accepted (2026-12-05). Amended by [ADR-0011](0011-environments-testing.md) (Accepted 2026-12-06): CI scope is never cut to save Actions minutes. The 80 % Revisit-if mark stays as an early look (ADR-0013: a monthly look, GitHub's 90/100 % email); only its precondition "after the mitigations (including e2e once per PR)" is dropped. When the allowance runs out, the owner makes the repository public or buys GitHub Pro. Amended by [ADR-0003](0003-git-workflow.md) (Accepted 2026-12-06): release gate for squash and Release PR commits; release-please files exempt from root-file rule. Amended by [ADR-0007](0007-runtime-and-deploys.md) (Accepted 2026-12-06): every deploy step uses service-account impersonation (Cloud Run does not support direct federation).
 - **Date:** 2026-12-05
 - **Research:** [docs/research/004-code-hosting-ci.md](../research/004-code-hosting-ci.md)
 - **Changes:** none. The per-pool image split under "Deploy only what changed" is a proposal for task-3; if task-3 adopts it, its ADR-0007 amends [ADR-0017](0017-platform-room-runtime.md) ("same image" in both pools). Takes over the task-4 follow-ups of [ADR-0006](0006-stack.md): Turborepo cache in CI and persisting Stryker's incremental file (see Pipeline shape).
@@ -62,7 +62,7 @@ Facts that shape it (research → "Facts"):
 
 ### Guarding `main` (when workflows arrive, task-12)
 
-- **Release gate:** the release workflow deploys a commit on `main` only if it is the merge commit of a pull request whose CI run passed.
+- **Release gate:** the release workflow deploys a commit on `main` only if it is the commit a pull request merge produced (a squash commit counts) and that PR's CI run passed. A Release PR commit has no PR CI run (default token), so it is gated on the `ci.yml` run of its push to `main`. Production credentials stay bound to `release.yml` on `refs/heads/main`. *(Amended by ADR-0003, 2026-12-06: squash and Release PR commits.)*
 - **Alarm:** a commit on `main` that is not a PR merge fails the run loudly and opens an issue.
 
 ### Pipeline shape (written in task-12)
@@ -78,20 +78,21 @@ Facts that shape it (research → "Facts"):
   - Light jobs on a 1-core runner.
 - **`release.yml`** on `main`.
   - Build each affected deployable's image **once**, tagged by commit SHA.
-  - Staging, then smoke, then promote the **same digest** to production. Stages from `docs/runbooks/release-and-rollback.md`; details from task-3, task-7 and task-8.
+  - Staging, then smoke and canary. Production gets the **same digests** only when a Release PR merges (ADR-0003, ADR-0007). Stages from `docs/runbooks/release-and-rollback.md`.
 - **Scheduled:** a weekly full mutation run and the rollback drill.
 - **Estimated usage:** about 2,160 minutes in an active month without mitigation. That drops to about 1,700 with `cancel-in-progress` and 1-core runners for light jobs, and to about 1,450 if e2e runs once per PR (research → section 2).
+- **CI scope is never cut to save Actions minutes.** The levers that trim it (e2e once per PR and the others ADR-0011 lists) are optional optimisations, off by default, turned on only for speed or noise. If the allowance runs out, the owner makes the repository public or buys GitHub Pro. *(Amended by ADR-0011, 2026-12-06.)*
 
 ### Deploy only what changed
 
 The owner wants deploys to work this way (2026-12-05). How the images are split is decided in task-3, which has the runtime context.
 
-- **A deployable is redeployed only if Turborepo marks its app package as affected.** A change to a root file (lockfile, root config, CI config) counts as everything affected.
+- **A deployable is redeployed only if Turborepo marks its app package as affected.** A change to a root file (lockfile, root config, CI config) counts as everything affected, except release-please's own files (`CHANGELOG.md`, `.release-please-manifest.json`, `release-please-config.json`, the root `package.json` version), which mark nothing affected. *(Amended by ADR-0003, 2026-12-06.)*
 - **Each environment keeps a release manifest** (deployable → image digest).
   - Promotion copies only the changed entries.
   - Rollback is per service, to its previous digest.
   - When a shared protocol package changes, servers release first, then `web` (protocol N and N-1).
-- **Proposal handed to task-3** (if adopted, task-3's ADR amends ADR-0017):
+- **Proposal handed to task-3** (adopted: ADR-0007 amends ADR-0017):
   - one thin entry app per host pool over the shared server code (`room-server-standard`, `room-server-realtime`);
   - each game split into a lobby-facing `manifest` and a runtime `definition`.
   - A simulation fix in a realtime game then redeploys only the realtime pool. The fallback is one image deployed only to the affected pools.
@@ -102,7 +103,7 @@ The owner wants deploys to work this way (2026-12-05). How the images are split 
   - Attribute condition: `assertion.repository_id == '1485001503' && assertion.repository_owner_id == '37348551'`.
 - **A preview identity** for pull-request runs.
 - **A release identity** bound to `ref == refs/heads/main` and `job_workflow_ref == AndriiZakopets/pet-game/.github/workflows/release.yml@refs/heads/main`.
-- **Use direct federation where possible**, and service-account impersonation for Docker pushes to Artifact Registry.
+- **Service-account impersonation for every deploy step**, because Cloud Run does not support direct federation (ADR-0007). *(Amended by ADR-0007, 2026-12-06: replaces "direct federation where possible".)*
 - **No Google Cloud keys in GitHub.** The provider and identity names are repository variables.
 
 ### Repository settings
@@ -130,7 +131,7 @@ The owner wants deploys to work this way (2026-12-05). How the images are split 
   - A local fast-forward of a topic into `main` is allowed, though its push is blocked.
   - These are acceptable while the owner is the only committer and agents follow AGENTS.md.
 - **CI results are advisory on GitHub.** Merging a red PR is possible; the release gate catches it before production.
-- **The CI allowance is tight** in an active month. Mitigations are part of the design, and usage must be watched (task-10).
+- **The CI allowance is tight** in an active month, and usage must be watched (task-10). CI is not cut to fit it; running out means a public repository or GitHub Pro (owner's call). *(Amended by ADR-0011, 2026-12-06.)*
 - **Per-service versions** add a release manifest and per-pool builds to reason about.
 
 **Follow-ups**
@@ -148,7 +149,7 @@ The owner wants deploys to work this way (2026-12-05). How the images are split 
 **Revisit if**
 
 - **A collaborator joins** who will not use the hooks, or `main` is ever changed outside a PR: buy GitHub Pro (about $4/month) for rulesets and required checks, or make the repository public.
-- **Actions usage stays above 80 %** after the mitigations (including e2e once per PR): choose between GitHub Pro ($18 of compute ≈ 3,000 minutes, plus rulesets) and a public repository (free minutes on standard runners).
+- **Actions usage stays above 80 %** (an early look: the monthly check and GitHub's 90/100 % email, ADR-0013): the owner weighs GitHub Pro ($18 of compute ≈ 3,000 minutes, plus rulesets) against a public repository (free minutes on standard runners); CI scope is not cut. *(Amended by ADR-0011, 2026-12-06: the precondition "after the mitigations" is dropped.)*
 - **GitHub changes Free-plan limits.**
 
 ## Owner's verdict
@@ -160,3 +161,8 @@ The owner wants deploys to work this way (2026-12-05). How the images are split 
   - Deploy only what changed: the owner wants it; the image split moves to task-3.
   - Asked what Cloud Build is and whether CI/CD would live in two places. Explained: Actions stays the only pipeline; Cloud Build would only be a remote builder it calls. Kept as an unused fallback for when Actions usage passes 80 %.
 - **Accepted (2026-12-05).** Stay with GitHub Actions only: the Cloud Build fallback is dropped. The owner asked whether public repositories get bigger limits: yes, standard GitHub-hosted runners are free without a minute limit for public repositories, and protection features are free there too (research → "Owner's second review"). The repository stays private.
+
+## Revision log
+
+- 2026-12-05, accepted (see Owner's verdict).
+- 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): release gate, `release.yml` promotion and the root-file rule follow ADR-0003 (squash and Release PR commits, promotion on release, release-please files exempt); the CI-minute rule, the allowance consequence and the 80 % Revisit-if mark follow ADR-0011 (CI never cut for budget); the task-3 proposal is marked adopted and Keyless access uses impersonation for every deploy step (ADR-0007, whose amendment had not reached this status line).

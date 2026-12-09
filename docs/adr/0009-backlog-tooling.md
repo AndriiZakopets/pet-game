@@ -1,6 +1,6 @@
 # ADR-0009: Backlog tooling — GitHub Issues and one Project as the single source of truth
 
-- **Status:** Accepted (2026-12-06). Amended by [ADR-0020](0020-dependency-updates.md) (Accepted 2026-12-07): Dependabot's branches and PR bodies are exempt from the branch-name, PR-template and `Closes #N` rules. Amended by [ADR-0022](0022-agents-use-owner-gh-login.md) (Accepted 2026-12-07): no GitHub MCP toolset, agents use gh only. Note (2026-12-08): owner decision, the global refinement (#106) no longer gates the detailed refinements (#107–#109) or Phase B (#28); each detailed refinement still gates its area's work, and §7's "each detailed refinement is blocked by the global one" reads as history.
+- **Status:** Accepted (2026-12-06). Amended by [ADR-0020](0020-dependency-updates.md) (Accepted 2026-12-07): Dependabot's branches and PR bodies are exempt from the branch-name, PR-template and `Closes #N` rules. Amended by [ADR-0022](0022-agents-use-owner-gh-login.md) (Accepted 2026-12-07): no GitHub MCP toolset, agents use gh only. Note (2026-12-08): owner decision, the global refinement (#106) no longer gates the detailed refinements (#107–#109) or Phase B (#28); each detailed refinement still gates its area's work, and §7 says so in place.
 - **Date:** 2026-12-06 (revision 1)
 - **Research:** [docs/research/005-backlog-tooling.md](../research/005-backlog-tooling.md) (first round, then "Revision 1")
 - **Changes:** none accepted. It changed decisions that were still Proposed and cite the backlog: [ADR-0003](0003-git-workflow.md) (topic branch slug `task-N-` → issue number), [ADR-0010](0010-ai-dev-framework.md) (task lint, "task file", Phase B tasks "under task-12"). Both were accepted on the same day with those changes applied (their revision logs). Accepted [ADR-0012](0012-mcp-automation.md) needs no amendment: its Backlog.md lines are conditional on a migration that will not run, and "no backlog server" stays true.
@@ -50,11 +50,12 @@ Verified on 2026-12-06 (research 005 → Revision 1 → Verified capabilities): 
 
 - Branch `<type>/<N>-short-slug` (ADR-0003's `<type>/<slug>`, `<type>` the Conventional Commits type), for example `docs/123-backlog-tooling`.
 - PR body: `Closes #N` or `Refs #N`.
+- **Dependabot** PRs are exempt: their branches are `dependabot/<ecosystem>/...` and their bodies follow neither the PR template nor `Closes #N`/`Refs #N`; their titles are still Conventional Commits (ADR-0020). *(Amended by ADR-0020, 2026-12-07.)*
 - Task numbers are issue numbers assigned by GitHub; no reservation or duplicate-ID check is needed.
 
 ### 4. How agents work with it
 
-- **Tools:** `gh` (2.106 or later) by default; the GitHub MCP `issues` toolset (ADR-0012) for MCP clients. No third-party GitHub skill: the project's own skills (`work-task`, `open-pr`, `accept-adr`, `docs-sweep`) carry the commands.
+- **Tools:** `gh` (2.106 or later) only, on the owner's login (ADR-0022); there is no GitHub MCP server. *(Amended by ADR-0022, 2026-12-07: the GitHub MCP `issues` toolset is gone.)* No third-party GitHub skill: the project's own skills (`work-task`, `open-pr`, `accept-adr`, `docs-sweep`) carry the commands.
 - **Next task, one command:**
 
   ```sh
@@ -80,7 +81,7 @@ A user-level Project "pet-game". The owner granted the `project` token scope (`g
 
 ### 7. Migration
 
-task-107 migrates the open backlog in one PR: owner actions, a dry-run plan, apply, verification, then the docs and skills switch to issues and `backlog/` is frozen. Initial priorities: P0 the migration; P1 repository readiness (task-21…27), CI and PR checks, and the foundation tasks that block Phase B; P2 Phase B and the refinement sessions (one global, then one detailed per area); P3 platform and game features and the experiments. The owner's rule "refine before building" becomes blocked-by links: each detailed refinement is blocked by the global one, and the area root tasks (task-40 and task-45 for the platform, task-62 for the first game, task-85 for the second game) are blocked by their detailed refinement, so no game or site work shows up as next before its refinement closes.
+task-107 migrates the open backlog in one PR: owner actions, a dry-run plan, apply, verification, then the docs and skills switch to issues and `backlog/` is frozen. Initial priorities: P0 the migration; P1 repository readiness (task-21…27), CI and PR checks, and the foundation tasks that block Phase B; P2 Phase B and the refinement sessions (one global, then one detailed per area); P3 platform and game features and the experiments. The owner's rule "refine before building" becomes blocked-by links: each detailed refinement is blocked by the global one *(no longer: owner, 2026-12-08, the global refinement gates neither the detailed ones nor Phase B; each detailed refinement still gates its area's work)*, and the area root tasks (task-40 and task-45 for the platform, task-62 for the first game, task-85 for the second game) are blocked by their detailed refinement, so no game or site work shows up as next before its refinement closes.
 
 ## Consequences
 
@@ -131,3 +132,4 @@ task-107 migrates the open backlog in one PR: owner actions, a dry-run plan, app
 - 2026-12-06, revision 1 (owner's decision): GitHub Issues and one Project become the single source of truth; Backlog.md dropped; issue types, one epic per area, milestones per roadmap step, priority labels, native dependencies; migration filed as task-107. The first draft's reasoning stays in research 005 above "Revision 1".
 - 2026-12-06, accepted: owner facts applied — `Epic` type added by the owner; `project` scope granted, so the migration creates the Project and backfills items, and the owner turns on auto-add afterwards (section 5).
 - 2026-12-06, migration findings (task-107, #27): the `parent-issue:` qualifier does not filter, so section 4 lists an epic's children with `gh issue view --json subIssues`; `is:blocked` matches issues with open blockers (its behaviour once blockers close is still to be observed). No decision changed.
+- 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): section 3 gets the Dependabot exemption (ADR-0020); section 4 says `gh` only (ADR-0022); section 7 notes the owner's 2026-12-08 change to the refinement gates.
