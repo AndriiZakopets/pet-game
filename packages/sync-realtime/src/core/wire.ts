@@ -69,7 +69,7 @@ const isByte = (n: number): boolean => Number.isInteger(n) && n >= 0 && n <= 0xf
 const isU32 = (n: number): boolean => Number.isInteger(n) && n >= 0 && n <= MAX_U32;
 
 /** Encodes a message; throws on values outside the format (a bug in the caller, never input). */
-export function encodeGameMessage(message: GameMessage): Uint8Array {
+export function encodeGameMessage(message: GameMessage): Uint8Array<ArrayBuffer> {
   if (message.type === "inputs") {
     const { firstTick, buttons } = message;
     if (!isU32(firstTick) || buttons.length === 0 || buttons.length > MAX_INPUTS || !buttons.every(isByte)) {

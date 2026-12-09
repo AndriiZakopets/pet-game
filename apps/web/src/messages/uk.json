@@ -49,5 +49,16 @@
   "platform.room.memberLeft": "{name} більше не в кімнаті.",
   "platform.room.memberAway": "{name} не на зв’язку.",
   "platform.room.memberBack": "{name} знову на зв’язку.",
-  "platform.room.newHost": "Ведучий кімнати тепер — {name}."
+  "platform.room.newHost": "Ведучий кімнати тепер — {name}.",
+  "platform.room.start": "Почати гру",
+  "platform.room.waitForHost": "Гру почне ведучий.",
+  "platform.room.starting": "Гра запускається…",
+  "platform.room.startFailed": "Не вдалося запустити гру. Спробуйте ще раз.",
+  "platform.room.notEnoughPlayers": "Замало гравців, щоб почати гру.",
+  "platform.game.heading": "Гра",
+  "platform.game.loading": "Завантажуємо гру…",
+  "platform.game.syncing": "Під’єднуємося до гри…",
+  "platform.game.frozen": "Зв’язок із грою перервався. Відновлюємо…",
+  "platform.game.loadFailed": "Не вдалося завантажити гру. Оновіть сторінку.",
+  "platform.game.focusHint": "Натисніть на поле гри або перейдіть до нього клавішею Tab, щоб грати."
 }

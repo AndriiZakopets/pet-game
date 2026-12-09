@@ -6,15 +6,17 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { FormattedMessage } from "react-intl";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
-import type { MemberView, RoomView } from "@pet-game/room-protocol";
+import type { ErrorReason, MemberView, RoomView } from "@pet-game/room-protocol";
 import { type RoomCode, formatRoomCode, parseRoomCode } from "@pet-game/room-core";
 import { useIdentity } from "../identity-store.ts";
 import { DEFAULT_LOCALE } from "../locales.ts";
 import type { MessageId } from "../messages.ts";
 import { type Announcement, announcements } from "../room/announce.ts";
-import { useRoomConnection } from "../room/connection.ts";
-import type { Failure, RoomState } from "../room/state.ts";
+import { gameById } from "../games.ts";
+import { type RoomConnection, useRoomConnection } from "../room/connection.ts";
+import type { Failure, RealtimeWelcome, RoomState } from "../room/state.ts";
 import { useTitle } from "../title.ts";
+import { GameView } from "./GameView.tsx";
 
 const FAILURES: Readonly<Record<Failure, MessageId>> = {
   "room-not-found": "platform.room.notFound",
@@ -28,8 +30,8 @@ const FAILURES: Readonly<Record<Failure, MessageId>> = {
   "not-host": "platform.room.failed",
   "invalid-target": "platform.room.failed",
   "invalid-state": "platform.room.failed",
-  "not-enough-players": "platform.room.failed",
-  "start-failed": "platform.room.failed",
+  "not-enough-players": "platform.room.notEnoughPlayers",
+  "start-failed": "platform.room.startFailed",
 };
 
 const REMOVED: Readonly<Record<"left" | "kicked" | "replaced" | "closed", MessageId>> = {
@@ -61,7 +63,7 @@ export function RoomPage() {
 function Lobby({ code, locale }: { readonly code: RoomCode; readonly locale: string }) {
   const identity = useIdentity();
   const navigate = useNavigate();
-  const { state, leave } = useRoomConnection(code, identity);
+  const { state, leave, startGame, connection } = useRoomConnection(code, identity);
   const room = state.phase === "joined" || state.phase === "reconnecting" ? state.room : null;
   const you = state.phase === "joined" || state.phase === "reconnecting" ? state.you : null;
 
@@ -90,6 +92,10 @@ function Lobby({ code, locale }: { readonly code: RoomCode; readonly locale: str
       )}
       {room !== null && you !== null && (
         <>
+          <Start room={room} you={you} error={state.phase === "joined" ? state.error : null} onStart={startGame} />
+          {state.phase === "joined" && state.realtime !== null && connection !== null && (
+            <InGame room={room} you={you} welcome={state.realtime} connection={connection} locale={locale} />
+          )}
           <Invite code={code} locale={locale} />
           <Members room={room} you={you} />
           <Button
@@ -105,6 +111,54 @@ function Lobby({ code, locale }: { readonly code: RoomCode; readonly locale: str
       )}
     </>
   );
+}
+
+/** Lobby → Starting: the host's Start button, the guests' wait, and why a start failed. */
+function Start(props: {
+  readonly room: RoomView;
+  readonly you: string;
+  readonly error: ErrorReason | null;
+  readonly onStart: () => void;
+}) {
+  const { room, you, error, onStart } = props;
+  const game = gameById(room.gameId);
+  if (game?.hosting.pool !== "realtime" || room.status === "inGame") return null;
+  const problem = error === null ? null : FAILURES[error];
+  return (
+    <section className="start" aria-labelledby="start-heading">
+      <h2 id="start-heading" className="visually-hidden">
+        <FormattedMessage id="platform.room.start" />
+      </h2>
+      {room.status === "starting" ? (
+        <p role="status" className="room-status">
+          <FormattedMessage id="platform.room.starting" />
+        </p>
+      ) : room.hostId === you ? (
+        <Button className="button primary" onPress={onStart}>
+          <FormattedMessage id="platform.room.start" />
+        </Button>
+      ) : (
+        <p>
+          <FormattedMessage id="platform.room.waitForHost" />
+        </p>
+      )}
+      <p role="alert" className="form-error">
+        {problem !== null && <FormattedMessage id={problem} />}
+      </p>
+    </section>
+  );
+}
+
+function InGame(props: {
+  readonly room: RoomView;
+  readonly you: string;
+  readonly welcome: RealtimeWelcome;
+  readonly connection: RoomConnection;
+  readonly locale: string;
+}) {
+  const { room, you, welcome, connection, locale } = props;
+  const seat = room.members.find((m) => m.playerId === you)?.seat ?? null;
+  return <GameView gameId={room.gameId} seat={seat} welcome={welcome} connection={connection} locale={locale} />;
 }
 
 /** Connection state and final outcomes. Errors go to an alert, progress to a status region. */

@@ -1,5 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
   "include": ["src"],
-  "compilerOptions": { "outDir": "dist/tsc" }
+  "compilerOptions": {
+    "outDir": "dist/tsc"
+  },
+  "references": [
+    {
+      "path": "../sync-realtime/tsconfig.core.json"
+    }
+  ]
 }

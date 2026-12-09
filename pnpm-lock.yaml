@@ -359,6 +359,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@pet-game/game-contract':
+        specifier: workspace:*
+        version: link:../../packages/game-contract
+      '@pet-game/probe-client':
+        specifier: workspace:*
+        version: link:../../games/probe/client
       '@pet-game/probe-manifest':
         specifier: workspace:*
         version: link:../../games/probe/manifest
@@ -390,6 +396,9 @@ importers:
       '@fast-check/vitest':
         specifier: 'catalog:'
         version: 0.6.1(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)))
+      '@pet-game/sync-realtime':
+        specifier: workspace:*
+        version: link:../../packages/sync-realtime
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.65.2
@@ -411,6 +420,25 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@26.6.11)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11))
+
+  games/probe/client:
+    dependencies:
+      '@pet-game/game-contract':
+        specifier: workspace:*
+        version: link:../../../packages/game-contract
+      '@pet-game/probe-core':
+        specifier: workspace:*
+        version: link:../core
+      '@pet-game/probe-definition':
+        specifier: workspace:*
+        version: link:../definition
+      '@pet-game/sync-realtime':
+        specifier: workspace:*
+        version: link:../../../packages/sync-realtime
+    devDependencies:
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11))
@@ -455,7 +483,11 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/game-contract
 
-  packages/game-contract: {}
+  packages/game-contract:
+    dependencies:
+      '@pet-game/sync-realtime':
+        specifier: workspace:*
+        version: link:../sync-realtime
 
   packages/room-core:
     devDependencies:
