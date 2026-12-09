@@ -4,8 +4,7 @@
 // start hand-off) it follows the room to the realtime pool. Once the game runs, the same socket
 // carries the game channel: binary frames, and the WebRTC signals for the DataChannel.
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { GameSignal } from "@pet-game/game-contract";
-import { type ClientMessage, PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
+import { type ClientMessage, PROTOCOL_VERSION, type RtcSignal, type ServerMessage } from "@pet-game/room-protocol";
 import { controlChannelUrl, loadConfig } from "../config.ts";
 import type { BrowserIdentity } from "../identity.ts";
 import { INITIAL, MAX_ATTEMPTS, type RoomState, backoffMs, dropped, isFinal, receive } from "./state.ts";
@@ -18,7 +17,7 @@ export class RoomConnection {
   private stopped = false;
   private readonly listeners = new Set<() => void>();
   private readonly gameListeners = new Set<(bytes: Uint8Array) => void>();
-  private readonly signalListeners = new Set<(signal: GameSignal) => void>();
+  private readonly signalListeners = new Set<(signal: RtcSignal) => void>();
   /** The pool the room is on now; `null` until `migrate` moves it off the configured one. */
   private serverUrl: string | null = null;
   private readonly code: string;
@@ -55,12 +54,12 @@ export class RoomConnection {
     sendReliable: (bytes: Uint8Array<ArrayBuffer>): void => {
       if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(bytes);
     },
-    sendSignal: (signal: GameSignal): void => this.send({ type: "rtc", signal }),
+    sendSignal: (signal: RtcSignal): void => this.send({ type: "rtc", signal }),
     onMessage: (handler: (bytes: Uint8Array) => void): (() => void) => {
       this.gameListeners.add(handler);
       return () => this.gameListeners.delete(handler);
     },
-    onSignal: (handler: (signal: GameSignal) => void): (() => void) => {
+    onSignal: (handler: (signal: RtcSignal) => void): (() => void) => {
       this.signalListeners.add(handler);
       return () => this.signalListeners.delete(handler);
     },

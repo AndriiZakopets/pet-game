@@ -9,7 +9,6 @@
   "references": [
     { "path": "../core" },
     { "path": "../definition" },
-    { "path": "../../../packages/game-contract" },
     { "path": "../../../packages/sync-realtime/tsconfig.shell.json" }
   ]
 }

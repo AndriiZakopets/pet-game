@@ -1,9 +1,10 @@
 // The game frame of a room in game (ADR-0017): loads the game's client lazily, gives it the
 // room's game channel and a canvas, and shows the game's status around it. The canvas takes the
-// keyboard when focused; the game's own strings name it and explain the controls.
+// keyboard when focused; the game's own strings name it and explain the controls. While the
+// control channel reconnects the frame stays, frozen, so the player keeps their place and focus.
 import { useEffect, useId, useRef, useState } from "react";
 import { FormattedMessage } from "react-intl";
-import type { GameClientStatus, RealtimeGameClient, RealtimeLink } from "@pet-game/game-contract";
+import type { GameClientStatus, RealtimeGameClient, RealtimeLink } from "@pet-game/sync-realtime/client";
 import { realtimeClientLoader } from "../games.ts";
 import type { MessageId } from "../messages.ts";
 import type { RoomConnection } from "../room/connection.ts";
@@ -28,13 +29,16 @@ export interface GameViewProps {
   readonly seat: number | null;
   readonly welcome: RealtimeWelcome;
   readonly connection: RoomConnection;
+  /** False while the control channel reconnects: the game shows as frozen. */
+  readonly connected: boolean;
   readonly locale: string;
 }
 
-export function GameView({ gameId, seat, welcome, connection, locale }: GameViewProps) {
+export function GameView({ gameId, seat, welcome, connection, connected, locale }: GameViewProps) {
   const [loaded, setLoaded] = useState<Loaded>({ phase: "loading" });
   const [status, setStatus] = useState<GameClientStatus>("syncing");
   const canvas = useRef<HTMLCanvasElement>(null);
+  const focused = useRef(false);
   const helpId = useId();
 
   useEffect(() => {
@@ -58,11 +62,16 @@ export function GameView({ gameId, seat, welcome, connection, locale }: GameView
     if (loaded.phase !== "ready" || surface === null) return () => {};
     const link: RealtimeLink = { seat, ...welcome, ...connection.game };
     const game = loaded.client.mount(surface, link, setStatus);
-    surface.focus();
+    // The game takes focus once, when it first appears; a later remount leaves focus alone.
+    if (!focused.current) {
+      focused.current = true;
+      surface.focus();
+    }
     return () => game.stop();
   }, [loaded, seat, welcome, connection]);
 
-  const shown = loaded.phase === "ready" ? status : loaded.phase;
+  const game: GameClientStatus = !connected && status !== "outdated" ? "frozen" : status;
+  const shown = loaded.phase === "ready" ? game : loaded.phase;
   const message = STATUS[shown];
   const texts = loaded.phase === "ready" ? loaded.client.texts(locale) : null;
   return (
@@ -82,7 +91,7 @@ export function GameView({ gameId, seat, welcome, connection, locale }: GameView
             role="application"
             aria-label={texts.label}
             aria-describedby={helpId}
-            data-status={status}
+            data-status={game}
           />
           <p id={helpId}>
             {texts.help} <FormattedMessage id="platform.game.focusHint" />

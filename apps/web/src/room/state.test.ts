@@ -45,7 +45,7 @@ describe("receive", () => {
 
   it("follows a migrate with the view kept, then takes the game's settings from the new pool", () => {
     const moving = receive(joined, { type: "migrate", url: "http://localhost:8788" });
-    expect(moving).toEqual({ phase: "reconnecting", room: ROOM, you: "a" });
+    expect(moving).toEqual({ phase: "reconnecting", room: ROOM, you: "a", realtime: null });
     const inGame = { ...ROOM, status: "inGame" as const };
     const there = receive(moving, { type: "room", seq: 1, you: "a", room: inGame });
     expect(there).toMatchObject({ phase: "joined", seq: 1, realtime: null });
@@ -76,10 +76,29 @@ describe("receive", () => {
 
 describe("dropped", () => {
   it("keeps the last view on screen while reconnecting", () => {
-    expect(dropped(joined)).toEqual({ phase: "reconnecting", room: ROOM, you: "a" });
-    expect(dropped(INITIAL)).toEqual({ phase: "reconnecting", room: null, you: null });
+    expect(dropped(joined)).toEqual({ phase: "reconnecting", room: ROOM, you: "a", realtime: null });
+    expect(dropped(INITIAL)).toEqual({ phase: "reconnecting", room: null, you: null, realtime: null });
     const reconnecting = dropped(joined);
     expect(dropped(reconnecting)).toBe(reconnecting);
+  });
+
+  it("keeps a running game's settings through a drop and a reconnect to the same pool", () => {
+    const inGame = { ...ROOM, status: "inGame" as const };
+    const playing = receive({ ...joined, room: inGame }, { type: "realtime", ...WELCOME });
+    if (playing.phase !== "joined") throw new Error("expected the joined room");
+    const blip = dropped(playing);
+    // The game frame stays mounted (frozen) while the client retries.
+    expect(blip).toEqual({ phase: "reconnecting", room: inGame, you: "a", realtime: playing.realtime });
+    const back = receive(blip, { type: "room", seq: 1, you: "a", room: inGame });
+    expect(back).toMatchObject({ phase: "joined", realtime: WELCOME });
+    // The same welcome again keeps the very same settings, so the game client is not remounted.
+    const welcomed = receive(back, { type: "realtime", ...WELCOME });
+    expect(welcomed).toBe(back);
+    if (welcomed.phase !== "joined") throw new Error("expected the joined room");
+    expect(welcomed.realtime).toBe(playing.realtime);
+    // Different settings replace them.
+    const changed = receive(back, { type: "realtime", ...WELCOME, simVersion: WELCOME.simVersion + 1 });
+    expect(changed).toMatchObject({ realtime: { simVersion: WELCOME.simVersion + 1 } });
   });
 
   it("accepts the next view after a reconnect, whatever its seq", () => {

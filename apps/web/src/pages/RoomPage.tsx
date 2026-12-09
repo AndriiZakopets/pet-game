@@ -93,9 +93,18 @@ function Lobby({ code, locale }: { readonly code: RoomCode; readonly locale: str
       {room !== null && you !== null && (
         <>
           <Start room={room} you={you} error={state.phase === "joined" ? state.error : null} onStart={startGame} />
-          {state.phase === "joined" && state.realtime !== null && connection !== null && (
-            <InGame room={room} you={you} welcome={state.realtime} connection={connection} locale={locale} />
-          )}
+          {(state.phase === "joined" || state.phase === "reconnecting") &&
+            state.realtime !== null &&
+            connection !== null && (
+              <InGame
+                room={room}
+                you={you}
+                welcome={state.realtime}
+                connection={connection}
+                connected={state.phase === "joined"}
+                locale={locale}
+              />
+            )}
           <Invite code={code} locale={locale} />
           <Members room={room} you={you} />
           <Button
@@ -121,20 +130,32 @@ function Start(props: {
   readonly onStart: () => void;
 }) {
   const { room, you, error, onStart } = props;
+  const section = useRef<HTMLElement>(null);
+  const status = useRef<HTMLParagraphElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const starting = room.status === "starting";
+  // The Start button goes away while the room starts: focus moves to the status, and back to the
+  // button if the start fails, but only when it was in this section (or nowhere) before.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active !== null && active !== document.body && !section.current?.contains(active)) return;
+    if (starting) status.current?.focus();
+    else if (error !== null) button.current?.focus();
+  }, [starting, error]);
   const game = gameById(room.gameId);
   if (game?.hosting.pool !== "realtime" || room.status === "inGame") return null;
   const problem = error === null ? null : FAILURES[error];
   return (
-    <section className="start" aria-labelledby="start-heading">
+    <section ref={section} className="start" aria-labelledby="start-heading">
       <h2 id="start-heading" className="visually-hidden">
         <FormattedMessage id="platform.room.start" />
       </h2>
-      {room.status === "starting" ? (
-        <p role="status" className="room-status">
+      {starting ? (
+        <p ref={status} role="status" className="room-status" tabIndex={-1}>
           <FormattedMessage id="platform.room.starting" />
         </p>
       ) : room.hostId === you ? (
-        <Button className="button primary" onPress={onStart}>
+        <Button ref={button} className="button primary" onPress={onStart}>
           <FormattedMessage id="platform.room.start" />
         </Button>
       ) : (
@@ -154,11 +175,21 @@ function InGame(props: {
   readonly you: string;
   readonly welcome: RealtimeWelcome;
   readonly connection: RoomConnection;
+  readonly connected: boolean;
   readonly locale: string;
 }) {
-  const { room, you, welcome, connection, locale } = props;
+  const { room, you, welcome, connection, connected, locale } = props;
   const seat = room.members.find((m) => m.playerId === you)?.seat ?? null;
-  return <GameView gameId={room.gameId} seat={seat} welcome={welcome} connection={connection} locale={locale} />;
+  return (
+    <GameView
+      gameId={room.gameId}
+      seat={seat}
+      welcome={welcome}
+      connection={connection}
+      connected={connected}
+      locale={locale}
+    />
+  );
 }
 
 /** Connection state and final outcomes. Errors go to an alert, progress to a status region. */

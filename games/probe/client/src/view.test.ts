@@ -16,7 +16,15 @@ describe("buttonOf", () => {
     ["KeyQ", 0],
     ["Enter", 0],
   ])("maps %s to %i", (code, bit) => {
-    expect(buttonOf(code)).toBe(bit);
+    expect(buttonOf({ code, altKey: false, ctrlKey: false, metaKey: false })).toBe(bit);
+  });
+
+  it.each([
+    ["Alt", { altKey: true, ctrlKey: false, metaKey: false }],
+    ["Ctrl", { altKey: false, ctrlKey: true, metaKey: false }],
+    ["Meta", { altKey: false, ctrlKey: false, metaKey: true }],
+  ])("leaves a key with %s held to the browser", (_name, modifiers) => {
+    for (const code of ["ArrowLeft", "KeyD", "KeyA", "Space"]) expect(buttonOf({ code, ...modifiers })).toBe(0);
   });
 });
 

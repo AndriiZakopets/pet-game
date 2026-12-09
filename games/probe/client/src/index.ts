@@ -4,10 +4,15 @@
  * keyboard, and a 2D canvas. The canvas's `data-squares` mirrors what is drawn, for tests and
  * debugging; `data-transport` names the game channel in use.
  */
-import type { GameClientStatus, RealtimeGameClient, RealtimeLink } from "@pet-game/game-contract";
 import { SUB } from "@pet-game/probe-core";
 import { probeRealtimeGame } from "@pet-game/probe-definition";
-import { type PeerConnectionLike, RealtimeClient } from "@pet-game/sync-realtime/client";
+import {
+  type GameClientStatus,
+  type PeerConnectionLike,
+  RealtimeClient,
+  type RealtimeGameClient,
+  type RealtimeLink,
+} from "@pet-game/sync-realtime/client";
 import { FIELD, SEAT_COLOURS, buttonOf, drawnSquares, texts } from "./view.ts";
 
 const SIZE = 40;
@@ -64,8 +69,8 @@ function mount(
   const held = new Map<string, number>();
   const buttons = () => [...held.values()].reduce((bits, bit) => bits | bit, 0);
   const keyDown = (event: KeyboardEvent) => {
-    const bit = buttonOf(event.code);
-    if (bit === 0) return;
+    const bit = buttonOf(event);
+    if (bit === 0) return; // not the game's key: the browser keeps it
     event.preventDefault(); // arrows and Space would scroll the page
     held.set(event.code, bit);
   };

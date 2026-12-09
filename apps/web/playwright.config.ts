@@ -1,3 +1,5 @@
+import { rmSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 // End-to-end tests of the built shell and both room servers (ADR-0006, ADR-0011 level 8). `pnpm e2e` runs Chromium,
@@ -8,6 +10,11 @@ const port = 4173;
 const ci = process.env["CI"] !== undefined;
 /** Room records of e2e runs: kept apart from `pnpm dev`'s `.local/rooms/`; each run's codes are new. */
 const STORE_DIR = "../../.local/e2e-rooms";
+// Each run starts with an empty store. Only the main process clears it, before it starts the room
+// servers (test workers load this file too, while the servers run). `globalSetup` would be too late:
+// it runs after the servers start.
+if (process.env["TEST_WORKER_INDEX"] === undefined)
+  rmSync(fileURLToPath(new URL(STORE_DIR, import.meta.url)), { recursive: true, force: true });
 
 export default defineConfig({
   testDir: "e2e",

@@ -1,9 +1,10 @@
 // The squares on the realtime pool in real browsers (#139): the host starts a `probe-realtime`
 // room, both players follow the hand-off to the realtime room server, and the guest jumps onto
 // the host's square. Each player is a separate browser context. The canvas's `data-squares`
-// mirrors the drawn state (games/probe/client).
+// mirrors the drawn state (games/probe/client). The guest's sockets to the realtime room server
+// go through Playwright, so the test can drop the guest's connection in the middle of the game.
 import { AxeBuilder } from "@axe-core/playwright";
-import { type Browser, type BrowserContext, type Page, expect, test } from "@playwright/test";
+import { type Browser, type BrowserContext, type Page, type WebSocketRoute, expect, test } from "@playwright/test";
 import uk from "../src/messages/uk.json" with { type: "json" };
 
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -66,6 +67,19 @@ test("two players start the squares, and one jumps onto the other", async ({ bro
   const code = new URL(host.url()).pathname.split("/").at(-1) ?? "";
 
   const guest = await newPlayer(browser);
+  // The guest's control channel on the realtime pool: passed through to the server, except while
+  // `stalling`, when one attempt connects to nothing, so the guest stays reconnecting.
+  const passed: { page: WebSocketRoute; server: WebSocketRoute }[] = [];
+  let stalling = false;
+  const stalled = Promise.withResolvers<WebSocketRoute>();
+  await guest.routeWebSocket(/:8788\//, (ws) => {
+    if (stalling) {
+      stalling = false;
+      stalled.resolve(ws);
+      return;
+    }
+    passed.push({ page: ws, server: ws.connectToServer() });
+  });
   await guest.goto(`/uk/join/${code}`);
   await guest.getByLabel(uk["platform.play.nickname"]).fill("Андрій");
   await guest.getByRole("button", { name: uk["platform.join.submit"] }).click();
@@ -100,6 +114,21 @@ test("two players start the squares, and one jumps onto the other", async ({ bro
     const transport = (await canvas(page).getAttribute("data-transport")) ?? "";
     test.info().annotations.push({ type: "transport", description: transport });
   }
+
+  // A drop of the guest's control channel: the game stays on screen, frozen, and keeps focus.
+  const live = passed.at(-1);
+  if (live === undefined) throw new Error("the guest never reached the realtime pool");
+  stalling = true;
+  await live.server.close();
+  await live.page.close();
+  const attempt = await stalled.promise;
+  await expect(canvas(guest)).toHaveAttribute("data-status", "frozen");
+  await expect(canvas(guest)).toBeFocused();
+  // The next attempt gets through: the same game client plays on, and focus stays on it.
+  await attempt.close();
+  await expect(canvas(guest)).toHaveAttribute("data-status", "playing", { timeout: 10_000 });
+  await expect(canvas(guest)).toBeFocused();
+  await expect.poll(() => stacked(guest), { timeout: 5_000 }).toBe(true);
 
   // The room and game frame pass axe at WCAG 2.2 AA while the game runs. Headless Firefox crashes
   // the page in axe's target-size rule here (#150); Chromium (CI) and WebKit run the check.

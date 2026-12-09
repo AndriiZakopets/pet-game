@@ -1,4 +1,5 @@
 export type { RealtimeGame } from "./game.ts";
+export type { GameSignal } from "./signal.ts";
 export { DEFAULT_REALTIME_CONFIG, type RealtimeConfig, msToTicks } from "./config.ts";
 export {
   type ClientGameMessage,

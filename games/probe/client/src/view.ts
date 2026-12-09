@@ -1,6 +1,6 @@
 // The probe squares' view, pure: which keys press which buttons, where each square is drawn
 // between two ticks, and the game's own strings (i18n.md rule 8: the `probe-realtime` namespace).
-import type { GameClientTexts } from "@pet-game/game-contract";
+import type { GameClientTexts } from "@pet-game/sync-realtime/client";
 import { BUTTON, RULES, SUB, type SquaresState } from "@pet-game/probe-core";
 import en from "./messages/en.json" with { type: "json" };
 import uk from "./messages/uk.json" with { type: "json" };
@@ -16,9 +16,21 @@ const KEYS: Readonly<Record<string, number>> = {
   Space: BUTTON.jump,
 };
 
-/** The button a key presses, or 0 for any other key. */
-export function buttonOf(code: string): number {
-  return KEYS[code] ?? 0;
+/** The fields of a `KeyboardEvent` that decide whether the game takes the key. */
+export interface KeyPress {
+  readonly code: string;
+  readonly altKey: boolean;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+}
+
+/**
+ * The button a key presses, or 0 for any other key. A key with Alt, Ctrl or Meta held stays the
+ * browser's (Alt+← goes back, Ctrl+D bookmarks): the game never traps it (accessibility.md rule 1).
+ */
+export function buttonOf(key: KeyPress): number {
+  if (key.altKey || key.ctrlKey || key.metaKey) return 0;
+  return KEYS[key.code] ?? 0;
 }
 
 /** The drawn room in pixels: the simulation's width, the floor and a strip of ground below it. */

@@ -10,6 +10,7 @@ import {
   type Clock,
   type ClientModel,
   EMPTY_CLOCK,
+  type GameSignal,
   MAX_INPUTS,
   type RealtimeConfig,
   type RealtimeGame,
@@ -26,10 +27,8 @@ import {
   simulateTo,
 } from "@pet-game/sync-realtime";
 
-/** Same shape as `room-protocol`'s `RtcSignal`; repeated here so the kit does not import the platform protocol. */
-export type GameSignal =
-  | { readonly kind: "offer" | "answer"; readonly sdp: string }
-  | { readonly kind: "candidate"; readonly candidate: string; readonly mid: string };
+export type { GameSignal } from "@pet-game/sync-realtime";
+export type { GameClientStatus, GameClientTexts, RealtimeGameClient, RealtimeLink } from "./game-client.ts";
 
 /** The subset of the W3C `RTCDataChannel` this shell uses. */
 export interface DataChannelLike {

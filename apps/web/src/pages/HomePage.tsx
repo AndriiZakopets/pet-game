@@ -95,7 +95,7 @@ export function HomePage() {
           {/* Not `isPending`: React Aria announces that through the button's label, and after the
               page moves to the room the label is gone, leaving an empty announcement (axe:
               role-img-alt). The status region below says it instead. */}
-          <Button className="button primary" onPress={() => void create()}>
+          <Button className="button primary" aria-disabled={creating} onPress={() => void create()}>
             <FormattedMessage id="platform.play.create" />
           </Button>
         </div>

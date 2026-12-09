@@ -1,6 +1,7 @@
 // The game clients the web shell can load (ADR-0007 → `games/<id>/client`): each a lazy chunk,
 // fetched only when a room of that game is in game, so the shell's own bundle stays small.
-import type { GameManifest, RealtimeGameClient } from "@pet-game/game-contract";
+import type { GameManifest } from "@pet-game/game-contract";
+import type { RealtimeGameClient } from "@pet-game/sync-realtime/client";
 import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
 
 /** Every game a room can be created for. Hidden games are reached with `?game=<id>` on the home page. */

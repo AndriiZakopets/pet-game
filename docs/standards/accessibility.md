@@ -60,6 +60,8 @@ Canvas content is invisible to axe and lint, so most of the baseline is **review
 | 6: pause or step away without breaking the round | bot test where the game design allows (seat hold) | per game, Phase D |
 | 7: menus and HUD in HTML | axe and lint then apply to them | review-only (that they are HTML) |
 
+The probe squares (`games/probe/client`, test-only) meet rule 2 only partly: fixed keys (arrows or A/D/W, Space), and keys with Alt, Ctrl or Meta held stay the browser's; no remapping and no gamepad yet. Remapping comes with the settings in [#104](https://github.com/AndriiZakopets/pet-game/issues/104).
+
 ## Sources
 
 Accessed 2026-12-06.

@@ -4,7 +4,7 @@
  * Clients send intents, never state (security-privacy.md → Server authority 1).
  */
 import type { RoomStatus } from "@pet-game/room-core";
-import type { RealtimeConfig } from "@pet-game/sync-realtime";
+import type { GameSignal, RealtimeConfig } from "@pet-game/sync-realtime";
 
 /** The protocol version this build speaks. The server also accepts N-1 (live-compatibility.md rule 2). */
 export const PROTOCOL_VERSION = 1;
@@ -27,9 +27,7 @@ export interface ProtocolRange {
  * WebRTC signalling over the control channel (ADR-0017 → Transport): the client offers, the room
  * server answers, and both trickle ICE candidates.
  */
-export type RtcSignal =
-  | { kind: "offer" | "answer"; sdp: string }
-  | { kind: "candidate"; candidate: string; mid: string };
+export type RtcSignal = GameSignal;
 
 export type ClientMessage =
   /** First message on every connection. */

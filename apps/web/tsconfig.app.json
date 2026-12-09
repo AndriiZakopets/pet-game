@@ -27,7 +27,7 @@
       "path": "../../packages/game-contract"
     },
     {
-      "path": "../../packages/sync-realtime/tsconfig.core.json"
+      "path": "../../packages/sync-realtime/tsconfig.shell.json"
     }
   ]
 }

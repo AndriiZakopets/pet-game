@@ -426,9 +426,6 @@ importers:
 
   games/probe/client:
     dependencies:
-      '@pet-game/game-contract':
-        specifier: workspace:*
-        version: link:../../../packages/game-contract
       '@pet-game/probe-core':
         specifier: workspace:*
         version: link:../core
@@ -483,11 +480,7 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/game-contract
 
-  packages/game-contract:
-    dependencies:
-      '@pet-game/sync-realtime':
-        specifier: workspace:*
-        version: link:../sync-realtime
+  packages/game-contract: {}
 
   packages/room-core:
     devDependencies:
