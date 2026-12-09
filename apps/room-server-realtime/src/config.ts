@@ -61,7 +61,7 @@ function list(text: string | undefined): string[] {
  * Flags win over environment variables: `--port=` / `PORT`, `HOST`, `--store=file|memory` /
  * `ROOM_STORE`, `--store-dir=` / `ROOM_STORE_DIR`, `ALLOWED_ORIGINS`, `BUILD`, `LINEAGE`,
  * `PUBLIC_URL`, `TRUST_PROXY=1`, `UDP_PORT_BEGIN`, `UDP_PORT_END`, `ICE_SERVERS` (comma-separated
- * STUN URLs), `RTC_BIND_ADDRESS`, `NETCODE_*`. `--relaxed-limits` and `--no-webrtc` are flags only.
+ * STUN URLs), `RTC_BIND_ADDRESS` (default: `HOST` when it is loopback, else every interface), `NETCODE_*`. `--relaxed-limits` and `--no-webrtc` are flags only.
  */
 export function parseConfig(
   argv: readonly string[],
@@ -109,9 +109,12 @@ export function parseConfig(
   };
 
   const origins = list(env["ALLOWED_ORIGINS"]);
+  const host = env["HOST"] ?? DEFAULT_HOST;
+  // ICE gathers where HTTP listens: a loopback server offers loopback candidates only.
+  const bindAddress = env["RTC_BIND_ADDRESS"] ?? (/^127\.|^::1$/.test(host) ? host : undefined);
   return {
     port,
-    host: env["HOST"] ?? DEFAULT_HOST,
+    host,
     build: env["BUILD"] ?? "local",
     lineage: env["LINEAGE"] ?? "local",
     publicUrl: env["PUBLIC_URL"] ?? `http://localhost:${port}`,
@@ -119,9 +122,7 @@ export function parseConfig(
     trustProxy: env["TRUST_PROXY"] === "1",
     relaxedLimits,
     store,
-    webrtc: webrtc
-      ? { portRangeBegin, portRangeEnd, iceServers: list(env["ICE_SERVERS"]), bindAddress: env["RTC_BIND_ADDRESS"] }
-      : null,
+    webrtc: webrtc ? { portRangeBegin, portRangeEnd, iceServers: list(env["ICE_SERVERS"]), bindAddress } : null,
     realtime,
   };
 }

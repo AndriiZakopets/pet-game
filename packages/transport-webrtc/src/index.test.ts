@@ -2,7 +2,7 @@
 import type { RtcSignal } from "@pet-game/room-protocol";
 import { PeerConnection } from "node-datachannel";
 import { afterEach, describe, expect, it } from "vitest";
-import { type DatagramPeer, createWebRtcTransport } from "./index.ts";
+import { type DatagramPeer, MAX_DATAGRAM_BYTES, createWebRtcTransport } from "./index.ts";
 
 const transport = createWebRtcTransport({
   portRangeBegin: 40_100,
@@ -30,6 +30,7 @@ describe("createWebRtcTransport", () => {
   it("answers an offer, opens the DataChannel and carries datagrams both ways", async () => {
     // A holder, not a `let`: TypeScript does not see the assignment inside the callback.
     const peer: { server: DatagramPeer | null } = { server: null };
+    const received: number[] = [];
     const client = new PeerConnection("client", { iceServers: [], bindAddress: "127.0.0.1" });
     cleanups.push(() => client.close());
     const toServer = (signal: RtcSignal) => peer.server?.signal(signal);
@@ -39,7 +40,10 @@ describe("createWebRtcTransport", () => {
           if (signal.kind === "answer") client.setRemoteDescription(signal.sdp, "answer");
           else if (signal.kind === "candidate") client.addRemoteCandidate(signal.candidate, signal.mid);
         },
-        message: (bytes) => peer.server?.send(Uint8Array.from(bytes, (b) => b * 2)),
+        message: (bytes) => {
+          received.push(bytes.length);
+          peer.server?.send(Uint8Array.from(bytes, (b) => b * 2));
+        },
         open: () => resolve(),
         close: () => {},
       });
@@ -57,6 +61,18 @@ describe("createWebRtcTransport", () => {
     );
     dc.sendMessageBinary(Uint8Array.from([1, 2, 3]));
     expect([...(await reply)]).toEqual([2, 4, 6]);
+    // A message over MAX_DATAGRAM_BYTES never reaches the handler (the sender may refuse it too).
+    const second = waitFor<Uint8Array>((resolve) =>
+      dc.onMessage((m) => resolve(typeof m === "string" ? new Uint8Array() : new Uint8Array(m))),
+    );
+    try {
+      dc.sendMessageBinary(new Uint8Array(MAX_DATAGRAM_BYTES + 1));
+    } catch {
+      // libdatachannel refuses a message over the size the server announced
+    }
+    dc.sendMessageBinary(Uint8Array.from([9]));
+    expect([...(await second)]).toEqual([18]);
+    expect(received).toEqual([3, 1]);
     expect(peer.server?.isOpen()).toBe(true);
     peer.server?.close();
     expect(peer.server?.isOpen()).toBe(false);

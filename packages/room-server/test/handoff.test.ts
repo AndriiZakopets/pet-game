@@ -38,7 +38,11 @@ function echoRuntime() {
       return {
         welcome: WELCOME,
         setSeats: (seats) => output.broadcast(Uint8Array.from([0xff, ...seats])),
-        receive: (seat, bytes, reply) => reply(Uint8Array.from([seat ?? 0xee, ...bytes])),
+        receive: (seat, bytes, reply) => {
+          if (bytes[0] === 0xde) return "invalid";
+          reply(Uint8Array.from([seat ?? 0xee, ...bytes]));
+          return null;
+        },
         stop: () => events.push("stop"),
       };
     },
@@ -180,5 +184,147 @@ describe("start hand-off", () => {
     const client = await ready(standard);
     client.socket.send(Uint8Array.from([1]));
     expect(await client.closed).toBe(1003);
+  });
+});
+
+/** A store that records every put and holds puts of realtime records until released. */
+function gatedStore() {
+  const inner = memoryRoomStore();
+  const puts: string[] = [];
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+  let held = false;
+  const store: RoomStore = {
+    create: (record) => inner.create(record),
+    get: (code) => inner.get(code),
+    deleteExpired: (now) => inner.deleteExpired(now),
+    put: async (record) => {
+      puts.push(`${record.location.pool} ${record.status}`);
+      if (record.location.pool === "realtime" && record.status === "starting") {
+        held = true;
+        await gate;
+      }
+      await inner.put(record);
+    },
+  };
+  return { store, puts, release, isHeld: () => held };
+}
+
+describe("hand-off records", () => {
+  it("writes nothing after the realtime record, even when a member leaves during that write", async () => {
+    const gated = gatedStore();
+    const { standard, realtime } = await pools({ store: gated.store });
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const host = await ready(standard);
+    await host.join(code);
+    const guest = await ready(standard);
+    await guest.join(code);
+    host.send({ type: "start" });
+    await waitFor(gated.isHeld);
+    const before = gated.puts.length;
+    guest.send({ type: "leave" }); // persisted during the write before the fix: the last write won
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    gated.release();
+    expect(await host.next(isMigrate)).toEqual({ type: "migrate", url: realtime.url });
+    expect(gated.puts.slice(before - 1)).toEqual(["realtime starting"]);
+    expect(await gated.store.get(code)).toMatchObject({ location: { pool: "realtime" }, epoch: 1 });
+  });
+
+  it("restarts the game of an in-game room read back by a new realtime process", async () => {
+    const { store, standard, realtime } = await pools();
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const who = identity();
+    const host = await ready(standard);
+    await host.join(code, who);
+    host.send({ type: "start" });
+    await host.next(isMigrate);
+    await (await ready(realtime)).join(code, who);
+    await waitFor(async () => (await store.get(code))?.status === "inGame");
+
+    const echo = echoRuntime();
+    const restarted = await startServer({
+      store,
+      pool: { pool: "realtime", games: [REALTIME_GAME], createsRooms: false, runtime: echo.runtime },
+    });
+    harnesses.push(restarted);
+    const back = await ready(restarted);
+    expect((await back.join(code, who)).message).toMatchObject({ room: { status: "inGame" } });
+    expect(await back.next((m) => m.type === "realtime")).toEqual(WELCOME);
+    expect(echo.events).toEqual(["start probe-realtime"]);
+  });
+
+  it("undoes an unfinished start when the standard pool reads a Starting record back", async () => {
+    const { store, standard } = await pools();
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const who = identity();
+    await (await ready(standard)).join(code, who);
+    await waitFor(async () => (await store.get(code))?.members.length === 1);
+    const record = await store.get(code);
+    if (record === null) throw new Error("no record");
+    await store.put({ ...record, status: "starting" });
+
+    const restarted = await startServer({ store, pool: { pool: "standard", games: [GAME, REALTIME_GAME] } });
+    harnesses.push(restarted);
+    const back = await ready(restarted);
+    expect((await back.join(code, who)).message).toMatchObject({ room: { status: "lobby" } });
+    expect(restarted.logs.some((l) => l.includes("unfinished start hand-off undone"))).toBe(true);
+  });
+
+  it("sends a claimed room back to Lobby when the realtime pool cannot run its game", async () => {
+    const { store, standard, realtime } = await pools();
+    const code = await createRoom(standard, GAME.id);
+    const who = identity();
+    await (await ready(standard)).join(code, who);
+    await waitFor(async () => (await store.get(code))?.members.length === 1);
+    const record = await store.get(code);
+    if (record === null) throw new Error("no record");
+    await store.put({
+      ...record,
+      status: "starting",
+      location: { pool: "realtime", hostUrl: realtime.url, build: "test" },
+      epoch: 1,
+    });
+    const moved = await ready(realtime);
+    expect((await moved.join(code, who)).message).toMatchObject({ room: { status: "lobby" } });
+    expect(realtime.logs.some((l) => l.includes("no runtime for the room's game"))).toBe(true);
+  });
+});
+
+describe("game channel limits", () => {
+  it("drops game messages over the per-connection rate and logs it once", async () => {
+    const { standard, realtime } = await pools();
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const who = identity();
+    const host = await ready(standard);
+    await host.join(code, who);
+    host.send({ type: "start" });
+    await host.next(isMigrate);
+    const player = await ready(realtime);
+    await player.join(code, who);
+    await waitFor(() => player.binary.length > 0); // the seats broadcast
+    player.binary.length = 0;
+    // The harness clock stands still, so the bucket never refills: 800 pass, the rest drop.
+    for (let i = 0; i < 900; i++) player.socket.send(Uint8Array.from([1]));
+    await waitFor(() => player.binary.length >= 800);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(player.binary).toHaveLength(800);
+    expect(realtime.logs.filter((l) => l.includes("game messages dropped over the rate limit"))).toHaveLength(1);
+  });
+
+  it("logs a game message the game drops, without its payload", async () => {
+    const { standard, realtime } = await pools();
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const who = identity();
+    const host = await ready(standard);
+    await host.join(code, who);
+    host.send({ type: "start" });
+    await host.next(isMigrate);
+    const player = await ready(realtime);
+    await player.join(code, who);
+    player.socket.send(Uint8Array.from([0xde, 0xad]));
+    player.socket.send(Uint8Array.from([0xde, 0xad]));
+    await waitFor(() => realtime.logs.some((l) => l.includes("invalid game message dropped")));
+    const lines = realtime.logs.filter((l) => l.includes("invalid game message dropped"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('"reason":"invalid"');
   });
 });

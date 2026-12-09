@@ -16,8 +16,11 @@ export interface RunningGame {
   readonly welcome: ServerMessage;
   /** The seated players; called whenever the room's members change. */
   setSeats(seats: readonly number[]): void;
-  /** A game message from a member (`seat` `null`: a spectator); `reply` answers on the same channel. */
-  receive(seat: number | null, bytes: Uint8Array, reply: (bytes: Uint8Array) => void): void;
+  /**
+   * A game message from a member (`seat` `null`: a spectator); `reply` answers on the same channel.
+   * Returns why the message was dropped (the room server logs it), or `null`.
+   */
+  receive(seat: number | null, bytes: Uint8Array, reply: (bytes: Uint8Array) => void): "too-large" | "invalid" | null;
   stop(): void;
 }
 

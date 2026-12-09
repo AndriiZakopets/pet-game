@@ -65,7 +65,12 @@ async function stack(webrtc: boolean): Promise<string> {
   const store = memoryRoomStore();
   let datagrams: DatagramTransport | undefined;
   if (webrtc) {
-    datagrams = createWebRtcTransport({ portRangeBegin: 40_200, portRangeEnd: 40_299, iceServers: [] });
+    datagrams = createWebRtcTransport({
+      portRangeBegin: 40_200,
+      portRangeEnd: 40_299,
+      iceServers: [],
+      bindAddress: "127.0.0.1",
+    });
     const transport = datagrams;
     closers.push(() => transport.close());
   }

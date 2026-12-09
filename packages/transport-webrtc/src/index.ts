@@ -43,9 +43,15 @@ export interface DatagramTransport {
   close(): void;
 }
 
-/** Copies a message out of the native buffer into a plain `Uint8Array`. */
+/**
+ * The largest message a client's DataChannel may carry, announced in the SDP answer (libdatachannel
+ * defaults to 256 KiB). Game messages are far smaller; the kit drops anything over its own cap.
+ */
+export const MAX_DATAGRAM_BYTES = 1_024;
+
+/** Copies a message out of the native buffer into a plain `Uint8Array`; `null` for text or an oversized one, uncopied. */
 function toBytes(message: string | Buffer | ArrayBuffer): Uint8Array | null {
-  if (typeof message === "string") return null; // the game channel is binary only
+  if (typeof message === "string" || message.byteLength > MAX_DATAGRAM_BYTES) return null; // binary only
   return message instanceof ArrayBuffer ? new Uint8Array(message.slice(0)) : Uint8Array.from(message);
 }
 
@@ -73,6 +79,7 @@ export function createWebRtcTransport(options: WebRtcOptions): DatagramTransport
           iceServers: [...options.iceServers],
           portRangeBegin: options.portRangeBegin,
           portRangeEnd: options.portRangeEnd,
+          maxMessageSize: MAX_DATAGRAM_BYTES,
           ...(options.bindAddress === undefined ? {} : { bindAddress: options.bindAddress }),
         });
         pc.onLocalDescription((localSdp, type) => {

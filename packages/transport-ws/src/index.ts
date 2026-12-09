@@ -75,7 +75,8 @@ export function attachWebSocketServer(server: Server, options: WebSocketServerOp
         const text = rawText(data);
         for (const handler of handlers) handler(text);
       });
-      // Game messages are small and time-critical: no Nagle delay.
+      // Game messages are small and time-critical: no Nagle delay. `_socket` is `ws`'s private
+      // field (no public way to reach the TCP socket); if it goes away, this silently does nothing.
       const tcp: unknown = Reflect.get(ws, "_socket");
       if (tcp instanceof Socket) tcp.setNoDelay(true);
       const connection: Connection = {

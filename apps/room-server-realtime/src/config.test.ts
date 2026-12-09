@@ -20,7 +20,7 @@ describe("parseConfig", () => {
         portRangeBegin: DEFAULT_UDP_PORTS[0],
         portRangeEnd: DEFAULT_UDP_PORTS[1],
         iceServers: [],
-        bindAddress: undefined,
+        bindAddress: DEFAULT_HOST,
       },
       realtime: DEFAULT_REALTIME_CONFIG,
     });
@@ -51,6 +51,10 @@ describe("parseConfig", () => {
       },
       realtime: { ...DEFAULT_REALTIME_CONFIG, inputDelayCapMs: 80 },
     });
+  });
+
+  it("gathers ICE candidates on every interface when HTTP listens on every interface", () => {
+    expect(parseConfig([], { HOST: "0.0.0.0" }, DIR).webrtc?.bindAddress).toBeUndefined();
   });
 
   it("turns WebRTC off with --no-webrtc", () => {

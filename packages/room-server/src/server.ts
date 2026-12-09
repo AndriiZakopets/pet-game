@@ -115,6 +115,11 @@ interface LiveRoom {
   epoch: number;
   /** The game, while it runs in this process. */
   game: RunningGame | null;
+  /**
+   * Set while the start hand-off writes the realtime record: no other write may follow it, or the
+   * last write would put the room back on this pool.
+   */
+  handingOff: boolean;
 }
 
 /** Where a code resolves: a room in this process, a room elsewhere, or nothing. */
@@ -223,6 +228,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   // --- rooms ----------------------------------------------------------------------------------
 
   function persist(live: LiveRoom): void {
+    if (live.handingOff) return;
     const closedAt = live.room.status === "closed" ? now() : null;
     const record = recordFromRoom(live.room, location, closedAt, live.epoch);
     live.writes = live.writes
@@ -307,17 +313,26 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       writes: Promise.resolve(),
       epoch: record.epoch,
       game: null,
+      handingOff: false,
     };
     rooms.set(restored.room.code, restored);
     const roomId = restored.room.code;
     if (restored.room.status === "starting" && options.runtime !== undefined) {
-      apply(restored, { type: "begin", now: now() });
-      logger.log("INFO", "room hand-off claimed", { roomId, epoch: restored.epoch });
+      // The claim: the game must start here, or the room goes back to Lobby (on this pool).
+      startGame(restored);
+      if (restored.game === null) apply(restored, { type: "startFailed", now: now() });
+      else {
+        apply(restored, { type: "begin", now: now() });
+        logger.log("INFO", "room hand-off claimed", { roomId, epoch: restored.epoch });
+      }
     } else if (restored.room.status === "starting") {
       // A start that never reached the other pool (this process stopped mid hand-off): back to Lobby.
       apply(restored, { type: "startFailed", now: now() });
-    } else logger.log("INFO", "room restored from its record", { roomId });
-    if (restored.room.status === "inGame") startGame(restored);
+      logger.log("WARNING", "unfinished start hand-off undone", { roomId });
+    } else {
+      logger.log("INFO", "room restored from its record", { roomId });
+      if (restored.room.status === "inGame") startGame(restored);
+    }
     return restored;
   }
 
@@ -341,28 +356,43 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
    * the record names the realtime pool as the room's location with the next epoch, every member
    * is told to `migrate`, and the room leaves this process. The realtime pool claims it on the
    * first join. If the pool does not answer, the room goes back to Lobby and the host hears why.
+   *
+   * The realtime record is the last write this process makes for the room: it runs in the room's
+   * write chain and `persist` stops once it is queued. The store's `put` has no expected-epoch
+   * precondition yet, so two processes claiming one room are not excluded by the store; the cloud
+   * store adds it (#140). Locally only one process ever reads a given hand-off record.
    */
   async function handOff(live: LiveRoom): Promise<void> {
     const code = live.room.code;
     const target = options.handOff;
     const build = target === undefined ? null : await realtimeBuild(target.realtimeUrl, target.timeoutMs ?? 5_000);
     if (rooms.get(code) !== live || live.room.status !== "starting") return;
-    let written = false;
+    let failure: "no-target" | "health" | "write" | null =
+      target === undefined ? "no-target" : build === null ? "health" : null;
     if (target !== undefined && build !== null) {
       const to: RoomLocation = { pool: "realtime", hostUrl: target.realtimeUrl, build };
+      live.handingOff = true;
+      const write = live.writes.then(() => store.put(recordFromRoom(live.room, to, null, live.epoch + 1)));
+      live.writes = write.catch(() => {});
       try {
-        await live.writes;
-        await store.put(recordFromRoom(live.room, to, null, live.epoch + 1));
-        written = true;
+        await write;
       } catch (error) {
+        failure = "write";
         logger.log("ERROR", "room record write failed", { roomId: code, error: String(error) });
       }
     }
-    if (target === undefined || !written || rooms.get(code) !== live) {
-      logger.log("WARNING", "start hand-off failed", { roomId: code });
+    if (target === undefined || failure !== null) {
+      logger.log("WARNING", "start hand-off failed", { roomId: code, reason: failure ?? "no-target" });
+      live.handingOff = false;
       apply(live, { type: "startFailed", now: now() });
       const host = live.room.hostId === null ? undefined : live.connections.get(live.room.hostId);
       if (host !== undefined) send(host, { type: "error", reason: "start-failed" });
+      return;
+    }
+    if (rooms.get(code) !== live) {
+      // Everyone left while the record was written, and the room closed: record that instead.
+      live.handingOff = false;
+      persist(live);
       return;
     }
     rooms.delete(code);
@@ -382,7 +412,15 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       const roomLimits = { maxPlayers: game.players.max, seatHoldMs: game.players.seatHoldMs ?? DEFAULT_SEAT_HOLD_MS };
       const room = createRoom({ code, gameId: game.id, limits: roomLimits, now: now() });
       if (!(await store.create(recordFromRoom(room, location, null, 0)))) continue;
-      rooms.set(code, { room, seq: 0, connections: new Map(), writes: Promise.resolve(), epoch: 0, game: null });
+      rooms.set(code, {
+        room,
+        seq: 0,
+        connections: new Map(),
+        writes: Promise.resolve(),
+        epoch: 0,
+        game: null,
+        handingOff: false,
+      });
       logger.log("INFO", "room created", { roomId: code, game: game.id });
       return code;
     }
@@ -494,7 +532,10 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     const live = member === null ? undefined : rooms.get(member.code);
     if (member === null || live?.game == null) return;
     const seat = live.room.members.find((m) => m.playerId === member.playerId)?.seat ?? null;
-    live.game.receive(seat, bytes, reply);
+    const dropped = live.game.receive(seat, bytes, reply);
+    // A summary only, never the payload (security-privacy.md → Server authority 2).
+    if (dropped !== null && logOnce(`game-invalid:${client.ipHash}`))
+      logger.log("WARNING", "invalid game message dropped", { roomId: live.room.code, reason: dropped });
   }
 
   async function handleText(client: ClientConnection, text: string): Promise<void> {

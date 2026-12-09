@@ -20,6 +20,9 @@ import {
 
 /** Game messages larger than this are dropped unread. */
 export const MAX_CLIENT_MESSAGE_BYTES = 128;
+
+/** Why a client's game message was dropped; the caller logs it (security-privacy.md → Server authority 2). */
+export type DroppedMessage = "too-large" | "invalid";
 /** A late loop catches up at most this many ticks at once; further behind, it skips ahead. */
 const MAX_CATCH_UP_TICKS = 64;
 
@@ -40,8 +43,9 @@ export interface RealtimeRoom<S> {
   /**
    * One game message from a client. `seat` is the sender's seat, or `null` for a spectator,
    * whose inputs are ignored; `reply` answers the sender on the channel the message came on.
+   * Returns why the message was dropped, or `null` when it was taken.
    */
-  receive(seat: number | null, bytes: Uint8Array, reply: (bytes: Uint8Array) => void): void;
+  receive(seat: number | null, bytes: Uint8Array, reply: (bytes: Uint8Array) => void): DroppedMessage | null;
   /** The last simulated tick and its state. */
   current(): ServerRoom<S>;
   stop(): void;
@@ -86,14 +90,15 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
       room = setSeats(game, room, seats);
     },
     receive(seat, bytes, reply) {
-      if (bytes.length > MAX_CLIENT_MESSAGE_BYTES) return;
+      if (bytes.length > MAX_CLIENT_MESSAGE_BYTES) return "too-large";
       const message = decodeGameMessage(bytes);
-      if (message === null) return;
+      if (message === null) return "invalid";
       if (message.type === "ping") {
         reply(encodeGameMessage({ type: "pong", clientTime: message.clientTime, serverTick: serverTick(now()) }));
-      } else if (message.type === "inputs" && seat !== null) {
-        room = receiveInputs(game, room, seat, message.firstTick, message.buttons, maxAheadTicks);
-      }
+      } else if (message.type === "inputs") {
+        if (seat !== null) room = receiveInputs(game, room, seat, message.firstTick, message.buttons, maxAheadTicks);
+      } else return "invalid"; // a server message (pong, snapshot) from a client
+      return null;
     },
     current: () => room,
     stop() {

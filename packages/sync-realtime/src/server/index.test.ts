@@ -71,12 +71,15 @@ describe("startRealtimeRoom", () => {
     room.stop();
   });
 
-  it("drops oversized and undecodable messages unread", () => {
+  it("drops oversized, undecodable and server-only messages, and says why", () => {
     const { room } = start();
     const reply = vi.fn<(bytes: Uint8Array) => void>();
-    room.receive(0, new Uint8Array(MAX_CLIENT_MESSAGE_BYTES + 1).fill(2), reply);
-    room.receive(0, Uint8Array.from([9, 9, 9]), reply);
+    expect(room.receive(0, new Uint8Array(MAX_CLIENT_MESSAGE_BYTES + 1).fill(2), reply)).toBe("too-large");
+    expect(room.receive(0, Uint8Array.from([9, 9, 9]), reply)).toBe("invalid");
+    const pong = encodeGameMessage({ type: "pong", clientTime: 1, serverTick: 1 });
+    expect(room.receive(0, pong, reply)).toBe("invalid");
     expect(reply).not.toHaveBeenCalled();
+    expect(room.receive(0, encodeGameMessage({ type: "ping", clientTime: 1 }), reply)).toBeNull();
     room.stop();
   });
 
