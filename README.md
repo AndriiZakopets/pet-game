@@ -24,7 +24,9 @@ After cloning, enable the repository's git hooks once:
 git config core.hooksPath .githooks
 ```
 
-They block commits, local merge commits and pushes (including force-push and deletion) on `main`, so every change goes through a topic branch and a pull request (`gh pr create`); `git pull --ff-only` still works. Never bypass them with `--no-verify`. See [ADR-0008](docs/adr/0008-code-hosting-ci.md); Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28)) may move them into the chosen hook runner.
+They block commits, local merge commits and pushes (including force-push and deletion) on `main`, so every change goes through a topic branch and a pull request (`gh pr create`); `git pull --ff-only` still works. Never bypass them with `--no-verify`. See [ADR-0008](docs/adr/0008-code-hosting-ci.md). They stay plain `sh` scripts, with no hook runner ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)).
+
+They also check your work before it lands ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)): `commit-msg` rejects a message that is not a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) (commitlint with [`commitlint.config.js`](commitlint.config.js); types `feat fix docs chore refactor test ci revert perf build`), and `pre-commit` runs `oxfmt --check` and `oxlint` on the staged files (it only checks; fix with `pnpm format`). Both use the tools in `node_modules`, so run `pnpm run setup` once first; without them the hooks block.
 
 Prerequisite: [gitleaks](https://github.com/gitleaks/gitleaks) 8.19 or later on `PATH` (Windows: `winget install --id Gitleaks.Gitleaks -e`, no admin rights; macOS: `brew install gitleaks`). The same hooks (`pre-commit` and `pre-push`) scan every commit and push for secrets with it (rules in [`.gitleaks.toml`](.gitleaks.toml)) and block the commit or push without it ([#32](https://github.com/AndriiZakopets/pet-game/issues/32)). Hook tests: `sh .githooks/hooks.test.sh`.
 

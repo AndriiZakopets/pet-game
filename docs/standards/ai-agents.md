@@ -146,10 +146,10 @@ Every rule above is enforced by a named check, or marked review-only. "Now" exis
 | Git hooks enabled in the clone, gitleaks installed | `.claude/hooks/session-start.sh` warns | Claude Code | Now |
 | Instruction layers: AGENTS.md ≤ 120 lines and ≤ 8 KB; nested ≤ 40 lines | `instruction-budget` check | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
 | Layers 3: skill frontmatter, `name` = folder, description ≤ 1,024, body ≤ 500 lines | `skill-lint` check | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
-| Branches 4: PR title is a Conventional Commit | `pr-title` job | CI | [#101](https://github.com/AndriiZakopets/pet-game/issues/101) |
-| Conventional Commits inside a topic | `commit-msg` hook (commitlint) | git | [#101](https://github.com/AndriiZakopets/pet-game/issues/101) |
+| Branches 4: PR title is a Conventional Commit | `pr-title` job in `.github/workflows/pr.yml` (`commitlint.config.js`, tests: `scripts/commitlint/config.test.ts`) | CI | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
+| Conventional Commits inside a topic | `.githooks/commit-msg` (commitlint, same config); tests: `sh .githooks/hooks.test.sh` | git | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
 | Branches 5: PR body has every template heading | `pr-body` job | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
-| Branches 6: `do-not-merge` label blocks merging | `do-not-merge` job | CI | [#101](https://github.com/AndriiZakopets/pet-game/issues/101) |
+| Branches 6: `do-not-merge` label blocks merging | `do-not-merge` job in `.github/workflows/pr.yml` | CI | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
 | Format and lint the edited file | `PostToolUse` hook on Edit and Write | Claude Code | [#103](https://github.com/AndriiZakopets/pet-game/issues/103) |
 | Affected lint, typecheck and tests pass before a turn ends | `Stop` hook | Claude Code | [#103](https://github.com/AndriiZakopets/pet-game/issues/103), after measuring its cost |
 | Verifying 1–2: run the change in a real environment, record it in "How it was tested" | PR template section (presence only, `pr-body` job in [#100](https://github.com/AndriiZakopets/pet-game/issues/100)) | — | review-only (whether the check was real and enough) |

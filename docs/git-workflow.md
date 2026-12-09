@@ -7,7 +7,7 @@ Until [#28](https://github.com/AndriiZakopets/pet-game/issues/28) adds `release.
 ## Once per clone
 
 ```sh
-git config core.hooksPath .githooks   # guards main (ADR-0008) and scans for secrets; needs gitleaks (README → Setup)
+git config core.hooksPath .githooks   # guards main (ADR-0008), scans for secrets, checks commit messages, format and lint; needs gitleaks and node_modules (README → Setup)
 git config rerere.enabled true        # replays conflict resolutions on repeated rebases
 ```
 

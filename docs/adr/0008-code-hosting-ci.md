@@ -58,7 +58,7 @@ Facts that shape it (research → "Facts"):
   - `pre-push` blocks any push to `refs/heads/main`: normal, force, refspec, `--all`, `--mirror` and deletion.
 - **Allowed:** fast-forward `git pull` of `main`, topic branches, and merging pull requests on GitHub.
 - **Nobody uses `--no-verify`** to get around them.
-- **Phase B (task-12)** may move the hooks into the chosen hook runner, with the same rules.
+- **Phase B (task-12)** may move the hooks into the chosen hook runner, with the same rules. (Not done: [#101](https://github.com/AndriiZakopets/pet-game/issues/101) kept the plain `sh` hooks in `.githooks/` and added `commit-msg` and the `pre-commit` format and lint step there, orchestrator for the owner, 2026-12-10.)
 
 ### Guarding `main` (when workflows arrive, task-12)
 
@@ -143,7 +143,7 @@ The owner wants deploys to work this way (2026-12-05). How the images are split 
 - **task-12:**
   - write `ci.yml` and `release.yml` and apply the settings above;
   - check how `--affected` treats lockfile changes, and the 1-core runner label;
-  - optionally move the hooks into the hook runner.
+  - optionally move the hooks into the hook runner (dropped in [#101](https://github.com/AndriiZakopets/pet-game/issues/101): no hook runner).
 
 **Revisit if**
 

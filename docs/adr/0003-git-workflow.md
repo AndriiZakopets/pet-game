@@ -75,7 +75,7 @@ Mapping to git.git: per-PR previews and `try/*` play `seen`; `main` on staging p
 |---|---|
 | No commits, local merges, pushes, force-pushes or deletion on `main` | `.githooks/` (ADR-0008); unchanged, because no new long-lived branch is added |
 | Only PR-merged, green commits deploy | `release.yml` release gate (ADR-0008, narrowed, see Changes). A squash commit counts as the commit a PR merge produced (`GET /repos/{owner}/{repo}/commits/{sha}/pulls`). The Release PR gets no PR CI run (default token), so the gate checks the `ci.yml` run on the push to `main` for it. |
-| PR checks pass before merge | Advisory: the `ci.yml` jobs `affected`, `checks`, `mutation`, `e2e`, `preview`, plus `pr-title` (Conventional Commit title) and `do-not-merge` (fails while the label is set). Skipped jobs pass. |
+| PR checks pass before merge | Advisory: the `ci.yml` jobs `affected`, `checks`, `mutation`, `e2e`, `preview`, plus `pr-title` (Conventional Commit title) and `do-not-merge` (fails while the label is set; both in `pr.yml` since [#101](https://github.com/AndriiZakopets/pet-game/issues/101), so they rerun on title and label edits). Skipped jobs pass. |
 | Linear history | Squash-only merge setting |
 
 If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the same rules become a ruleset on `main`: require a pull request, required status checks above, require linear history, block force pushes and deletion.
