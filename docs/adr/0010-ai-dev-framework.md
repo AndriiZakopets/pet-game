@@ -121,8 +121,8 @@ Test-output filtering: configure terse reporters (Vitest prints failures only) r
 | Markdown links resolve | CI | Phase B |
 | ADR index matches each ADR's status line; open tasks cite no stale ADR status | CI | Phase B |
 | Issue-structure check (ADR-0009): every open non-epic issue has one parent epic, one priority label and a milestone | CI | Phase B (after task-107) |
-| Conventional Commits message | `commit-msg` git hook | Phase B, in the hook runner |
-| Format and lint staged files | `pre-commit` git hook | Phase B |
+| Conventional Commits message | `commit-msg` git hook | Done in [#101](https://github.com/AndriiZakopets/pet-game/issues/101), in `.githooks/` (no hook runner) |
+| Format and lint staged files | `pre-commit` git hook | Done in [#101](https://github.com/AndriiZakopets/pet-game/issues/101) (check only) |
 
 ### 5. Model and session policy
 
@@ -193,7 +193,7 @@ Each is copied into the named task's Notes in the PR that accepts this ADR.
 - **task-12** (Phase B):
   - Implement the Phase B rows of section 4.
   - Write `tdd-core` with the real commands.
-  - Move the `main` guard and the new `commit-msg` and `pre-commit` hooks into the hook runner.
+  - Move the `main` guard and the new `commit-msg` and `pre-commit` hooks into the hook runner. (Dropped in [#101](https://github.com/AndriiZakopets/pet-game/issues/101): the hooks stay in `.githooks/`.)
 - **task-9:** the `PreToolUse` block on infrastructure writes outside CI, aligned with the agent identities.
 - **task-5:** task lint follows the backlog format it picks; `work-task` refers to that format. (Superseded by ADR-0009: the issue-structure check in task-102; `work-task` switches to issues in task-107.)
 - **task-108** (new, owner 2026-12-06): trial Spec Kit on the first Phase C feature, then the owner decides keep or drop; the first Phase C feature task (task-45, first in C1) points to it.

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Reject a commit message that is not a Conventional Commit (#101, ADR-0003):
+# commitlint with commitlint.config.js, the same config as the CI `pr-title` job.
+# Merge, revert and fixup! messages git writes itself are ignored by commitlint.
+# Enable once per clone: git config core.hooksPath .githooks
+#
+# $1 = the file that holds the commit message
+
+. "$(dirname "$0")/lib/node-tools.sh"
+
+commitlint=$(node_tool commitlint) || exit 1
+
+if ! "$commitlint" --config "$hooks_root/commitlint.config.js" --edit "$1" >&2; then
+  cat >&2 <<EOF
+BLOCKED: the commit message is not a Conventional Commit (problems above).
+Write it as <type>(<optional scope>): <lower-case summary>, for example:
+  feat(web): show the room code after creating a room
+Types: feat fix docs chore refactor test ci revert perf build.
+Your message is kept in $1; edit it and retry with: git commit -F <file>
+EOF
+  exit 1
+fi

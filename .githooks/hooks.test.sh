@@ -1,6 +1,7 @@
 #!/bin/sh
 # Tests for the git hooks in .githooks/: the main guard (ADR-0008, the checks
-# recorded in task-4) and the gitleaks secret scan (#32).
+# recorded in task-4), the gitleaks secret scan (#32), and the commit message,
+# format and lint checks (#101; they need node_modules: pnpm run setup).
 # Run: sh .githooks/hooks.test.sh
 # Exit 0 when every case gives the expected result. Works in throwaway repos;
 # the fake secret is built at run time and never written to this repository.
@@ -53,6 +54,12 @@ skip() {
 
 have_gitleaks() { command -v "${GITLEAKS_BIN:-gitleaks}" >/dev/null 2>&1; }
 
+# The commit-msg and pre-commit hooks run oxfmt, oxlint and commitlint from node_modules.
+if [ ! -x "$root/node_modules/.bin/commitlint" ]; then
+  echo "FAIL: node_modules is missing; run pnpm run setup --no-browsers first"
+  exit 1
+fi
+
 # Without hooks, so a test can set up history the hooks would refuse.
 raw() { git -c core.hooksPath="$tmp/nohooks" "$@"; }
 
@@ -63,7 +70,7 @@ git init -q "$tmp/seed"
 (
   cd "$tmp/seed" &&
     git symbolic-ref HEAD refs/heads/main &&
-    cp "$root/.gitleaks.toml" . &&
+    cp "$root/.gitleaks.toml" "$root/.oxfmtrc.json" "$root/.oxlintrc.json" . &&
     echo seed >README.md &&
     raw add -A && raw commit -q -m "chore: seed" &&
     raw push -q "$tmp/origin.git" main
@@ -97,6 +104,35 @@ expect "4d delete main by refspec" 1 "pushing to 'main'" git push origin :main
 ) || echo "FAIL: github clone could not merge"
 (cd "$tmp/work" && git reset -q --hard origin/main)
 expect "5 fast-forward pull on main" 0 "Fast-forward" git pull --ff-only origin main
+
+# --- commit message (commit-msg, #101) ---
+(cd "$tmp/work" && git switch -q -c feat/checks && echo two >b.txt && git add b.txt)
+expect "18 non-conventional message is rejected" 1 "not a Conventional Commit" git commit -q -m "add b"
+expect "18 unknown type is rejected" 1 "type must be one of" git commit -q -m "feature: add b"
+expect "18 the file stays staged, uncommitted" 0 "b.txt" git diff --cached --name-only
+expect "19 conventional message commits" 0 "" git commit -q -m "feat: add b"
+expect "19 git's own revert message commits" 0 "" git revert --no-edit HEAD
+
+# --- format and lint of the staged files (pre-commit, #101) ---
+(cd "$tmp/work" && printf 'export const  a =1\n' >bad.ts && git add bad.ts)
+expect "20 unformatted staged file is blocked" 1 "staged files are not formatted" git commit -q -m "feat: bad"
+expect "20 the help names pnpm format" 1 "pnpm format" git commit -q -m "feat: bad"
+(cd "$tmp/work" && printf 'export const a = 1;\n' >bad.ts && git add bad.ts)
+expect "21 formatted file commits" 0 "" git commit -q -m "feat: good"
+(cd "$tmp/work" && printf 'debugger;\n' >lint.ts && git add lint.ts)
+expect "22 lint error is blocked" 1 "oxlint found errors" git commit -q -m "feat: lint"
+(cd "$tmp/work" && git rm -q --cached lint.ts && rm lint.ts && git rm -q bad.ts)
+expect "23 deleting a file is not checked" 0 "" git commit -q -m "chore: drop bad.ts"
+(cd "$tmp/work" && printf 'export const  c =1\n' >ignored.md && git add ignored.md)
+expect "23 files oxfmt does not handle pass" 0 "" git commit -q -m "docs: notes"
+
+# --- tools not installed (no node_modules next to the hooks) ---
+mkdir "$tmp/bare" && cp -R "$here" "$tmp/bare/hooks"
+(cd "$tmp/work" && echo three >c.txt && git add c.txt)
+expect "24 missing oxfmt blocks the commit" 1 "oxfmt is not installed" git -c core.hooksPath="$tmp/bare/hooks" commit -q -m "feat: c"
+(cd "$tmp/work" && git rm -q --cached c.txt)
+expect "24 missing commitlint blocks the commit" 1 "commitlint is not installed" git -c core.hooksPath="$tmp/bare/hooks" commit -q --allow-empty -m "feat: c"
+(cd "$tmp/work" && git reset -q --hard && git switch -q main)
 
 # --- secret scan ---
 if have_gitleaks; then

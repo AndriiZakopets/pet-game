@@ -1,7 +1,11 @@
 #!/bin/sh
 # 1. Block commits on main. Work reaches main only through a GitHub pull request
 #    (AGENTS.md, ADR-0008).
-# 2. Scan the staged changes for secrets with gitleaks (#32, .gitleaks.toml).
+# 2. Check the format (oxfmt) and lint (oxlint) of the staged files (#101). Check
+#    only, never fix and re-stage: re-staging a partly staged file would commit
+#    hunks the author left out. The files are read from the working tree.
+#    oxlint runs without --type-aware here; `pnpm lint` and CI run it with.
+# 3. Scan the staged changes for secrets with gitleaks (#32, .gitleaks.toml).
 # Enable once per clone: git config core.hooksPath .githooks
 
 branch=$(git symbolic-ref --short -q HEAD)
@@ -18,5 +22,39 @@ EOF
   exit 1
 fi
 
+. "$(dirname "$0")/lib/node-tools.sh"
 . "$(dirname "$0")/lib/secret-scan.sh"
-secret_scan commit git --pre-commit --staged .
+
+# Added, copied, modified or renamed files; deletions have nothing to check.
+staged() { git diff --cached --name-only -z --diff-filter=ACMR; }
+
+format_and_lint() {
+  git diff --cached --quiet --diff-filter=ACMR && return 0
+  oxfmt=$(node_tool oxfmt) || return 1
+  oxlint=$(node_tool oxlint) || return 1
+  ok=0
+  # Output only on failure.
+  if ! out=$(staged | xargs -0 "$oxfmt" --check --no-error-on-unmatched-pattern 2>&1); then
+    printf '%s\n' "$out" >&2
+    cat >&2 <<'EOF'
+BLOCKED: staged files are not formatted (listed above). Fix, re-stage and commit again:
+  pnpm format          # or: pnpm exec oxfmt <file>
+  git add <file>
+EOF
+    ok=1
+  fi
+  if ! out=$(staged | xargs -0 "$oxlint" --disable-nested-config --no-error-on-unmatched-pattern 2>&1); then
+    printf '%s\n' "$out" >&2
+    cat >&2 <<'EOF'
+BLOCKED: oxlint found errors in the staged files (above). Fix them, git add <file>, commit again.
+Never use --no-verify.
+EOF
+    ok=1
+  fi
+  return "$ok"
+}
+
+status=0
+format_and_lint || status=1
+secret_scan commit git --pre-commit --staged . || status=1
+exit "$status"

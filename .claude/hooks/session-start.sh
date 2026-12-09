@@ -1,7 +1,8 @@
 #!/bin/sh
 # Claude Code SessionStart hook (ADR-0010 section 4). Its stdout goes into the
-# session context: the current branch, and a warning if the git hooks are off
-# or gitleaks (needed by the hooks, #32) is missing.
+# session context: the current branch, and a warning if the git hooks are off,
+# gitleaks (needed by the hooks, #32) is missing, or node_modules (commitlint,
+# oxfmt and oxlint for the hooks, #101) is not installed.
 
 dir=${CLAUDE_PROJECT_DIR:-.}
 branch=$(git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null || echo "(detached HEAD)")
@@ -14,6 +15,10 @@ fi
 
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "WARNING: gitleaks is not installed, so the pre-commit and pre-push hooks will block. Install it (README → Setup); in a sandbox that cannot, set SECRET_SCAN_ALLOW_MISSING=1 in its environment settings."
+fi
+
+if [ ! -x "$dir/node_modules/.bin/commitlint" ]; then
+  echo "WARNING: node_modules is missing, so the commit-msg and pre-commit hooks (commitlint, oxfmt, oxlint) will block every commit. Run once: pnpm run setup --no-browsers"
 fi
 
 if [ "$branch" = "main" ]; then

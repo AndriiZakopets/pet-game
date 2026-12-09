@@ -7,6 +7,8 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@commitlint/lint": "catalog:",
+    "@commitlint/load": "catalog:",
     "@fast-check/vitest": "catalog:",
     "@types/node": "catalog:",
     "fast-check": "catalog:",

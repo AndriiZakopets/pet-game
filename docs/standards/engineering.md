@@ -152,7 +152,7 @@ Latest two versions of Chrome, Edge, Firefox, Safari (desktop).
 | Purity 4: `Math.random` and approximated `Math` functions | oxlint `no-restricted-properties` on core paths | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
 | Architecture 5: determinism | replay tests with golden state hashes (`games/probe/core/fixtures/`), in Node (`golden.test.ts`) and three browsers (`apps/web/e2e/replay.spec.ts`; Chromium in CI, all three with `pnpm --filter @pet-game/web e2e:all`) | CI `checks`, e2e | Now |
 | Package boundaries | oxlint `no-restricted-imports` overrides per path | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
-| Lint and format | `oxfmt --check`, `oxlint --type-aware` | pre-commit (staged), CI | [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#101](https://github.com/AndriiZakopets/pet-game/issues/101) |
+| Lint and format | `oxfmt --check`, `oxlint --type-aware` (pre-commit: `oxlint` without `--type-aware`) | `.githooks/pre-commit` (staged files), CI `checks` | Now ([#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
 | Inline disable has a reason; no `.only`; skip names an issue (`#N`) | oxlint (`no-focused-tests`, disable-directive check) + a grep check | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
 | Testing 3: coverage | Vitest `coverage.thresholds` per core glob | CI `checks` | [#99](https://github.com/AndriiZakopets/pet-game/issues/99) |
 | Testing 4: mutation | StrykerJS `thresholds.break` | CI `mutation`, weekly | [#99](https://github.com/AndriiZakopets/pet-game/issues/99) |
@@ -163,7 +163,7 @@ Latest two versions of Chrome, Edge, Firefox, Safari (desktop).
 | Wire-size budget | egress projection test | CI `checks` | [#102](https://github.com/AndriiZakopets/pet-game/issues/102) |
 | Shell and game KB budgets | size-limit | CI `checks` | [#102](https://github.com/AndriiZakopets/pet-game/issues/102) |
 | Other performance budgets (fps, tick time) | bot runs report them; no gate yet | bots | review-only until a gate is specified |
-| Change management: Conventional Commits, PR title | `commit-msg` hook, `pr-title` job | git, CI | [#101](https://github.com/AndriiZakopets/pet-game/issues/101) |
+| Change management: Conventional Commits, PR title | `.githooks/commit-msg`, `pr-title` job (`.github/workflows/pr.yml`), both with `commitlint.config.js` | git, CI | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
 | Architecture 1–3 and 6–7 beyond the lint rules; observability fields | — | — | review-only |
 
 ## Sources
