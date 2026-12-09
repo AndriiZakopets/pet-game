@@ -14,10 +14,15 @@ coverage/
 *-key.json
 service-account*.json
 
-# Infrastructure state
+# Infrastructure state (infra/): local working dirs, state, plans, the bootstrap's one-time local
+# backend override; modules take their root's provider lock, so their own is not kept
 .terraform/
 *.tfstate
 *.tfstate.*
+*.tfplan
+*_override.tf
+override.tf
+infra/modules/**/.terraform.lock.hcl
 
 # Local stack data (pnpm dev: the file RoomStore; delete to start empty)
 .local/

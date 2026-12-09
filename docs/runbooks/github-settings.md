@@ -66,7 +66,7 @@ a pages             "$R/pages" --jq .html_url
 | Secret scanning, code scanning, private vulnerability reporting | not on this plan; gitleaks in hooks and CI instead (#32, #37) (audit prints `ERROR: …` for all three) | #32, #37 | `secret-scanning`, `code-scanning`, `private-vuln-rep` |
 | Collaborators | owner only | ADR-0008 | `collaborators`, `invitations` |
 | Deploy keys, webhooks, environments, runners, Pages | none (Pages: audit prints `ERROR: Not Found`) | ADR-0008 | `deploy-keys`, `webhooks`, `environments`, `runners`, `pages` |
-| Actions and Dependabot secrets, variables | none; never cloud keys (workload identity federation) | ADR-0008 | `actions-secrets`, `actions-variables`, `dependabot-secret` |
+| Actions and Dependabot secrets, variables | none until the owner's bootstrap; then 5 variables (`GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_RELEASE_SA`, `GCP_DEPLOY_PREVIEW_SA`, `GCP_PROD_PROJECT_ID`, `GCP_NONPROD_PROJECT_ID`) and 1 secret (`TOFU_STATE_PASSPHRASE`), set in [`infra-bootstrap.md`](infra-bootstrap.md) step 8; never cloud keys (workload identity federation); no Dependabot secrets | ADR-0008, #140 | `actions-secrets`, `actions-variables`, `dependabot-secret` |
 | Account: two-factor authentication | on (owner, 2026-12-07) | owner | not readable; account → **Settings → Password and authentication** |
 | Account: installed GitHub Apps, authorized OAuth apps | none (owner, 2026-12-07) | owner | not readable; account → **Settings → Integrations → Applications** |
 | Account: budgets | $0 with "stop usage" for Actions, Codespaces, Git LFS, Packages and all AI credit SKUs (owner, 2026-12-07); free included usage still runs | ADR-0008 | not readable; account → **Settings → Billing and licensing → Budgets and alerts** |

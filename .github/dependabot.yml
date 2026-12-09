@@ -1,8 +1,7 @@
 # Dependency updates (ADR-0020). Dependabot jobs do not use Actions minutes.
 # Draft: research 014 → "Draft .github/dependabot.yml". The docker block lands with the first
-# Dockerfile and the opentofu block with infra/ (both later slices of #28): Dependabot fails on
-# directories that hold no manifest. Tool binaries pinned inside workflows (lychee, gitleaks in
-# ci.yml) are not covered and are bumped by hand.
+# Dockerfile (#141): Dependabot fails on directories that hold no manifest. Tool binaries pinned
+# inside workflows (lychee, gitleaks, OpenTofu in ci.yml) are not covered and are bumped by hand.
 # The npm cooldown must stay >= pnpm's minimumReleaseAge (pnpm default: 1 day).
 version: 2
 updates:
@@ -41,4 +40,21 @@ updates:
     groups:
       github-actions: # majors stay separate PRs
         update-types: [minor, patch]
+        patterns: ["*"]
+
+  - package-ecosystem: opentofu # providers in the OpenTofu roots and their .terraform.lock.hcl
+    directories: # roots only; modules take their root's provider versions
+      - /infra/bootstrap
+      - /infra/envs/nonprod
+      - /infra/envs/prod
+    schedule:
+      interval: monthly
+      timezone: Europe/Kyiv
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      opentofu-providers: # google and google-beta move together
         patterns: ["*"]

@@ -1,0 +1,273 @@
+# Realtime pool (ADR-0007 → Realtime pool): one on-demand VM `room-realtime` per project, its own
+# network and firewall (ADR-0013 → Hardening), its service account, and the narrow roles that let
+# the standard pool start it and the VM stop itself. The startup script with the supervisor and
+# Caddy is #141's; until then the VM is created stopped and nothing starts it.
+terraform {
+  required_providers {
+    google = { source = "hashicorp/google" }
+  }
+}
+
+variable "project_id" {
+  type = string
+}
+
+variable "region" {
+  type = string
+}
+
+variable "zone" {
+  type = string
+}
+
+variable "machine_type" {
+  description = "Never a shared-core machine for rooms (ADR-0007)."
+  type        = string
+  default     = "t2d-standard-1"
+}
+
+variable "hostname" {
+  description = "Public hostname of the VM, for example `rt.nonprod.game.snailz3.com`."
+  type        = string
+}
+
+variable "dns_zone_name" {
+  description = "Managed zone holding the hostname; the VM may change only this zone."
+  type        = string
+}
+
+variable "manifest_bucket" {
+  description = "Bucket with the release manifests."
+  type        = string
+}
+
+variable "manifests" {
+  description = "Manifest objects this VM follows, for example `manifests/staging.json` (comma-separated in metadata)."
+  type        = list(string)
+}
+
+variable "image_repositories" {
+  description = "Artifact Registry repositories the VM pulls room server images from."
+  type = list(object({
+    project  = string
+    location = string
+    name     = string
+  }))
+}
+
+variable "starters" {
+  description = "Members that may start the VM (the standard pool, ADR-0007 → Starting the VM)."
+  type        = list(string)
+}
+
+variable "idle_stop_minutes" {
+  type    = number
+  default = 15
+}
+
+# --- Network --------------------------------------------------------------------------------
+
+resource "google_compute_network" "rooms" {
+  project                 = var.project_id
+  name                    = "rooms"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "rooms" {
+  project       = var.project_id
+  name          = "rooms-${var.region}"
+  region        = var.region
+  network       = google_compute_network.rooms.id
+  ip_cidr_range = "10.10.0.0/24"
+}
+
+# 80/tcp (ACME http-01, redirect), 443/tcp (TLS proxy), 40000-40099/udp (WebRTC); nothing else.
+resource "google_compute_firewall" "rooms_public" {
+  project       = var.project_id
+  name          = "rooms-public"
+  network       = google_compute_network.rooms.name
+  direction     = "INGRESS"
+  source_ranges = ["0.0.0.0/0"]
+  target_tags   = ["room-realtime"]
+
+  allow {
+    protocol = "tcp"
+    ports    = ["80", "443"]
+  }
+
+  allow {
+    protocol = "udp"
+    ports    = ["40000-40099"]
+  }
+}
+
+# SSH only through IAP TCP forwarding, with OS Login (metadata below).
+resource "google_compute_firewall" "rooms_iap_ssh" {
+  project       = var.project_id
+  name          = "rooms-iap-ssh"
+  network       = google_compute_network.rooms.name
+  direction     = "INGRESS"
+  source_ranges = ["35.235.240.0/20"]
+  target_tags   = ["room-realtime"]
+
+  allow {
+    protocol = "tcp"
+    ports    = ["22"]
+  }
+}
+
+# --- Identity -------------------------------------------------------------------------------
+
+resource "google_service_account" "vm" {
+  project      = var.project_id
+  account_id   = "room-realtime"
+  display_name = "VM room-realtime (realtime pool) runtime"
+}
+
+resource "google_project_iam_member" "vm" {
+  for_each = toset([
+    "roles/datastore.user", # room records, guard counters (ops/egress-*, ops/vm-hours-*)
+    "roles/errorreporting.writer",
+    "roles/logging.logWriter", # Docker gcplogs
+    "roles/monitoring.metricWriter",
+  ])
+
+  project = var.project_id
+  role    = each.value
+  member  = google_service_account.vm.member
+}
+
+resource "google_storage_bucket_iam_member" "vm_manifests" {
+  bucket = var.manifest_bucket
+  role   = "roles/storage.objectViewer"
+  member = google_service_account.vm.member
+}
+
+resource "google_artifact_registry_repository_iam_member" "vm_images" {
+  for_each = { for r in var.image_repositories : "${r.project}/${r.name}" => r }
+
+  project    = each.value.project
+  location   = each.value.location
+  repository = each.value.name
+  role       = "roles/artifactregistry.reader"
+  member     = google_service_account.vm.member
+}
+
+# The VM upserts its A record at boot (ADR-0007 → TLS): it may change only its own zone.
+resource "google_dns_managed_zone_iam_member" "vm_zone" {
+  project      = var.project_id
+  managed_zone = var.dns_zone_name
+  role         = "roles/dns.admin"
+  member       = google_service_account.vm.member
+}
+
+resource "google_project_iam_custom_role" "vm_starter" {
+  project     = var.project_id
+  role_id     = "roomRealtimeStarter"
+  title       = "Start the realtime VM"
+  description = "ADR-0007 → Starting the VM: granted on the VM only."
+  permissions = ["compute.instances.get", "compute.instances.start"]
+}
+
+resource "google_project_iam_custom_role" "vm_stopper" {
+  project     = var.project_id
+  role_id     = "roomRealtimeStopper"
+  title       = "Stop the realtime VM"
+  description = "The supervisor's idle stop: granted on the VM only."
+  permissions = ["compute.instances.get", "compute.instances.stop"]
+}
+
+# --- The VM ---------------------------------------------------------------------------------
+
+resource "google_compute_instance" "room_realtime" {
+  project      = var.project_id
+  name         = "room-realtime"
+  zone         = var.zone
+  machine_type = var.machine_type
+  tags         = ["room-realtime"]
+  labels       = { app = "pet-game", pool = "realtime" }
+
+  # Created stopped (cost); afterwards the standard pool starts it and the supervisor stops it, so
+  # OpenTofu never changes its running state, and never stops it for an update under live rooms.
+  desired_status            = "TERMINATED"
+  allow_stopping_for_update = false
+  deletion_protection       = false
+
+  boot_disk {
+    auto_delete = true
+    initialize_params {
+      image = "cos-cloud/cos-stable"
+      size  = 10
+      type  = "pd-standard"
+    }
+  }
+
+  network_interface {
+    subnetwork = google_compute_subnetwork.rooms.id
+
+    # Ephemeral IP ($0 while stopped) on the Standard tier (ADR-0007 → Network).
+    access_config {
+      network_tier = "STANDARD"
+    }
+  }
+
+  service_account {
+    email  = google_service_account.vm.email
+    scopes = ["cloud-platform"]
+  }
+
+  shielded_instance_config {
+    enable_secure_boot          = true
+    enable_vtpm                 = true
+    enable_integrity_monitoring = true
+  }
+
+  scheduling {
+    automatic_restart   = true
+    on_host_maintenance = "MIGRATE"
+    provisioning_model  = "STANDARD"
+  }
+
+  # Read by the startup script and the supervisor (#141; prototypes/deploy-spike/deploy/vm-startup.sh).
+  metadata = {
+    enable-oslogin = "TRUE"
+    rt-host        = var.hostname
+    rt-dns-zone    = var.dns_zone_name
+    rt-manifests   = join(",", [for m in var.manifests : "gs://${var.manifest_bucket}/${m}"])
+    rt-idle-min    = tostring(var.idle_stop_minutes)
+  }
+
+  lifecycle {
+    ignore_changes = [desired_status, metadata["startup-script"], boot_disk[0].initialize_params[0].image]
+  }
+}
+
+resource "google_compute_instance_iam_member" "starters" {
+  for_each = toset(var.starters)
+
+  project       = var.project_id
+  zone          = var.zone
+  instance_name = google_compute_instance.room_realtime.name
+  role          = google_project_iam_custom_role.vm_starter.id
+  member        = each.value
+}
+
+resource "google_compute_instance_iam_member" "self_stop" {
+  project       = var.project_id
+  zone          = var.zone
+  instance_name = google_compute_instance.room_realtime.name
+  role          = google_project_iam_custom_role.vm_stopper.id
+  member        = google_service_account.vm.member
+}
+
+output "instance" {
+  value = {
+    name     = google_compute_instance.room_realtime.name
+    zone     = google_compute_instance.room_realtime.zone
+    hostname = var.hostname
+  }
+}
+
+output "service_account" {
+  value = google_service_account.vm.email
+}

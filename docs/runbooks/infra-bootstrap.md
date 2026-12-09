@@ -1,0 +1,178 @@
+# Infrastructure bootstrap (owner, once)
+
+The owner applies `infra/bootstrap/` once, by hand, with their own Google login (ADR-0007 → IaC). It creates what CI cannot create for itself: the two projects, the billing link, the budgets and the budget alert topic, the CPU quota caps, the IaC state bucket, workload identity federation for GitHub Actions, the deploy identities, the guard function's identity and the read-only `agent-reader` accounts. Everything else (`infra/envs/nonprod`, `infra/envs/prod`) is applied only by CI, as `deploy-release`, once the pipelines exist ([#141](https://github.com/AndriiZakopets/pet-game/issues/141)). Agents never apply anything.
+
+Layout, checks and conventions: [`infra/README.md`](../../infra/README.md).
+
+## Before you start
+
+- **Tools:** the Google Cloud CLI (`gcloud`), OpenTofu 1.13.11 (`tofu`, README.md → Setup), `gh` on your login.
+- **A billing account** you own, with a payment method.
+- **A state passphrase:** at least 16 random characters, kept in your password manager. It encrypts every state and plan file (ADR-0007). Losing it means the state can no longer be read; the resources stay, and `tofu import` can rebuild a state.
+- **Shell:** the commands below are for Git Bash or another POSIX shell, run from the repository root on an up-to-date `main`.
+
+## Steps
+
+### 1. Project IDs
+
+Project IDs are global and permanent: `snailz3-game-prod` and `snailz3-game-nonprod` (owner, 2026-12-10; in `infra/bootstrap/terraform.tfvars` and `infra/envs/*/terraform.tfvars`). If step 6 says an ID is taken, pick another and change it in those three files through a pull request first.
+
+### 2. Log in
+
+```sh
+gcloud auth login
+gcloud auth application-default login   # OpenTofu uses these Application Default Credentials
+```
+
+### 3. Find the billing account ID
+
+```sh
+gcloud billing accounts list
+```
+
+The billing account is in USD (owner, 2026-12-10), the currency of the budget amounts.
+
+### 4. Set the inputs for this shell
+
+```sh
+export TF_VAR_billing_account=XXXXXX-XXXXXX-XXXXXX
+read -rs TF_VAR_state_passphrase && export TF_VAR_state_passphrase   # paste the passphrase, then Enter
+```
+
+Neither value is committed or written to a file.
+
+### 5. Start on a local backend
+
+The state bucket does not exist yet, so the first apply keeps its (encrypted) state on your disk.
+
+```sh
+cd infra/bootstrap
+printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf   # git-ignored
+tofu init
+```
+
+### 6. Plan and apply
+
+```sh
+tofu plan -out=bootstrap.tfplan
+tofu apply bootstrap.tfplan
+```
+
+Read the plan before applying: about 130 resources, all `create`, nothing `destroy`. What it creates and what it costs is under [What the bootstrap creates](#what-the-bootstrap-creates).
+
+If the apply stops part-way, fix the cause and run step 6 again; finished resources are kept. Known causes:
+
+- **A project ID is taken:** go back to step 1.
+- **An API was enabled moments ago** (budgets and quotas answer "API not enabled" or "permission denied" for a few minutes): wait 5 minutes and run step 6 again.
+- **A CPU quota ID is unknown:** list the real IDs and pass them for this run, then tell the agent so the default in `infra/bootstrap/guards.tf` is fixed:
+
+  ```sh
+  gcloud beta quotas info list --service=compute.googleapis.com --project=snailz3-game-prod \
+    --filter='quotaId~CPUS-per-project-region' --format='value(quotaId)'
+  export TF_VAR_cpu_quota_ids='["CPUS-per-project-region","<T2D quota ID from the list>"]'
+  ```
+
+- **`iam.denypolicies.create` denied** (`google_iam_deny_policy`): you set `TF_VAR_mcp_deny_policy=true`. Leave it unset (the default is off): creating a deny policy needs Deny Admin, which can be granted only on an organization, and Project Owner does not include it ([roles overview](https://docs.cloud.google.com/iam/docs/roles-overview), [Deny Admin](https://docs.cloud.google.com/iam/docs/roles-permissions/iam)). These projects have no organization; `agent-reader`'s read-only roles keep agents read-only instead.
+
+### 7. Move the state into the bucket
+
+```sh
+rm backend_override.tf
+tofu init -migrate-state    # answer "yes"
+rm -f terraform.tfstate terraform.tfstate.backup bootstrap.tfplan
+tofu plan                   # expect: No changes
+```
+
+### 8. Give CI its identities
+
+These are repository variables (not secrets: names, no keys) and one secret, the state passphrase, used by the pipelines in #141.
+
+```sh
+gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --body "$(tofu output -raw workload_identity_provider)"
+gh variable set GCP_DEPLOY_RELEASE_SA --body "$(tofu output -json deploy_service_accounts | jq -r .release)"
+gh variable set GCP_DEPLOY_PREVIEW_SA --body "$(tofu output -json deploy_service_accounts | jq -r .preview)"
+gh variable set GCP_PROD_PROJECT_ID --body snailz3-game-prod
+gh variable set GCP_NONPROD_PROJECT_ID --body snailz3-game-nonprod
+gh secret set TOFU_STATE_PASSPHRASE    # paste the passphrase when asked
+```
+
+Without `jq`, read the values from `tofu output` and paste them.
+
+### 9. Remote MCP endpoints (read-only agents, ADR-0012)
+
+The bootstrap enables the service APIs of the six Google-managed MCP servers (`tofu output mcp_services`). Google's documentation says the endpoint is available once the API is enabled; some pages also show a separate switch. Run it for each service in both projects; if `gcloud` does not know the command, the API is enough:
+
+```sh
+for p in snailz3-game-prod snailz3-game-nonprod; do
+  for s in $(tofu output -json mcp_services | jq -r '.[]'); do
+    gcloud beta services mcp enable "$s" --project="$p"
+  done
+done
+```
+
+### 10. The agent Google account (ADR-0012)
+
+1. Create a dedicated Google account for agents (it gets no role except impersonating `agent-reader`).
+2. Grant it impersonation by applying the bootstrap again with its address:
+
+   ```sh
+   export TF_VAR_agent_google_account=agent-account@example.com
+   tofu plan -out=bootstrap.tfplan   # expect: 2 to add, nothing else
+   tofu apply bootstrap.tfplan && rm bootstrap.tfplan
+   ```
+
+3. Tell the agent the address, so it is committed as the default in `infra/bootstrap/variables.tf` and later applies keep it.
+
+### 11. Log out of the agent machine
+
+If you ran this on the machine agents use, remove your own Google login from it (ADR-0012: the owner's account is not left logged in there):
+
+```sh
+gcloud auth application-default revoke
+gcloud auth revoke
+```
+
+### 12. After the first CI apply of the environments (with #141)
+
+CI applies `infra/envs/prod` first and then `infra/envs/nonprod` (nonprod's Cloud Run pulls release images from prod's repository). Then, at Cloudflare (DNS for `snailz3.com`), with the records set to **DNS only** (grey cloud, not proxied):
+
+1. **Delegate the environment zones:** NS records for `prod.game.snailz3.com` and `nonprod.game.snailz3.com`, one per name server that each zone lists:
+
+   ```sh
+   gcloud dns managed-zones describe prod-game --project=snailz3-game-prod --format='value(nameServers)'
+   gcloud dns managed-zones describe nonprod-game --project=snailz3-game-nonprod --format='value(nameServers)'
+   ```
+
+2. **Web hostnames:** the records Firebase asks for to serve `game.snailz3.com` (prod) and `staging.game.snailz3.com` (nonprod), shown in the Firebase console → Hosting → the custom domain, or in the environment's `tofu output` (`web.required_dns_updates`).
+3. **CAA for `game.snailz3.com`** (ADR-0013 → Hardening): `0 issue "letsencrypt.org"` and `0 issue "pki.goog"`.
+
+## What the bootstrap creates
+
+| Resource | Where | Monthly cost |
+|---|---|---|
+| Projects `…-prod`, `…-nonprod`, linked to the billing account, without the default VPC | both | $0 |
+| Service APIs (Cloud Run, Compute, Firestore, Hosting, DNS, Artifact Registry, Pub/Sub, IAM, …) | both | $0 |
+| Budgets `infra-total` $10 (50/90/100 % actual, 100 % forecast), `prod` $7, `nonprod` $1.50, `prod-cloud-run` $1, `nonprod-cloud-run` $0.50 (50/90/100 % actual); email to you and every update to `budget-alerts` | billing account | $0 |
+| Pub/Sub topic `budget-alerts` | prod | $0 (a few KB a day; free tier 10 GiB) |
+| CPU quota caps: 4 vCPUs in prod, 2 in nonprod, in `europe-central2` | both | $0 |
+| State bucket `<prod>-tofu-state` (versioned, last 30 versions) | prod | < $0.01 (KBs) |
+| Workload identity pool `github`, provider `github-actions` | prod | $0 |
+| Service accounts `deploy-release`, `deploy-preview`, `budget-guard`, `agent-reader` ×2 and their roles; custom role `planReader` (configuration reads for pull-request plans) | both | $0 |
+| **Total** | | **≈ $0** |
+
+The environments CI applies later cost about **$1.4–1.6 a month idle** for both projects: two Cloud DNS zones ($0.40), the two stopped VMs' 10 GB standard boot disks (≈ $0.96, at ≈ $0.048 per GB-month; third-party figure, not confirmed on Google's page), release and preview images above Artifact Registry's free 0.5 GB (≈ $0.10–0.20), bucket objects (< $0.01); Cloud Run, Firestore, Firebase Hosting, Pub/Sub, logging and metrics stay inside their free tiers. Use adds VM hours (≈ $0.056 per hour, capped at 80 h in prod and 12 h in nonprod) and egress; ADR-0013's reference busy month is $5.87, and both caps together stay ≤ $8.01, under the $10 budget (VISION).
+
+## Later changes to the bootstrap
+
+The bootstrap changes rarely (a new API, a new identity, budget amounts). The agent prepares the change in a pull request; after it merges, the owner runs, from `infra/bootstrap` with steps 2 and 4 done:
+
+```sh
+tofu init
+tofu plan -out=bootstrap.tfplan    # read it
+tofu apply bootstrap.tfplan && rm bootstrap.tfplan
+```
+
+## Recovery
+
+- **The kill switch fired** (billing detached from both projects, ADR-0013 → item 5): relink after finding the cause, `gcloud billing projects link <project> --billing-account=XXXXXX-XXXXXX-XXXXXX` for each project, then `tofu plan` here (expect no changes).
+- **A copy of the state outside Google Cloud** (ADR-0013: the state must be recoverable from elsewhere): after each apply, `tofu state pull > bootstrap-state.json` and keep it next to the passphrase, outside the repository. The file is **decrypted plaintext**: never commit it or leave it in the working tree (`*.tfstate` is git-ignored, `*.json` is not). It holds no secrets, but it lists your billing account and project numbers.
