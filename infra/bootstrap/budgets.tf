@@ -76,8 +76,9 @@ resource "google_billing_budget" "budget" {
   amount {
     specified_amount {
       currency_code = var.budget_currency
-      units         = tostring(floor(each.value.amount))
-      nanos         = floor((each.value.amount - floor(each.value.amount)) * 1000000000)
+      # The API drops a zero `units` (e.g. $0.50), so sending "0" plans a change on every run.
+      units = floor(each.value.amount) == 0 ? null : tostring(floor(each.value.amount))
+      nanos = floor((each.value.amount - floor(each.value.amount)) * 1000000000)
     }
   }
 

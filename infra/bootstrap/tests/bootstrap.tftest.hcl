@@ -80,7 +80,7 @@ run "budgets_match_adr_0013" {
       google_billing_budget.budget["nonprod"].amount[0].specified_amount[0].units == "1" &&
       google_billing_budget.budget["nonprod"].amount[0].specified_amount[0].nanos == 500000000 &&
       google_billing_budget.budget["prod-cloud-run"].amount[0].specified_amount[0].units == "1" &&
-      google_billing_budget.budget["nonprod-cloud-run"].amount[0].specified_amount[0].units == "0" &&
+      google_billing_budget.budget["nonprod-cloud-run"].amount[0].specified_amount[0].units == null &&
       google_billing_budget.budget["nonprod-cloud-run"].amount[0].specified_amount[0].nanos == 500000000
     )
     error_message = "Amounts: G $10, prod $7, nonprod $1.50, Cloud Run $1 / $0.50."
