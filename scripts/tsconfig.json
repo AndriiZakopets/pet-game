@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
-  "include": ["commitlint", "licenses", "setup", "vitest.config.ts"],
+  "include": ["commitlint", "licenses", "setup", "worktrees", "vitest.config.ts"],
   "compilerOptions": { "types": ["node"], "outDir": "dist/tsc" }
 }

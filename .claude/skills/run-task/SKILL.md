@@ -121,6 +121,7 @@ Follow `review-change` step 5 (merge checklist) or step 6 (leave it for the owne
 ```sh
 gh issue view N --json state --jq .state                 # CLOSED after the PR that says Closes #N
 gh issue comment N --body "Stage: merged — PR #<n> (<k> of <m>)"
+pnpm worktrees:prune --apply                              # solo, task finished: review-change step 5; removes worktrees idle 24 h+, this task's in a later run
 ```
 
 The owner answered a held PR (a verdict, an owner question, an `owner-action` done): apply it yourself in both modes (for an ADR verdict, `accept-adr`), record the answer in the issue's Notes, commit, push, then stage 8 and, in solo mode, stage 9 (orchestrated: reply to the orchestrator). That review starts a new loop of at most 3 rounds; the round numbers in the PR record go on counting.

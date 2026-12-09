@@ -53,6 +53,7 @@ pnpm e2e         # builds the web shell, starts both room servers on one store i
 pnpm dev         # the web shell at http://localhost:5173 (redirects to /uk/ or /en/), the standard room server at http://localhost:8787 and the realtime room server at http://localhost:8788
 pnpm bots        # bots create a probe-realtime room on `pnpm dev`'s stack, start it and play; prints a JSON summary (flags: --players, --duration, --transport=webrtc|websocket, --url, --seed)
 pnpm format      # fix formatting
+pnpm worktrees:prune   # lists the agent worktrees of merged or closed PRs idle for 24 h that can go, and why each other one stays; --apply removes them (docs/standards/ai-agents.md → Task lifecycle 9)
 ```
 
 A new workspace package joins the references in the root [`tsconfig.json`](tsconfig.json).
