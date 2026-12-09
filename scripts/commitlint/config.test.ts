@@ -38,6 +38,9 @@ describe("commitlint.config.js", () => {
     "chore(deps): bump the npm-minor-patch group across 1 directory with 5 updates",
     "chore(deps-dev): bump @commitlint/cli from 21.3.0 to 21.4.0",
     "ci(deps): bump actions/checkout from 7.0.1 to 7.0.2",
+    // Dependabot's real titles start with a capital letter (#160, #161; #165).
+    "chore(deps): Bump turbo from 2.11.13 to 2.11.14 in the npm-minor-patch group across 1 directory",
+    "ci(deps): Bump actions/setup-node from 7.1.0 to 7.2.0 in the github-actions group across 1 directory",
     "chore(main): release 1.2.0",
     // Commits git writes itself are ignored, as by the CLI.
     'Revert "feat: demo"\n\nThis reverts commit ca4f140.',
@@ -55,7 +58,6 @@ describe("commitlint.config.js", () => {
     ["style is not used here", "style: reformat", "type-enum"],
     ["upper-case type", "Feat: add the join screen", "type-case"],
     ["empty subject", "feat: ", "subject-empty"],
-    ["sentence-case subject", "feat: Add the join screen", "subject-case"],
     ["full stop at the end", "feat: add the join screen.", "subject-full-stop"],
     ["header over 100 characters", `feat: ${"a".repeat(95)}`, "header-max-length"],
   ])("rejects a message with %s", async (_case, message, rule) => {

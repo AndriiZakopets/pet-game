@@ -13,7 +13,7 @@ commitlint=$(node_tool commitlint) || exit 1
 if ! "$commitlint" --config "$hooks_root/commitlint.config.js" --edit "$1" >&2; then
   cat >&2 <<EOF
 BLOCKED: the commit message is not a Conventional Commit (problems above).
-Write it as <type>(<optional scope>): <lower-case summary>, for example:
+Write it as <type>(<optional scope>): <summary>, for example:
   feat(web): show the room code after creating a room
 Types: feat fix docs chore refactor test ci revert perf build.
 Your message is kept in $1; edit it and retry with: git commit -F <file>
