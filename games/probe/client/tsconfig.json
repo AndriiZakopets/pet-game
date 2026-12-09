@@ -1,0 +1,14 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "include": ["src", "src/**/*.json", "vitest.config.ts"],
+  "compilerOptions": {
+    "outDir": "dist/tsc",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "resolveJsonModule": true
+  },
+  "references": [
+    { "path": "../core" },
+    { "path": "../definition" },
+    { "path": "../../../packages/sync-realtime/tsconfig.shell.json" }
+  ]
+}

@@ -2,14 +2,35 @@
 // authoritative: the client only mirrors its latest `room` view.
 import type { ErrorReason, RemovedReason, RoomView, ServerMessage } from "@pet-game/room-protocol";
 
+/** The realtime pool's welcome for the room's game: the kit's settings (`realtime` message). */
+export type RealtimeWelcome = Omit<Extract<ServerMessage, { type: "realtime" }>, "type">;
+
 /** Why the page cannot show the room. */
 export type Failure = ErrorReason | "protocol-unsupported" | "unreachable";
 
 export type RoomState =
   | { readonly phase: "connecting" }
-  | { readonly phase: "joined"; readonly room: RoomView; readonly you: string; readonly seq: number }
-  /** The connection dropped; the last view stays on screen while the client retries. */
-  | { readonly phase: "reconnecting"; readonly room: RoomView | null; readonly you: string | null }
+  | {
+      readonly phase: "joined";
+      readonly room: RoomView;
+      readonly you: string;
+      readonly seq: number;
+      /** The game's settings once the realtime pool runs it; `null` in the lobby. */
+      readonly realtime: RealtimeWelcome | null;
+      /** The answer to the player's last request (Start), until the room next changes. */
+      readonly error: ErrorReason | null;
+    }
+  /**
+   * The connection dropped; the last view stays on screen while the client retries. A running
+   * game keeps its settings, so the game frame stays (frozen) until the pool's next welcome
+   * starts the game client again.
+   */
+  | {
+      readonly phase: "reconnecting";
+      readonly room: RoomView | null;
+      readonly you: string | null;
+      readonly realtime: RealtimeWelcome | null;
+    }
   | { readonly phase: "failed"; readonly reason: Failure }
   | { readonly phase: "removed"; readonly reason: RemovedReason };
 
@@ -27,22 +48,38 @@ export function receive(state: RoomState, message: ServerMessage): RoomState {
   if (message.type === "reject") return { phase: "failed", reason: "protocol-unsupported" };
   if (message.type === "room") {
     if (state.phase === "joined" && message.seq <= state.seq) return state;
-    return { phase: "joined", room: message.room, you: message.you, seq: message.seq };
+    const realtime = state.phase === "joined" || state.phase === "reconnecting" ? state.realtime : null;
+    return { phase: "joined", room: message.room, you: message.you, seq: message.seq, realtime, error: null };
   }
-  // Before the first view an error ends the attempt; in the lobby it answers one request (none
-  // of which the lobby sends yet) and the room stays on screen.
-  if (message.type === "error") return state.phase === "joined" ? state : { phase: "failed", reason: message.reason };
+  // Before the first view an error ends the attempt; in the lobby it answers a request (Start)
+  // and the room stays on screen.
+  if (message.type === "error")
+    return state.phase === "joined" ? { ...state, error: message.reason } : { phase: "failed", reason: message.reason };
   if (message.type === "removed") return { phase: "removed", reason: message.reason };
-  // The game messages (`migrate`, `realtime`, `rtc`) are the game page's (#139, next PR).
+  // The room moves to another pool (the start hand-off): its view stays while the connection
+  // follows, and the new pool's `seq` starts again. The new pool sends its own game settings.
+  if (message.type === "migrate")
+    return state.phase === "joined"
+      ? { phase: "reconnecting", room: state.room, you: state.you, realtime: null }
+      : state;
+  if (message.type === "realtime") {
+    if (state.phase !== "joined") return state;
+    // Every welcome, even with the same settings, starts the game client again: after a reconnect
+    // the server may be a restarted process at a lower tick, and it closed the old DataChannel.
+    const { tickHz, simVersion, config } = message;
+    return { ...state, realtime: { tickHz, simVersion, config } };
+  }
+  // `rtc` signals go to the game client, not the page.
   return state;
 }
 
 /** The state after the connection dropped without a final answer. */
 export function dropped(state: RoomState): RoomState {
   if (isFinal(state)) return state;
-  if (state.phase === "joined") return { phase: "reconnecting", room: state.room, you: state.you };
+  if (state.phase === "joined")
+    return { phase: "reconnecting", room: state.room, you: state.you, realtime: state.realtime };
   if (state.phase === "reconnecting") return state;
-  return { phase: "reconnecting", room: null, you: null };
+  return { phase: "reconnecting", room: null, you: null, realtime: null };
 }
 
 /** Retry delay (ADR-0017 → Reconnect): 250 ms doubling to 5 s, with jitter from `random` in [0, 1). */

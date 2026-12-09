@@ -1,0 +1,42 @@
+/**
+ * The browser side of a realtime game (ADR-0007 → `games/<id>/client`): what the web shell gives
+ * a game's lazy client bundle once its room runs on the realtime pool, and what the bundle
+ * offers back. It lives in the kit, not in `game-contract`, because only realtime games have it
+ * (engineering.md → realtime-only infrastructure is never a platform requirement).
+ */
+import type { GameSignal, RealtimeConfig } from "@pet-game/sync-realtime";
+
+/** The seat, the kit's settings from the server's `realtime` welcome, and the game channel. */
+export interface RealtimeLink {
+  /** The player's seat; `null` for a spectator. */
+  readonly seat: number | null;
+  readonly tickHz: number;
+  readonly simVersion: number;
+  /** The kit's tunables as the server sent them. */
+  readonly config: RealtimeConfig;
+  /** Sends a game message over the control channel's WebSocket (binary frame). */
+  sendReliable(bytes: Uint8Array<ArrayBuffer>): void;
+  sendSignal(signal: GameSignal): void;
+  /** Subscribes to game messages from the WebSocket; returns the unsubscribe function. */
+  onMessage(handler: (bytes: Uint8Array) => void): () => void;
+  onSignal(handler: (signal: GameSignal) => void): () => void;
+}
+
+/** What the web shell shows around a running game client. */
+export type GameClientStatus = "syncing" | "playing" | "frozen" | "outdated";
+
+/** A game's own strings for the shell's game frame, from the game's message namespace. */
+export interface GameClientTexts {
+  /** The accessible name of the game's surface. */
+  readonly label: string;
+  /** How to play: the controls. */
+  readonly help: string;
+}
+
+/** A realtime game's lazy client bundle. `Host` is the surface it draws on. */
+export interface RealtimeGameClient<Host> {
+  readonly gameId: string;
+  texts(locale: string): GameClientTexts;
+  /** Starts drawing and sending inputs; `stop` ends both and closes the game channel's DataChannel. */
+  mount(host: Host, link: RealtimeLink, onStatus: (status: GameClientStatus) => void): { stop(): void };
+}

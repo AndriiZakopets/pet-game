@@ -1,6 +1,7 @@
 // Integration tests of the start hand-off (ADR-0017 → Room runtime; ADR-0007 → `RoomHandoff`):
 // a standard and a realtime room server sharing one store, with a fake game runtime that echoes.
 import type { GameManifest } from "@pet-game/game-contract";
+import { EMPTY_CLOSE_MS } from "@pet-game/room-core";
 import type { ServerMessage } from "@pet-game/room-protocol";
 import { afterEach, describe, expect, it } from "vitest";
 import { type GameRuntime, type RoomStore, memoryRoomStore } from "../src/index.ts";
@@ -58,7 +59,9 @@ afterEach(async () => {
   for (const h of harnesses.splice(0)) await h.close();
 });
 
-async function pools(options: { realtimeUrl?: string; store?: RoomStore } = {}) {
+async function pools(
+  options: { realtimeUrl?: string; store?: RoomStore; clock?: { now: number }; tickMs?: number } = {},
+) {
   const store = options.store ?? memoryRoomStore();
   const echo = echoRuntime();
   const realtime = await startServer({
@@ -68,6 +71,8 @@ async function pools(options: { realtimeUrl?: string; store?: RoomStore } = {}) 
   harnesses.push(realtime);
   const standard = await startServer({
     store,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(options.tickMs === undefined ? {} : { tickMs: options.tickMs }),
     pool: {
       pool: "standard",
       games: [GAME, REALTIME_GAME],
@@ -187,8 +192,8 @@ describe("start hand-off", () => {
   });
 });
 
-/** A store that records every put and holds puts of realtime records until released. */
-function gatedStore() {
+/** A store that records every put and holds puts of realtime records until released (then fails them if asked). */
+function gatedStore(failRealtime = false) {
   const inner = memoryRoomStore();
   const puts: string[] = [];
   const { promise: gate, resolve: release } = Promise.withResolvers<void>();
@@ -202,6 +207,7 @@ function gatedStore() {
       if (record.location.pool === "realtime" && record.status === "starting") {
         held = true;
         await gate;
+        if (failRealtime) throw new Error("store unavailable");
       }
       await inner.put(record);
     },
@@ -227,6 +233,24 @@ describe("hand-off records", () => {
     expect(await host.next(isMigrate)).toEqual({ type: "migrate", url: realtime.url });
     expect(gated.puts.slice(before - 1)).toEqual(["realtime starting"]);
     expect(await gated.store.get(code)).toMatchObject({ location: { pool: "realtime" }, epoch: 1 });
+  });
+
+  it("saves the close when everyone leaves during a hand-off write that then fails", async () => {
+    const gated = gatedStore(true);
+    const clock = { now: Date.UTC(2026, 11, 8, 12) };
+    const { standard } = await pools({ store: gated.store, clock, tickMs: 10 });
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const host = await ready(standard);
+    await host.join(code);
+    host.send({ type: "start" });
+    await waitFor(gated.isHeld);
+    host.send({ type: "leave" });
+    await new Promise((resolve) => setTimeout(resolve, 50)); // the leave lands, the room is empty
+    clock.now += EMPTY_CLOSE_MS;
+    await new Promise((resolve) => setTimeout(resolve, 50)); // a tick closes the empty room in memory
+    gated.release(); // the hand-off write fails: before the fix, the close was never saved
+    await waitFor(async () => (await gated.store.get(code))?.status === "closed");
+    expect(await gated.store.get(code)).toMatchObject({ location: { pool: "standard" }, status: "closed" });
   });
 
   it("restarts the game of an in-game room read back by a new realtime process", async () => {

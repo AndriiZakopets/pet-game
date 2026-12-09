@@ -1,0 +1,4 @@
+{
+  "probe-realtime.game.label": "Game field: squares",
+  "probe-realtime.game.help": "Left and right arrows or A and D move, the up arrow, W or Space jumps. Your square has a thick border."
+}

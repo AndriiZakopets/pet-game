@@ -49,5 +49,16 @@
   "platform.room.memberLeft": "{name} left the room.",
   "platform.room.memberAway": "{name} is away.",
   "platform.room.memberBack": "{name} is back.",
-  "platform.room.newHost": "{name} is now the host."
+  "platform.room.newHost": "{name} is now the host.",
+  "platform.room.start": "Start the game",
+  "platform.room.waitForHost": "The host starts the game.",
+  "platform.room.starting": "Starting the game…",
+  "platform.room.startFailed": "The game could not start. Try again.",
+  "platform.room.notEnoughPlayers": "Not enough players to start the game.",
+  "platform.game.heading": "Game",
+  "platform.game.loading": "Loading the game…",
+  "platform.game.syncing": "Connecting to the game…",
+  "platform.game.frozen": "Lost the connection to the game. Reconnecting…",
+  "platform.game.loadFailed": "The game could not load. Reload the page.",
+  "platform.game.focusHint": "Click the game field or move to it with Tab to play."
 }

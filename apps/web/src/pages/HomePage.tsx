@@ -3,10 +3,10 @@
 import { type FormEvent, useRef, useState } from "react";
 import { Button, FieldError, Form, Input, Label, Text, TextField } from "react-aria-components";
 import { FormattedMessage } from "react-intl";
-import { useNavigate, useParams } from "react-router";
-import { probeEvent } from "@pet-game/probe-manifest";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { normalizeNickname, parseRoomCode } from "@pet-game/room-core";
 import { getIdentity, setNickname } from "../identity-store.ts";
+import { DEFAULT_GAME, gameById } from "../games.ts";
 import { DEFAULT_LOCALE } from "../locales.ts";
 import type { MessageId } from "../messages.ts";
 import { createRoom } from "../room/api.ts";
@@ -23,6 +23,9 @@ export function HomePage() {
   useTitle("platform.home.title");
   const navigate = useNavigate();
   const locale = useParams().locale ?? DEFAULT_LOCALE;
+  // Until the catalog (#41), `?game=<id>` picks a hidden game such as `probe-realtime` (ADR-0011).
+  const [search] = useSearchParams();
+  const game = gameById(search.get("game")) ?? DEFAULT_GAME;
   const [nickname, setNicknameText] = useState(() => getIdentity().nickname ?? "");
   const [nicknameInvalid, setNicknameInvalid] = useState(false);
   const [code, setCode] = useState("");
@@ -44,10 +47,11 @@ export function HomePage() {
   };
 
   const create = async () => {
+    if (creating) return;
     setCreateError(null);
     if (!takeNickname()) return;
     setCreating(true);
-    const result = await createRoom(probeEvent.id);
+    const result = await createRoom(game.id);
     setCreating(false);
     if (result.ok) await navigate(`/${locale}/rooms/${result.code}`);
     else setCreateError(CREATE_ERRORS[result.reason]);
@@ -88,10 +92,16 @@ export function HomePage() {
           />
         </div>
         <div className="actions">
-          <Button className="button primary" onPress={() => void create()} isPending={creating}>
-            <FormattedMessage id={creating ? "platform.play.creating" : "platform.play.create"} />
+          {/* Not `isPending`: React Aria announces that through the button's label, and after the
+              page moves to the room the label is gone, leaving an empty announcement (axe:
+              role-img-alt). The status region below says it instead. */}
+          <Button className="button primary" aria-disabled={creating} onPress={() => void create()}>
+            <FormattedMessage id="platform.play.create" />
           </Button>
         </div>
+        <p role="status" className="room-status">
+          {creating && <FormattedMessage id="platform.play.creating" />}
+        </p>
         <div role="alert" className="form-error">
           {createError !== null && <FormattedMessage id={createError} />}
         </div>

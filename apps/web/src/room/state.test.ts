@@ -1,4 +1,5 @@
 import type { RoomView } from "@pet-game/room-protocol";
+import { DEFAULT_REALTIME_CONFIG } from "@pet-game/sync-realtime";
 import { describe, expect, it } from "vitest";
 import { INITIAL, type RoomState, backoffMs, dropped, isFinal, receive } from "./state.ts";
 
@@ -10,7 +11,8 @@ const ROOM: RoomView = {
   maxPlayers: 8,
   members: [],
 };
-const joined: RoomState = { phase: "joined", room: ROOM, you: "a", seq: 2 };
+const joined: RoomState = { phase: "joined", room: ROOM, you: "a", seq: 2, realtime: null, error: null };
+const WELCOME = { tickHz: 256, simVersion: 1, config: DEFAULT_REALTIME_CONFIG };
 
 describe("receive", () => {
   it("shows the room from the first view on", () => {
@@ -20,6 +22,8 @@ describe("receive", () => {
       room: ROOM,
       you: "a",
       seq: 1,
+      realtime: null,
+      error: null,
     });
   });
 
@@ -33,7 +37,25 @@ describe("receive", () => {
       phase: "failed",
       reason: "room-not-found",
     });
-    expect(receive(joined, { type: "error", reason: "not-host" })).toBe(joined);
+    const refused = receive(joined, { type: "error", reason: "start-failed" });
+    expect(refused).toEqual({ ...joined, error: "start-failed" });
+    // The answer stays until the room next changes.
+    expect(receive(refused, { type: "room", seq: 3, you: "a", room: ROOM })).toMatchObject({ error: null });
+  });
+
+  it("follows a migrate with the view kept, then takes the game's settings from the new pool", () => {
+    const moving = receive(joined, { type: "migrate", url: "http://localhost:8788" });
+    expect(moving).toEqual({ phase: "reconnecting", room: ROOM, you: "a", realtime: null });
+    const inGame = { ...ROOM, status: "inGame" as const };
+    const there = receive(moving, { type: "room", seq: 1, you: "a", room: inGame });
+    expect(there).toMatchObject({ phase: "joined", seq: 1, realtime: null });
+    const playing = receive(there, { type: "realtime", ...WELCOME });
+    expect(playing).toMatchObject({ realtime: WELCOME });
+    // A later view keeps the game's settings; signals are not the page's.
+    expect(receive(playing, { type: "room", seq: 2, you: "a", room: inGame })).toMatchObject({ realtime: WELCOME });
+    expect(receive(playing, { type: "rtc", signal: { kind: "answer", sdp: "v=0" } })).toBe(playing);
+    expect(receive(INITIAL, { type: "realtime", ...WELCOME })).toBe(INITIAL);
+    expect(receive(INITIAL, { type: "migrate", url: "http://x" })).toBe(INITIAL);
   });
 
   it("fails on reject and ends on removed", () => {
@@ -54,10 +76,27 @@ describe("receive", () => {
 
 describe("dropped", () => {
   it("keeps the last view on screen while reconnecting", () => {
-    expect(dropped(joined)).toEqual({ phase: "reconnecting", room: ROOM, you: "a" });
-    expect(dropped(INITIAL)).toEqual({ phase: "reconnecting", room: null, you: null });
+    expect(dropped(joined)).toEqual({ phase: "reconnecting", room: ROOM, you: "a", realtime: null });
+    expect(dropped(INITIAL)).toEqual({ phase: "reconnecting", room: null, you: null, realtime: null });
     const reconnecting = dropped(joined);
     expect(dropped(reconnecting)).toBe(reconnecting);
+  });
+
+  it("keeps a running game's settings through a drop, and restarts the client on the next welcome", () => {
+    const inGame = { ...ROOM, status: "inGame" as const };
+    const playing = receive({ ...joined, room: inGame }, { type: "realtime", ...WELCOME });
+    if (playing.phase !== "joined") throw new Error("expected the joined room");
+    const blip = dropped(playing);
+    // The game frame stays mounted (frozen) while the client retries.
+    expect(blip).toEqual({ phase: "reconnecting", room: inGame, you: "a", realtime: playing.realtime });
+    const back = receive(blip, { type: "room", seq: 1, you: "a", room: inGame });
+    expect(back).toMatchObject({ phase: "joined", realtime: WELCOME });
+    // The same welcome again is new settings for the page, so the game client starts again: the
+    // pool may be a restarted process whose ticks begin at 0, which the old client would ignore.
+    const welcomed = receive(back, { type: "realtime", ...WELCOME });
+    if (welcomed.phase !== "joined") throw new Error("expected the joined room");
+    expect(welcomed.realtime).toEqual(playing.realtime);
+    expect(welcomed.realtime).not.toBe(playing.realtime);
   });
 
   it("accepts the next view after a reconnect, whatever its seq", () => {

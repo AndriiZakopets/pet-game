@@ -10,6 +10,7 @@ import {
   type Clock,
   type ClientModel,
   EMPTY_CLOCK,
+  type GameSignal,
   MAX_INPUTS,
   type RealtimeConfig,
   type RealtimeGame,
@@ -26,26 +27,30 @@ import {
   simulateTo,
 } from "@pet-game/sync-realtime";
 
-/** Same shape as `room-protocol`'s `RtcSignal`; repeated here so the kit does not import the platform protocol. */
-export type GameSignal =
-  | { readonly kind: "offer" | "answer"; readonly sdp: string }
-  | { readonly kind: "candidate"; readonly candidate: string; readonly mid: string };
+export type { GameSignal } from "@pet-game/sync-realtime";
+export type { GameClientStatus, GameClientTexts, RealtimeGameClient, RealtimeLink } from "./game-client.ts";
 
 /** The subset of the W3C `RTCDataChannel` this shell uses. */
 export interface DataChannelLike {
   binaryType: string;
   readonly readyState: string;
-  send(data: Uint8Array): void;
+  send(data: Uint8Array<ArrayBuffer>): void;
   close(): void;
   /** A DOM `Event`, or a `MessageEvent` with `data` for "message". */
   addEventListener(type: "open" | "close" | "message", listener: (event: { readonly type: string }) => void): void;
 }
 
+/** The W3C `RTCSessionDescriptionInit`, as the shell passes it from `createOffer` to `setLocalDescription`. */
+export interface SessionDescription {
+  readonly sdp?: string;
+  readonly type: "offer" | "answer" | "pranswer" | "rollback";
+}
+
 /** The subset of the W3C `RTCPeerConnection` this shell uses. */
 export interface PeerConnectionLike {
   createDataChannel(label: string, options: { ordered: boolean; maxRetransmits: number }): DataChannelLike;
-  createOffer(): Promise<{ readonly sdp?: string | undefined; readonly type: string }>;
-  setLocalDescription(description: { readonly sdp?: string | undefined; readonly type: string }): Promise<void>;
+  createOffer(): Promise<SessionDescription>;
+  setLocalDescription(description: SessionDescription): Promise<void>;
   setRemoteDescription(description: { sdp: string; type: "answer" }): Promise<void>;
   addIceCandidate(candidate: { candidate: string; sdpMid: string }): Promise<void>;
   /** An `RTCPeerConnectionIceEvent`, whose `candidate` the shell reads (typed loosely, as DOM `Event`s are). */
@@ -60,7 +65,7 @@ export interface RealtimeClientOptions<S> {
   /** This player's seat; `null` for a spectator, who watches and sends no inputs. */
   readonly seat: number | null;
   /** Sends a binary frame on the WebSocket (the reliable fallback channel). */
-  readonly sendReliable: (bytes: Uint8Array) => void;
+  readonly sendReliable: (bytes: Uint8Array<ArrayBuffer>) => void;
   /** Sends a WebRTC signal on the control channel. */
   readonly sendSignal: (signal: GameSignal) => void;
   /** Makes a peer connection; absent: WebSocket only (DataChannel disabled). */
@@ -187,7 +192,7 @@ export class RealtimeClient<S> {
     this.peer?.close();
   }
 
-  private send(bytes: Uint8Array): void {
+  private send(bytes: Uint8Array<ArrayBuffer>): void {
     if (this.channel?.readyState === "open") {
       try {
         this.channel.send(bytes);

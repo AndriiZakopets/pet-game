@@ -19,6 +19,15 @@
     },
     {
       "path": "../../packages/room-protocol"
+    },
+    {
+      "path": "../../games/probe/client"
+    },
+    {
+      "path": "../../packages/game-contract"
+    },
+    {
+      "path": "../../packages/sync-realtime/tsconfig.shell.json"
     }
   ]
 }

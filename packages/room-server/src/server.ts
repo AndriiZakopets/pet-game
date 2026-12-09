@@ -318,7 +318,9 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     rooms.set(restored.room.code, restored);
     const roomId = restored.room.code;
     if (restored.room.status === "starting" && options.runtime !== undefined) {
-      // The claim: the game must start here, or the room goes back to Lobby (on this pool).
+      // The claim: the game must start here, or the room goes back to Lobby on this pool. This pool
+      // has no hand-off target, so a Start there answers start-failed: the players make a new room
+      // (moving a room back to the standard pool is #28's release migration).
       startGame(restored);
       if (restored.game === null) apply(restored, { type: "startFailed", now: now() });
       else {
@@ -384,6 +386,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     if (target === undefined || failure !== null) {
       logger.log("WARNING", "start hand-off failed", { roomId: code, reason: failure ?? "no-target" });
       live.handingOff = false;
+      // Everyone left during the write and the room closed: save that close, skipped meanwhile.
+      if (rooms.get(code) !== live) return persist(live);
       apply(live, { type: "startFailed", now: now() });
       const host = live.room.hostId === null ? undefined : live.connections.get(live.room.hostId);
       if (host !== undefined) send(host, { type: "error", reason: "start-failed" });
