@@ -3,7 +3,8 @@
 # slices of #28 add `mutation` and `preview`; #98–#104 add their checks to `checks`.
 # Locally: `pnpm verify` (code), `pnpm e2e` (browser tests), `sh scripts/checks/all.sh` (docs) and
 # `sh infra/check.sh` (OpenTofu);
-# the secret scan runs in the git hooks.
+# the secret scan, commit message, format and lint checks run in the git hooks (tests: `.githooks/hooks.test.sh`).
+# The PR title and `do-not-merge` label checks are in pr.yml (they also run on title and label edits).
 # Actions are GitHub's own, pinned by full commit SHA (repository setting, docs/runbooks/github-settings.md);
 # Dependabot updates the pins (.github/dependabot.yml). Tool binaries are pinned by version and
 # SHA-256 below and bumped by hand (gitleaks: also the hook help text and README → Setup).
@@ -187,6 +188,10 @@ jobs:
           if [ "$EVENT" = schedule ]; then pnpm test --force --concurrency=1
           elif [ -n "$BASE" ]; then TURBO_SCM_BASE="$BASE" pnpm test --affected --concurrency=1
           else pnpm test --concurrency=1; fi
+
+      - name: Git hook tests (main guard, secret scan, commit message, format and lint)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: sh .githooks/hooks.test.sh
 
       - name: Dependency licenses (ADR-0023)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}

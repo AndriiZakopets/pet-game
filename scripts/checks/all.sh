@@ -3,7 +3,8 @@
 # (.github/workflows/ci.yml → checks). Every check runs even after one fails.
 # Run from anywhere inside the repository: sh scripts/checks/all.sh
 # Needs lychee for the link check (scripts/checks/links.sh says how to install it).
-# Hook tests (.githooks/hooks.test.sh, .claude/hooks/guard-bash.test.sh) join in #100.
+# Hook tests: CI runs .githooks/hooks.test.sh after setup (it needs node_modules, #101);
+# .claude/hooks/guard-bash.test.sh joins in #100.
 # The secret scan is not here: the git hooks run it on commit and push, CI on the pushed range.
 # Exit 0 when all pass, 1 otherwise; the failing ones are listed at the end.
 
