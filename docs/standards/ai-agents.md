@@ -89,12 +89,12 @@ Owner's request (2026-12-09, [#152](https://github.com/AndriiZakopets/pet-game/i
    | Plan approval | `Checkpoint: plan` in the issue's Notes, or "stop after the plan" in chat or a comment; automatic when an owner question decides the approach | posts the plan, reports, waits for "continue" or a changed plan |
    | Pause | "pause" in chat, or an issue or PR comment | finishes the current step, pushes its commits, records the stage, reports, stops |
    | Continue | "continue", or answers to the owner questions | resumes from the recorded stage (rule 5) |
-   | Owner reviews or merges | `Checkpoint: merge` in the issue's Notes, or "I'll review this one myself" | runs the review loop, then leaves the PR open for the owner |
+   | Owner reviews or merges | `Checkpoint: merge` in the issue's Notes, or "I'll review this one myself" (the agent then adds that line to Notes) | runs the review loop, then leaves the PR open for the owner |
    | Stop | "stop" | records the stage, leaves the branch and the PR as they are, reports |
    | Owner question | found by the agent | if the approach depends on it: stops and asks; otherwise goes on with its recommendation, and the PR waits for the owner at the merge (Review and merge 6) |
 
 4. **Reports.** At every checkpoint and at the end, the agent reports in chat, short and in Ukrainian: the stage reached with links, what changed, decisions to confirm, owner questions with options and a recommendation, and what it waits for. Issues, PRs and commits stay in English (ADR-0002).
-5. **Stage record.** The agent comments `Stage: <stage> — <detail>` on the issue when it posts the plan, opens a PR, stops for the owner or pauses, and merges; the PR body holds the review rounds. A new chat or another tool resumes from the latest stage comment, the branch, the PR body and the checks.
+5. **Stage record.** The agent pushes its branch after the plan and after every commit, and comments `Stage: <stage> — <detail>` on the issue when it posts the plan, opens a PR, stops for the owner or pauses, and merges; the PR body holds the review rounds. A new chat or another tool resumes from the latest stage comment, the branch, the PR body and the checks.
 6. **Several PRs.** A task too big for one PR is split in the plan. Sequential by default: each PR branches from `origin/main` after the previous one merged. Stacked (based on the previous PR's branch) only when waiting would block; once the lower PR merges, the upper one is rebased onto `origin/main` and its base switched to `main`. Every PR goes through the whole review loop. Only the last says `Closes #N`; the earlier ones say `Refs #N`.
 7. **Two modes.** *Solo*: the owner starts one task agent ("work on #N"), which runs every stage, its own review rounds and the merge. *Orchestrated*: the owner gives a goal bigger than one task ("work on epic #N") to an orchestrator (`orchestrate`), which picks the tasks, starts one task agent per task on `run-task` (in parallel only where they do not conflict), runs the review rounds and merges; the task agents stop at green CI and fix what the orchestrator relays. The orchestrator never changes a branch itself, and asks the owner only what rule 3 and Review and merge 6 reserve for the owner, in one Ukrainian batch summary. On a host without separate agents, it runs the tasks one by one in solo mode.
 
@@ -111,7 +111,7 @@ Owner's decision (2026-12-07, ADR-0021): nobody reviews PRs by hand; agents revi
    - The head SHA is the one the last `ready` review saw, or differs from it only by a conflict-free rebase onto `origin/main`; anything else needs another round.
    - The checks are green on that SHA (if the PR has checks).
    - No case of rule 6 applies.
-6. **Wait for the owner instead** when the PR has an open owner question, an `owner-decision` or `owner-action` item, a Proposed ADR awaiting a verdict, a new paid resource or a cost increase, the `do-not-merge` label, or the task says `Checkpoint: merge`. Say so in the PR and leave it open.
+6. **Wait for the owner instead** when the PR has an open owner question, an `owner-decision` or `owner-action` item, a Proposed ADR awaiting a verdict, a new paid resource or a cost increase, the `do-not-merge` label, or the task says `Checkpoint: merge`. Say so in the PR and leave it open. When the owner answers, the task agent applies it (for an ADR verdict, `accept-adr`, in both modes), commits and pushes; that new head starts a new review loop of at most 3 rounds.
 7. **Release PRs** (release-please, production promotion) are merged by the owner (ADR-0003).
 8. **Dependabot PRs** (ADR-0020) go through the same loop; with no issue, the reviewer checks them against ADR-0020 and green CI.
 
@@ -148,7 +148,7 @@ Every rule above is enforced by a named check, or marked review-only. "Now" exis
 | Verifying 1–2: run the change in a real environment, record it in "How it was tested" | PR template section (presence only, `pr-body` job in [#100](https://github.com/AndriiZakopets/pet-game/issues/100)) | — | review-only (whether the check was real and enough) |
 | Layers 1–2 and 5, model and session, Branches 1, 3 and 7, decision policy | — | — | review-only (`reviewer` subagent checks the PR) |
 | Task lifecycle 1–7: plan, checkpoints, reports, stage record, PR split, modes | — | — | review-only (the agent follows `run-task`; the plan and stage comments are on the issue) |
-| Review and merge 1–8: CI first, fresh review and round inputs, verdict, 3-round cap, merge checklist, owner-wait cases | `--match-head-commit` refuses a merge of an unreviewed head | GitHub | the rest review-only (the agent follows `review-change`; the review record is in the PR) |
+| Review and merge 1–8: CI first, fresh review and round inputs, verdict, 3-round cap, merge checklist, owner-wait cases | `--match-head-commit` refuses a merge if the head moved after the checklist read it | GitHub | the rest review-only (the agent follows `review-change`; the review record is in the PR) |
 
 Claude Code hooks are fast feedback, never the only enforcement: each rule they cover also lives in git hooks or CI, which bind every tool.
 

@@ -58,7 +58,7 @@ git fetch origin && git rebase origin/main && git push --force-with-lease
 gh pr checks                          # CI green
 ```
 
-After the independent review loop (`docs/standards/ai-agents.md` → Review and merge, ADR-0021), the agent merges with **squash** (`gh pr merge <n> --squash`); the branch is deleted on merge. `main` then deploys to staging *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*.
+After the independent review loop (`docs/standards/ai-agents.md` → Review and merge, ADR-0021), the agent (or the orchestrator) runs the merge checklist in Review and merge 5 and merges with **squash** on the reviewed head (`gh pr merge <n> --squash --match-head-commit <sha>`); the branch is deleted on merge. `main` then deploys to staging *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*.
 
 ## Release *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*
 

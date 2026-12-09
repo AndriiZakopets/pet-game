@@ -29,7 +29,8 @@ gh pr list --state all --search "#N in:body" --json number,state,headRefName,tit
 git fetch origin && git branch -r --list "origin/*/N-*"
 ```
 
-- A stage comment exists: `git switch <branch>`, check it against the PR (head SHA, checks, review rounds in the body) and continue at that stage. Trust GitHub's state over the comment when they differ.
+- A stage comment and a branch on `origin`: `git switch <branch>`, check it against the PR (head SHA, checks, review rounds in the body) and continue at that stage. Trust GitHub's state over the comment when they differ.
+- A stage comment but no branch on `origin` (the work was never pushed): assign yourself if needed, create the branch from `origin/main` (`work-task` step 2), re-read the plan comment and continue at stage 4.
 - None: stage 1.
 
 **Done when:** you know the stage to run next.
@@ -60,7 +61,9 @@ Stage: plan — <goes ahead | waits for the owner: why>
 
 Stop here and report (see Report) when the issue's Notes say `Checkpoint: plan`, the owner asked for it, or an owner question decides the approach. Otherwise go on at once.
 
-**Done when:** the plan comment is posted, and it goes ahead or the owner said "continue".
+Push the branch so another clone or tool can resume it: `git push -u origin HEAD`.
+
+**Done when:** the plan comment is posted, the branch is on `origin`, and it goes ahead or the owner said "continue".
 
 ## 3. Spec (lane F)
 
@@ -72,7 +75,7 @@ Follow `write-spec`.
 
 Lane R: follow `research-report` instead of stages 4 and 5.
 
-For each criterion of this PR: write the test at the lowest level that can catch the failure (`docs/standards/engineering.md` → Testing), see it fail, make it pass, refactor (`tdd-core` once [#103](https://github.com/AndriiZakopets/pet-game/issues/103) adds it). Commit in small Conventional Commits.
+For each criterion of this PR: write the test at the lowest level that can catch the failure (`docs/standards/engineering.md` → Testing), see it fail, make it pass, refactor (`tdd-core` once [#103](https://github.com/AndriiZakopets/pet-game/issues/103) adds it). Commit in small Conventional Commits and push after each one (`git push`), so the work survives an interruption.
 
 **Done when:** every criterion this PR claims has a passing test or check, and `pnpm verify` passes (docs-only: `sh scripts/checks/all.sh`).
 
@@ -120,6 +123,8 @@ gh issue view N --json state --jq .state                 # CLOSED after the PR t
 gh issue comment N --body "Stage: merged — PR #<n> (<k> of <m>)"
 ```
 
+The owner answered a held PR (a verdict, an owner question, an `owner-action` done): apply it yourself in both modes (for an ADR verdict, `accept-adr`), record the answer in the issue's Notes, commit, push, then stage 8 and stage 9. That review starts a new loop of at most 3 rounds; the round numbers in the PR record go on counting.
+
 More PRs in the plan: back to stage 4 on a new branch from `origin/main` (sequential), or rebase the stacked one (Several PRs). Waiting for the owner: comment `Stage: waiting for the owner — <why>`, then report.
 
 **Done when:** the issue is closed by the last PR, or the PR waits for the owner with the reason in the PR body and a stage comment. Report either way.
@@ -133,7 +138,7 @@ The owner can speak in the chat or comment on the issue or the PR, at any stage.
 | `Checkpoint: plan` in Notes, "stop after the plan" | stop after stage 2, report, wait |
 | "pause" | finish the current step, commit and push, `Stage: paused at <stage>`, report, stop |
 | "continue", or answers your questions | apply the answers (record them in the issue's Notes), then stage 0 |
-| `Checkpoint: merge` in Notes, "I'll review this one myself" | run stages 8–9, then leave the PR open for the owner |
+| `Checkpoint: merge` in Notes, "I'll review this one myself" | add `Checkpoint: merge` to the issue's Notes if it was said in chat, run stages 8–9, then leave the PR open for the owner |
 | "stop" | `Stage: stopped at <stage>`, leave the branch and PR, report |
 
 An owner question you find: if the approach depends on it, stop and ask; otherwise continue with your recommendation and list it under the PR's Owner questions, which makes the PR wait at stage 10.
@@ -152,11 +157,12 @@ At each checkpoint and at the end, in chat, short, in Ukrainian (the repository 
 
 - Branch per PR: `<type>/<N>-<slug>` with a different slug each, for example `feat/139-realtime-cores`.
 - Every PR runs stages 4–10. Body: `Refs #N` (part k of m) on the earlier ones, `Closes #N` only on the last; Merge order names the PR it depends on.
-- Stacked: create the upper branch from the lower one and open its PR with `--base <lower-branch>`. After the lower PR merges:
+- Stacked: create the upper branch from the lower one and open its PR with `--base <lower-branch>`. After the lower PR merges (its branch is deleted on merge, so use its last head SHA, which your branch contains):
 
 ```sh
 git fetch origin
-git rebase --onto origin/main origin/<lower-branch>
+old=$(gh pr view <lower-pr> --json headRefOid --jq .headRefOid)
+git rebase --onto origin/main "$old"
 git push --force-with-lease
 gh pr edit <n> --base main
 ```

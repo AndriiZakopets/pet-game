@@ -21,7 +21,7 @@ You review one change for the pet-game repository. You did not write it, and you
 
 ## Procedure
 
-1. You may not have the PR checked out. Fetch it: `git fetch origin <base> pull/<n>/head:pr-<n>`, check `git rev-parse pr-<n>` equals the head SHA you were given (if not, review the fetched head and say so in your first finding), then `git diff origin/<base>...pr-<n> --stat` and the full diff (or `gh pr diff <n>`). Run greps and tests on that ref (`git grep <pattern> pr-<n>`), and read `gh pr view <n>` and `gh pr checks <n>`.
+1. You may not have the PR checked out. Fetch it: `git fetch origin <base> +pull/<n>/head:pr-<n>` (the `+` takes a force-pushed head), check `git rev-parse pr-<n>` equals the head SHA you were given (if not, review the fetched head and say so in your first finding), then `git diff origin/<base>...pr-<n> --stat` and the full diff (or `gh pr diff <n>`). Run greps and tests on that ref (`git grep <pattern> pr-<n>`), and read `gh pr view <n>` and `gh pr checks <n>`.
 2. Round 2 and later: check each previous finding against `pr-<n>`, and mark it resolved, answered acceptably, or still open (an open one keeps its severity). Then review the whole diff as below; do not stop at the old findings.
 3. Read the issue (`gh issue view N --comments`) and every document it links. A Dependabot PR has no issue: check it against ADR-0020 and green CI.
 4. For each acceptance criterion: met, not met, or not checkable from the diff, with the evidence (file and line, test name, command output).

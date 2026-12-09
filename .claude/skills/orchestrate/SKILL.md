@@ -13,7 +13,7 @@ You plan, brief, review, merge and report. Every change to a branch, an issue's 
 
 | Need | Best | With less |
 |---|---|---|
-| One task agent per task, each in its own checkout | a subagent or delegated thread with its own git worktree (Claude Code `Agent` with worktree isolation, a host's delegate or thread tool) | no separate agents: run the tasks one by one in this chat with `run-task` in solo mode, and skip the rest of this skill |
+| One task agent per task, each in its own checkout | a subagent or delegated thread with its own git worktree (Claude Code `Agent` with worktree isolation, a host's delegate or thread tool) | no separate agents: run the tasks one by one in this chat with `run-task` in solo mode; keep step 6 (one batch summary and batched owner questions) and step 8 |
 | A fresh context per review round | a new `reviewer` subagent call, or a new thread that reads `.claude/agents/reviewer.md` | ask the task agent to run its own `review-change` rounds (solo mode for that task) |
 | Waiting without busy loops | the host's notification when an agent or a background command finishes; `gh pr checks <n> --watch --fail-fast` as a background command | `gh pr checks <n> --watch --fail-fast` in the foreground, one PR at a time |
 
@@ -91,12 +91,12 @@ Batch summary, in chat, short, in Ukrainian (the repository stays English), when
 2. Decisions taken without the owner, each to confirm.
 3. Owner questions, numbered, each with options and a recommendation.
 
-Relay each answer to the task agent that needs it, and have it record the answer in the issue's Notes.
+Relay each answer to the task agent that needs it: it records the answer in the issue's Notes, applies it (for an ADR verdict, `accept-adr`), pushes and replies; then step 3, and step 4 starts a new loop of at most 3 rounds.
 
 ## 7. Resume
 
 - A task agent stopped (usage limit, host restart): continue the same agent if the host can; otherwise start a new one with the step 2 brief plus "resume: run-task stage 0".
-- This chat stopped: rebuild the state from GitHub: assigned open issues of the goal (`gh issue list --assignee @me --milestone <M>`), their `Stage:` comments, open PRs and the review rounds in their bodies. Then continue at step 3 for each.
+- This chat stopped: rebuild the state from GitHub: the goal's assigned open issues (milestone: `gh issue list --assignee @me --milestone <M>`; epic: the step 1 `subIssues` query, keeping the assigned ones), their `Stage:` comments, open PRs and the review rounds in their bodies. Then continue at step 3 for each.
 
 ## 8. Finish
 

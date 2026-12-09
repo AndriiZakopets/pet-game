@@ -63,7 +63,7 @@ gh pr checks <n>
 Every line must hold:
 
 - **Closes:** exactly `[N]` on the PR that finishes the task, `[]` on a `Refs #N` PR. Wrong: rewrite the body so `close`, `fix` or `resolve` (any form) is followed by `#M` only for the issue it should close, even inside backticks, then check again.
-- **Head:** equals the SHA of the last `ready` review. If `main` moved, rebase first (`git fetch origin && git rebase origin/main && git push --force-with-lease`), then step 1 again; a conflict-free rebase keeps the review, a rebase with conflicts needs one more round.
+- **Head:** the SHA the last `ready` review saw, or one that differs from it only by a conflict-free rebase onto `origin/main`; anything else needs another round. If `main` moved, rebase first (`git fetch origin && git rebase origin/main && git push --force-with-lease`; orchestrated: the task agent rebases), then step 1 again; a rebase with conflicts needs one more round.
 - **Checks:** all green on that head.
 - **Not draft**, and no case from step 6.
 
@@ -78,3 +78,5 @@ A merge with `Closes #N` closes the issue. Record it: `run-task` stage 10.
 ## 6. Leave it for the owner
 
 Do not merge, and say why in the PR body and in a `Stage:` comment on the issue, when the PR has an open owner question, an `owner-decision` or `owner-action` item, a Proposed ADR awaiting a verdict, a new paid resource or cost increase, the `do-not-merge` label, the task says `Checkpoint: merge`, or it is a Release PR. Then report to the owner (`run-task` → Report).
+
+When the owner answers, the task agent applies the answer (for an ADR verdict, `accept-adr`), commits and pushes (`run-task` stage 10). The new head is not a rebase, so back to step 1: a new loop of at most 3 rounds, with the round numbers in the PR record going on.
