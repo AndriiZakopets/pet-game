@@ -46,7 +46,7 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }} # through the environment, never into the script
         run: |
           if ! printf '%s\n' "$TITLE" | pnpm exec commitlint --config commitlint.config.js; then
-            echo "::error title=PR title::The PR title becomes the commit on main, so it must be a Conventional Commit: <type>(<scope>): <lower-case summary>. Edit the title; this check runs again."
+            echo "::error title=PR title::The PR title becomes the commit on main, so it must be a Conventional Commit: <type>(<scope>): <summary>. Edit the title; this check runs again."
             exit 1
           fi
 

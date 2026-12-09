@@ -10,5 +10,8 @@ export default {
     // Bodies and footers may hold long URLs and command lines; only the header is limited (100).
     "body-max-line-length": [0],
     "footer-max-line-length": [0],
+    // Dependabot writes "chore(deps): Bump …" with a capital letter whatever the prefix (#165), so
+    // the summary's case is not checked. Lower case stays the convention (open-pr skill).
+    "subject-case": [0],
   },
 };
