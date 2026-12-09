@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": ["src/server", "src/client"],
+  "compilerOptions": { "outDir": "dist/tsc/shell", "types": ["node"] },
+  "references": [{ "path": "./tsconfig.core.json" }]
+}

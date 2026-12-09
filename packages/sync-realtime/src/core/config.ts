@@ -14,7 +14,7 @@ export interface RealtimeConfig {
   readonly freezeMs: number;
   /** Every input message repeats the inputs of this long, so one lost datagram costs nothing. */
   readonly redundantMs: number;
-  /** The server drops inputs scheduled further ahead than this. */
+  /** The server drops inputs scheduled further ahead than this, or than a snapshot relays (`MAX_RELAYED` ticks). */
   readonly maxAheadMs: number;
   /** How often a client measures the round trip once its clock is synced. */
   readonly pingEveryMs: number;
@@ -26,7 +26,7 @@ export const DEFAULT_REALTIME_CONFIG: RealtimeConfig = {
   idleAfterMs: 100,
   freezeMs: 250,
   redundantMs: 133,
-  maxAheadMs: 500,
+  maxAheadMs: 250,
   pingEveryMs: 1_000,
 };
 

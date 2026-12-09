@@ -2,7 +2,7 @@ import { type Server, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
-import { type Connection, type UpgradeDecision, attachWebSocketServer, rawText } from "./index.ts";
+import { type Connection, type UpgradeDecision, attachWebSocketServer, rawBytes, rawText } from "./index.ts";
 
 let server: Server;
 let attached: { close(): void } | undefined;
@@ -40,6 +40,29 @@ describe("attachWebSocketServer", () => {
     socket.send("привіт");
     expect(await reply).toBe("echo:привіт");
     socket.close();
+  });
+
+  it("passes binary frames both ways once a binary handler is set", async () => {
+    const url = await start(
+      () => ({ accept: true }),
+      (c) => c.onBinary((bytes) => c.sendBinary(Uint8Array.from(bytes, (b) => b + 1))),
+    );
+    const socket = await open(`${url}/ws`);
+    const reply = new Promise<Uint8Array>((resolve) =>
+      socket.once("message", (d, isBinary) => {
+        expect(isBinary).toBe(true);
+        resolve(rawBytes(d));
+      }),
+    );
+    socket.send(Uint8Array.from([1, 2, 255]));
+    expect([...(await reply)]).toEqual([2, 3, 0]);
+    socket.close();
+  });
+
+  it("reads payloads in every form ws hands over", () => {
+    expect([...rawBytes([Buffer.from([1]), Buffer.from([2])])]).toEqual([1, 2]);
+    expect([...rawBytes(Uint8Array.from([3, 4]).buffer)]).toEqual([3, 4]);
+    expect(rawText(Buffer.from("ok"))).toBe("ok");
   });
 
   it("refuses other paths with 404 and refused upgrades with their status", async () => {

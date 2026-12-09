@@ -1,0 +1,23 @@
+{
+  "name": "@pet-game/room-server-realtime",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pet-game/probe-definition": "workspace:*",
+    "@pet-game/probe-manifest": "workspace:*",
+    "@pet-game/room-protocol": "workspace:*",
+    "@pet-game/room-server": "workspace:*",
+    "@pet-game/sync-realtime": "workspace:*",
+    "@pet-game/transport-webrtc": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}

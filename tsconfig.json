@@ -2,6 +2,12 @@
   "files": [],
   "references": [
     {
+      "path": "apps/bots"
+    },
+    {
+      "path": "apps/room-server-realtime"
+    },
+    {
       "path": "apps/room-server-standard"
     },
     {
@@ -30,6 +36,9 @@
     },
     {
       "path": "packages/sync-realtime"
+    },
+    {
+      "path": "packages/transport-webrtc"
     },
     {
       "path": "packages/transport-ws"

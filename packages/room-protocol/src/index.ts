@@ -13,6 +13,7 @@ export {
   type ProtocolRange,
   type RemovedReason,
   type RoomView,
+  type RtcSignal,
   type ServerMessage,
 } from "./messages.ts";
 export { negotiateProtocol } from "./negotiate.ts";

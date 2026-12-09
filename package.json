@@ -9,7 +9,8 @@
   },
   "scripts": {
     "setup": "node scripts/setup/setup.ts",
-    "dev": "pnpm --parallel --filter @pet-game/web --filter @pet-game/room-server-standard run dev",
+    "bots": "pnpm --filter @pet-game/bots start",
+    "dev": "pnpm --parallel --filter @pet-game/web --filter @pet-game/room-server-standard --filter @pet-game/room-server-realtime run dev",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm licenses:check",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",

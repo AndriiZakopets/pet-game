@@ -10,7 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@pet-game/room-core": "workspace:*"
+    "@pet-game/room-core": "workspace:*",
+    "@pet-game/sync-realtime": "workspace:*"
   },
   "devDependencies": {
     "@fast-check/vitest": "catalog:",

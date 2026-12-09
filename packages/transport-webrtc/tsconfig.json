@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": ["src", "vitest.config.ts"],
+  "compilerOptions": { "outDir": "dist/tsc", "types": ["node"] },
+  "references": [{ "path": "../room-protocol" }]
+}

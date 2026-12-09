@@ -118,9 +118,11 @@ describe("client model", () => {
     });
   });
 
-  // The heart of ADR-0005 option 5: a client that knows every scheduled input draws exactly the
-  // server's state at the same tick, from whichever snapshot reached it last: no corrections,
-  // nothing guessed. Snapshots are dropped at random, so the client re-simulates many ticks.
+  // The heart of ADR-0005 option 5: a client draws exactly the server's state at the same tick,
+  // from whichever snapshot reached it last: no corrections, nothing guessed. The client schedules
+  // only seat 0 and hears seat 1 from the relays alone; snapshots are dropped at random, so it
+  // re-simulates many ticks. A snapshot at tick L relays what arrived before it: seat 1 up to
+  // L - 1 + delay.
   test.prop([
     fc.array(
       fc.record({
@@ -130,22 +132,32 @@ describe("client model", () => {
       { minLength: 1, maxLength: 80 },
     ),
     fc.integer({ min: 1, max: 8 }),
-  ])("a client that knows every input draws the server's state", (ticks, delay) => {
+  ])("a client that hears the other seat through relays draws the server's state", (ticks, delay) => {
+    const idle = msToTicks(DEFAULT_REALTIME_CONFIG.idleAfterMs, game.tickHz);
     let room = room0;
+    const states = [room0.state];
     let client = receiveSnapshot(game, emptyClient<typeof room0.state>(), snapshotOf(game, room0));
+    let lastDelivered = 0;
     for (const { inputs, delivered } of ticks) {
-      // Each seat schedules tick + delay; the server takes it and the client hears of it in time.
       inputs.forEach((bits, seat) => {
         room = receiveInputs(game, room, seat, room.tick + delay, [bits], 64);
-        client = scheduleInputs(client, seat, room.tick + delay, [bits]);
+        if (seat === 0) client = scheduleInputs(client, seat, room.tick + delay, [bits]);
       });
-      room = advance(game, room, msToTicks(DEFAULT_REALTIME_CONFIG.idleAfterMs, game.tickHz));
+      room = advance(game, room, idle);
+      states.push(room.state);
       if (!delivered) continue;
       const snapshot = decodeGameMessage(encodeGameMessage(snapshotOf(game, room)));
       if (snapshot?.type !== "snapshot") throw new Error("snapshot lost");
       client = receiveSnapshot(game, client, snapshot);
+      lastDelivered = room.tick;
     }
-    expect(simulateTo(game, client, room.tick, 1_000)?.current).toEqual(room.state);
+    // Inputs already held carry the server past the last delivered snapshot's relay horizon.
+    for (let i = 0; i < delay; i++) {
+      room = advance(game, room, idle);
+      states.push(room.state);
+    }
+    const target = lastDelivered + delay - 1;
+    expect(simulateTo(game, client, target, 1_000)?.current).toEqual(states[target]);
   });
 });
 

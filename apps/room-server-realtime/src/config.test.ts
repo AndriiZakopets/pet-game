@@ -1,0 +1,73 @@
+import { DEFAULT_REALTIME_CONFIG } from "@pet-game/sync-realtime";
+import { describe, expect, it } from "vitest";
+import { DEFAULT_HOST, DEFAULT_PORT, DEFAULT_UDP_PORTS, LOCAL_ORIGINS, parseConfig } from "./config.ts";
+
+const DIR = "/repo/.local/rooms";
+
+describe("parseConfig", () => {
+  it("defaults to the local stack", () => {
+    expect(parseConfig([], {}, DIR)).toEqual({
+      port: DEFAULT_PORT,
+      host: DEFAULT_HOST,
+      build: "local",
+      lineage: "local",
+      publicUrl: `http://localhost:${DEFAULT_PORT}`,
+      allowedOrigins: LOCAL_ORIGINS,
+      trustProxy: false,
+      relaxedLimits: false,
+      store: { kind: "file", path: DIR },
+      webrtc: {
+        portRangeBegin: DEFAULT_UDP_PORTS[0],
+        portRangeEnd: DEFAULT_UDP_PORTS[1],
+        iceServers: [],
+        bindAddress: undefined,
+      },
+      realtime: DEFAULT_REALTIME_CONFIG,
+    });
+  });
+
+  it("reads the environment", () => {
+    const config = parseConfig(
+      [],
+      {
+        PORT: "9000",
+        UDP_PORT_BEGIN: "41000",
+        UDP_PORT_END: "41009",
+        ICE_SERVERS: "stun:stun.example:3478,",
+        RTC_BIND_ADDRESS: "10.0.0.2",
+        NETCODE_INPUT_DELAY_CAP_MS: "80",
+        ROOM_STORE: "memory",
+      },
+      DIR,
+    );
+    expect(config).toMatchObject({
+      port: 9000,
+      store: { kind: "memory" },
+      webrtc: {
+        portRangeBegin: 41_000,
+        portRangeEnd: 41_009,
+        iceServers: ["stun:stun.example:3478"],
+        bindAddress: "10.0.0.2",
+      },
+      realtime: { ...DEFAULT_REALTIME_CONFIG, inputDelayCapMs: 80 },
+    });
+  });
+
+  it("turns WebRTC off with --no-webrtc", () => {
+    expect(parseConfig(["--no-webrtc", "--relaxed-limits"], {}, DIR)).toMatchObject({
+      webrtc: null,
+      relaxedLimits: true,
+    });
+  });
+
+  it.each([
+    [["--nope"], {}, "unknown argument --nope"],
+    [["--colour=red"], {}, "unknown flag --colour"],
+    [[], { PORT: "70000" }, "invalid port 70000"],
+    [[], { UDP_PORT_BEGIN: "41000", UDP_PORT_END: "40000" }, "UDP_PORT_END is below UDP_PORT_BEGIN"],
+    [[], { NETCODE_FREEZE_MS: "0" }, "invalid NETCODE_FREEZE_MS 0"],
+    [[], { ROOM_STORE: "disk" }, "invalid store disk"],
+  ])("refuses %j %j", (argv, env, message) => {
+    expect(() => parseConfig(argv, env, DIR)).toThrow(message);
+  });
+});

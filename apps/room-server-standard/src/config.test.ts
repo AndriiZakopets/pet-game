@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_HOST, DEFAULT_PORT, LOCAL_ORIGINS, parseConfig } from "./config.ts";
+import { DEFAULT_HOST, DEFAULT_PORT, DEFAULT_REALTIME_URL, LOCAL_ORIGINS, parseConfig } from "./config.ts";
 
-const FILE = "/repo/.local/rooms.json";
+const FILE = "/repo/.local/rooms";
 
 describe("parseConfig", () => {
   it("defaults to the local stack", () => {
@@ -15,6 +15,7 @@ describe("parseConfig", () => {
       trustProxy: false,
       relaxedLimits: false,
       store: { kind: "file", path: FILE },
+      realtimeUrl: DEFAULT_REALTIME_URL,
     });
   });
 
@@ -45,11 +46,11 @@ describe("parseConfig", () => {
 
   it("lets flags win over the environment", () => {
     const config = parseConfig(
-      ["--port=1234", "--store=file", "--store-file=/tmp/r.json"],
+      ["--port=1234", "--store=file", "--store-dir=/tmp/rooms"],
       { PORT: "9", ROOM_STORE: "memory" },
       FILE,
     );
-    expect(config).toMatchObject({ port: 1234, store: { kind: "file", path: "/tmp/r.json" } });
+    expect(config).toMatchObject({ port: 1234, store: { kind: "file", path: "/tmp/rooms" } });
   });
 
   it("turns relaxed limits on only by flag", () => {

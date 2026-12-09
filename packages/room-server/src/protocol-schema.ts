@@ -10,6 +10,8 @@ import {
 } from "@pet-game/room-protocol";
 import { z } from "zod";
 
+/** An SDP offer of one DataChannel is about 1 KB; the control channel caps a message at MAX_MESSAGE_BYTES anyway. */
+const MAX_SDP_LENGTH = 4_000;
 const version = z.int().min(0).max(1_000);
 const playerId = z.string().regex(PLAYER_ID_PATTERN);
 
@@ -31,6 +33,14 @@ export const clientMessageSchema = z.toZod<ClientMessage>()(
     z.strictObject({ type: z.literal("leave") }),
     z.strictObject({ type: z.literal("kick"), playerId }),
     z.strictObject({ type: z.literal("transferHost"), playerId }),
+    z.strictObject({ type: z.literal("start") }),
+    z.strictObject({
+      type: z.literal("rtc"),
+      signal: z.discriminatedUnion("kind", [
+        z.strictObject({ kind: z.enum(["offer", "answer"]), sdp: z.string().max(MAX_SDP_LENGTH) }),
+        z.strictObject({ kind: z.literal("candidate"), candidate: z.string().max(512), mid: z.string().max(32) }),
+      ]),
+    }),
   ]),
 );
 

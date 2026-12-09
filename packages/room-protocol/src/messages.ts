@@ -4,6 +4,7 @@
  * Clients send intents, never state (security-privacy.md → Server authority 1).
  */
 import type { RoomStatus } from "@pet-game/room-core";
+import type { RealtimeConfig } from "@pet-game/sync-realtime";
 
 /** The protocol version this build speaks. The server also accepts N-1 (live-compatibility.md rule 2). */
 export const PROTOCOL_VERSION = 1;
@@ -22,6 +23,14 @@ export interface ProtocolRange {
   max: number;
 }
 
+/**
+ * WebRTC signalling over the control channel (ADR-0017 → Transport): the client offers, the room
+ * server answers, and both trickle ICE candidates.
+ */
+export type RtcSignal =
+  | { kind: "offer" | "answer"; sdp: string }
+  | { kind: "candidate"; candidate: string; mid: string };
+
 export type ClientMessage =
   /** First message on every connection. */
   | { type: "hello"; protocol: ProtocolRange; build: string }
@@ -31,7 +40,10 @@ export type ClientMessage =
   /** Host only. */
   | { type: "kick"; playerId: string }
   /** Host only. */
-  | { type: "transferHost"; playerId: string };
+  | { type: "transferHost"; playerId: string }
+  /** Host only, in Lobby: start the game. */
+  | { type: "start" }
+  | { type: "rtc"; signal: RtcSignal };
 
 /** Why a request failed; the client shows a localized message for each. */
 export type ErrorReason =
@@ -42,7 +54,12 @@ export type ErrorReason =
   | "identity-mismatch"
   | "not-a-member"
   | "not-host"
-  | "invalid-target";
+  | "invalid-target"
+  /** The request does not fit the room's state, e.g. a start outside Lobby. */
+  | "invalid-state"
+  | "not-enough-players"
+  /** The start hand-off failed; the room is back in Lobby. */
+  | "start-failed";
 
 /** Why the server ended this connection's membership or presence. */
 export type RemovedReason = "left" | "kicked" | "replaced" | "closed";
@@ -71,7 +88,12 @@ export type ServerMessage =
   /** The current lobby; `seq` grows with every change in the room. */
   | { type: "room"; seq: number; you: string; room: RoomView }
   | { type: "error"; reason: ErrorReason }
-  | { type: "removed"; reason: RemovedReason };
+  | { type: "removed"; reason: RemovedReason }
+  /** The room moved to another process: reconnect at `url` and join again (ADR-0017 → hand-off). */
+  | { type: "migrate"; url: string }
+  /** A realtime game runs in this room: open the game channel with these values (ADR-0005 → Decision 8). */
+  | { type: "realtime"; tickHz: number; simVersion: number; config: RealtimeConfig }
+  | { type: "rtc"; signal: RtcSignal };
 
 /** `POST /api/rooms` request body. */
 export interface CreateRoomRequest {

@@ -195,6 +195,8 @@ describe("origins", () => {
     const preflight = await fetch(`${h.url}/api/rooms`, { method: "OPTIONS", headers: { origin: ORIGIN } });
     expect(preflight.status).toBe(204);
     expect(preflight.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+    const bare = await fetch(`${h.url}/api/rooms`, { method: "OPTIONS" });
+    expect(bare.headers.get("access-control-allow-origin")).toBeNull();
     const code = await createRoom(h);
     expect(code).toHaveLength(6);
   });
@@ -420,7 +422,7 @@ describe("file RoomStore", () => {
   it("keeps records across a restart and serves the open room again", async () => {
     const dir = await mkdtemp(join(tmpdir(), "rooms-"));
     try {
-      const path = join(dir, "rooms.json");
+      const path = join(dir, "rooms");
       const clock = { now: Date.UTC(2026, 11, 8, 12) };
       h = await startServer({ store: fileRoomStore(path), clock });
       const code = await createRoom(h);
@@ -447,7 +449,7 @@ describe("file RoomStore", () => {
   it("deletes closed records 24 h after closing and never reissues a held code", async () => {
     const dir = await mkdtemp(join(tmpdir(), "rooms-"));
     try {
-      const store = fileRoomStore(join(dir, "rooms.json"));
+      const store = fileRoomStore(join(dir, "rooms"));
       const record = {
         code: "K7MQ4X",
         gameId: "probe-event",
@@ -459,13 +461,14 @@ describe("file RoomStore", () => {
         createdAt: 0,
         lastActivityAt: 0,
         closedAt: 1_000,
+        epoch: 0,
       };
       expect(await store.create(record)).toBe(true);
       expect(await store.create({ ...record, status: "lobby", closedAt: null })).toBe(false);
       expect(await store.deleteExpired(1_000 + RECORD_TTL_MS - 1)).toBe(0);
-      expect(await fileRoomStore(join(dir, "rooms.json")).get("K7MQ4X")).toMatchObject({ code: "K7MQ4X" });
+      expect(await fileRoomStore(join(dir, "rooms")).get("K7MQ4X")).toMatchObject({ code: "K7MQ4X" });
       expect(await store.deleteExpired(1_000 + RECORD_TTL_MS)).toBe(1);
-      expect(await fileRoomStore(join(dir, "rooms.json")).get("K7MQ4X")).toBeNull();
+      expect(await fileRoomStore(join(dir, "rooms")).get("K7MQ4X")).toBeNull();
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
