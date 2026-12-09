@@ -49,6 +49,8 @@ End the body with the attribution line your tool requires, if any.
 gh pr create --base main --title "<title>" --body-file <file>
 ```
 
+A stacked PR uses `--base <lower-branch>` instead (`run-task` → Several PRs).
+
 Check the closing references right away:
 
 ```sh

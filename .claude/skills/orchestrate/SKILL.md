@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: Drive several pet-game tasks toward a goal the owner gives, such as "work on epic #N" or "do the next tasks of milestone B". Picks the tasks, starts one task agent per task on run-task (in parallel where they do not conflict), runs the fresh-context review rounds, merges or stops per the rules, and asks the owner only what the owner must decide, in a short Ukrainian batch summary. Never writes the code itself. Use when the owner names a goal bigger than one task or asks you to orchestrate.
+description: Drive several pet-game tasks toward a goal the owner gives, such as working on an epic or "do the next tasks of milestone B". Picks the tasks, starts one task agent per task on run-task (in parallel where they do not conflict), runs the fresh-context review rounds, merges or stops per the rules, and asks the owner only what the owner must decide, in a short Ukrainian batch summary. Never writes the code itself. Use when the owner names a goal bigger than one task or asks you to orchestrate.
 ---
 
 # Orchestrate a batch of tasks

@@ -1,6 +1,6 @@
 ---
 name: run-task
-description: Carry one task issue of the pet-game repository from start to merge on your own. Chains the stages (start, plan, spec, implement test-first, verify, docs sweep, PR, CI, fresh-context review rounds, merge) through the other skills, stops at the owner's checkpoints, and resumes an interrupted task from its stage comment. Runs the same whether the owner or an orchestrator starts it. Use when a chat says "work on #N", "take the next task" or "continue #N", or picks a task up after an interruption.
+description: Carry one task issue of the pet-game repository from start to merge on your own. Chains the stages (start, plan, spec, implement test-first, verify, docs sweep, PR, CI, fresh-context review rounds, merge) through the other skills, stops at the owner's checkpoints, and resumes an interrupted task from its stage comment. Runs the same whether the owner or an orchestrator starts it. Use when a chat says "work on" an issue number, "take the next task" or "continue" a task, or picks a task up after an interruption.
 ---
 
 # Run a task end to end
@@ -29,7 +29,7 @@ gh pr list --state all --search "#N in:body" --json number,state,headRefName,tit
 git fetch origin && git branch -r --list "origin/*/N-*"
 ```
 
-- A stage comment and a branch on `origin`: `git switch <branch>`, check it against the PR (head SHA, checks, review rounds in the body) and continue at that stage. Trust GitHub's state over the comment when they differ.
+- A stage comment and a branch on `origin`: `git switch <branch>`, check it against the PR (head SHA, checks, review rounds in the body) and continue at the stage after the one the latest stage comment records (stage 4 when the branch has commits past a plan-only record). Trust GitHub's state over the comment when they differ.
 - A stage comment but no branch on `origin` (the work was never pushed): assign yourself if needed, create the branch from `origin/main` (`work-task` step 2), re-read the plan comment and continue at stage 4 (lane F with no spec in the issue body yet: stage 3).
 - None: stage 1.
 
@@ -123,7 +123,7 @@ gh issue view N --json state --jq .state                 # CLOSED after the PR t
 gh issue comment N --body "Stage: merged — PR #<n> (<k> of <m>)"
 ```
 
-The owner answered a held PR (a verdict, an owner question, an `owner-action` done): apply it yourself in both modes (for an ADR verdict, `accept-adr`), record the answer in the issue's Notes, commit, push, then stage 8 and stage 9. That review starts a new loop of at most 3 rounds; the round numbers in the PR record go on counting.
+The owner answered a held PR (a verdict, an owner question, an `owner-action` done): apply it yourself in both modes (for an ADR verdict, `accept-adr`), record the answer in the issue's Notes, commit, push, then stage 8 and, in solo mode, stage 9 (orchestrated: reply to the orchestrator). That review starts a new loop of at most 3 rounds; the round numbers in the PR record go on counting.
 
 More PRs in the plan: back to stage 4 on a new branch from `origin/main` (sequential), or rebase the stacked one (Several PRs). Waiting for the owner: comment `Stage: waiting for the owner — <why>`, then report.
 
