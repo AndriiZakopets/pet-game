@@ -75,11 +75,11 @@ gh pr merge <n> --squash --match-head-commit <sha>       # the PR title becomes 
 
 A merge with `Closes #N` closes the issue. Record it: `run-task` stage 10.
 
-Then remove the worktrees the merge freed (`ai-agents.md` → Task lifecycle 9): the task's and its review rounds' (orchestrated), or the review rounds' (solo; your own goes in a later run):
+Then, once the task is finished (orchestrated: after the task agent has recorded the merge and has no further PR), remove the worktrees that are no longer used (`ai-agents.md` → Task lifecycle 9). It sweeps every worktree of the repository on this machine and keeps any used within the idle window (24 hours), so this PR's worktrees go in a later run:
 
 ```sh
 pnpm worktrees:prune            # dry run: each worktree with remove or keep and the reason
-pnpm worktrees:prune --apply    # never --force; keeps dirty, unpushed and open-PR worktrees
+pnpm worktrees:prune --apply    # never --force; keeps recently used, dirty, unpushed, open-PR worktrees and ones with ignored files other than build output
 ```
 
 ## 6. Leave it for the owner
