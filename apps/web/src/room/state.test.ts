@@ -82,7 +82,7 @@ describe("dropped", () => {
     expect(dropped(reconnecting)).toBe(reconnecting);
   });
 
-  it("keeps a running game's settings through a drop and a reconnect to the same pool", () => {
+  it("keeps a running game's settings through a drop, and restarts the client on the next welcome", () => {
     const inGame = { ...ROOM, status: "inGame" as const };
     const playing = receive({ ...joined, room: inGame }, { type: "realtime", ...WELCOME });
     if (playing.phase !== "joined") throw new Error("expected the joined room");
@@ -91,14 +91,12 @@ describe("dropped", () => {
     expect(blip).toEqual({ phase: "reconnecting", room: inGame, you: "a", realtime: playing.realtime });
     const back = receive(blip, { type: "room", seq: 1, you: "a", room: inGame });
     expect(back).toMatchObject({ phase: "joined", realtime: WELCOME });
-    // The same welcome again keeps the very same settings, so the game client is not remounted.
+    // The same welcome again is new settings for the page, so the game client starts again: the
+    // pool may be a restarted process whose ticks begin at 0, which the old client would ignore.
     const welcomed = receive(back, { type: "realtime", ...WELCOME });
-    expect(welcomed).toBe(back);
     if (welcomed.phase !== "joined") throw new Error("expected the joined room");
-    expect(welcomed.realtime).toBe(playing.realtime);
-    // Different settings replace them.
-    const changed = receive(back, { type: "realtime", ...WELCOME, simVersion: WELCOME.simVersion + 1 });
-    expect(changed).toMatchObject({ realtime: { simVersion: WELCOME.simVersion + 1 } });
+    expect(welcomed.realtime).toEqual(playing.realtime);
+    expect(welcomed.realtime).not.toBe(playing.realtime);
   });
 
   it("accepts the next view after a reconnect, whatever its seq", () => {

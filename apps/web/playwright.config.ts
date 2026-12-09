@@ -12,7 +12,8 @@ const ci = process.env["CI"] !== undefined;
 const STORE_DIR = "../../.local/e2e-rooms";
 // Each run starts with an empty store. Only the main process clears it, before it starts the room
 // servers (test workers load this file too, while the servers run). `globalSetup` would be too late:
-// it runs after the servers start.
+// it runs after the servers start. Room servers reused from an earlier run (locally) lose that run's
+// records too; they keep no cache of the store, and every test creates its own rooms.
 if (process.env["TEST_WORKER_INDEX"] === undefined)
   rmSync(fileURLToPath(new URL(STORE_DIR, import.meta.url)), { recursive: true, force: true });
 

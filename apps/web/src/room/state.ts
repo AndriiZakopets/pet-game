@@ -22,7 +22,8 @@ export type RoomState =
     }
   /**
    * The connection dropped; the last view stays on screen while the client retries. A running
-   * game keeps its settings, so the game frame stays (frozen) and resumes on the same pool.
+   * game keeps its settings, so the game frame stays (frozen) until the pool's next welcome
+   * starts the game client again.
    */
   | {
       readonly phase: "reconnecting";
@@ -63,19 +64,13 @@ export function receive(state: RoomState, message: ServerMessage): RoomState {
       : state;
   if (message.type === "realtime") {
     if (state.phase !== "joined") return state;
+    // Every welcome, even with the same settings, starts the game client again: after a reconnect
+    // the server may be a restarted process at a lower tick, and it closed the old DataChannel.
     const { tickHz, simVersion, config } = message;
-    // The same settings again (a reconnect to the same pool) keep the running game client.
-    if (state.realtime !== null && sameWelcome(state.realtime, { tickHz, simVersion, config })) return state;
     return { ...state, realtime: { tickHz, simVersion, config } };
   }
   // `rtc` signals go to the game client, not the page.
   return state;
-}
-
-function sameWelcome(a: RealtimeWelcome, b: RealtimeWelcome): boolean {
-  return (
-    a.tickHz === b.tickHz && a.simVersion === b.simVersion && JSON.stringify(a.config) === JSON.stringify(b.config)
-  );
 }
 
 /** The state after the connection dropped without a final answer. */
