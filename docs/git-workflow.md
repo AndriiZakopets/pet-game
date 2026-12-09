@@ -24,7 +24,7 @@ gh pr create --base main --draft --title "feat(web): show the room code"   # the
 
 Dependabot opens its own monthly update PRs from `dependabot/<ecosystem>/...` branches; they keep their own bodies and need no issue (ADR-0020).
 
-The PR gets a preview environment *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*. Mark it ready with `gh pr ready` when done.
+Once the PR is ready (or a draft labelled `preview` or `do-not-merge`), it gets a preview environment *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*. Mark it ready with `gh pr ready` when done.
 
 ## Cook
 
