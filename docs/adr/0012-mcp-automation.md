@@ -64,7 +64,7 @@ Rules for every server:
 
 - **Pin exact versions** of local packages; update them like any dependency, in a PR. `npx -y <pkg>@<x.y.z>` pins only the top-level package: its transitive dependencies still float within their semver ranges until the servers move under the pnpm lockfile (follow-up below).
 - **`.mcp.json` changes are dependency changes.** Interactive Claude Code sessions ask before using a project server, but non-interactive runs (`claude -p`), Agent SDK runs, cloud sessions outside a project's threads, and `bypassPermissions` sessions when `skipDangerousModePermissionPrompt` is set in user or managed settings load it without approval [research 009 → Claude Code]. Once merged, a change to `.mcp.json` runs in every such agent session, so review it like a new dependency. A session opts out with `--strict-mcp-config` or `disabledMcpjsonServers`.
-- **Branch writes go through `git`**, so the hooks run. The excluded GitHub tools are an accident guard; the token is the boundary.
+- **Branch writes go through `git`**, so the hooks run (one exception, `gh issue develop` creating a topic branch at `main`'s head: ADR-0022 decision 1). The excluded GitHub tools are an accident guard; the token is the boundary.
 - A new server needs an ADR amendment or a task that names it, with publisher, maintenance, auth and permissions.
 
 ### Identities

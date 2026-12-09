@@ -23,7 +23,7 @@ From ADR-0012 item 1; all $0.
 
 ## Decision
 
-1. Agents work on GitHub through `gh` on the owner's login, and through `git` for branch writes (hooks still run). No agent token is created.
+1. Agents work on GitHub through `gh` on the owner's login, and through `git` for branch writes (hooks still run). No agent token is created. Exception (#168, 2026-12-10, decided by agent, owner to confirm): `gh issue develop` creates the topic branch through the API at `main`'s head, to link it to its issue; it adds no commit, so no hook is skipped.
 2. The `github` server is removed from `.mcp.json` (decided by agent, 2026-12-07, owner to confirm): it could not connect without the token, and `gh` covers the same work. Re-adding it (with any token) needs a new amendment of ADR-0012.
 3. Everything else in ADR-0012 not listed in Changes stands.
 

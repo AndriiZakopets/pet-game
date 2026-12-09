@@ -115,7 +115,8 @@ Owner's decision (2026-12-07, ADR-0021): nobody reviews PRs by hand; agents revi
 3. **Verdict.** The reviewer ends with one line: `VERDICT: ready` (no blocker or should-fix), `VERDICT: fix`, or `VERDICT: owner — <reason>` (ready, but rule 6 applies).
 4. **Fix loop.** The task agent fixes every blocker and should-fix, or answers it on the PR with evidence, pushes, and asks for a new fresh review. At most **3 rounds**; if a blocker or should-fix is still open after the third, stop and ask the owner.
 5. **Merge checklist.** All of these on the head being merged, then `gh pr merge <n> --squash --match-head-commit <sha>` (the PR title becomes the commit on `main`):
-   - `closingIssuesReferences` lists exactly the issue this PR closes, or nothing for a `Refs #N` PR. GitHub treats a closing keyword (`close`, `fix`, `resolve` and their forms) followed by `#N` anywhere in the body as closing, even inside backticks.
+   - `closingIssuesReferences` lists exactly the issue this PR closes, or nothing for a `Refs #N` PR. GitHub treats a closing keyword (`close`, `fix`, `resolve` and their forms) followed by `#N` anywhere in the body as closing, even inside backticks. A `Refs #N` PR that still lists `N` only because its branch was linked to the issue may merge; the agent then reopens the issue.
+   - After any `Refs #N` merge the issue is still open; if a branch link closed it, the agent reopens it with a comment (#168).
    - The head SHA is the one the last `ready` review saw, or differs from it only by a conflict-free rebase onto `origin/main`; anything else needs another round.
    - The checks are green on that SHA (if the PR has checks).
    - No case of rule 6 applies.
