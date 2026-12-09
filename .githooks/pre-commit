@@ -33,7 +33,9 @@ format_and_lint() {
   oxfmt=$(node_tool oxfmt) || return 1
   oxlint=$(node_tool oxlint) || return 1
   ok=0
-  if ! staged | xargs -0 "$oxfmt" --check --no-error-on-unmatched-pattern >&2; then
+  # Output only on failure.
+  if ! out=$(staged | xargs -0 "$oxfmt" --check --no-error-on-unmatched-pattern 2>&1); then
+    printf '%s\n' "$out" >&2
     cat >&2 <<'EOF'
 BLOCKED: staged files are not formatted (listed above). Fix, re-stage and commit again:
   pnpm format          # or: pnpm exec oxfmt <file>
@@ -41,7 +43,8 @@ BLOCKED: staged files are not formatted (listed above). Fix, re-stage and commit
 EOF
     ok=1
   fi
-  if ! staged | xargs -0 "$oxlint" --disable-nested-config --no-error-on-unmatched-pattern >&2; then
+  if ! out=$(staged | xargs -0 "$oxlint" --disable-nested-config --no-error-on-unmatched-pattern 2>&1); then
+    printf '%s\n' "$out" >&2
     cat >&2 <<'EOF'
 BLOCKED: oxlint found errors in the staged files (above). Fix them, git add <file>, commit again.
 Never use --no-verify.
