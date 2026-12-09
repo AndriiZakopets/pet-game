@@ -74,7 +74,7 @@ Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or
 
 ## Branches and pull requests
 
-1. **Topic branch per task**: `<type>/<N>-<slug>` from `origin/main`, `N` the issue number (ADR-0003, ADR-0009), (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `revert`).
+1. **Topic branch per task**: `<type>/<N>-<slug>` from `origin/main`, `N` the issue number (ADR-0003, ADR-0009), (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `revert`), made with `gh issue develop` so it is linked to the issue; its commits name the issue (`Refs: #N`, added by the `commit-msg` hook). A `Refs #N` PR drops the branch link before it is opened (`open-pr`), because a linked PR closes the issue when it merges (#168).
 2. **Never commit, merge or push on `main`; never `--no-verify`; never repoint `core.hooksPath`.**
 3. **Rebase onto `origin/main` before merging**; never merge `main` into a topic.
 4. **The PR title is a Conventional Commit**: with squash merges it becomes the commit on `main` (ADR-0003).
@@ -151,6 +151,7 @@ Every rule above is enforced by a named check, or marked review-only. "Now" exis
 | Layers 3: skill frontmatter, `name` = folder, description ≤ 1,024, body ≤ 500 lines | `skill-lint` check | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
 | Branches 4: PR title is a Conventional Commit | `pr-title` job in `.github/workflows/pr.yml` (`commitlint.config.js`, tests: `scripts/commitlint/config.test.ts`) | CI | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
 | Conventional Commits inside a topic | `.githooks/commit-msg` (commitlint, same config); tests: `sh .githooks/hooks.test.sh` | git | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
+| Topic commits name their issue (`Refs: #N`) | `.githooks/commit-msg` (from the branch name); tests: `sh .githooks/hooks.test.sh` | git | Now ([#168](https://github.com/AndriiZakopets/pet-game/issues/168)) |
 | Branches 5: PR body has every template heading | `pr-body` job | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
 | Branches 6: `do-not-merge` label blocks merging | `do-not-merge` job in `.github/workflows/pr.yml` | CI | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
 | Format and lint the edited file | `PostToolUse` hook on Edit and Write | Claude Code | [#103](https://github.com/AndriiZakopets/pet-game/issues/103) |

@@ -62,7 +62,7 @@ gh pr checks <n>
 
 Every line must hold:
 
-- **Closes:** exactly `[N]` on the PR that finishes the task, `[]` on a `Refs #N` PR. Wrong: rewrite the body so `close`, `fix` or `resolve` (any form) is followed by `#M` only for the issue it should close, even inside backticks, then check again.
+- **Closes:** exactly `[N]` on the PR that finishes the task, `[]` on a `Refs #N` PR. Wrong: rewrite the body so `close`, `fix` or `resolve` (any form) is followed by `#M` only for the issue it should close, even inside backticks, then check again. `[N]` on a `Refs #N` PR whose body has no closing keyword means the branch was still linked when the PR opened (`open-pr` step 5): remove the link in the PR's Development panel if GitHub offers it; otherwise merge, then `gh issue reopen N --comment "Reopened: <PR> was partial work (Refs)."`.
 - **Head:** the SHA the last `ready` review saw, or one that differs from it only by a conflict-free rebase onto `origin/main`; anything else needs another round. If `main` moved, rebase first (`git fetch origin && git rebase origin/main && git push --force-with-lease`; orchestrated: the task agent rebases), then step 1 again; a rebase with conflicts needs one more round.
 - **Checks:** all green on that head.
 - **Not draft**, and no case from step 6.

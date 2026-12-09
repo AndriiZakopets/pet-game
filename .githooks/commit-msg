@@ -2,6 +2,8 @@
 # Reject a commit message that is not a Conventional Commit (#101, ADR-0003):
 # commitlint with commitlint.config.js, the same config as the CI `pr-title` job.
 # Merge, revert and fixup! messages git writes itself are ignored by commitlint.
+# Then, on a topic branch <type>/<N>-<slug>, add a `Refs: #N` trailer unless the
+# message already names #N, so the commit shows on the issue's timeline (#168).
 # Enable once per clone: git config core.hooksPath .githooks
 #
 # $1 = the file that holds the commit message
@@ -20,3 +22,13 @@ Your message is kept in $1; edit it and retry with: git commit -F <file>
 EOF
   exit 1
 fi
+
+# Link the commit to its issue (#168). Detached HEAD (rebase, cherry-pick) is skipped:
+# those reuse messages that already carry the trailer.
+branch=$(git symbolic-ref --short -q HEAD) || exit 0
+issue=$(printf '%s\n' "$branch" | sed -n -E 's#^(feat|fix|docs|chore|refactor|test|ci|revert|perf|build)/([0-9]+)-.*#\2#p')
+[ -n "$issue" ] || exit 0
+if grep -v '^#' "$1" | grep -q -E "#$issue([^0-9]|\$)"; then
+  exit 0
+fi
+git interpret-trailers --in-place --trailer "Refs: #$issue" "$1"

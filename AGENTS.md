@@ -52,7 +52,7 @@ Each has a full standard in `docs/standards/`.
 - Repository language is English: code, docs, commits, issues. Ukrainian lives in locale files. Talk to the owner in Ukrainian. (ADR-0002)
 - One monorepo for platform, games, shared packages, infrastructure and docs (ADR-0015), hosted privately at `github.com/AndriiZakopets/pet-game` (`origin`).
 - Work reaches `main` only through a pull request from a short-lived topic branch (ADR-0003); never merge into `main` locally. Commits and PR titles are Conventional Commits; the PR body has every section of `.github/pull_request_template.md` (`ai-agents.md` → Branches and pull requests).
-- GitHub work goes through `gh` on the owner's login (ADR-0022); branch writes go through `git` so the hooks run, never through the GitHub API.
+- GitHub work goes through `gh` on the owner's login (ADR-0022); branch writes go through `git` so the hooks run, never through the GitHub API. The one exception is `gh issue develop`, which creates the topic branch at `main`'s head and links it to the issue: it adds no commit for a hook to check.
 - Every behaviour change ships with tests at the lowest level that can catch its failure.
 - Original content only: the first game shares a genre and mechanics with existing co-op platformers but has its own name, art, audio and levels.
 
