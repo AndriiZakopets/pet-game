@@ -38,7 +38,8 @@ terraform {
   }
 }
 
-# Creates the projects and enables their APIs: no quota project exists yet.
+# Creates the projects, enables their APIs and reads the billing account at plan time: no quota
+# project exists yet.
 provider "google" {
   alias  = "projects"
   region = var.region
