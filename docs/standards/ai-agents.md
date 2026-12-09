@@ -2,7 +2,7 @@
 
 How agents (and humans) work in this repository: which instructions load when, the skills and subagents, the hooks, and the rules for branches and pull requests.
 
-> **Rests on [ADR-0010](../adr/0010-ai-dev-framework.md)** (AI development framework, task-6) and the agent rules of **[ADR-0003](../adr/0003-git-workflow.md)** (git workflow, task-7; commands in [docs/git-workflow.md](../git-workflow.md)), both Accepted on 2026-12-06, and on **[ADR-0021](../adr/0021-agent-merges-after-review-loop.md)** (agents merge after an independent review loop, Accepted 2026-12-07). Task lifecycle and the review-round inputs and merge checklist below rest on **[ADR-0025](../adr/0025-one-agent-runs-a-task-end-to-end.md)** (one agent runs a task end to end, Proposed). ADR-0010's Spec Kit trial ([#105](https://github.com/AndriiZakopets/pet-game/issues/105)) may change lane F after the first Phase C feature.
+> **Rests on [ADR-0010](../adr/0010-ai-dev-framework.md)** (AI development framework, task-6) and the agent rules of **[ADR-0003](../adr/0003-git-workflow.md)** (git workflow, task-7; commands in [docs/git-workflow.md](../git-workflow.md)), both Accepted on 2026-12-06, and on **[ADR-0021](../adr/0021-agent-merges-after-review-loop.md)** (agents merge after an independent review loop, Accepted 2026-12-07). Task lifecycle and the review-round inputs and merge checklist below rest on **[ADR-0025](../adr/0025-one-agent-runs-a-task-end-to-end.md)** (one agent runs a task end to end, Accepted 2026-12-10). ADR-0010's Spec Kit trial ([#105](https://github.com/AndriiZakopets/pet-game/issues/105)) may change lane F after the first Phase C feature.
 
 ## Instruction layers
 

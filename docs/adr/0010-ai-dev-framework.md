@@ -1,6 +1,6 @@
 # ADR-0010: AI development framework — in-house skills, hooks and subagents on top of AGENTS.md
 
-- **Status:** Accepted (2026-12-06). Amended by ADR-0021: review after the PR, then the agent merges.
+- **Status:** Accepted (2026-12-06). Amended by ADR-0021: review after the PR, then the agent merges. Amended by [ADR-0025](0025-one-agent-runs-a-task-end-to-end.md) (2026-12-10): plan step, the `run-task` and `orchestrate` skills, model roles.
 - **Date:** 2026-12-06
 - **Research:** [docs/research/006-ai-dev-framework.md](../research/006-ai-dev-framework.md)
 - **Changes:** [ADR-0013](0013-observability-security-cost.md) → budget input: C is its own ceiling ($10, up to $15 by an owner decision in a PR), independent of the AI subscription; VAT contingency removed (owner's budget change, 2026-12-06). Every cap, budget, brake and the kill switch at G = C − GitHub spend stay as ADR-0013 sets them. ADR-0013's status line says `Amended by ADR-0010: budget input independent of the AI subscription; VAT contingency removed`.
@@ -53,20 +53,22 @@ Rules:
 
 Every piece of work starts from a task: a GitHub issue (ADR-0009), or a task file until task-107 migrates the backlog. The agent picks a lane at the start of `work-task`:
 
-| Step | Lane S: small change | Lane F: feature | Lane R: research or decision | Skill | Model, effort |
+*Amended by ADR-0021 (2026-12-07) and ADR-0025 (2026-12-10): review after the PR in every lane, then the agent merges; a plan on the issue; CI before review; model roles.* `run-task` chains these steps for one task; `orchestrate` runs several tasks (ADR-0025).
+
+| Step | Lane S: small change | Lane F: feature | Lane R: research or decision | Skill | Model role |
 |---|---|---|---|---|---|
 | 1. Start | ✓ | ✓ | ✓ | `work-task` | session model |
-| 2. Spec: acceptance criteria (EARS), clarify questions, test level per criterion | criteria already in the task | ✓ (first commit of the PR) | — | `write-spec` | Opus, high |
-| 3. Plan | in head | plan mode, in chat; persisted in the task Notes only if the work spans chats | — | — | Opus (`opusplan` is fine) |
-| 4. Research and ADR | — | only if a costly-to-reverse choice appears | ✓ | `research-report` | Opus, medium; web fetching in a `source-fetcher` subagent |
-| 5. Implement test-first | ✓ | ✓ | — | `tdd-core` (Phase B) | Sonnet, medium |
-| 6. Tests at the lowest level that catches the failure | ✓ | ✓ | — | `tdd-core` | Sonnet |
-| 7. Review in a fresh context against criteria and standards | self-check with the skill | `reviewer` subagent | `reviewer` subagent for the ADR | `review-change` | Opus, medium |
-| 8. Docs sweep | ✓ | ✓ | ✓ | `docs-sweep` | Sonnet or Haiku |
-| 9. PR | ✓ | ✓ | ✓ | `open-pr` | session model |
+| 2. Plan, posted as an issue comment | ✓ (a few lines) | ✓ | ✓ | `run-task` | session model |
+| 3. Spec: acceptance criteria (EARS), clarify questions, test level per criterion | criteria already in the task | ✓ (in the issue body) | — | `write-spec` | default |
+| 4. Research and ADR | — | only if a costly-to-reverse choice appears | ✓ | `research-report` | default; web fetching in a `source-fetcher` subagent (light) |
+| 5. Implement test-first, tests at the lowest level that catches the failure | ✓ | ✓ | — | `tdd-core` (Phase B) | default; light for docs-only work and chores |
+| 6. Verify by running it | ✓ | ✓ | — | `run-task` | session model |
+| 7. Docs sweep | ✓ | ✓ | ✓ | `docs-sweep` | session model |
+| 8. PR, then green CI | ✓ | ✓ | ✓ | `open-pr` | session model |
+| 9. Review in a fresh context, fix, repeat (at most 3 rounds), merge | ✓ | ✓ | ✓ (the Proposed ADR waits for the owner) | `review-change` | `reviewer` subagent: default; light for docs-only PRs |
 | 10. Owner verdict on an ADR | — | if step 4 ran | ✓ | `accept-adr` | session model |
 
-The "Model, effort" column is applied as section 5 describes: by the model of the chat that runs the step, or by the subagent's own `model`. It never means switching models inside one chat. In lanes S and R, inline steps run on the chat's model. The column applies to lane F's separate chats and to subagent rows.
+The "Model role" column names the roles in [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Model and session 2 (default: Opus, medium effort; light: Sonnet). A role is applied by the model a chat starts on, or by a subagent's own `model` and `effort`; never by switching models inside one chat. The owner overrides it per task with a `Model:` line in the issue's Notes.
 
 Lane S fits within one chat and the task's existing criteria. Anything bigger is lane F, or is split into tasks first.
 
@@ -82,9 +84,11 @@ This is the consumable list for task-11. "Now" means plain Markdown and POSIX `s
 | `write-spec` | Goal → EARS acceptance criteria, clarify questions, analyze step (criteria vs standards), test level per criterion | `backlog/README.md`, `engineering.md` → Testing | Now |
 | `research-report` | Research procedure, report skeleton, sources format, Proposed ADR, decision policy (what the agent decides vs the owner) | `docs/research/README.md`, `docs/adr/template.md`, ADR README | Now |
 | `docs-sweep` | Propagation sweep: list changed values, `git grep` each, fix living docs, record in Notes | `engineering.md` → Documentation stays current | Now |
-| `review-change` | Hand the diff and the task file to the `reviewer` subagent, then triage findings | standards, task criteria | Now |
+| `review-change` | Fresh-context review rounds (a new `reviewer` per round; later rounds verify the previous findings), fixes, merge checklist and merge (amended by ADR-0021 and ADR-0025) | standards, task criteria | Now |
 | `open-pr` | Rebase on `origin/main`, PR body (docs touched, sweep, skills used, decided-by-agent items, owner questions, monthly cost), `gh pr create` | `engineering.md` → Change management, ADR-0008 | Now |
 | `accept-adr` | Record the owner's verdict: ADR status, ADR index, ROADMAP row, follow-ups copied into tasks, sweep, close the task | ADR README, `engineering.md` rules 2–4 | Now |
+| `run-task` | One task end to end: the steps of section 3, owner checkpoints, stage record for resuming (ADR-0025, 2026-12-10) | `docs/standards/ai-agents.md` → Task lifecycle | Now |
+| `orchestrate` | A goal over several tasks: task agents, reviews, merges, batched owner questions (ADR-0025, 2026-12-10) | `docs/standards/ai-agents.md` → Task lifecycle 7 | Now |
 | `tdd-core` | Red, green, refactor on the functional core with the real test, property and mutation commands | ADR-0014, ADR-0006 test stack | Phase B |
 
 **Subagents** (`.claude/agents/<name>.md`, Claude Code only; other tools run the same skill inline)
@@ -124,18 +128,11 @@ Test-output filtering: configure terse reporters (Vitest prints failures only) r
 
 **Pick the model at chat start and keep it.** Switching models mid-chat, or editing AGENTS.md mid-chat, likely throws away the prompt cache (caches are per model and per prefix; see the report).
 
-Per-step models from section 3 are applied in two ways, never by a mid-chat `/model` switch:
+*Amended by ADR-0025 (2026-12-10):* two roles replace the per-step models, to save tokens. **Default** (`opus`, effort `medium`) for code, netcode, security, design, specs, research, ADRs, the orchestrator and reviews of such PRs; **light** (`sonnet`, effort `medium`) for docs-only changes, chores, mechanical edits, fetching sources, exploration and reviews of docs-only PRs. The table of record is [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Model and session 2. Roles are applied without a mid-chat `/model` switch:
 
-- **Separate chats per step in lane F.** The spec chat (Opus, `high`) ends with the spec committed as the PR's first commit. Implementation runs in a new chat (Sonnet, `medium`) that starts from the task file and that commit. Lanes S and R run in one chat on one model: Sonnet for S, Opus for R.
-- **Subagents carry their own model** while the session keeps its model: `reviewer` runs on `opus`, `source-fetcher` on `sonnet`, and `Explore` calls pass `haiku` or `sonnet`.
-- **Allowed exception: `opusplan`.** It switches by design (Opus in plan mode, Sonnet while executing) and may be the chat model for lane F when the spec, plan and implementation fit in one chat.
-
-Defaults by kind of work:
-
-- **Opus** for research, specs, architecture, ADRs and review.
-- **Sonnet**, or `opusplan`, for implementing from a clear spec.
-- **Haiku** or **Sonnet** subagents for exploration, fetching and sweeps.
-- **Effort:** `medium` by default, `high` for specs and architecture.
+- **A chat's model at its start**: picked by the owner, or by the orchestrator when it starts a task agent with the host's model option.
+- **Subagents carry their own model**: `reviewer` runs on the default role (`opus`, `medium`) and is passed the light model per call for a docs-only PR; `source-fetcher` runs on the light role; `Explore` calls pass the light model.
+- **The owner overrides** per task with a `Model: default` or `Model: light` line in the issue's Notes, or in chat.
 
 **Session hygiene:**
 
@@ -215,3 +212,4 @@ Each is copied into the named task's Notes in the PR that accepts this ADR.
 
 - 2026-12-06, first draft (task-6).
 - 2026-12-06, accepted: Spec Kit trial added to section 1 and Revisit; ADR-0009's changes applied (task issue, issue-structure check instead of task lint, Phase B tasks under the Bootstrap epic); subscription section and Context follow the owner's budget change (AI subscription budgeted separately; the VAT contingency removed); Changes line amends ADR-0013's budget input (review r1).
+- 2026-12-10, amended by ADR-0025 (accepted that day; owner: accepted ADRs are updated in place to state the current rule): section 3 table (plan, verify, CI, review after the PR in every lane, model roles; also brings in ADR-0021's change), section 4 skill rows (`review-change`, `run-task`, `orchestrate`), section 5 model policy.

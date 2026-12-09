@@ -78,7 +78,7 @@ Slices 2–4 build on each other; slice 5 needs only slice 1; slice 6 needs 4 an
 
 The checks and agent tooling specified by task-11 are sibling issues under the same epic, each blocked by the slice it needs (owner, 2026-12-08): [#136](https://github.com/AndriiZakopets/pet-game/issues/136) (pnpm toolchain and `ci.yml`) for #98, #99, #100, #101 and #103; [#137](https://github.com/AndriiZakopets/pet-game/issues/137) (the web shell) for #102 and #104: oxlint and oxfmt ([#98](https://github.com/AndriiZakopets/pet-game/issues/98)); coverage and mutation gates ([#99](https://github.com/AndriiZakopets/pet-game/issues/99)); docs drift, issue-structure check, instruction budgets, skill lint and PR body ([#100](https://github.com/AndriiZakopets/pet-game/issues/100)); Conventional Commits, PR title and hook runner ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)); size budgets ([#102](https://github.com/AndriiZakopets/pet-game/issues/102)); Phase B agent hooks and `tdd-core` ([#103](https://github.com/AndriiZakopets/pet-game/issues/103)); i18n and accessibility checks ([#104](https://github.com/AndriiZakopets/pet-game/issues/104)).
 
-Process first (owner, 2026-12-09): one agent runs a task end to end with the `run-task` skill and owner checkpoints ([#152](https://github.com/AndriiZakopets/pet-game/issues/152), ADR-0025 Proposed).
+Process first (owner, 2026-12-09): one agent runs a task end to end with the `run-task` skill and owner checkpoints ([#152](https://github.com/AndriiZakopets/pet-game/issues/152), ADR-0025 Accepted 2026-12-10).
 
 ## Phase C — Platform core
 

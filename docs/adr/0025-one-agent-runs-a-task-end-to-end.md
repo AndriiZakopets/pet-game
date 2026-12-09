@@ -1,6 +1,6 @@
 # ADR-0025: One agent runs a task end to end, with owner checkpoints and an optional orchestrator
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-10)
 - **Date:** 2026-12-09
 - **Research:** none; the practice of #138–#151, recorded in [#152](https://github.com/AndriiZakopets/pet-game/issues/152) → Context.
 - **Changes:**
@@ -45,3 +45,15 @@ Rule text: [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Task l
 - Harder: the task agent must remember to record its stage; a missed stage comment costs a slower resume, not a wrong merge, because the merge checklist reads GitHub's state.
 - Follow-ups: the skill lint and PR-body checks in #100 cover `run-task` like any skill; `tdd-core` (#103) plugs into the implement stage when it exists.
 - Revisit when the dry run or the next three tasks show a stage the skill does not cover, or the owner wants a checkpoint by default.
+
+## Owner's verdict
+
+- **2026-12-10: accepted** (owner, on PR #153), with one addition: the ADRs must not contradict each other or carry outdated wording, so ADR-0010 and ADR-0021 are updated in place to state the current rules, each with a dated `Amended by ADR-0025 (2026-12-10)` note, and `docs/adr/README.md` now allows that for an amended ADR. Answers to the owner questions on PR #153:
+  1. ADR-0025: accepted as written, plus the addition above.
+  2. Dry run on a real small issue: after this PR merges, the owner starts it in a fresh thread on #101 (with `Checkpoint: plan`) and records the result on #152; this PR says `Refs #152`.
+  3. Default checkpoint: none by default (the recommended option); `Checkpoint: plan` only on #101 for the dry run.
+
+## Revision log
+
+- 2026-12-09, first draft (#152); the same day the owner added the orchestrator mode and the model roles (decision items 7 and 9); review round 1 added the loop after an owner answer.
+- 2026-12-10, accepted; ADR-0010 and ADR-0021 updated in place; `docs/adr/README.md` rule on amended ADRs changed (owner).
