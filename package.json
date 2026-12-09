@@ -19,7 +19,8 @@
     "test": "turbo run test",
     "build": "turbo run build",
     "e2e": "pnpm --filter @pet-game/web e2e",
-    "licenses:check": "node scripts/licenses/check.ts"
+    "licenses:check": "node scripts/licenses/check.ts",
+    "worktrees:prune": "node scripts/worktrees/prune.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",
