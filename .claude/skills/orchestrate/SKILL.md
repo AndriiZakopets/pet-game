@@ -79,7 +79,7 @@ Run `review-change` steps 1–2 yourself: a new reviewer per round with the roun
 
 ## 5. Merge or hold
 
-Run `review-change` step 5 (merge checklist, `gh pr merge <n> --squash --match-head-commit <sha>`) or step 6 (hold for the owner). Ask the task agent to record it with a `Stage:` comment, and to continue with the next PR when the plan splits the task. When `main` moves under other open PRs, tell their agents to rebase; a rebase with conflicts costs one more review round.
+Run `review-change` step 5 (merge checklist, `gh pr merge <n> --squash --match-head-commit <sha>`, then `pnpm worktrees:prune --apply` from your own worktree, which removes the task agent's worktree and its review worktrees) or step 6 (hold for the owner). Ask the task agent to record it with a `Stage:` comment, and to continue with the next PR when the plan splits the task. When `main` moves under other open PRs, tell their agents to rebase; a rebase with conflicts costs one more review round.
 
 ## 6. The owner
 
