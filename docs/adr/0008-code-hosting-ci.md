@@ -1,6 +1,6 @@
 # ADR-0008: Code hosting and CI/CD — GitHub Free, GitHub Actions, local guard for `main`
 
-- **Status:** Accepted (2026-12-05). Amended by [ADR-0011](0011-environments-testing.md) (Accepted 2026-12-06): CI scope is never cut to save Actions minutes. The 80 % Revisit-if mark stays as an early look (ADR-0013: a monthly look, GitHub's 90/100 % email); only its precondition "after the mitigations (including e2e once per PR)" is dropped. When the allowance runs out, the owner makes the repository public or buys GitHub Pro. Amended by [ADR-0003](0003-git-workflow.md) (Accepted 2026-12-06): release gate for squash and Release PR commits; release-please files exempt from root-file rule. Amended by [ADR-0007](0007-runtime-and-deploys.md) (Accepted 2026-12-06): every deploy step uses service-account impersonation (Cloud Run does not support direct federation).
+- **Status:** Accepted (2026-12-05). Amended by [ADR-0011](0011-environments-testing.md) (Accepted 2026-12-06): CI scope is never cut to save Actions minutes. The 80 % Revisit-if mark stays as an early look (ADR-0013: a monthly look, GitHub's 90/100 % email); only its precondition "after the mitigations (including e2e once per PR)" is dropped. When the allowance runs out, the owner makes the repository public or buys GitHub Pro. Also from ADR-0011: e2e per PR is Chromium only on ready PRs (Firefox and WebKit on staging), and previews run for ready PRs or drafts labelled `preview` or `do-not-merge`. Amended by [ADR-0003](0003-git-workflow.md) (Accepted 2026-12-06): release gate for squash and Release PR commits; release-please files exempt from root-file rule. Amended by [ADR-0007](0007-runtime-and-deploys.md) (Accepted 2026-12-06): every deploy step uses service-account impersonation (Cloud Run does not support direct federation).
 - **Date:** 2026-12-05
 - **Research:** [docs/research/004-code-hosting-ci.md](../research/004-code-hosting-ci.md)
 - **Changes:** none. The per-pool image split under "Deploy only what changed" is a proposal for task-3; if task-3 adopts it, its ADR-0007 amends [ADR-0017](0017-platform-room-runtime.md) ("same image" in both pools). Takes over the task-4 follow-ups of [ADR-0006](0006-stack.md): Turborepo cache in CI and persisting Stryker's incremental file (see Pipeline shape).
@@ -71,14 +71,14 @@ Facts that shape it (research → "Facts"):
   1. `affected`: `turbo query affected` over a full-history checkout (`fetch-depth: 0`, `filter: blob:none`).
   2. `checks`: lint, typecheck, unit and property tests, `formatjs verify` in one job.
   3. `mutation` (StrykerJS incremental), only when core is affected. Stryker's incremental file is persisted in the Actions cache between runs (ADR-0006 follow-up).
-  4. `e2e` (three browsers), only when the web or game client is affected and the PR is not a draft.
-  5. `preview` for affected deployables.
+  4. `e2e` in Chromium only, against the PR's preview, on every push of a ready PR when `web`, a game client or a room server is affected. Firefox and WebKit run on staging before production. *(Amended by ADR-0011, 2026-12-06: e2e scope per PR and when previews run.)*
+  5. `preview` for affected deployables, on a ready PR or a draft labelled `preview` or `do-not-merge`. *(Amended by ADR-0011, 2026-12-06: e2e scope per PR and when previews run.)*
   - `cancel-in-progress` on each ref.
   - Turborepo cache (`.turbo`) in the Actions cache, inside its 10 GB limit (ADR-0006 follow-up). Vercel Remote Cache is not used: it would add a vendor outside Google Cloud.
   - Light jobs on a 1-core runner.
 - **`release.yml`** on `main`.
   - Build each affected deployable's image **once**, tagged by commit SHA.
-  - Staging, then smoke and canary. Production gets the **same digests** only when a Release PR merges (ADR-0003, ADR-0007). Stages from `docs/runbooks/release-and-rollback.md`.
+  - Staging, then smoke and canary. Production gets the **same digests** only when a Release PR merges (ADR-0003, ADR-0007). Stages from `docs/runbooks/release-and-rollback.md`. *(Amended by ADR-0003, 2026-12-06: promotion on release.)*
 - **Scheduled:** a weekly full mutation run and the rollback drill.
 - **Estimated usage:** about 2,160 minutes in an active month without mitigation. That drops to about 1,700 with `cancel-in-progress` and 1-core runners for light jobs, and to about 1,450 if e2e runs once per PR (research → section 2).
 - **CI scope is never cut to save Actions minutes.** The levers that trim it (e2e once per PR and the others ADR-0011 lists) are optional optimisations, off by default, turned on only for speed or noise. If the allowance runs out, the owner makes the repository public or buys GitHub Pro. *(Amended by ADR-0011, 2026-12-06.)*
@@ -165,4 +165,4 @@ The owner wants deploys to work this way (2026-12-05). How the images are split 
 ## Revision log
 
 - 2026-12-05, accepted (see Owner's verdict).
-- 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): release gate, `release.yml` promotion and the root-file rule follow ADR-0003 (squash and Release PR commits, promotion on release, release-please files exempt); the CI-minute rule, the allowance consequence and the 80 % Revisit-if mark follow ADR-0011 (CI never cut for budget); the task-3 proposal is marked adopted and Keyless access uses impersonation for every deploy step (ADR-0007, whose amendment had not reached this status line).
+- 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): release gate, `release.yml` promotion and the root-file rule follow ADR-0003 (squash and Release PR commits, promotion on release, release-please files exempt); the CI-minute rule, the allowance consequence and the 80 % Revisit-if mark follow ADR-0011 (CI never cut for budget), and so do Pipeline shape items 4 and 5 (e2e in Chromium on ready PRs, previews for ready PRs or labelled drafts); the task-3 proposal is marked adopted and Keyless access uses impersonation for every deploy step (ADR-0007, whose amendment had not reached this status line).

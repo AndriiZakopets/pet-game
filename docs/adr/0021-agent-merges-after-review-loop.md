@@ -1,6 +1,6 @@
 # ADR-0021: Agents merge their own PRs after an independent review loop
 
-- **Status:** Accepted (2026-12-07, the owner's decision in chat). Amended by [ADR-0022](0022-agents-use-owner-gh-login.md): no GitHub MCP server. Amended by [ADR-0025](0025-one-agent-runs-a-task-end-to-end.md) (2026-12-10): what later review rounds receive, CI before review, merge checklist, the loop after an owner answer, orchestrated mode.
+- **Status:** Accepted (2026-12-07, the owner's decision in chat). Amended by [ADR-0022](0022-agents-use-owner-gh-login.md) (Accepted 2026-12-07): no GitHub MCP server. Amended by [ADR-0025](0025-one-agent-runs-a-task-end-to-end.md) (2026-12-10): what later review rounds receive, CI before review, merge checklist, the loop after an owner answer, orchestrated mode.
 - **Date:** 2026-12-07
 - **Research:** none; ADR-0012 → Options considered, item 6, lists the merge-gate options.
 - **Changes:**
@@ -44,3 +44,4 @@ Unchanged: pushes to `main` stay blocked by `.githooks/` and `.claude/hooks/guar
 
 - 2026-12-07, accepted (owner, in chat).
 - 2026-12-10, amended by ADR-0025 (owner: accepted ADRs are updated in place to state the current rule): decision items 2, 3, 4 and 5.
+- 2026-12-10, status line dates ADR-0022's amendment ([#155](https://github.com/AndriiZakopets/pet-game/issues/155)); no Decision change was needed, since ADR-0022 changed only this ADR's Changes line.
