@@ -50,6 +50,7 @@ Write the plan and post it: `gh issue comment N --body-file plan.md`. Lane S fit
 Stage: plan — <goes ahead | waits for the owner: why>
 
 - Lane: S | F | R
+- Model role: default | light (`docs/standards/ai-agents.md` → Model and session 2; a `Model:` line in Notes wins)
 - Approach: <how, in a few lines>
 - PRs: <one, or the split: 1. <title> (Refs #N), 2. <title> (Closes #N); sequential or stacked and why>
 - Criteria → evidence: <criterion → test name, command or file>

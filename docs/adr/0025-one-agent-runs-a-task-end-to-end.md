@@ -4,7 +4,7 @@
 - **Date:** 2026-12-09
 - **Research:** none; the practice of #138–#151, recorded in [#152](https://github.com/AndriiZakopets/pet-game/issues/152) → Context.
 - **Changes:**
-  - [ADR-0010](0010-ai-dev-framework.md) → section 3 (feature lifecycle): a plan step, posted on the issue, comes after step 1 in every lane; CI is waited for before each review; the `run-task` skill chains the steps and `orchestrate` runs several tasks. ADR-0010's status line gets `Amended by ADR-0025: plan step, the run-task and orchestrate skills`.
+  - [ADR-0010](0010-ai-dev-framework.md) → section 3 (feature lifecycle): a plan step, posted on the issue, comes after step 1 in every lane; CI is waited for before each review; the `run-task` skill chains the steps and `orchestrate` runs several tasks. Section 5 (model per step): the per-step models give way to two roles, default (Opus, medium effort) for code, security, design, specs, research and their reviews, light (Sonnet) for docs-only work, chores, fetching and docs-only reviews; lane F no longer moves implementation to Sonnet. ADR-0010's status line gets `Amended by ADR-0025: plan step, the run-task and orchestrate skills, model roles`.
   - [ADR-0021](0021-agent-merges-after-review-loop.md) → decision items 2 and 4: a review in round 2 or later also receives the previous round's findings to verify; every reviewer ends with a `VERDICT:` line; the merge also checks the closing references and the reviewed head SHA. ADR-0021's status line gets `Amended by ADR-0025: what later review rounds receive, merge checklist`.
 
 ## Context
@@ -37,6 +37,7 @@ Rule text: [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Task l
 6. Review rounds as option B; every reviewer ends with `VERDICT: ready`, `VERDICT: fix` or `VERDICT: owner — <reason>`. A review round is spent only on a head with green checks.
 7. Two modes. Solo: the owner starts a task agent, which runs its own reviews and merges. Orchestrated: the owner starts `orchestrate` with a goal; it picks tasks, starts one task agent per task on `run-task` (in parallel only where they do not conflict), runs the review rounds and merges; task agents stop at green CI and fix the relayed findings. The orchestrator never changes a branch itself, and asks the owner only what checkpoints and the owner-wait cases reserve for the owner, in one Ukrainian batch summary.
 8. Before merging: the closing references list exactly the issue this PR should close (or none), the head SHA is the one the last `ready` review saw (or differs only by a conflict-free rebase), checks are green on it, no owner-wait case applies; then `gh pr merge <n> --squash --match-head-commit <sha>`.
+9. Model and effort by role (owner, 2026-12-09, to save tokens): default (`opus`, `medium`) and light (`sonnet`, `medium`), mapped to kinds of work in `ai-agents.md` → Model and session 2 and applied in the subagent files, the per-call model option and the orchestrator's choice of model for task agents and reviewers. The owner overrides per task with a `Model:` line in Notes or in chat.
 
 ## Consequences
 

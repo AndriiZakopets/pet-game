@@ -45,6 +45,8 @@ Running in parallel: #M (touches <paths>); keep your edits to <shared files> min
 <"Stop after the plan and reply with it." when the owner asked for a plan checkpoint.>
 ```
 
+Start each task agent on its role's model and effort (`ai-agents.md` → Model and session 2) when the host lets you pick them: light for a docs-only or chore task (labels `docs` or `chore` and no code in the deliverables), default otherwise, or what the issue's `Model:` line says. A host without the option runs it on the session model.
+
 **Done when:** every task in the batch has a running agent, or a reason it waits.
 
 ## 3. When a task agent replies
@@ -60,7 +62,7 @@ Red checks, a wrong `closes`, or a head that differs from the one reported: send
 
 ## 4. Review rounds
 
-Run `review-change` steps 1–2 yourself: a new reviewer per round with the round-1 or round-k prompt, and read its `VERDICT:` line. Then:
+Run `review-change` steps 1–2 yourself: a new reviewer per round with the round-1 or round-k prompt, on the light model when every changed file is docs (`gh pr diff <n> --name-only`) and the default otherwise, and read its `VERDICT:` line. Then:
 
 - `VERDICT: fix`: relay the findings to the task agent:
 

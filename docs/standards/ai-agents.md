@@ -39,15 +39,30 @@ How agents (and humans) work in this repository: which instructions load when, t
 
 | Subagent | Tools | Model | Role |
 |---|---|---|---|
-| `reviewer` | Read, Grep, Glob, read-only Bash | `opus` | review a diff against the task criteria and standards; findings only |
-| `source-fetcher` | WebFetch, WebSearch | `sonnet` | fetch primary sources; facts with URL, access date and `unverified` marks |
+| `reviewer` | Read, Grep, Glob, read-only Bash | default (`opus`, `medium`); light per call for docs-only PRs | review a diff against the task criteria and standards; findings only |
+| `source-fetcher` | WebFetch, WebSearch | light (`sonnet`, `medium`) | fetch primary sources; facts with URL, access date and `unverified` marks |
 
 Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or decision; `work-task` picks one. Tools without subagents run the same procedure inline (the skill says how).
 
 ## Model and session
 
 1. Pick the model at chat start and keep it; switching models or editing AGENTS.md mid-chat throws away the prompt cache.
-2. Opus for research, specs, architecture, ADRs and review; Sonnet (or `opusplan`) for implementation from a clear spec; Haiku or Sonnet subagents for exploration, fetching and sweeps. Effort `medium` by default, `high` for specs and architecture.
+2. **Model and effort by role** (owner, 2026-12-09, to save tokens). Two roles; a model rename changes the role table and the `model:` lines in `.claude/agents/`, nothing else.
+
+   | Role | Claude Code model | Effort | Other tools |
+   |---|---|---|---|
+   | **default** | `opus` | `medium` | the tool's strongest model, medium reasoning |
+   | **light** | `sonnet` | `medium` | a cheaper, faster model |
+
+   | Work | Role |
+   |---|---|
+   | Code, netcode, security, design, specs, research, ADRs; the orchestrator itself | default |
+   | Reviews of PRs that change code, security, infrastructure or design | default |
+   | Docs-only changes, chores, mechanical edits (renames, sweeps, formatting) | light |
+   | Reviews of docs-only PRs (every changed file is Markdown, `.claude/` or a template) | light |
+   | Fetching sources (`source-fetcher`), exploration searches | light |
+
+   The role applies where a model is picked: a chat's model at its start (the owner, or the orchestrator starting a task agent), a subagent's `model:` and `effort:` lines, and the per-call model option when the caller starts a subagent or thread. The owner overrides it per task with a `Model: default` or `Model: light` line in the issue's Notes, or in chat.
 3. One task per chat. After two failed corrections, restart with a summary prompt.
 4. Parallel multi-agent runs are opt-in by the owner; starting `orchestrate` is that opt-in.
 
@@ -142,7 +157,7 @@ Claude Code hooks are fast feedback, never the only enforcement: each rule they 
 Accessed 2026-12-06.
 
 - Claude Code hooks reference (events, `matcher`, `tool_input.command` on stdin, exit code 2 blocks and returns stderr to the model, `$CLAUDE_PROJECT_DIR`, SessionStart stdout added to context): https://code.claude.com/docs/en/hooks
-- Claude Code subagents (`.claude/agents/<name>.md`; `name`, `description`, `tools`, `model`: `opus`, `sonnet`, `haiku`, `inherit`): https://code.claude.com/docs/en/sub-agents
+- Claude Code subagents (`.claude/agents/<name>.md`; `name`, `description`, `tools`, `model`: `sonnet`, `opus`, `haiku`, `fable`, a full model ID or `inherit`; `effort`: `low` to `max`; a per-call `model` alias overrides the file's `model`; accessed 2026-12-09): https://code.claude.com/docs/en/sub-agents
 - Claude Code skills (`.claude/skills/<name>/SKILL.md`; keep `SKILL.md` under 500 lines): https://code.claude.com/docs/en/skills
 - Agent Skills specification (`name` 1–64 characters, lowercase and hyphens, equals the folder; `description` 1–1,024 characters): https://agentskills.io/specification
 - Claude Code best practices (keep `CLAUDE.md` to what the agent cannot learn from the code; rules that must always hold belong in hooks or deny rules; a `Stop` hook is overridden after eight consecutive blocks): https://code.claude.com/docs/en/best-practices
