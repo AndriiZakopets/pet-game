@@ -45,7 +45,7 @@ provider "google" {
 }
 
 # Everything else: with the owner's user login, APIs such as Billing Budgets, Cloud Quotas and IAM
-# deny policies need a quota project; prod is it (created by the alias above first).
+# deny policies (if mcp_deny_policy) need a quota project; prod is it (created by the alias above first).
 provider "google" {
   region                = var.region
   user_project_override = true

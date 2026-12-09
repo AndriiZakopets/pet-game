@@ -57,30 +57,36 @@ locals {
     "roles/run.developer",
   ]
 
-  # Read-only, for `tofu plan` of both environments (resource settings and IAM policies). Not
-  # roles/viewer: it reads Firestore documents and logs, so any pull request job could read prod
-  # room records (nicknames), the data ADR-0012 keeps even from agent-reader. These roles and the
-  # custom role below read configuration only. If the first real plan (#141) lacks a permission,
-  # add it to the custom role; never datastore.viewer, logging.viewer or roles/viewer.
+  # Read-only, for `tofu plan` of both environments: configuration and IAM policies, never data.
+  # Not roles/viewer (reads Firestore documents and logs) and not roles/iam.securityReviewer (lists
+  # Firestore entities, log entries and objects): any pull request job could then read prod room
+  # records (nicknames), the data ADR-0012 keeps even from agent-reader. Predefined roles are
+  # checked against Google's role reference (2026-12-10; PR #154); every other read a plan needs is
+  # in the custom role below. If the first real plan (#141) lacks a permission, add it there,
+  # never a role that reads documents, logs or objects.
   read_only_roles = [
-    "roles/iam.securityReviewer",
-    "roles/iam.roleViewer",
-    "roles/browser",
-    "roles/serviceusage.serviceUsageViewer",
-    "roles/artifactregistry.reader",
-    "roles/compute.viewer",
-    "roles/dns.reader",
-    "roles/firebase.managementServiceViewer",
-    "roles/firebasehosting.viewer",
-    "roles/run.viewer",
+    "roles/browser",                # projects, project IAM policy
+    "roles/compute.viewer",         # network, firewall, instance and its IAM policy, custom-role use
+    "roles/dns.reader",             # zones and record sets
+    "roles/firebasehosting.viewer", # Firebase project, Hosting sites
+    "roles/iam.roleViewer",         # custom roles
+    "roles/run.viewer",             # Cloud Run service and its IAM policy
   ]
 
   plan_reader_permissions = [
+    "artifactregistry.repositories.get",
+    "artifactregistry.repositories.getIamPolicy",
+    "artifactregistry.repositories.list",
     "datastore.databases.get",
     "datastore.databases.getMetadata",
-    "datastore.indexes.get",
-    "datastore.indexes.list",
+    "datastore.schemas.get", # `datastore.indexes.*` is its alias (Firestore IAM docs)
+    "datastore.schemas.list",
+    "dns.managedZones.getIamPolicy",
+    "iam.serviceAccounts.get",
+    "iam.serviceAccounts.getIamPolicy",
+    "iam.serviceAccounts.list",
     "storage.buckets.get",
+    "storage.buckets.getIamPolicy",
     "storage.buckets.list",
   ]
 

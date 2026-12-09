@@ -184,14 +184,63 @@ run "least_privilege" {
     error_message = "No impersonation grant until the agent account exists."
   }
 
+  # Every role deploy-preview holds, by project. Prod gets only the plan roles: an allow-list, so a
+  # role that reads data (roles/viewer, roles/iam.securityReviewer, datastore.viewer, logging.*)
+  # cannot slip in under another name.
   assert {
-    condition     = length([for k in keys(google_project_iam_member.grants) : k if startswith(k, "preview/") && can(regex("roles/(viewer|datastore[.]viewer|datastore[.]user|logging[.].*)$", k)) && !startswith(k, "preview/nonprod/roles/datastore.user")]) == 0
-    error_message = "deploy-preview reads no Firestore documents or logs for its plans (prod room records hold nicknames)."
+    condition = toset([for k in keys(google_project_iam_member.grants) : trimprefix(k, "preview/prod/") if startswith(k, "preview/prod/")]) == toset([
+      "planReader",
+      "roles/browser",
+      "roles/compute.viewer",
+      "roles/dns.reader",
+      "roles/firebasehosting.viewer",
+      "roles/iam.roleViewer",
+      "roles/run.viewer",
+    ])
+    error_message = "deploy-preview in prod: exactly the configuration-reading plan roles (prod room records hold nicknames)."
   }
 
   assert {
-    condition     = toset(google_project_iam_custom_role.plan_reader["prod"].permissions) == toset(["datastore.databases.get", "datastore.databases.getMetadata", "datastore.indexes.get", "datastore.indexes.list", "storage.buckets.get", "storage.buckets.list"])
-    error_message = "The plan reader reads configuration, not documents or objects."
+    condition = toset([for k in keys(google_project_iam_member.grants) : trimprefix(k, "preview/nonprod/") if startswith(k, "preview/nonprod/")]) == toset([
+      "planReader",
+      "roles/browser",
+      "roles/compute.viewer",
+      "roles/dns.reader",
+      "roles/firebasehosting.viewer",
+      "roles/iam.roleViewer",
+      "roles/run.viewer",
+      "roles/artifactregistry.writer",
+      "roles/datastore.user",
+      "roles/firebasehosting.admin",
+      "roles/run.developer",
+      "roles/storage.objectViewer",
+    ])
+    error_message = "deploy-preview in nonprod: the plan roles plus the preview deploy roles, nothing else."
+  }
+
+  assert {
+    condition = toset(google_project_iam_custom_role.plan_reader["prod"].permissions) == toset([
+      "artifactregistry.repositories.get",
+      "artifactregistry.repositories.getIamPolicy",
+      "artifactregistry.repositories.list",
+      "datastore.databases.get",
+      "datastore.databases.getMetadata",
+      "datastore.schemas.get",
+      "datastore.schemas.list",
+      "dns.managedZones.getIamPolicy",
+      "iam.serviceAccounts.get",
+      "iam.serviceAccounts.getIamPolicy",
+      "iam.serviceAccounts.list",
+      "storage.buckets.get",
+      "storage.buckets.getIamPolicy",
+      "storage.buckets.list",
+    ])
+    error_message = "The plan reader holds exactly these configuration reads."
+  }
+
+  assert {
+    condition     = length([for perm in google_project_iam_custom_role.plan_reader["prod"].permissions : perm if can(regex("^(datastore[.]entities|logging[.]|storage[.]objects|secretmanager[.]|firebasedatabase[.])", perm))]) == 0
+    error_message = "The plan reader never reads documents, logs, objects or secrets."
   }
 
   assert {

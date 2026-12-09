@@ -76,8 +76,11 @@ resource "google_service_account_iam_member" "agent_impersonation" {
 # policy needs iam.denypolicies.create, which Project Owner lacks and whose role (Deny Admin) can be
 # granted only on an organization (https://docs.cloud.google.com/iam/docs/roles-overview,
 # https://docs.cloud.google.com/iam/docs/roles-permissions/iam → Deny Admin), and these projects
-# have none. Without it, agents stay read-only because agent-reader holds only viewer-type roles: an
-# MCP tool runs with the caller's permissions, so a write tool fails on the service's own IAM check.
+# have none (owner, 2026-12-10: accepted; #157 records it in ADR-0012). Without it, agent-reader
+# still has no write access to any project resource: an MCP tool runs with the caller's
+# permissions, so a write tool fails on the service's own IAM check. The one exception is Trace's
+# own configuration: roles/cloudtrace.user (ADR-0012; Google has no read-only Trace role) can
+# create and delete Trace tasks and trace scopes, which hold no room or player data.
 # Turn it on (mcp_deny_policy = true) if the projects ever move under an organization.
 variable "mcp_deny_policy" {
   description = "Create the IAM deny policy on non-read-only MCP tools (needs Deny Admin on an organization)."

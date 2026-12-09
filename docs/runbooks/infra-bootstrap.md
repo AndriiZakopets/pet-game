@@ -13,9 +13,9 @@ Layout, checks and conventions: [`infra/README.md`](../../infra/README.md).
 
 ## Steps
 
-### 1. Choose the project IDs
+### 1. Project IDs
 
-Project IDs are global and permanent. The committed proposal is `snailz3-game-prod` and `snailz3-game-nonprod` (`infra/bootstrap/terraform.tfvars`, `infra/envs/*/terraform.tfvars`). If you want other IDs, or step 6 says an ID is taken, change them in those three files through a pull request first.
+Project IDs are global and permanent: `snailz3-game-prod` and `snailz3-game-nonprod` (owner, 2026-12-10; in `infra/bootstrap/terraform.tfvars` and `infra/envs/*/terraform.tfvars`). If step 6 says an ID is taken, pick another and change it in those three files through a pull request first.
 
 ### 2. Log in
 
@@ -24,14 +24,13 @@ gcloud auth login
 gcloud auth application-default login   # OpenTofu uses these Application Default Credentials
 ```
 
-### 3. Find the billing account and its currency
+### 3. Find the billing account ID
 
 ```sh
 gcloud billing accounts list
-gcloud billing accounts describe XXXXXX-XXXXXX-XXXXXX --format='value(currencyCode)'
 ```
 
-Budgets must be in the billing account's currency. If it is not `USD`, stop here and tell the agent: the budget amounts (ADR-0013: $10, $7, $1.50, $1, $0.50) are converted into that currency in a pull request first.
+The billing account is in USD (owner, 2026-12-10), the currency of the budget amounts.
 
 ### 4. Set the inputs for this shell
 
@@ -59,7 +58,7 @@ tofu plan -out=bootstrap.tfplan
 tofu apply bootstrap.tfplan
 ```
 
-Read the plan before applying: about 120 resources, all `create`, nothing `destroy`. What it creates and what it costs is under [What the bootstrap creates](#what-the-bootstrap-creates).
+Read the plan before applying: about 130 resources, all `create`, nothing `destroy`. What it creates and what it costs is under [What the bootstrap creates](#what-the-bootstrap-creates).
 
 If the apply stops part-way, fix the cause and run step 6 again; finished resources are kept. Known causes:
 
