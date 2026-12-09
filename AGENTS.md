@@ -16,7 +16,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 - `docs/git-workflow.md` — branch, merge, release and hotfix commands (ADR-0003). Read before creating a branch or a PR.
 - `README.md` → Setup — clone setup, prerequisites (gitleaks, lychee, Node, pnpm), file policy, MCP servers. Read when a tool is missing or a check fails.
 - `.claude/skills/` — procedures for recurring steps: `run-task` (one task, end to end), `orchestrate` (a goal over several tasks), `work-task`, `write-spec`, `research-report`, `docs-sweep`, `review-change`, `open-pr`, `accept-adr`. Whatever tool you use, read the matching `SKILL.md` before that step.
-- `docs/runbooks/` — release, rollback, `github-settings.md` (expected repository and account settings, read-only audit). Read before touching deploy pipelines, infrastructure or GitHub settings.
+- `docs/runbooks/` — release, rollback, `github-settings.md` (expected repository and account settings, read-only audit), `infra-bootstrap.md` (the owner's one-time OpenTofu bootstrap). Read before touching deploy pipelines, infrastructure or GitHub settings.
 - `prototypes/` — throwaway spikes, each with a README. Never imported by product code; deleted or archived by the task its ADR names (its README says which).
 - `CONTRIBUTING.md` — the human entry point; it only points here.
 
@@ -63,3 +63,4 @@ Prerequisites and details: `README.md` → Setup.
 - **Once per clone:** `git config core.hooksPath .githooks`. The hooks guard `main` and scan for secrets with gitleaks (ADR-0008); never bypass them with `--no-verify`.
 - **Code:** `pnpm run setup` once (also installs Chromium; `--all` adds Firefox and WebKit); `pnpm verify` before a PR (format, lint, typecheck, tests, licenses); `pnpm e2e` for the browser tests; `pnpm dev` for the web shell and both room servers; `pnpm bots` for bots playing a realtime room on that stack; `pnpm format` to fix.
 - **Docs checks:** `sh scripts/checks/all.sh` (links and anchors, ADR index, file policy; needs lychee). A new `*.sh` needs `git add --chmod=+x <file>`.
+- **Infrastructure:** `sh infra/check.sh` (OpenTofu format, validate and tests against mocked providers; needs `tofu`). Never `tofu apply` or a `gcloud` write: the owner applies `infra/bootstrap`, CI the environments (`infra/README.md`).

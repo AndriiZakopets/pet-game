@@ -30,6 +30,8 @@ Prerequisite: [gitleaks](https://github.com/gitleaks/gitleaks) 8.19 or later on 
 
 For the docs checks (`sh scripts/checks/all.sh`, the same checks CI runs on every pull request in [`.github/workflows/ci.yml`](.github/workflows/ci.yml)): [lychee](https://github.com/lycheeverse/lychee) 0.24 or later (Windows: `winget install --id lycheeverse.lychee -e`; macOS: `brew install lychee`). Only the link check needs it ([#37](https://github.com/AndriiZakopets/pet-game/issues/37)).
 
+For the infrastructure checks (`sh infra/check.sh`, the same script CI runs in `ci.yml` → `infra` when `infra/` changes): [OpenTofu](https://opentofu.org) 1.13.11 as `tofu` on `PATH`. Without admin rights: download `tofu_1.13.11_<os>_<arch>` from the [release page](https://github.com/opentofu/opentofu/releases/tag/v1.13.11), check it against `tofu_1.13.11_SHA256SUMS`, and put `tofu` (`tofu.exe` on Windows) in a directory on `PATH`, for example `~/.local/bin`. The checks need no Google Cloud login; the owner's one-time bootstrap does ([`docs/runbooks/infra-bootstrap.md`](docs/runbooks/infra-bootstrap.md)).
+
 ### Line endings and file modes
 
 The owner works on Windows; agents and CI work on Linux. The repository keeps files identical on both:

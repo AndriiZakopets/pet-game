@@ -1,7 +1,8 @@
 # CI (ADR-0008): runs on every pull request, every push to main and weekly. It always runs;
-# jobs are skipped with `if:`. Today: `affected` → `checks` → `e2e`. Later slices of #28 add
-# `mutation` and `preview`; #98–#104 add their checks to `checks`.
-# Locally: `pnpm verify` (code), `pnpm e2e` (browser tests) and `sh scripts/checks/all.sh` (docs);
+# jobs are skipped with `if:`. Today: `affected` → `checks` → `e2e`, and `affected` → `infra`. Later
+# slices of #28 add `mutation` and `preview`; #98–#104 add their checks to `checks`.
+# Locally: `pnpm verify` (code), `pnpm e2e` (browser tests), `sh scripts/checks/all.sh` (docs) and
+# `sh infra/check.sh` (OpenTofu);
 # the secret scan runs in the git hooks.
 # Actions are GitHub's own, pinned by full commit SHA (repository setting, docs/runbooks/github-settings.md);
 # Dependabot updates the pins (.github/dependabot.yml). Tool binaries are pinned by version and
@@ -30,6 +31,8 @@ env:
   LYCHEE_SHA256: 1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a # lychee-x86_64-unknown-linux-gnu.tar.gz
   GITLEAKS_VERSION: "8.30.1"
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb # gitleaks_8.30.1_linux_x64.tar.gz
+  TOFU_VERSION: "1.13.11" # also infra/*/versions.tf → required_version and README.md → Setup
+  TOFU_SHA256: a1a6709a90d0e83a8ad8108df9a1aeec7e9d33127670e5a4ccbe244125a79e44 # tofu_1.13.11_linux_amd64.tar.gz
   TURBO_TELEMETRY_DISABLED: "1"
 
 jobs:
@@ -39,6 +42,7 @@ jobs:
     outputs:
       base: ${{ steps.diff.outputs.base }}
       lockfile_changed: ${{ steps.diff.outputs.lockfile_changed }}
+      infra: ${{ steps.diff.outputs.infra }}
       e2e: ${{ steps.e2e.outputs.e2e }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,9 +67,11 @@ jobs:
             push) git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null && base="$PUSH_BEFORE" || true ;;
           esac
           if [ -z "$base" ] || ! git diff --quiet "$base" HEAD -- pnpm-lock.yaml; then lockfile=true; else lockfile=false; fi
+          if [ -z "$base" ] || ! git diff --quiet "$base" HEAD -- infra .github/workflows/ci.yml; then infra=true; else infra=false; fi
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "lockfile_changed=$lockfile" >> "$GITHUB_OUTPUT"
-          echo "base: ${base:-none (everything affected)}; lockfile changed: $lockfile"
+          echo "infra=$infra" >> "$GITHUB_OUTPUT"
+          echo "base: ${base:-none (everything affected)}; lockfile changed: $lockfile; infra changed: $infra"
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -189,6 +195,39 @@ jobs:
       - name: Dependency audit (lockfile changed; ADR-0020)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.affected.outputs.lockfile_changed == 'true' }}
         run: pnpm audit --audit-level=high
+
+  infra:
+    # OpenTofu (ADR-0007): format, validate and `tofu test` (plans against mocked providers) for
+    # every root and module in infra/; no credentials and no cloud calls. Real plans with the
+    # deploy identities arrive with the pipelines (#141).
+    needs: affected
+    if: ${{ needs.affected.outputs.infra == 'true' }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install OpenTofu (pinned, SHA-256 verified)
+        run: |
+          set -eu
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; cd "$RUNNER_TEMP"
+          tofu=tofu_${TOFU_VERSION}_linux_amd64.tar.gz
+          curl -sSfLo "$tofu" "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/$tofu"
+          printf '%s  %s\n' "$TOFU_SHA256" "$tofu" | sha256sum -c -
+          tar -xzf "$tofu" -C "$bin" tofu
+          echo "$bin" >> "$GITHUB_PATH"
+          "$bin/tofu" version
+
+      - name: Provider cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/opentofu-plugins
+          key: tofu-providers-${{ hashFiles('infra/**/.terraform.lock.hcl') }}
+
+      - name: Format, validate, test (sh infra/check.sh)
+        run: sh infra/check.sh
 
   e2e:
     # ADR-0011 level 8: Playwright with axe in Chromium on pull requests, against the production
