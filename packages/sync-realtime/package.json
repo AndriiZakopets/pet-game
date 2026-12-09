@@ -4,7 +4,10 @@
   "license": "UNLICENSED",
   "type": "module",
   "exports": {
-    ".": "./src/core/index.ts"
+    ".": "./src/core/index.ts",
+    "./server": "./src/server/index.ts",
+    "./client": "./src/client/index.ts",
+    "./fixtures/walk-game": "./src/core/fixtures/walk-game.ts"
   },
   "scripts": {
     "test": "vitest run"
@@ -12,6 +15,7 @@
   "devDependencies": {
     "@fast-check/vitest": "catalog:",
     "fast-check": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/node": "catalog:"
   }
 }

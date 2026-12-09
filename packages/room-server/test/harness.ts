@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type { GameManifest } from "@pet-game/game-contract";
 import { PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
-import { rawText } from "@pet-game/transport-ws";
+import { rawBytes, rawText } from "@pet-game/transport-ws";
 import { WebSocket } from "ws";
 import {
   type RoomServer,
@@ -33,9 +33,16 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-export async function startServer(
-  options: { store?: RoomStore; tickMs?: number; clock?: { now: number }; limits?: RoomServerOptions["limits"] } = {},
-): Promise<Harness> {
+export interface HarnessOptions {
+  readonly store?: RoomStore;
+  readonly tickMs?: number;
+  readonly clock?: { now: number };
+  readonly limits?: RoomServerOptions["limits"];
+  /** The pool, games and pool-only ports; the standard pool with `GAME` by default. */
+  readonly pool?: Pick<RoomServerOptions, "pool" | "games" | "createsRooms" | "handOff" | "runtime">;
+}
+
+export async function startServer(options: HarnessOptions = {}): Promise<Harness> {
   const logs: string[] = [];
   const clock = options.clock ?? { now: Date.UTC(2026, 11, 8, 12) };
   const store = options.store ?? memoryRoomStore();
@@ -44,6 +51,7 @@ export async function startServer(
     pool: "standard",
     publicUrl: "http://localhost:0",
     games: [GAME],
+    ...options.pool,
     store,
     allowedOrigins: [ORIGIN],
     trustProxy: false,
@@ -82,6 +90,8 @@ export function identity(nickname = "Оля") {
 
 export class Client {
   readonly received: ServerMessage[] = [];
+  /** Binary frames: game messages. */
+  readonly binary: Uint8Array[] = [];
   private waiters: { match: (m: ServerMessage) => boolean; resolve: (m: ServerMessage) => void }[] = [];
   closed: Promise<number>;
 
@@ -89,7 +99,11 @@ export class Client {
 
   private constructor(socket: WebSocket) {
     this.socket = socket;
-    socket.on("message", (data) => {
+    socket.on("message", (data, isBinary) => {
+      if (isBinary) {
+        this.binary.push(rawBytes(data));
+        return;
+      }
       const message: ServerMessage = JSON.parse(rawText(data));
       this.received.push(message);
       this.waiters = this.waiters.filter((w) => {

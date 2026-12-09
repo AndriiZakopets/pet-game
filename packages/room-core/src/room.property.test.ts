@@ -22,6 +22,9 @@ const eventShape = fc.oneof(
   fc.record({ type: fc.constant("kick" as const), by: playerId, target: playerId }),
   fc.record({ type: fc.constant("transferHost" as const), by: playerId, target: playerId }),
   fc.record({ type: fc.constant("tick" as const) }),
+  fc.record({ type: fc.constant("start" as const), by: playerId, minPlayers: fc.integer({ min: 1, max: 3 }) }),
+  fc.record({ type: fc.constant("startFailed" as const) }),
+  fc.record({ type: fc.constant("begin" as const) }),
 );
 
 const scenario = fc.record({

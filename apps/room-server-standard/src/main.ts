@@ -1,7 +1,7 @@
 // The standard pool's room server (ADR-0007 → `apps/room-server-standard`): every lobby and
 // event-driven game, on Cloud Run in the cloud and on localhost under `pnpm dev`.
 import { fileURLToPath } from "node:url";
-import { probeEvent } from "@pet-game/probe-manifest";
+import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
 import { createRoomServer, fileRoomStore, jsonLogger, memoryRoomStore } from "@pet-game/room-server";
 import { parseConfig } from "./config.ts";
 
@@ -12,15 +12,16 @@ const RELAXED_LIMITS = {
   connectionsPerIp: 1_000,
 };
 
-const defaultStoreFile = fileURLToPath(new URL("../../../.local/rooms.json", import.meta.url));
-const config = parseConfig(process.argv.slice(2), process.env, defaultStoreFile);
+const defaultStoreDir = fileURLToPath(new URL("../../../.local/rooms", import.meta.url));
+const config = parseConfig(process.argv.slice(2), process.env, defaultStoreDir);
 const logger = jsonLogger({ env: config.lineage, build: config.build, pool: "standard" });
 
 const server = createRoomServer({
   build: config.build,
   pool: "standard",
   publicUrl: config.publicUrl,
-  games: [probeEvent],
+  games: [probeEvent, probeRealtime],
+  handOff: { realtimeUrl: config.realtimeUrl },
   store: config.store.kind === "file" ? fileRoomStore(config.store.path) : memoryRoomStore(),
   allowedOrigins: config.allowedOrigins,
   trustProxy: config.trustProxy,
@@ -28,7 +29,12 @@ const server = createRoomServer({
   ...(config.relaxedLimits ? { limits: RELAXED_LIMITS } : {}),
 });
 
-await server.listen(config.port, config.host);
+try {
+  await server.listen(config.port, config.host);
+} catch (error) {
+  logger.log("ERROR", "room server failed to listen", { port: config.port, error: String(error) });
+  process.exit(1);
+}
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {

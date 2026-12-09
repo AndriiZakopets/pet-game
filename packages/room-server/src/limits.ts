@@ -12,6 +12,7 @@ export interface Limits {
   readonly failedLookupsPerHour: number;
   readonly failedLookupWindowMs: number;
   readonly messagesPerConnection: readonly Rate[];
+  readonly gameMessagesPerConnection: readonly Rate[];
   readonly connectionsPerIp: number;
   readonly maxFrameBytes: number;
   readonly maxRequestBytes: number;
@@ -39,6 +40,11 @@ export const LIMITS: Limits = {
   failedLookupWindowMs: HOUR,
   /** Control messages per connection: 20 a second with bursts of 40. */
   messagesPerConnection: [{ capacity: 40, perMs: 2_000 }],
+  /**
+   * Game messages per connection: a frame's inputs plus clock pings, about 60–150 a second;
+   * 400 a second with bursts of 800 leaves room for a 240 Hz display.
+   */
+  gameMessagesPerConnection: [{ capacity: 800, perMs: 2_000 }],
   /** Open WebSocket connections per IP hash. */
   connectionsPerIp: 20,
   /** Frames above this close the socket; messages above `MAX_MESSAGE_BYTES` (4 KB) are only dropped. */

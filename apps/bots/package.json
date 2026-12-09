@@ -1,0 +1,23 @@
+{
+  "name": "@pet-game/bots",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pet-game/probe-definition": "workspace:*",
+    "@pet-game/probe-manifest": "workspace:*",
+    "@pet-game/room-protocol": "workspace:*",
+    "@pet-game/sync-realtime": "workspace:*",
+    "node-datachannel": "catalog:"
+  },
+  "devDependencies": {
+    "@pet-game/room-server": "workspace:*",
+    "@pet-game/transport-webrtc": "workspace:*",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}

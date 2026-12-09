@@ -1,82 +1,89 @@
 // File `RoomStore` for the local stack (ADR-0011 → `pnpm dev`: no Docker, Java or cloud
-// credentials). One JSON file holds every record; writes are serialized and atomic (write a
-// temporary file, then rename), so a crash never leaves half a file.
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+// credentials). One JSON file per room in a directory, read on every `get` with no cache, so the
+// standard and the realtime room servers share it across processes like they share the cloud
+// store. `create` opens with `wx` (fails when the file exists, so two processes never take one
+// code); `put` writes a temporary file and renames it, so a crash never leaves half a record.
+import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { type RoomRecord, type RoomStore, isExpired } from "./types.ts";
 
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 2;
+const SUFFIX = ".json";
 
 interface FileContents {
   readonly version: typeof FORMAT_VERSION;
-  readonly rooms: Readonly<Record<string, RoomRecord>>;
+  readonly room: RoomRecord;
 }
 
 function isFileContents(value: unknown): value is FileContents {
-  if (typeof value !== "object" || value === null || !("version" in value) || !("rooms" in value)) return false;
-  return value.version === FORMAT_VERSION && typeof value.rooms === "object" && value.rooms !== null;
+  if (typeof value !== "object" || value === null || !("version" in value) || !("room" in value)) return false;
+  return value.version === FORMAT_VERSION && typeof value.room === "object" && value.room !== null;
 }
 
-function isMissingFile(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
+function hasCode(error: unknown, code: string): boolean {
+  return error instanceof Error && "code" in error && error.code === code;
 }
 
-async function load(path: string): Promise<Map<string, RoomRecord>> {
-  let text: string;
-  try {
-    text = await readFile(path, "utf8");
-  } catch (error) {
-    if (isMissingFile(error)) return new Map();
-    throw error;
-  }
-  const contents: unknown = JSON.parse(text);
-  if (!isFileContents(contents)) {
-    throw new Error(`${path} is not a room store file of version ${FORMAT_VERSION}; delete it to start empty`);
-  }
-  return new Map(Object.entries(contents.rooms));
+function serialize(record: RoomRecord): string {
+  const contents: FileContents = { version: FORMAT_VERSION, room: record };
+  return `${JSON.stringify(contents, null, 2)}\n`;
 }
 
-async function writeAtomically(path: string, text: string): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  const temporary = `${path}.${process.pid}.tmp`;
-  await writeFile(temporary, text, "utf8");
-  await rename(temporary, path);
-}
+let temporaries = 0;
 
-export function fileRoomStore(path: string): RoomStore {
-  let records: Promise<Map<string, RoomRecord>> | undefined;
-  let writing: Promise<void> = Promise.resolve();
-  const all = () => (records ??= load(path));
+export function fileRoomStore(directory: string): RoomStore {
+  const pathOf = (code: string) => join(directory, `${code}${SUFFIX}`);
 
-  /** Writes the current map after any write in flight; a failed write does not block later ones. */
-  const save = (map: Map<string, RoomRecord>) => {
-    const contents: FileContents = { version: FORMAT_VERSION, rooms: Object.fromEntries(map) };
-    const text = `${JSON.stringify(contents, null, 2)}\n`;
-    const next = writing.then(() => writeAtomically(path, text));
-    writing = next.catch(() => {});
-    return next;
+  const read = async (path: string): Promise<RoomRecord | null> => {
+    let text: string;
+    try {
+      text = await readFile(path, "utf8");
+    } catch (error) {
+      if (hasCode(error, "ENOENT")) return null;
+      throw error;
+    }
+    const contents: unknown = JSON.parse(text);
+    if (!isFileContents(contents)) {
+      throw new Error(`${path} is not a room record of version ${FORMAT_VERSION}; delete ${directory} to start empty`);
+    }
+    return contents.room;
   };
 
   return {
     create: async (record) => {
-      const map = await all();
-      if (map.has(record.code)) return false;
-      map.set(record.code, record);
-      await save(map);
-      return true;
+      await mkdir(directory, { recursive: true });
+      try {
+        await writeFile(pathOf(record.code), serialize(record), { encoding: "utf8", flag: "wx" });
+        return true;
+      } catch (error) {
+        if (hasCode(error, "EEXIST")) return false;
+        throw error;
+      }
     },
-    get: async (code) => (await all()).get(code) ?? null,
+    get: (code) => read(pathOf(code)),
     put: async (record) => {
-      const map = await all();
-      map.set(record.code, record);
-      await save(map);
+      await mkdir(directory, { recursive: true });
+      temporaries += 1;
+      const temporary = join(directory, `${record.code}.${process.pid}.${temporaries}.tmp`);
+      await writeFile(temporary, serialize(record), "utf8");
+      await rename(temporary, pathOf(record.code));
     },
     deleteExpired: async (now) => {
-      const map = await all();
-      const expired = [...map.values()].filter((r) => isExpired(r, now));
-      for (const record of expired) map.delete(record.code);
-      if (expired.length > 0) await save(map);
-      return expired.length;
+      let names: string[];
+      try {
+        names = await readdir(directory);
+      } catch (error) {
+        if (hasCode(error, "ENOENT")) return 0;
+        throw error;
+      }
+      let deleted = 0;
+      for (const name of names.filter((n) => n.endsWith(SUFFIX))) {
+        const record = await read(join(directory, name));
+        if (record === null || !isExpired(record, now)) continue;
+        await rm(join(directory, name), { force: true });
+        deleted += 1;
+      }
+      return deleted;
     },
   };
 }

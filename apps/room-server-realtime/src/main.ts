@@ -1,0 +1,65 @@
+// The realtime pool's room server (ADR-0007 → `apps/room-server-realtime`): rooms of realtime
+// games once they start, on the VM in the cloud and on localhost under `pnpm dev`. It creates no
+// rooms: the standard pool hands a starting room off through the room record (ADR-0017).
+import { fileURLToPath } from "node:url";
+import { probeRealtimeGame } from "@pet-game/probe-definition";
+import { probeRealtime } from "@pet-game/probe-manifest";
+import { createRoomServer, fileRoomStore, jsonLogger, memoryRoomStore } from "@pet-game/room-server";
+import { createWebRtcTransport } from "@pet-game/transport-webrtc";
+import { parseConfig } from "./config.ts";
+import { gameRuntime, realtimeGame } from "./runtime.ts";
+
+/** Local e2e and bot runs only: every client shares one IP. */
+const RELAXED_LIMITS = {
+  joinPerIp: [{ capacity: 1_000, perMs: 60_000 }],
+  connectionsPerIp: 1_000,
+};
+
+const defaultStoreDir = fileURLToPath(new URL("../../../.local/rooms", import.meta.url));
+const config = parseConfig(process.argv.slice(2), process.env, defaultStoreDir);
+const logger = jsonLogger({ env: config.lineage, build: config.build, pool: "realtime" });
+
+const onSkip = (ticks: number) => logger.log("WARNING", "room loop fell behind and skipped ticks", { ticks });
+const rtc = config.webrtc;
+const datagrams =
+  rtc === null
+    ? undefined
+    : createWebRtcTransport({
+        portRangeBegin: rtc.portRangeBegin,
+        portRangeEnd: rtc.portRangeEnd,
+        iceServers: rtc.iceServers,
+        ...(rtc.bindAddress === undefined ? {} : { bindAddress: rtc.bindAddress }),
+      });
+
+const server = createRoomServer({
+  build: config.build,
+  pool: "realtime",
+  publicUrl: config.publicUrl,
+  games: [probeRealtime],
+  store: config.store.kind === "file" ? fileRoomStore(config.store.path) : memoryRoomStore(),
+  allowedOrigins: config.allowedOrigins,
+  trustProxy: config.trustProxy,
+  logger,
+  createsRooms: false,
+  runtime: gameRuntime(
+    new Map([[probeRealtime.id, realtimeGame(probeRealtimeGame, { config: config.realtime, onSkip })]]),
+  ),
+  ...(datagrams === undefined ? {} : { datagrams }),
+  ...(config.relaxedLimits ? { limits: RELAXED_LIMITS } : {}),
+});
+
+try {
+  await server.listen(config.port, config.host);
+} catch (error) {
+  logger.log("ERROR", "room server failed to listen", { port: config.port, error: String(error) });
+  process.exit(1);
+}
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    void server.close().then(() => {
+      datagrams?.close();
+      process.exit(0);
+    });
+  });
+}

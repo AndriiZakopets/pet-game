@@ -1,0 +1,50 @@
+// Ports of the room server for what only some pools have (engineering.md → Ports and adapters):
+// a running game (the realtime pool runs `sync-realtime` behind it) and a datagram transport
+// (`transport-webrtc`, loaded only by `apps/room-server-realtime`). The standard pool passes
+// neither. Nothing here knows a game or a kit.
+import type { RtcSignal, ServerMessage } from "@pet-game/room-protocol";
+
+/** What a running game sends through the room server. */
+export interface GameOutput {
+  /** Sends one game message to every connected member of the room. */
+  readonly broadcast: (bytes: Uint8Array) => void;
+}
+
+/** One room's game, running in this process. */
+export interface RunningGame {
+  /** Sent on the control channel to every member who joins while the game runs. */
+  readonly welcome: ServerMessage;
+  /** The seated players; called whenever the room's members change. */
+  setSeats(seats: readonly number[]): void;
+  /**
+   * A game message from a member (`seat` `null`: a spectator); `reply` answers on the same channel.
+   * Returns why the message was dropped (the room server logs it), or `null`.
+   */
+  receive(seat: number | null, bytes: Uint8Array, reply: (bytes: Uint8Array) => void): "too-large" | "invalid" | null;
+  stop(): void;
+}
+
+export interface GameRuntime {
+  /** Starts the game of a room that begins here; `null` when this process does not run `gameId`. */
+  start(gameId: string, output: GameOutput): RunningGame | null;
+}
+
+export interface DatagramHandlers {
+  readonly signal: (signal: RtcSignal) => void;
+  readonly message: (bytes: Uint8Array) => void;
+  readonly open: () => void;
+  readonly close: () => void;
+}
+
+export interface DatagramPeer {
+  signal(signal: RtcSignal): void;
+  send(bytes: Uint8Array): boolean;
+  isOpen(): boolean;
+  close(): void;
+}
+
+/** The UDP game channel (a WebRTC DataChannel per client). */
+export interface DatagramTransport {
+  open(label: string, handlers: DatagramHandlers): DatagramPeer;
+  close(): void;
+}

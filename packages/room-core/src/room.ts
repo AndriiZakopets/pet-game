@@ -1,7 +1,9 @@
 /**
  * The room state machine, lobby part (ADR-0017 → Room runtime). Pure: the shell passes the
  * clock in (`now`, milliseconds since the epoch) and the identity token's hash; effects come
- * back as data. Starting, InGame, Intermission and Ended arrive with the sync kits (#139).
+ * back as data. Lobby → Starting → InGame for a realtime-pool game (#139): the host starts, the
+ * shell hands the room off to the realtime pool, and the process that claims it begins the game.
+ * Intermission and Ended arrive with the first game that has rounds.
  */
 import type { RoomCode } from "./room-code.ts";
 
@@ -36,7 +38,8 @@ export interface Member {
   readonly seatedAt: number | null;
 }
 
-export type RoomStatus = "lobby" | "closed";
+/** GLOSSARY → Lobby → Starting → InGame ⇄ Intermission → Ended → Closed (lower case on the wire). */
+export type RoomStatus = "lobby" | "starting" | "inGame" | "closed";
 
 export interface Room {
   readonly code: RoomCode;
@@ -64,6 +67,12 @@ export type RoomEvent =
   | { readonly type: "leave"; readonly playerId: string; readonly now: number }
   | { readonly type: "kick"; readonly by: string; readonly target: string; readonly now: number }
   | { readonly type: "transferHost"; readonly by: string; readonly target: string; readonly now: number }
+  /** The host starts the game; `minPlayers` is the game's `players.min`. */
+  | { readonly type: "start"; readonly by: string; readonly minPlayers: number; readonly now: number }
+  /** The start hand-off failed (the realtime pool did not answer): back to Lobby. */
+  | { readonly type: "startFailed"; readonly now: number }
+  /** The process that claimed the hand-off begins the game. */
+  | { readonly type: "begin"; readonly now: number }
   | { readonly type: "tick"; readonly now: number };
 
 export type RoomEffect =
@@ -73,10 +82,19 @@ export type RoomEffect =
   | { readonly type: "persist" }
   /** A member is gone from the room: close that member's connection with the reason. */
   | { readonly type: "removed"; readonly playerId: string; readonly reason: "left" | "kicked" }
+  /** Starting: hand the room off to the game's host pool (ADR-0017 → start hand-off). */
+  | { readonly type: "handOff" }
   /** The room closed. */
   | { readonly type: "closed"; readonly reason: "empty" };
 
-export type RoomRejection = "room-closed" | "identity-mismatch" | "not-a-member" | "not-host" | "invalid-target";
+export type RoomRejection =
+  | "room-closed"
+  | "identity-mismatch"
+  | "not-a-member"
+  | "not-host"
+  | "invalid-target"
+  | "invalid-state"
+  | "not-enough-players";
 
 export type RoomOutcome =
   | { readonly ok: true; readonly room: Room; readonly effects: readonly RoomEffect[] }
@@ -116,6 +134,13 @@ export function reduceRoom(room: Room, event: RoomEvent): RoomOutcome {
   if (event.type === "leave") return leave(room, event.playerId, event.now);
   if (event.type === "kick") return kick(room, event.by, event.target, event.now);
   if (event.type === "transferHost") return transferHost(room, event.by, event.target, event.now);
+  if (event.type === "start") return start(room, event.by, event.minPlayers, event.now);
+  if (event.type === "startFailed") {
+    return room.status === "starting"
+      ? changed({ ...room, status: "lobby", lastActivityAt: event.now }, CHANGED)
+      : unchanged(room);
+  }
+  if (event.type === "begin") return begin(room, event.now);
   return tick(room, event.now);
 }
 
@@ -180,6 +205,21 @@ function transferHost(room: Room, by: string, target: string, now: number): Room
   if (denied !== null) return reject(denied);
   if (findMember(room, target)?.connected !== true) return reject("invalid-target");
   return changed({ ...room, hostId: target, lastActivityAt: now }, CHANGED);
+}
+
+function start(room: Room, by: string, minPlayers: number, now: number): RoomOutcome {
+  if (findMember(room, by) === undefined) return reject("not-a-member");
+  if (room.hostId !== by) return reject("not-host");
+  if (room.status !== "lobby") return reject("invalid-state");
+  const ready = room.members.filter((m) => m.connected && m.seat !== null).length;
+  if (ready < Math.max(1, minPlayers)) return reject("not-enough-players");
+  return changed({ ...room, status: "starting", lastActivityAt: now }, [...CHANGED, { type: "handOff" }]);
+}
+
+function begin(room: Room, now: number): RoomOutcome {
+  if (room.status === "inGame") return unchanged(room);
+  if (room.status !== "starting") return reject("invalid-state");
+  return changed({ ...room, status: "inGame", lastActivityAt: now }, CHANGED);
 }
 
 function tick(room: Room, now: number): RoomOutcome {

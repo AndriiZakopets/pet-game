@@ -25,16 +25,16 @@ const message: fc.Arbitrary<GameMessage> = fc.oneof(
   fc.record({
     type: fc.constant("snapshot" as const),
     tick: u32,
-    seats: fc.array(
-      fc.record({
-        seat: byte,
-        applied: byte,
-        relayed: fc.array(fc.option(byte, { nil: null }), { maxLength: MAX_RELAYED }),
-      }),
-      {
-        maxLength: MAX_SEATS,
-      },
-    ),
+    seats: fc
+      .uniqueArray(
+        fc.record({
+          seat: fc.integer({ min: 0, max: MAX_SEATS - 1 }),
+          applied: byte,
+          relayed: fc.array(fc.option(byte, { nil: null }), { maxLength: MAX_RELAYED }),
+        }),
+        { maxLength: MAX_SEATS, selector: (s) => s.seat },
+      )
+      .map((seats) => seats.toSorted((a, b) => a.seat - b.seat)),
     state: fc.uint8Array({ maxLength: 256 }),
   }),
 );
@@ -96,6 +96,9 @@ describe("game messages", () => {
     ["a snapshot seat cut short", [4, 0, 0, 0, 0, 1, 0]],
     ["a relayed input marked present but missing", [4, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0]],
     ["presence bits past the span", [4, 0, 0, 0, 0, 1, 0, 0, 1, 0b10, 0, 0]],
+    ["a snapshot seat past MAX_SEATS", [4, 0, 0, 0, 0, 1, MAX_SEATS, 0, 0, 0, 0]],
+    ["a snapshot with a seat twice", [4, 0, 0, 0, 0, 2, 3, 0, 0, 3, 0, 0, 0, 0]],
+    ["snapshot seats out of order", [4, 0, 0, 0, 0, 2, 3, 0, 0, 2, 0, 0, 0, 0]],
   ])("rejects %s", (_name, bytes) => {
     expect(decodeGameMessage(new Uint8Array(bytes))).toBeNull();
   });

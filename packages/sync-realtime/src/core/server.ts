@@ -3,6 +3,9 @@
  * for future ticks, applied at their tick, a missing input repeated for a while and then idle,
  * and the netcode snapshot that relays every input already received. The server shell owns the
  * clock and the sockets and calls these functions.
+ *
+ * The server holds inputs at most MAX_RELAYED ticks ahead, whatever `maxAheadMs` says, so every
+ * input it holds fits in a snapshot's relay.
  */
 import type { RealtimeGame } from "./game.ts";
 import { MAX_RELAYED, type SeatInputsView, type SnapshotMessage } from "./wire.ts";
@@ -63,10 +66,11 @@ export function receiveInputs<S>(
 ): ServerRoom<S> {
   const current = room.seats.get(seat);
   if (current === undefined) return room;
+  const ahead = Math.min(maxAheadTicks, MAX_RELAYED);
   let pending: Map<number, number> | null = null;
   buttons.forEach((bits, i) => {
     const tick = firstTick + i;
-    if (tick <= room.tick || tick > room.tick + maxAheadTicks || current.pending.has(tick)) return;
+    if (tick <= room.tick || tick > room.tick + ahead || current.pending.has(tick)) return;
     pending ??= new Map(current.pending);
     pending.set(tick, bits & game.inputMask);
   });

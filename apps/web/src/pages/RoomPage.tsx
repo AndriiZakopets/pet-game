@@ -27,6 +27,9 @@ const FAILURES: Readonly<Record<Failure, MessageId>> = {
   "not-a-member": "platform.room.failed",
   "not-host": "platform.room.failed",
   "invalid-target": "platform.room.failed",
+  "invalid-state": "platform.room.failed",
+  "not-enough-players": "platform.room.failed",
+  "start-failed": "platform.room.failed",
 };
 
 const REMOVED: Readonly<Record<"left" | "kicked" | "replaced" | "closed", MessageId>> = {

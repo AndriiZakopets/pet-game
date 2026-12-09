@@ -210,6 +210,9 @@ catalogs:
     fast-check:
       specifier: 4.11.0
       version: 4.11.0
+    node-datachannel:
+      specifier: 0.33.7
+      version: 0.33.7
     oxfmt:
       specifier: 0.81.0
       version: 0.81.0
@@ -275,6 +278,65 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11))
+
+  apps/bots:
+    dependencies:
+      '@pet-game/probe-definition':
+        specifier: workspace:*
+        version: link:../../games/probe/definition
+      '@pet-game/probe-manifest':
+        specifier: workspace:*
+        version: link:../../games/probe/manifest
+      '@pet-game/room-protocol':
+        specifier: workspace:*
+        version: link:../../packages/room-protocol
+      '@pet-game/sync-realtime':
+        specifier: workspace:*
+        version: link:../../packages/sync-realtime
+      node-datachannel:
+        specifier: 'catalog:'
+        version: 0.33.7
+    devDependencies:
+      '@pet-game/room-server':
+        specifier: workspace:*
+        version: link:../../packages/room-server
+      '@pet-game/transport-webrtc':
+        specifier: workspace:*
+        version: link:../../packages/transport-webrtc
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11))
+
+  apps/room-server-realtime:
+    dependencies:
+      '@pet-game/probe-definition':
+        specifier: workspace:*
+        version: link:../../games/probe/definition
+      '@pet-game/probe-manifest':
+        specifier: workspace:*
+        version: link:../../games/probe/manifest
+      '@pet-game/room-protocol':
+        specifier: workspace:*
+        version: link:../../packages/room-protocol
+      '@pet-game/room-server':
+        specifier: workspace:*
+        version: link:../../packages/room-server
+      '@pet-game/sync-realtime':
+        specifier: workspace:*
+        version: link:../../packages/sync-realtime
+      '@pet-game/transport-webrtc':
+        specifier: workspace:*
+        version: link:../../packages/transport-webrtc
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11))
@@ -412,6 +474,9 @@ importers:
       '@pet-game/room-core':
         specifier: workspace:*
         version: link:../room-core
+      '@pet-game/sync-realtime':
+        specifier: workspace:*
+        version: link:../sync-realtime
     devDependencies:
       '@fast-check/vitest':
         specifier: 'catalog:'
@@ -465,9 +530,28 @@ importers:
       '@fast-check/vitest':
         specifier: 'catalog:'
         version: 0.6.1(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)))
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
       fast-check:
         specifier: 'catalog:'
         version: 4.11.0
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11))
+
+  packages/transport-webrtc:
+    dependencies:
+      '@pet-game/room-protocol':
+        specifier: workspace:*
+        version: link:../room-protocol
+      node-datachannel:
+        specifier: 'catalog:'
+        version: 0.33.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11))
@@ -546,6 +630,55 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@node-datachannel/android-arm64@0.33.7':
+    resolution: {integrity: sha512-Ts3cJMNIIzPh4Z3gowWsy0PUT+Xc/k33E9VuDcB011GyLl8nbi/Il15GrAAn+kRC6YmlvF/VvvWKTwXJCYVyyw==}
+    cpu: [arm64]
+    os: [android]
+
+  '@node-datachannel/darwin-arm64@0.33.7':
+    resolution: {integrity: sha512-w5Wepi1Q5315+2EZAakidBF4D1BOUdAvONU+T0YY+erTYzgf7+U7ZrN3xzr2gCS55L87zlpSk0KGegMf3ebW+w==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@node-datachannel/darwin-x64@0.33.7':
+    resolution: {integrity: sha512-FEaHzypupjro65D4aKXMse0djvSs/SR8NQhxQC0vCOR/8tG7yCUnWrY/CuPOxJCM389QpNeO9lzXtRmMElzH3g==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@node-datachannel/linux-arm64-gnu@0.33.7':
+    resolution: {integrity: sha512-yWARkZ+acB8AXcLVWhFwjwLCR34uk0lbNl/ARWEmWiNxwz8/lToAPvDpCjyQDnh/b9DI0yTybrbESyvsGBx+zg==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@node-datachannel/linux-arm64-musl@0.33.7':
+    resolution: {integrity: sha512-MHxO5ldX1x/UoZ0NKDUtpEwARt9xW7tlo6v4xr7SeIGPBub3pd9WiPHBtVE7W5swqhs+BZEDbEiD6csGk9T1SA==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@node-datachannel/linux-x64-gnu@0.33.7':
+    resolution: {integrity: sha512-hVa3lD6wDU2nShh48tu/RjmOVlLKjpcj+v/7fL8I9gKlUbUudm796KNJzM9+AB2gcPUcw6yJhwgSGAax/QeP3g==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@node-datachannel/linux-x64-musl@0.33.7':
+    resolution: {integrity: sha512-UxKeIdExVsHwi1Incklsvt0OfP8+SAiyOgtoBun5x6eubACBPoAubTM+mq3vDVE0dfyPfxTuIeQ5jxGR9ccNPw==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@node-datachannel/win32-arm64-msvc@0.33.7':
+    resolution: {integrity: sha512-nR0+vkNosz6UySuWPbfjLqMeTlY5aE7Zsoa9gIRIVTzLy9YUNcuSH0wkqoxUb4WJaQ1F2LN+JsTQQTSf85VulQ==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@node-datachannel/win32-x64-msvc@0.33.7':
+    resolution: {integrity: sha512-aGWqdG7tquq5ys+v3Spy8ZVU7YiQlb/dWJu1bfsNUQR7zzt9ApCdCp5DPebbKfNFHFB7c8kHxCApQJ6coqIBoA==}
+    cpu: [x64]
+    os: [win32]
 
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
@@ -1303,6 +1436,10 @@ packages:
     cpu: [x64, arm64]
     os: [win32]
 
+  node-datachannel@0.33.7:
+    resolution: {integrity: sha512-rIxbsUYCAcLznFnWWSebBQzrqaMfmQk/I3to85bp9IR7hiFRpHctJhovIDWl0gJIc7wQJbpinnMWLJwKle9U9g==}
+    engines: {node: '>=18.20.0'}
+
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
@@ -1625,6 +1762,33 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@node-datachannel/android-arm64@0.33.7':
+    optional: true
+
+  '@node-datachannel/darwin-arm64@0.33.7':
+    optional: true
+
+  '@node-datachannel/darwin-x64@0.33.7':
+    optional: true
+
+  '@node-datachannel/linux-arm64-gnu@0.33.7':
+    optional: true
+
+  '@node-datachannel/linux-arm64-musl@0.33.7':
+    optional: true
+
+  '@node-datachannel/linux-x64-gnu@0.33.7':
+    optional: true
+
+  '@node-datachannel/linux-x64-musl@0.33.7':
+    optional: true
+
+  '@node-datachannel/win32-arm64-msvc@0.33.7':
+    optional: true
+
+  '@node-datachannel/win32-x64-msvc@0.33.7':
+    optional: true
 
   '@oxc-project/types@0.160.0': {}
 
@@ -2046,6 +2210,20 @@ snapshots:
 
   napi-windows-process-start-time@0.1.0:
     optional: true
+
+  node-datachannel@0.33.7:
+    dependencies:
+      detect-libc: 2.1.2
+    optionalDependencies:
+      '@node-datachannel/android-arm64': 0.33.7
+      '@node-datachannel/darwin-arm64': 0.33.7
+      '@node-datachannel/darwin-x64': 0.33.7
+      '@node-datachannel/linux-arm64-gnu': 0.33.7
+      '@node-datachannel/linux-arm64-musl': 0.33.7
+      '@node-datachannel/linux-x64-gnu': 0.33.7
+      '@node-datachannel/linux-x64-musl': 0.33.7
+      '@node-datachannel/win32-arm64-msvc': 0.33.7
+      '@node-datachannel/win32-x64-msvc': 0.33.7
 
   obug@3.0.0: {}
 

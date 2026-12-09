@@ -320,3 +320,61 @@ describe("closing", () => {
     expect(reduceRoom(room, { type: "tick", now: 5 })).toEqual({ ok: true, room, effects: [] });
   });
 });
+
+const lobby = () => apply(newRoom(), join("a"), join("b", 2));
+const start = (by = "a", minPlayers = 1): RoomEvent => ({ type: "start", by, minPlayers, now: 5 });
+
+describe("start, startFailed and begin", () => {
+  it("lets the host start: Starting, written, shown, and handed off", () => {
+    const outcome = reduceRoom(lobby(), start());
+    expect(outcome).toMatchObject({
+      ok: true,
+      room: { status: "starting", lastActivityAt: 5 },
+      effects: [{ type: "broadcast" }, { type: "persist" }, { type: "handOff" }],
+    });
+  });
+
+  it.each([
+    ["a guest", start("b"), "not-host"],
+    ["a stranger", start("x"), "not-a-member"],
+    ["too few connected players", start("a", 3), "not-enough-players"],
+  ])("refuses a start by %s", (_name, event, reason) => {
+    expect(reduceRoom(lobby(), event)).toEqual({ ok: false, reason });
+  });
+
+  it("counts only connected, seated players", () => {
+    const bAway = apply(lobby(), { type: "disconnect", playerId: "b", now: 3 });
+    expect(reduceRoom(bAway, start("a", 2))).toEqual({ ok: false, reason: "not-enough-players" });
+    expect(reduceRoom(bAway, start("a", 0)).ok).toBe(true); // at least one player, whatever the game says
+  });
+
+  it("refuses a second start", () => {
+    expect(reduceRoom(apply(lobby(), start()), start())).toEqual({ ok: false, reason: "invalid-state" });
+  });
+
+  it("goes back to Lobby when the hand-off fails", () => {
+    const failed = reduceRoom(apply(lobby(), start()), { type: "startFailed", now: 9 });
+    expect(failed).toMatchObject({
+      ok: true,
+      room: { status: "lobby" },
+      effects: [{ type: "broadcast" }, { type: "persist" }],
+    });
+    const room = lobby();
+    expect(reduceRoom(room, { type: "startFailed", now: 9 })).toEqual({ ok: true, room, effects: [] });
+  });
+
+  it("begins the game once, from Starting only", () => {
+    const begun = apply(lobby(), start(), { type: "begin", now: 7 });
+    expect(begun.status).toBe("inGame");
+    expect(reduceRoom(begun, { type: "begin", now: 8 })).toEqual({ ok: true, room: begun, effects: [] });
+    expect(reduceRoom(lobby(), { type: "begin", now: 8 })).toEqual({ ok: false, reason: "invalid-state" });
+  });
+
+  it("keeps joins, leaves and timers working in the game", () => {
+    let room = apply(lobby(), start(), { type: "begin", now: 7 }, join("c", 8));
+    expect(member(room, "c").seat).toBeNull(); // two seats, both taken: a spectator
+    room = apply(room, { type: "leave", playerId: "b", now: 9 }, join("c", 10));
+    expect(member(room, "c").seat).toBe(1);
+    expect(room.status).toBe("inGame");
+  });
+});

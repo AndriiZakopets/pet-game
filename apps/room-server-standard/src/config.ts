@@ -13,26 +13,30 @@ export interface Config {
   readonly trustProxy: boolean;
   /** Create, join and connection limits raised for local e2e runs, where every browser shares one IP. */
   readonly relaxedLimits: boolean;
-  /** `file`: the file `RoomStore` at `path` (local default); `memory`: nothing kept (tests). */
+  /** `file`: the file `RoomStore` in the directory `path` (local default); `memory`: nothing kept (tests). */
   readonly store: { readonly kind: "file"; readonly path: string } | { readonly kind: "memory" };
+  /** The realtime pool's room server that a starting realtime game is handed off to (ADR-0017). */
+  readonly realtimeUrl: string;
 }
 
 /** The web shell's local origins: Vite's dev server and `vite preview`. */
 export const LOCAL_ORIGINS = ["http://localhost:5173", "http://localhost:4173"] as const;
 export const DEFAULT_PORT = 8787;
 export const DEFAULT_HOST = "127.0.0.1";
+/** `apps/room-server-realtime` under `pnpm dev`. */
+export const DEFAULT_REALTIME_URL = "http://localhost:8788";
 
 /**
  * Flags win over environment variables:
- * `--port=` / `PORT`, `HOST`, `--store=file|memory` / `ROOM_STORE`, `--store-file=` / `ROOM_STORE_FILE`,
- * `ALLOWED_ORIGINS` (comma-separated), `BUILD`, `LINEAGE`, `PUBLIC_URL`, `TRUST_PROXY=1`. `--relaxed-limits` (a flag
+ * `--port=` / `PORT`, `HOST`, `--store=file|memory` / `ROOM_STORE`, `--store-dir=` / `ROOM_STORE_DIR`,
+ * `ALLOWED_ORIGINS` (comma-separated), `REALTIME_URL`, `BUILD`, `LINEAGE`, `PUBLIC_URL`, `TRUST_PROXY=1`. `--relaxed-limits` (a flag
  * only, so no deployed environment variable can turn it on) raises the per-IP create, join and connection
  * limits for local e2e runs.
  */
 export function parseConfig(
   argv: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
-  defaultStoreFile: string,
+  defaultStoreDir: string,
 ): Config {
   const flags = new Map<string, string>();
   let relaxedLimits = false;
@@ -43,7 +47,7 @@ export function parseConfig(
     else if (arg.startsWith("--")) throw new Error(`unknown argument ${arg}; flags take the form --name=value`);
   }
   for (const name of flags.keys()) {
-    if (!["port", "store", "store-file"].includes(name)) throw new Error(`unknown flag --${name}`);
+    if (!["port", "store", "store-dir"].includes(name)) throw new Error(`unknown flag --${name}`);
   }
 
   const portText = flags.get("port") ?? env["PORT"] ?? String(DEFAULT_PORT);
@@ -55,7 +59,7 @@ export function parseConfig(
   const store =
     storeKind === "memory"
       ? ({ kind: "memory" } as const)
-      : ({ kind: "file", path: flags.get("store-file") ?? env["ROOM_STORE_FILE"] ?? defaultStoreFile } as const);
+      : ({ kind: "file", path: flags.get("store-dir") ?? env["ROOM_STORE_DIR"] ?? defaultStoreDir } as const);
 
   const origins = env["ALLOWED_ORIGINS"]
     ?.split(",")
@@ -71,5 +75,6 @@ export function parseConfig(
     trustProxy: env["TRUST_PROXY"] === "1",
     relaxedLimits,
     store,
+    realtimeUrl: env["REALTIME_URL"] ?? DEFAULT_REALTIME_URL,
   };
 }

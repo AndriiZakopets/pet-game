@@ -1,0 +1,44 @@
+import { probeRealtimeGame } from "@pet-game/probe-definition";
+import { DEFAULT_REALTIME_CONFIG, decodeGameMessage, encodeGameMessage } from "@pet-game/sync-realtime";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { gameRuntime, realtimeGame } from "./runtime.ts";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("gameRuntime", () => {
+  const runtime = gameRuntime(
+    new Map([["probe-realtime", realtimeGame(probeRealtimeGame, { config: DEFAULT_REALTIME_CONFIG })]]),
+  );
+
+  it("runs no game it does not know", () => {
+    expect(runtime.start("chess", { broadcast: () => {} })).toBeNull();
+  });
+
+  it("welcomes with the game's tick rate and the tunables, and runs the kit's loop", () => {
+    const broadcast = vi.fn<(bytes: Uint8Array) => void>();
+    const game = runtime.start("probe-realtime", { broadcast });
+    expect(game?.welcome).toEqual({
+      type: "realtime",
+      tickHz: probeRealtimeGame.tickHz,
+      simVersion: probeRealtimeGame.simVersion,
+      config: DEFAULT_REALTIME_CONFIG,
+    });
+    game?.setSeats([0, 1]);
+    vi.advanceTimersByTime(100);
+    expect(broadcast.mock.calls.length).toBeGreaterThan(20);
+    const replies: unknown[] = [];
+    game?.receive(0, encodeGameMessage({ type: "ping", clientTime: 1 }), (bytes) =>
+      replies.push(decodeGameMessage(bytes)),
+    );
+    expect(replies).toMatchObject([{ type: "pong", clientTime: 1 }]);
+    game?.stop();
+    const calls = broadcast.mock.calls.length;
+    vi.advanceTimersByTime(100);
+    expect(broadcast.mock.calls.length).toBe(calls);
+  });
+});

@@ -1,18 +1,24 @@
 /**
  * The WebSocket transport adapter, server side (ADR-0017 → Transport; ADR-0006: `ws`). It carries
- * the `control` channel as text frames; the game channels arrive with the sync kits (#139). The
- * browser side is the browser's own `WebSocket` (apps/web). Shell code: no rules live here.
+ * every channel: `control` as text frames, the game channel (`sync-realtime`'s binary messages)
+ * as binary frames, the fallback when a WebRTC DataChannel cannot open. The browser side is the
+ * browser's own `WebSocket` (apps/web). Shell code: no rules live here.
  */
 import type { IncomingMessage, Server } from "node:http";
+import { Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { type RawData, WebSocketServer } from "ws";
 
 /** One client's connection, as the room server sees it. */
 export interface Connection {
   send(text: string): void;
+  /** Sends a binary frame (the game channel). */
+  sendBinary(bytes: Uint8Array): void;
   /** Closes the connection; `code` is a WebSocket close code (1000 normal, 1008 policy). */
   close(code?: number, reason?: string): void;
   onMessage(handler: (text: string) => void): void;
+  /** Binary frames; while no handler is set, a binary frame closes the connection (close code 1003). */
+  onBinary(handler: (bytes: Uint8Array) => void): void;
   onClose(handler: () => void): void;
 }
 
@@ -29,11 +35,16 @@ export interface WebSocketServerOptions {
   readonly onConnection: (connection: Connection, request: IncomingMessage) => void;
 }
 
+/** A frame's payload as bytes, whichever form `ws` hands it over in. */
+export function rawBytes(data: RawData): Uint8Array {
+  if (Array.isArray(data)) return new Uint8Array(Buffer.concat(data));
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+}
+
 /** A frame's payload as UTF-8 text, whichever form `ws` hands it over in. */
 export function rawText(data: RawData): string {
-  if (Array.isArray(data)) return Buffer.concat(data).toString("utf8");
-  if (data instanceof ArrayBuffer) return Buffer.from(new Uint8Array(data)).toString("utf8");
-  return data.toString("utf8");
+  return Buffer.from(rawBytes(data)).toString("utf8");
 }
 
 const STATUS_TEXT = { 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 429: "Too Many Requests" } as const;
@@ -42,7 +53,7 @@ function refuse(socket: Duplex, status: keyof typeof STATUS_TEXT): void {
   socket.end(`HTTP/1.1 ${status} ${STATUS_TEXT[status]}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
 }
 
-/** Serves WebSocket upgrades on `path` of an HTTP server. Binary frames are refused (close 1003). */
+/** Serves WebSocket upgrades on `path` of an HTTP server. */
 export function attachWebSocketServer(server: Server, options: WebSocketServerOptions): { close(): void } {
   const wss = new WebSocketServer({ noServer: true, maxPayload: options.maxFrameBytes });
 
@@ -53,18 +64,34 @@ export function attachWebSocketServer(server: Server, options: WebSocketServerOp
     if (!decision.accept) return refuse(socket, decision.status);
     wss.handleUpgrade(request, socket, head, (ws) => {
       const handlers: ((text: string) => void)[] = [];
+      const binaryHandlers: ((bytes: Uint8Array) => void)[] = [];
       ws.on("message", (data, isBinary) => {
-        if (isBinary) return ws.close(1003, "text frames only");
+        if (isBinary) {
+          if (binaryHandlers.length === 0) return ws.close(1003, "text frames only");
+          const bytes = rawBytes(data);
+          for (const handler of binaryHandlers) handler(bytes);
+          return;
+        }
         const text = rawText(data);
         for (const handler of handlers) handler(text);
       });
+      // Game messages are small and time-critical: no Nagle delay. `_socket` is `ws`'s private
+      // field (no public way to reach the TCP socket); if it goes away, this silently does nothing.
+      const tcp: unknown = Reflect.get(ws, "_socket");
+      if (tcp instanceof Socket) tcp.setNoDelay(true);
       const connection: Connection = {
         send: (text) => {
           if (ws.readyState === ws.OPEN) ws.send(text);
         },
+        sendBinary: (bytes) => {
+          if (ws.readyState === ws.OPEN) ws.send(bytes, { binary: true });
+        },
         close: (code = 1000, reason = "") => ws.close(code, reason),
         onMessage: (handler) => {
           handlers.push(handler);
+        },
+        onBinary: (handler) => {
+          binaryHandlers.push(handler);
         },
         onClose: (handler) => ws.on("close", handler),
       };

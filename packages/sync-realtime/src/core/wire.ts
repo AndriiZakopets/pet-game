@@ -183,7 +183,10 @@ function decodeSnapshot(bytes: Uint8Array, view: DataView): SnapshotMessage | nu
         relayed.push(bits);
       }
     }
-    seats.push({ seat: bytes[at] ?? 0, applied: bytes[at + 1] ?? 0, relayed });
+    // Seats come in increasing order (snapshotOf sorts them), so a seat appears at most once.
+    const seat = bytes[at] ?? 0;
+    if (seat >= MAX_SEATS || seat <= (seats.at(-1)?.seat ?? -1)) return null;
+    seats.push({ seat, applied: bytes[at + 1] ?? 0, relayed });
     at = value;
   }
   if (at + 2 > bytes.length) return null;

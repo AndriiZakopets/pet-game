@@ -32,7 +32,9 @@ export function receive(state: RoomState, message: ServerMessage): RoomState {
   // Before the first view an error ends the attempt; in the lobby it answers one request (none
   // of which the lobby sends yet) and the room stays on screen.
   if (message.type === "error") return state.phase === "joined" ? state : { phase: "failed", reason: message.reason };
-  return { phase: "removed", reason: message.reason };
+  if (message.type === "removed") return { phase: "removed", reason: message.reason };
+  // The game messages (`migrate`, `realtime`, `rtc`) are the game page's (#139, next PR).
+  return state;
 }
 
 /** The state after the connection dropped without a final answer. */

@@ -175,10 +175,12 @@ jobs:
         env:
           BASE: ${{ needs.affected.outputs.base }}
           EVENT: ${{ github.event_name }}
+        # One package at a time: on the 1-core runner, parallel test runs starve the realtime tests'
+        # timer loops and push unrelated tests past their timeouts.
         run: |
-          if [ "$EVENT" = schedule ]; then pnpm test --force
-          elif [ -n "$BASE" ]; then TURBO_SCM_BASE="$BASE" pnpm test --affected
-          else pnpm test; fi
+          if [ "$EVENT" = schedule ]; then pnpm test --force --concurrency=1
+          elif [ -n "$BASE" ]; then TURBO_SCM_BASE="$BASE" pnpm test --affected --concurrency=1
+          else pnpm test --concurrency=1; fi
 
       - name: Dependency licenses (ADR-0023)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}

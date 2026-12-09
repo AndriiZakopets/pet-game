@@ -43,6 +43,8 @@ export interface RoomRecord {
   readonly lastActivityAt: number;
   /** When the room closed; the store deletes the record `RECORD_TTL_MS` later. */
   readonly closedAt: number | null;
+  /** Grows with every hand-off; the process that claims a hand-off takes its epoch (ADR-0007). */
+  readonly epoch: number;
 }
 
 export interface RoomStore {
@@ -55,7 +57,7 @@ export interface RoomStore {
   deleteExpired(now: number): Promise<number>;
 }
 
-export function recordFromRoom(room: Room, location: RoomLocation, closedAt: number | null): RoomRecord {
+export function recordFromRoom(room: Room, location: RoomLocation, closedAt: number | null, epoch: number): RoomRecord {
   return {
     code: room.code,
     gameId: room.gameId,
@@ -75,6 +77,7 @@ export function recordFromRoom(room: Room, location: RoomLocation, closedAt: num
     createdAt: room.createdAt,
     lastActivityAt: room.lastActivityAt,
     closedAt,
+    epoch,
   };
 }
 
