@@ -2,7 +2,10 @@
 # admins and users (the owner); every update also goes to the Pub/Sub topic `budget-alerts`, which
 # the guard function (#143) reads for the cost brake, the Cloud Run spend caps and the kill switch.
 
+# Read through the provider without a quota project: this data source is read at plan time, before
+# the prod project (the default provider's billing_project) exists.
 data "google_billing_account" "this" {
+  provider        = google.projects
   billing_account = var.billing_account
 }
 
