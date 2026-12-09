@@ -25,11 +25,6 @@ mock_provider "google" {
       id = "projects/test-prod/topics/budget-alerts"
     }
   }
-  mock_data "google_billing_account" {
-    defaults = {
-      id = "billingAccounts/000000-AAAAAA-111111"
-    }
-  }
 }
 
 mock_provider "google" {
@@ -38,6 +33,13 @@ mock_provider "google" {
   mock_resource "google_project" {
     defaults = {
       number = "123456789012"
+    }
+  }
+  # The billing account is read through this alias: at plan time the default provider's quota
+  # project (prod) does not exist yet. Only this mock gives the id the budgets assert below.
+  mock_data "google_billing_account" {
+    defaults = {
+      id = "billingAccounts/000000-AAAAAA-111111"
     }
   }
 }
@@ -101,6 +103,11 @@ run "budgets_match_adr_0013" {
   assert {
     condition     = google_billing_budget.budget["prod-cloud-run"].budget_filter[0].services == tolist(["services/152E-C115-5142"])
     error_message = "Spend-cap budgets filter on Cloud Run."
+  }
+
+  assert {
+    condition     = alltrue([for b in google_billing_budget.budget : b.billing_account == "billingAccounts/000000-AAAAAA-111111"])
+    error_message = "Budgets use the billing account read through google.projects (no quota project needed at plan time)."
   }
 
   assert {
