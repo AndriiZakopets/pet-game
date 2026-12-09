@@ -5,9 +5,9 @@ description: Drive several pet-game tasks toward a goal the owner gives, such as
 
 # Orchestrate a batch of tasks
 
-Restates `docs/standards/ai-agents.md` → Task lifecycle 7 (orchestrated mode) and Review and merge (ADR-0025). When they disagree, the standard wins; fix this skill. The owner starting this skill is the opt-in to parallel agents (`ai-agents.md` → Model and session 4).
+Restates `docs/standards/ai-agents.md` → Task lifecycle 8 (orchestrated mode) and Review and merge (ADR-0025). When they disagree, the standard wins; fix this skill. The owner starting this skill is the opt-in to parallel agents (`ai-agents.md` → Model and session 4).
 
-You plan, brief, review, merge and report. When the owner asks for something new in chat (a feature, a fix, a process change), create the issue right away or extend the open issue it belongs to (`backlog/README.md`) and work in that issue, without asking first; still stop for real owner decisions (cost, accounts, Proposed ADRs, `owner-action`). Every change to a branch, an issue's plan or a PR body is made by the task agent that owns it.
+You plan, brief, review, merge and report. A new request from the owner in chat becomes an issue at once, without asking first (`ai-agents.md` → Task lifecycle 6). Every change to a branch, an issue's plan or a PR body is made by the task agent that owns it.
 
 ## What you need from the host
 
@@ -45,7 +45,7 @@ Running in parallel: #M (touches <paths>); keep your edits to <shared files> min
 <"Stop after the plan and reply with it." when the owner asked for a plan checkpoint.>
 ```
 
-Start each task agent on its role's model and effort (`ai-agents.md` → Model and session 2) when the host lets you pick them: light for a docs-only or chore task (labels `docs` or `chore` and no code in the deliverables), default otherwise, or what the issue's `Model:` line says. A host without the option runs it on the session model.
+Start each task agent on its role's model and effort (`ai-agents.md` → Model and session 2) when the host lets you pick them: light for a docs-only or chore task as that section defines it, default otherwise, or what the issue's `Model:` line says. A host without the option runs it on the session model.
 
 **Done when:** every task in the batch has a running agent, or a reason it waits.
 
@@ -62,7 +62,7 @@ Red checks, a wrong `closes`, or a head that differs from the one reported: send
 
 ## 4. Review rounds
 
-Run `review-change` steps 1–2 yourself: a new reviewer per round with the round-1 or round-k prompt, on the light model when every changed file is docs (`gh pr diff <n> --name-only`) and the default otherwise, and read its `VERDICT:` line. Then:
+Run `review-change` steps 1–2 yourself: a new reviewer per round with the round-1 or round-k prompt, on the light model for a docs-only PR as `ai-agents.md` → Model and session 2 defines it (`gh pr diff <n> --name-only`) and the default otherwise, and read its `VERDICT:` line. Then:
 
 - `VERDICT: fix`: relay the findings to the task agent:
 

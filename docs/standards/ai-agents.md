@@ -39,7 +39,7 @@ How agents (and humans) work in this repository: which instructions load when, t
 
 | Subagent | Tools | Model | Role |
 |---|---|---|---|
-| `reviewer` | Read, Grep, Glob, read-only Bash | default (`opus`, `medium`); light per call for docs-only PRs | review a diff against the task criteria and standards; findings only |
+| `reviewer` | Read, Grep, Glob, read-only Bash | default (`opus`, `medium`); light per call for docs-only PRs (Model and session 2) | review a diff against the task criteria and standards; findings only |
 | `source-fetcher` | WebFetch, WebSearch | light (`sonnet`, `medium`) | fetch primary sources; facts with URL, access date and `unverified` marks |
 
 Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or decision; `work-task` picks one. Tools without subagents run the same procedure inline (the skill says how).
@@ -60,11 +60,13 @@ Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or
    | Code, netcode, security, design, specs, research, ADRs; the orchestrator itself | default |
    | Reviews of PRs that change code, security, infrastructure or design | default |
    | Docs-only changes, chores, mechanical edits (renames, sweeps, formatting) | light |
-   | Reviews of docs-only PRs (every changed file is Markdown, `.claude/` or a template) | light |
+   | Reviews of docs-only PRs | light |
    | Fetching sources (`source-fetcher`), exploration searches | light |
    | One short, self-contained question behind a choice the decision policy marks costly to reverse (a design or security choice, an ADR's key trade-off, a hard netcode or consistency bug) | heavy |
 
-   Heavy is rare and runs on small context only: a separate subagent call or thread that receives the question and the few files it needs, started by the task agent or the orchestrator. It is never a chat's or the orchestrator's model and never gets a whole task's or epic's context; the orchestrator lists each use in its batch summary.
+   **Docs-only** means every changed file is Markdown and none is an agent instruction or rule: nothing in `AGENTS.md`, `docs/standards/`, `docs/adr/`, `.claude/` (skills, agents, hooks, settings), `.githooks/` or `.github/`. A change or PR that touches those is reviewed on the default role (orchestrator's decision, 2026-12-10, delegated by the owner). Check a PR with `gh pr diff <n> --name-only`.
+
+   Heavy is rare and runs on small context only: a separate subagent call or thread that receives the question and the few files it needs, started by the task agent or the orchestrator. It is never a chat's or the orchestrator's model and never gets a whole task's or epic's context; the orchestrator lists each use in its batch summary. In Claude Code: an `Agent` call with `model: opus` and `effort: high` (the per-call `effort` needs Claude Code v2.1.292 or later); `CLAUDE_CODE_EFFORT_LEVEL` and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, when set, override the roles.
 
    The role applies where a model is picked: a chat's model at its start (the owner, or the orchestrator starting a task agent), a subagent's `model:` and `effort:` lines, and the per-call model option when the caller starts a subagent or thread. The owner overrides it per task with a `Model: default` or `Model: light` line in the issue's Notes, or in chat.
 3. One task per chat. After two failed corrections, restart with a summary prompt.
@@ -99,8 +101,9 @@ Owner's request (2026-12-09, [#152](https://github.com/AndriiZakopets/pet-game/i
 
 4. **Reports.** At every checkpoint and at the end, the agent reports in chat, short and in Ukrainian: the stage reached with links, what changed, decisions to confirm, owner questions with options and a recommendation, and what it waits for. Issues, PRs and commits stay in English (ADR-0002).
 5. **Stage record.** The agent pushes its branch after the plan and after every commit, and comments `Stage: <stage> — <detail>` on the issue when it posts the plan, opens a PR, stops for the owner or pauses, and merges; the PR body holds the review rounds. A new chat or another tool resumes from the latest stage comment, the branch, the PR body and the checks.
-6. **Several PRs.** A task too big for one PR is split in the plan. Sequential by default: each PR branches from `origin/main` after the previous one merged. Stacked (based on the previous PR's branch) only when waiting would block; once the lower PR merges, the upper one is rebased onto `origin/main` and its base switched to `main`. Every PR goes through the whole review loop. Only the last says `Closes #N`; the earlier ones say `Refs #N`.
-7. **Two modes.** *Solo*: the owner starts one task agent ("work on #N"), which runs every stage, its own review rounds and the merge. *Orchestrated*: the owner gives a goal bigger than one task ("work on epic #N") to an orchestrator (`orchestrate`), which picks the tasks, starts one task agent per task on `run-task` (in parallel only where they do not conflict), runs the review rounds and merges; the task agents stop at green CI and fix what the orchestrator relays. The orchestrator never changes a branch itself, and asks the owner only what rule 3 and Review and merge 6 reserve for the owner, in one Ukrainian batch summary. On a host without separate agents, it runs the tasks one by one in solo mode.
+6. **New owner requests become issues.** When the owner asks for something new in chat (a feature, a fix, a process change), the agent creates the issue right away, or extends the open issue it belongs to (`backlog/README.md`), and works in that issue, without asking first. It still stops for real owner decisions: cost, accounts, Proposed ADRs, `owner-action` (owner, 2026-12-10).
+7. **Several PRs.** A task too big for one PR is split in the plan. Sequential by default: each PR branches from `origin/main` after the previous one merged. Stacked (based on the previous PR's branch) only when waiting would block; once the lower PR merges, the upper one is rebased onto `origin/main` and its base switched to `main`. Every PR goes through the whole review loop. Only the last says `Closes #N`; the earlier ones say `Refs #N`.
+8. **Two modes.** *Solo*: the owner starts one task agent ("work on #N"), which runs every stage, its own review rounds and the merge. *Orchestrated*: the owner gives a goal bigger than one task ("work on epic #N") to an orchestrator (`orchestrate`), which picks the tasks, starts one task agent per task on `run-task` (in parallel only where they do not conflict), runs the review rounds and merges; the task agents stop at green CI and fix what the orchestrator relays. The orchestrator never changes a branch itself, and asks the owner only what rule 3 and Review and merge 6 reserve for the owner, in one Ukrainian batch summary. On a host without separate agents, it runs the tasks one by one in solo mode.
 
 ## Review and merge
 
@@ -151,7 +154,7 @@ Every rule above is enforced by a named check, or marked review-only. "Now" exis
 | Affected lint, typecheck and tests pass before a turn ends | `Stop` hook | Claude Code | [#103](https://github.com/AndriiZakopets/pet-game/issues/103), after measuring its cost |
 | Verifying 1–2: run the change in a real environment, record it in "How it was tested" | PR template section (presence only, `pr-body` job in [#100](https://github.com/AndriiZakopets/pet-game/issues/100)) | — | review-only (whether the check was real and enough) |
 | Layers 1–2 and 5, model and session, Branches 1, 3 and 7, decision policy | — | — | review-only (`reviewer` subagent checks the PR) |
-| Task lifecycle 1–7: plan, checkpoints, reports, stage record, PR split, modes | — | — | review-only (the agent follows `run-task`; the plan and stage comments are on the issue) |
+| Task lifecycle 1–8: plan, checkpoints, reports, stage record, new owner requests, PR split, modes | — | — | review-only (the agent follows `run-task`; the plan and stage comments are on the issue) |
 | Review and merge 1–8: CI first, fresh review and round inputs, verdict, 3-round cap, merge checklist, owner-wait cases | `--match-head-commit` refuses a merge if the head moved after the checklist read it | GitHub | the rest review-only (the agent follows `review-change`; the review record is in the PR) |
 
 Claude Code hooks are fast feedback, never the only enforcement: each rule they cover also lives in git hooks or CI, which bind every tool.

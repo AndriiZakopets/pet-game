@@ -88,16 +88,16 @@ This is the consumable list for task-11. "Now" means plain Markdown and POSIX `s
 | `open-pr` | Rebase on `origin/main`, PR body (docs touched, sweep, skills used, decided-by-agent items, owner questions, monthly cost), `gh pr create` | `engineering.md` → Change management, ADR-0008 | Now |
 | `accept-adr` | Record the owner's verdict: ADR status, ADR index, ROADMAP row, follow-ups copied into tasks, sweep, close the task | ADR README, `engineering.md` rules 2–4 | Now |
 | `run-task` | One task end to end: the steps of section 3, owner checkpoints, stage record for resuming (ADR-0025, 2026-12-10) | `docs/standards/ai-agents.md` → Task lifecycle | Now |
-| `orchestrate` | A goal over several tasks: task agents, reviews, merges, batched owner questions (ADR-0025, 2026-12-10) | `docs/standards/ai-agents.md` → Task lifecycle 7 | Now |
+| `orchestrate` | A goal over several tasks: task agents, reviews, merges, batched owner questions (ADR-0025, 2026-12-10) | `docs/standards/ai-agents.md` → Task lifecycle 8 | Now |
 | `tdd-core` | Red, green, refactor on the functional core with the real test, property and mutation commands | ADR-0014, ADR-0006 test stack | Phase B |
 
 **Subagents** (`.claude/agents/<name>.md`, Claude Code only; other tools run the same skill inline)
 
 | Subagent | Tools | Model | Purpose | When |
 |---|---|---|---|---|
-| `reviewer` | read-only (Read, Grep, Glob, read-only Bash) | `opus` | Review a diff in a fresh context against the task criteria and standards; findings only, no edits | Now |
+| `reviewer` | read-only (Read, Grep, Glob, read-only Bash) | `opus` (default role; light per call for docs-only PRs, *amended by ADR-0025, 2026-12-10*) | Review a diff in a fresh context against the task criteria and standards; findings only, no edits | Now |
 | `source-fetcher` | WebFetch, WebSearch | `sonnet` | Fetch primary sources; return facts with URL, access date and "unverified" marks | Now |
-| built-in `Explore` | — | pass `haiku` or `sonnet` per call | Broad code and docs search; no custom definition | — |
+| built-in `Explore` | — | pass the light role's model per call (*amended by ADR-0025, 2026-12-10*) | Broad code and docs search; no custom definition | — |
 
 **Claude Code hooks** (`.claude/settings.json`, committed). They give fast feedback but are never the only enforcement: each rule also lives in git hooks or CI.
 
@@ -128,10 +128,10 @@ Test-output filtering: configure terse reporters (Vitest prints failures only) r
 
 **Pick the model at chat start and keep it.** Switching models mid-chat, or editing AGENTS.md mid-chat, likely throws away the prompt cache (caches are per model and per prefix; see the report).
 
-*Amended by ADR-0025 (2026-12-10):* two roles replace the per-step models, to save tokens. **Default** (`opus`, effort `medium`) for code, netcode, security, design, specs, research, ADRs, the orchestrator and reviews of such PRs; **light** (`sonnet`, effort `medium`) for docs-only changes, chores, mechanical edits, fetching sources, exploration and reviews of docs-only PRs; **heavy** (`opus`, effort `high`) only for one short, self-contained question behind a costly-to-reverse choice, in a separate subagent or thread with the few files it needs. The table of record is [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Model and session 2. Roles are applied without a mid-chat `/model` switch:
+*Amended by ADR-0025 (2026-12-10):* three roles replace the per-step models, to save tokens. **Default** (`opus`, effort `medium`) for code, netcode, security, design, specs, research, ADRs, the orchestrator and reviews of such PRs; **light** (`sonnet`, effort `medium`) for docs-only changes, chores, mechanical edits, fetching sources, exploration and reviews of docs-only PRs; **heavy** (`opus`, effort `high`) only for one short, self-contained question behind a costly-to-reverse choice, in a separate subagent or thread with the few files it needs. The table of record is [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Model and session 2. Roles are applied without a mid-chat `/model` switch:
 
 - **A chat's model at its start**: picked by the owner, or by the orchestrator when it starts a task agent with the host's model option.
-- **Subagents carry their own model**: `reviewer` runs on the default role (`opus`, `medium`) and is passed the light model per call for a docs-only PR; `source-fetcher` runs on the light role; `Explore` calls pass the light model.
+- **Subagents carry their own model**: `reviewer` runs on the default role (`opus`, `medium`) and is passed the light model per call for a docs-only PR (as `ai-agents.md` defines it: no agent instructions or rules touched); `source-fetcher` runs on the light role; `Explore` calls pass the light model.
 - **The owner overrides** per task with a `Model: default` or `Model: light` line in the issue's Notes, or in chat.
 
 **Session hygiene:**
@@ -212,4 +212,4 @@ Each is copied into the named task's Notes in the PR that accepts this ADR.
 
 - 2026-12-06, first draft (task-6).
 - 2026-12-06, accepted: Spec Kit trial added to section 1 and Revisit; ADR-0009's changes applied (task issue, issue-structure check instead of task lint, Phase B tasks under the Bootstrap epic); subscription section and Context follow the owner's budget change (AI subscription budgeted separately; the VAT contingency removed); Changes line amends ADR-0013's budget input (review r1).
-- 2026-12-10, amended by ADR-0025 (accepted that day; owner: accepted ADRs are updated in place to state the current rule): section 3 table (plan, verify, CI, review after the PR in every lane, model roles; also brings in ADR-0021's change), section 4 skill rows (`review-change`, `run-task`, `orchestrate`), section 5 model policy.
+- 2026-12-10, amended by ADR-0025 (accepted that day; owner: accepted ADRs are updated in place to state the current rule): section 3 table (plan, verify, CI, review after the PR in every lane, model roles; also brings in ADR-0021's change), section 4 skill rows (`review-change`, `run-task`, `orchestrate`) and subagent model column, section 5 model policy (three roles).

@@ -17,7 +17,7 @@ Who runs it: the task agent in solo mode; in orchestrated mode the orchestrator 
 
 A reviewer handed your conclusions tends to confirm them, so it gets only the inputs below: never your reasoning, a summary of the task, or what you think is fine.
 
-- **Claude Code:** a new `reviewer` subagent call every round, never a continued one. Its file sets the default role; for a docs-only PR pass the light model (`model: sonnet`) on the call (`ai-agents.md` → Model and session 2).
+- **Claude Code:** a new `reviewer` subagent call every round, never a continued one. Its file sets the default role; for a docs-only PR as `ai-agents.md` → Model and session 2 defines it (no agent instructions or rules touched), pass the light model (`model: sonnet`) on the call.
 - **Other tools, or when the owner asks for a thread:** a fresh chat that reads `.claude/agents/reviewer.md` and follows it, on the role's model when the tool lets you pick one.
 
 Round 1 prompt:

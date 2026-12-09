@@ -11,7 +11,7 @@ Only the owner accepts or rejects an ADR (`docs/adr/README.md`). Act only on a v
 
 - Status line: `Accepted (YYYY-MM-DD)` or `Rejected (YYYY-MM-DD): <reason>`; with changes the owner asked for, apply them first and add a revision-log line.
 - "Owner's verdict" section: the verdict, each owner question with the chosen option.
-- If it has a `Changes` line: add `Amended by ADR-NNNN (YYYY-MM-DD): <what>` to each older ADR's status line (or `Superseded by` when it replaces one), and update that ADR's Decision text to state the current rule, with a dated `Amended by ADR-NNNN (YYYY-MM-DD)` note at each change and a revision-log line (`docs/adr/README.md`).
+- If it has a `Changes` line: add `Amended by ADR-NNNN (YYYY-MM-DD): <what>` to each older ADR's status line (or `Superseded by` when it replaces one), and update that ADR's Decision (and its Consequences, if affected) to state the current rule, with a dated `Amended by ADR-NNNN (YYYY-MM-DD)` note where it changed and a revision-log line; its Context, Options considered, Changes, Follow-ups, Owner's verdict and revision log stay as history (`docs/adr/README.md`).
 
 ## 2. Indexes and roadmap
 

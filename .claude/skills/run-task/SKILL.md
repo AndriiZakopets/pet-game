@@ -30,7 +30,7 @@ git fetch origin && git branch -r --list "origin/*/N-*"
 ```
 
 - A stage comment and a branch on `origin`: `git switch <branch>`, check it against the PR (head SHA, checks, review rounds in the body) and continue at that stage. Trust GitHub's state over the comment when they differ.
-- A stage comment but no branch on `origin` (the work was never pushed): assign yourself if needed, create the branch from `origin/main` (`work-task` step 2), re-read the plan comment and continue at stage 4.
+- A stage comment but no branch on `origin` (the work was never pushed): assign yourself if needed, create the branch from `origin/main` (`work-task` step 2), re-read the plan comment and continue at stage 4 (lane F with no spec in the issue body yet: stage 3).
 - None: stage 1.
 
 **Done when:** you know the stage to run next.
@@ -43,7 +43,7 @@ Follow `work-task`: read, assign, branch, lane, definition of done.
 
 ## 2. Plan
 
-Write the plan and post it: `gh issue comment N --body-file plan.md`. Lane S fits in five lines.
+Write the plan to a temporary file outside the checkout and post it: `gh issue comment N --body-file <tmp>/plan.md`. Lane S fits in five lines.
 
 ```markdown
 ## Plan
@@ -104,7 +104,7 @@ gh pr checks <n> --watch --fail-fast
 gh pr view <n> --json headRefOid --jq .headRefOid        # the head the checks ran on
 ```
 
-Right after a push GitHub may report no checks yet; wait a minute and run it again. A failing check: `gh run view <run-id> --log-failed`, fix, push, and run this stage again.
+Right after a push GitHub may report no checks yet; wait a minute and run it again. Still none after about five minutes: treat the PR as having no checks and say so in the PR body. A failing check: `gh run view <run-id> --log-failed`, fix, push, and run this stage again.
 
 **Done when:** every check passed on the current head SHA. Orchestrated mode: reply to the orchestrator (PR URL, head SHA, CI state, decisions to confirm, owner questions) and wait for its next message.
 
@@ -141,7 +141,7 @@ The owner can speak in the chat or comment on the issue or the PR, at any stage.
 | `Checkpoint: merge` in Notes, "I'll review this one myself" | add `Checkpoint: merge` to the issue's Notes if it was said in chat, run stages 8–9, then leave the PR open for the owner |
 | "stop" | `Stage: stopped at <stage>`, leave the branch and PR, report |
 
-A new request from the owner in chat (a feature, a fix, a process change): extend this task's issue if it belongs there, otherwise create an issue right away (`backlog/README.md`), without asking first.
+A new request from the owner in chat: extend this task's issue if it belongs there, otherwise create one at once (`ai-agents.md` → Task lifecycle 6).
 
 A choice the decision policy marks costly to reverse may get one heavy-role consult first: a separate subagent or thread with only the question and the few files it needs (`ai-agents.md` → Model and session 2); name it in the PR body.
 

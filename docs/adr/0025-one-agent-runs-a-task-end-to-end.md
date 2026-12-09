@@ -4,8 +4,8 @@
 - **Date:** 2026-12-09
 - **Research:** none; the practice of #138–#151, recorded in [#152](https://github.com/AndriiZakopets/pet-game/issues/152) → Context.
 - **Changes:**
-  - [ADR-0010](0010-ai-dev-framework.md) → section 3 (feature lifecycle): a plan step, posted on the issue, comes after step 1 in every lane; CI is waited for before each review; the `run-task` skill chains the steps and `orchestrate` runs several tasks. Section 5 (model per step): the per-step models give way to two roles, default (Opus, medium effort) for code, security, design, specs, research and their reviews, light (Sonnet) for docs-only work, chores, fetching and docs-only reviews; lane F no longer moves implementation to Sonnet. ADR-0010's status line gets `Amended by ADR-0025: plan step, the run-task and orchestrate skills, model roles`.
-  - [ADR-0021](0021-agent-merges-after-review-loop.md) → decision items 2 and 4: a review in round 2 or later also receives the previous round's findings to verify; every reviewer ends with a `VERDICT:` line; the merge also checks the closing references and the reviewed head SHA. ADR-0021's status line gets `Amended by ADR-0025: what later review rounds receive, merge checklist`.
+  - [ADR-0010](0010-ai-dev-framework.md) → section 3 (feature lifecycle): a plan step posted on the issue, a verify step, CI before review, review after the PR in every lane; `run-task` chains the steps and `orchestrate` runs several tasks. Section 4: the `review-change` row and new `run-task` and `orchestrate` rows; the subagent table names model roles. Section 5 (model per step): three roles replace the per-step models: default (Opus, medium effort), light (Sonnet, medium effort) and heavy (Opus, high effort, rare, small context). ADR-0010's status line: `Amended by ADR-0025 (2026-12-10): plan step, the run-task and orchestrate skills, model roles`.
+  - [ADR-0021](0021-agent-merges-after-review-loop.md) → decision items 2–5: CI before review, what later review rounds receive and the `VERDICT:` line (2), should-fix counts toward the round-3 stop (3), the merge checklist and orchestrated mode (4), the loop after an owner answer and `Checkpoint: merge` (5). ADR-0021's status line: `Amended by ADR-0025 (2026-12-10): what later review rounds receive, CI before review, merge checklist, the loop after an owner answer, orchestrated mode`.
 
 ## Context
 
@@ -38,6 +38,8 @@ Rule text: [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Task l
 7. Two modes. Solo: the owner starts a task agent, which runs its own reviews and merges. Orchestrated: the owner starts `orchestrate` with a goal; it picks tasks, starts one task agent per task on `run-task` (in parallel only where they do not conflict), runs the review rounds and merges; task agents stop at green CI and fix the relayed findings. The orchestrator never changes a branch itself, and asks the owner only what checkpoints and the owner-wait cases reserve for the owner, in one Ukrainian batch summary.
 8. Before merging: the closing references list exactly the issue this PR should close (or none), the head SHA is the one the last `ready` review saw (or differs only by a conflict-free rebase), checks are green on it, no owner-wait case applies; then `gh pr merge <n> --squash --match-head-commit <sha>`.
 9. Model and effort by role (owner, 2026-12-09 and 2026-12-10, to save tokens): default (`opus`, `medium`), light (`sonnet`, `medium`) and heavy (`opus`, `high`; rare, one short self-contained question behind a costly-to-reverse choice, in a separate subagent or thread with only the files it needs, never a chat's or the orchestrator's model), mapped to kinds of work in `ai-agents.md` → Model and session 2 and applied in the subagent files, the per-call model option and the orchestrator's choice of model for task agents and reviewers. The owner overrides per task with a `Model:` line in Notes or in chat.
+10. A new request from the owner in chat becomes an issue at once, or extends the open issue it belongs to, without asking first; real owner decisions still stop the agent (owner, 2026-12-10; `ai-agents.md` → Task lifecycle 6).
+11. Reviews of PRs that touch agent instructions or rules (`AGENTS.md`, `docs/standards/`, `docs/adr/`, `.claude/`, `.githooks/`, `.github/`) use the default role; the light review is for other Markdown only (orchestrator's decision, 2026-12-10, delegated by the owner).
 
 ## Consequences
 
@@ -52,9 +54,10 @@ Rule text: [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Task l
   1. ADR-0025: accepted as written, plus the addition above.
   2. Dry run on a real small issue: after this PR merges, the owner starts it in a fresh thread on #101 (with `Checkpoint: plan`) and records the result on #152; this PR says `Refs #152`.
   3. Default checkpoint: none by default (the recommended option); `Checkpoint: plan` only on #101 for the dry run.
-- **2026-12-10, additions** (owner, in chat, applied in the same PR): a third model role, heavy (decision item 9); and a new request from the owner in chat becomes an issue right away, or extends the open issue it belongs to, without asking first (`orchestrate`, `run-task`).
+- **2026-12-10, additions** (owner, in chat, applied in the same PR): a third model role, heavy (decision item 9); and a new request from the owner in chat becomes an issue right away, or extends the open issue it belongs to, without asking first (decision item 10).
 
 ## Revision log
 
 - 2026-12-09, first draft (#152); the same day the owner added the orchestrator mode and the model roles (decision items 7 and 9); review round 1 added the loop after an owner answer.
 - 2026-12-10, accepted; ADR-0010 and ADR-0021 updated in place; `docs/adr/README.md` rule on amended ADRs changed (owner).
+- 2026-12-10, review round 2: Changes line matches the edits made and the three roles; decision items 10 and 11.
