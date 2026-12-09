@@ -45,6 +45,16 @@ End the body with the attribution line your tool requires, if any.
 
 ## 5. Create
 
+A `Refs #N` PR from a branch made with `gh issue develop` (`work-task` step 2) first drops the branch's link to the issue: a PR opened from a linked branch is linked too, and merging it would close the issue. The branch itself stays.
+
+```sh
+gh api graphql -F n=N -f query='query($n:Int!){repository(owner:"AndriiZakopets",name:"pet-game"){issue(number:$n){linkedBranches(first:20){nodes{id ref{name}}}}}}' \
+  --jq '.data.repository.issue.linkedBranches.nodes[] | select(.ref.name == "<branch>") | .id'   # LB_… or nothing
+gh api graphql -f query='mutation{deleteLinkedBranch(input:{linkedBranchId:"<LB_…>"}){issue{number}}}'
+```
+
+Then open it:
+
 ```sh
 gh pr create --base main --title "<title>" --body-file <file>
 ```

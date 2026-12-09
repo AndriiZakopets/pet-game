@@ -14,13 +14,14 @@ git config rerere.enabled true        # replays conflict resolutions on repeated
 ## Start a topic
 
 ```sh
-git switch main
-git pull --ff-only
-git switch -c feat/123-walking-skeleton   # <type>/<N>-<slug>, N = issue number: feat, fix, docs, chore, refactor, test, ci, revert
-# ... commit (Conventional Commits) ...
-git push -u origin HEAD
+git fetch origin
+gh issue develop 123 --name feat/123-walking-skeleton --base main --checkout   # <type>/<N>-<slug>, N = issue number: feat, fix, docs, chore, refactor, test, ci, revert
+# ... commit (Conventional Commits; the commit-msg hook adds "Refs: #123") ...
+git push
 gh pr create --base main --draft --title "feat(web): show the room code"   # the title becomes the squash commit; the body says Closes #N
 ```
+
+`gh issue develop` links the branch to the issue: it shows in the issue's Development panel, and so does the PR opened from it. A linked PR closes the issue when it merges, so a PR that should leave the issue open (`Refs #N`) is unlinked before it is opened (`open-pr`). The `commit-msg` hook names the issue in every commit on a `<type>/<N>-<slug>` branch, so the commits show on the issue's timeline (#168).
 
 Dependabot opens its own monthly update PRs from `dependabot/<ecosystem>/...` branches; they keep their own bodies and need no issue (ADR-0020).
 

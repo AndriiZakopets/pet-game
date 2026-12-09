@@ -134,6 +134,34 @@ expect "24 missing oxfmt blocks the commit" 1 "oxfmt is not installed" git -c co
 expect "24 missing commitlint blocks the commit" 1 "commitlint is not installed" git -c core.hooksPath="$tmp/bare/hooks" commit -q --allow-empty -m "feat: c"
 (cd "$tmp/work" && git reset -q --hard && git switch -q main)
 
+# --- issue link trailer (commit-msg, #168) ---
+msg() { git -C "$tmp/work" log -1 --format=%B; }
+no_trailer() { ! git -C "$tmp/work" log -1 --format=%B | grep -q "Refs:"; }
+(cd "$tmp/work" && git switch -q feat/checks)
+expect "25 commit on feat/checks (no issue) commits" 0 "" git commit -q --allow-empty -m "chore: no issue"
+expect "25 and gets no trailer" 0 "" no_trailer
+(cd "$tmp/work" && git switch -q -c chore/42-link)
+# A commit on main never reaches commit-msg: pre-commit blocks it first (case 1).
+expect "26 commit on chore/42-link commits" 0 "" git commit -q --allow-empty -m "chore: link"
+expect "26 and gets Refs: #42" 0 "Refs: #42" msg
+expect "27 a message naming #42 commits" 0 "" git commit -q --allow-empty -m "chore: see #42"
+expect "27 and gets no trailer" 0 "" no_trailer
+expect "28 #420 is not #42" 0 "" git commit -q --allow-empty -m "chore: see #420"
+expect "28 so the trailer is added" 0 "Refs: #42" msg
+expect "29 amending keeps one trailer" 0 "" git commit -q --amend --no-edit --allow-empty
+expect "29 one Refs line" 0 "1" sh -c 'git log -1 --format=%B | grep -c "Refs: #42"'
+(cd "$tmp/work" && git switch -q -c try/42-x)
+expect "30 commit on try/42-x commits" 0 "" git commit -q --allow-empty -m "chore: try"
+expect "30 and gets no trailer" 0 "" no_trailer
+(cd "$tmp/work" && git switch -q -c dependabot/npm_and_yarn/42-x)
+expect "31 commit on dependabot/npm_and_yarn/42-x commits" 0 "" git commit -q --allow-empty -m "chore(deps): bump x"
+expect "31 and gets no trailer" 0 "" no_trailer
+(cd "$tmp/work" && git switch -q chore/42-link && printf 'see #42 here\n' >v.txt && git add v.txt)
+expect "32 commit --verbose with #42 only in the diff commits" 0 "" env GIT_EDITOR=true git commit -q -v -e -m "chore: verbose"
+expect "32 and still gets Refs: #42" 0 "Refs: #42" msg
+(cd "$tmp/work" && git switch -q main)
+
+
 # --- secret scan ---
 if have_gitleaks; then
   (cd "$tmp/work" && git switch -q -c feat/scan && echo "aws_key = \"$fake_key\"" >creds.txt && git add creds.txt)

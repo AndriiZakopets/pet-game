@@ -21,9 +21,11 @@ Condenses `AGENTS.md` → "Working a task" and `backlog/README.md`. When they di
 ```sh
 gh issue edit N --add-assignee @me                # In Progress
 git fetch origin
-git switch --no-track -c <type>/<N>-<slug> origin/main   # type: feat, fix, docs, chore, refactor, test, ci; no upstream until the first push
+gh issue develop N --name <type>/<N>-<slug> --base main --checkout   # type: feat, fix, docs, chore, refactor, test, ci; links the branch to the issue (#168)
 git config core.hooksPath .githooks              # once per clone
 ```
+
+`gh issue develop` creates the branch on GitHub from `main` and shows it in the issue's Development panel; the PR opened from it is linked to the issue the same way. The `commit-msg` hook adds `Refs: #N` to each commit on the branch, so every commit shows on the issue's timeline. Already on a topic branch (a worktree the host made, a resumed task): rename it to `<type>/<N>-<slug>` if needed, `git fetch origin && git rebase origin/main` (the linked branch starts at `origin/main`'s head, so the first push must fast-forward it), then run `gh issue develop N --name <that name> --base main` without `--checkout` and `git push -u origin HEAD`; if the branch is already on GitHub, it stays unlinked and the PR body links it.
 
 Never work on `main`; the git hooks and `.claude/hooks/guard-bash.sh` block it anyway.
 
