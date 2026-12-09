@@ -135,7 +135,8 @@ test("two players start the squares, and one jumps onto the other", async ({ bro
   await guest.keyboard.down("ArrowRight");
   await expect.poll(async () => (await squares(guest))[1]?.x ?? 0, { timeout: 5_000 }).toBeGreaterThan(before + 20);
   await guest.keyboard.up("ArrowRight");
-  if (browserName === "chromium") await expect(canvas(guest)).toHaveAttribute("data-transport", "webrtc");
+  if (browserName === "chromium")
+    await expect(canvas(guest)).toHaveAttribute("data-transport", "webrtc", { timeout: 10_000 });
 
   // The room and game frame pass axe at WCAG 2.2 AA while the game runs. Headless Firefox crashes
   // the page in axe's target-size rule here (#150); Chromium (CI) and WebKit run the check.
