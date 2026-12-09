@@ -29,8 +29,12 @@ export type WorktreeFacts = {
   readonly isMain: boolean;
   /** The worktree the script runs from. */
   readonly isCurrent: boolean;
+  /** Milliseconds since the newest of its HEAD log, HEAD, index and directory changed; null when not measured. */
+  readonly idleMs: number | null;
   /** Uncommitted or untracked changes (`git status --porcelain` is not empty). */
   readonly dirty: boolean;
+  /** Ignored files that are not rebuildable output (`keptIgnoredPaths`), which `git worktree remove` would delete. */
+  readonly keptIgnored: readonly string[];
   /** HEAD has commits that are on no remote-tracking branch and not in its pull request's head. */
   readonly unpushed: boolean;
   /** HEAD is `origin/main` or one of its ancestors. */
@@ -122,8 +126,47 @@ export function pullRequestFor(branch: string | null, pullRequests: readonly Pul
   );
 }
 
-/** Keep or remove one worktree. The keep rules come first, so no remove rule can override them. */
-export function decide(facts: WorktreeFacts): Decision {
+/** Default idle window: a worktree used within it may belong to a live session and is kept. */
+export const DEFAULT_IDLE_HOURS = 24;
+
+/**
+ * Path segments of ignored output that a build, an install or a test run recreates, so
+ * `git worktree remove` may delete it. Any other ignored file (`.env*`, keys, `*.tfstate*`,
+ * `*.tfplan`, `.local/`, editor settings) keeps its worktree.
+ */
+const REBUILDABLE_SEGMENTS: ReadonlySet<string> = new Set([
+  "node_modules",
+  "dist",
+  "build",
+  "coverage",
+  ".turbo",
+  ".terraform",
+  "playwright-report",
+  "test-results",
+  ".DS_Store",
+  "Thumbs.db",
+]);
+
+/** The ignored paths (`git ls-files --others --ignored --exclude-standard --directory`) that are not rebuildable output. */
+export function keptIgnoredPaths(ignored: readonly string[]): string[] {
+  return ignored.filter((path) => {
+    const segments = path.split("/").filter((segment) => segment !== "");
+    const last = segments.at(-1) ?? "";
+    return !segments.some((segment) => REBUILDABLE_SEGMENTS.has(segment)) && !last.endsWith(".tsbuildinfo");
+  });
+}
+
+function formatAge(ms: number): string {
+  const minutes = Math.max(0, Math.floor(ms / 60_000));
+  return minutes < 60 ? `${minutes} min` : `${(minutes / 60).toFixed(1)} h`;
+}
+
+/**
+ * Keep or remove one worktree. The keep rules come first, so no remove rule can override them.
+ * A worktree used within `idleWindowMs` is kept whatever its PR: a live agent or reviewer may
+ * still be in it.
+ */
+export function decide(facts: WorktreeFacts, idleWindowMs: number = DEFAULT_IDLE_HOURS * 3_600_000): Decision {
   const { worktree, pullRequest } = facts;
   const keep = (reason: string): Decision => ({
     path: worktree.path,
@@ -153,7 +196,15 @@ export function decide(facts: WorktreeFacts): Decision {
     };
   }
   if (worktree.locked) return keep("locked (git worktree unlock to release it)");
+  if (facts.idleMs !== null && facts.idleMs < idleWindowMs) {
+    return keep(`used ${formatAge(facts.idleMs)} ago, within the ${formatAge(idleWindowMs)} idle window`);
+  }
   if (facts.dirty) return keep("uncommitted or untracked changes");
+  if (facts.keptIgnored.length > 0) {
+    const shown = facts.keptIgnored.slice(0, 3).join(", ");
+    const more = facts.keptIgnored.length > 3 ? ` and ${facts.keptIgnored.length - 3} more` : "";
+    return keep(`ignored files that are not build output: ${shown}${more}`);
+  }
   if (facts.unpushed) return keep("commits that are on no remote branch");
 
   if (worktree.branch === null) {

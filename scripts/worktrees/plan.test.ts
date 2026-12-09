@@ -5,6 +5,7 @@ import {
   type WorktreeFacts,
   decide,
   formatDecisions,
+  keptIgnoredPaths,
   parsePullRequests,
   parseWorktreeList,
   pullRequestFor,
@@ -28,11 +29,15 @@ const pr = (number: number, state: PullRequest["state"], headRefName = "feat/1-a
   headRefOid: "b".repeat(40),
 });
 
+const HOUR = 3_600_000;
+
 const facts = (over: Partial<WorktreeFacts> = {}): WorktreeFacts => ({
   worktree: worktree(),
   isMain: false,
   isCurrent: false,
+  idleMs: 48 * HOUR,
   dirty: false,
+  keptIgnored: [],
   unpushed: false,
   onOriginMain: false,
   pullRequest: pr(1, "MERGED"),
@@ -131,6 +136,16 @@ describe("decide: keep rules win over every remove rule", () => {
     ["a bare entry", { worktree: worktree({ bare: true }) }, /bare/],
     ["a locked worktree", { worktree: worktree({ locked: true }) }, /locked/],
     ["uncommitted or untracked changes", { dirty: true }, /uncommitted or untracked/],
+    [
+      "a worktree used within the idle window",
+      { idleMs: 23 * HOUR },
+      /used 23\.0 h ago, within the 24\.0 h idle window/,
+    ],
+    [
+      "ignored files that are not build output",
+      { keptIgnored: [".env", ".local/"] },
+      /not build output: \.env, \.local\//,
+    ],
     ["unpushed commits", { unpushed: true }, /no remote branch/],
     [
       "unpushed commits on a detached HEAD",
@@ -223,4 +238,81 @@ describe("parsePullRequests", () => {
       expect(() => parsePullRequests(json)).toThrow(/list of pull requests/);
     },
   );
+});
+
+describe("decide: idle window", () => {
+  const detachedOnMain = { worktree: worktree({ branch: null }), onOriginMain: true, pullRequest: null };
+
+  it("keeps a fresh detached HEAD on origin/main: a live orchestrator or reviewer looks like that", () => {
+    expect(decide(facts({ ...detachedOnMain, idleMs: 5 * 60_000 }))).toMatchObject({
+      action: "keep",
+      reason: "used 5 min ago, within the 24.0 h idle window",
+    });
+  });
+
+  it("removes it once idle past the window", () => {
+    expect(decide(facts({ ...detachedOnMain, idleMs: 25 * HOUR })).action).toBe("remove");
+  });
+
+  it("takes the window as a parameter; 0 turns it off", () => {
+    expect(decide(facts({ idleMs: 2 * HOUR }), 1 * HOUR).action).toBe("remove");
+    expect(decide(facts({ idleMs: 0 }), 0).action).toBe("remove");
+    expect(decide(facts({ idleMs: 2 * HOUR }), 3 * HOUR).action).toBe("keep");
+  });
+
+  it("does not apply when the idle time was not measured", () => {
+    expect(decide(facts({ idleMs: null })).action).toBe("remove");
+  });
+});
+
+describe("keptIgnoredPaths", () => {
+  it("drops rebuildable output", () => {
+    expect(
+      keptIgnoredPaths([
+        "node_modules/",
+        "apps/web/node_modules/",
+        "apps/web/dist/",
+        "packages/x/.turbo/",
+        "coverage/",
+        "build/",
+        "infra/envs/nonprod/.terraform/",
+        "apps/web/playwright-report/",
+        "apps/web/test-results/",
+        "packages/x/tsconfig.tsbuildinfo",
+        ".DS_Store",
+        "docs/Thumbs.db",
+      ]),
+    ).toEqual([]);
+  });
+
+  it("keeps secrets, state, plans, local data and editor settings", () => {
+    const precious = [
+      ".env",
+      ".env.local",
+      "infra/key.pem",
+      "sa-key.json",
+      "infra/envs/nonprod/terraform.tfstate",
+      "infra/envs/nonprod/terraform.tfstate.backup",
+      "infra/plan.tfplan",
+      ".local/",
+      ".claude/settings.local.json",
+      ".idea/",
+    ];
+    expect(keptIgnoredPaths(["node_modules/", ...precious])).toEqual(precious);
+  });
+
+  it("does not mistake a name that only contains a build folder name", () => {
+    expect(keptIgnoredPaths(["distribution.env", "my-build-notes.txt"])).toEqual([
+      "distribution.env",
+      "my-build-notes.txt",
+    ]);
+  });
+});
+
+describe("decide: rule order", () => {
+  it("lists more than three kept ignored paths with a count", () => {
+    expect(decide(facts({ keptIgnored: ["a", "b", "c", "d", "e"] })).reason).toBe(
+      "ignored files that are not build output: a, b, c and 2 more",
+    );
+  });
 });

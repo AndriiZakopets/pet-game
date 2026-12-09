@@ -1,7 +1,7 @@
 // The prune against real git: a throwaway origin, a clone and its worktrees, with the pull
 // request states stubbed (no `gh`). Each worktree stands for one keep or remove rule.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -34,6 +34,15 @@ function branchWorktree(name: string, branch: string, pr: { number: number; stat
   return head;
 }
 
+/** Makes a worktree look unused for two days: its directory, HEAD, HEAD log and index. */
+function age(name: string): void {
+  const twoDaysAgo = new Date(Date.now() - 48 * 3_600_000);
+  const gitDir = git(wt(name), "rev-parse", "--absolute-git-dir");
+  for (const path of [wt(name), join(gitDir, "HEAD"), join(gitDir, "logs", "HEAD"), join(gitDir, "index")]) {
+    if (existsSync(path)) utimesSync(path, twoDaysAgo, twoDaysAgo);
+  }
+}
+
 function worktreePaths(): string[] {
   return git(repo, "worktree", "list", "--porcelain")
     .split("\n")
@@ -58,6 +67,9 @@ beforeAll(() => {
   execFileSync("git", ["init", "-q", "-b", "main", repo]);
   git(repo, "remote", "add", "origin", origin);
   commit(repo, "README.md");
+  writeFileSync(join(repo, ".gitignore"), ".env\nnode_modules/\n");
+  git(repo, "add", ".gitignore");
+  git(repo, "commit", "-q", "-m", "ignore");
   git(repo, "push", "-q", "-u", "origin", "main");
 
   // PR 1 squash-merged and its branch deleted on GitHub: its commits are only in the PR head.
@@ -86,6 +98,18 @@ beforeAll(() => {
 
   git(repo, "worktree", "add", "-q", "--detach", wt("detached-main"), "main");
   git(repo, "worktree", "add", "-q", "--detach", wt("detached-other"), openHead);
+
+  // Ignored files: a secret keeps the worktree, rebuildable output does not.
+  branchWorktree("ignored-secret", "feat/11-ignored-secret", { number: 11, state: "MERGED" });
+  writeFileSync(join(wt("ignored-secret"), ".env"), "TOKEN=x\n");
+  branchWorktree("ignored-build", "feat/12-ignored-build", { number: 12, state: "MERGED" });
+  mkdirSync(join(wt("ignored-build"), "node_modules", "pkg"), { recursive: true });
+  writeFileSync(join(wt("ignored-build"), "node_modules", "pkg", "index.js"), "\n");
+
+  // Every worktree was last used two days ago, except two used just now (a live session).
+  for (const name of Object.keys(expected)) if (name !== "gone") age(name);
+  git(repo, "worktree", "add", "-q", "--detach", wt("fresh-detached-main"), "main");
+  branchWorktree("fresh-merged", "feat/13-fresh-merged", { number: 13, state: "MERGED" });
 }, 120_000);
 
 afterAll(() => {
@@ -107,8 +131,17 @@ const expected: Record<string, [action: "remove" | "keep" | "prune", reason: Reg
   current: ["keep", /runs from/],
   "no-pr": ["keep", /no pull request/],
   "detached-other": ["keep", /not on origin\/main/],
+  "ignored-secret": ["keep", /ignored files that are not build output: \.env/],
+  "ignored-build": ["remove", /PR #12 is merged/],
   gone: ["prune", /directory is gone/],
 };
+
+// Worktrees used just now: kept whatever their PR, and never aged.
+const fresh: Record<string, [action: "keep", reason: RegExp]> = {
+  "fresh-detached-main": ["keep", /within the 24\.0 h idle window/],
+  "fresh-merged": ["keep", /within the 24\.0 h idle window/],
+};
+const all = { ...expected, ...fresh };
 
 describe("prune", () => {
   it("dry run prints every worktree with its reason and removes nothing", () => {
@@ -118,6 +151,8 @@ describe("prune", () => {
       cwd: wt("current"),
       apply: false,
       fetch: true,
+      idleHours: 24,
+      now: Date.now(),
       listPullRequests: () => prs,
       log: (l) => lines.push(l),
     });
@@ -128,7 +163,7 @@ describe("prune", () => {
     });
     const byName = (name: string) => result.decisions.find((d) => d.path.replace(/\\/g, "/").endsWith(`/wt/${name}`));
     const actual = Object.fromEntries(
-      Object.entries(expected).map(([name, [action]]) => [
+      Object.entries(all).map(([name, [action]]) => [
         name,
         {
           action: byName(name)?.action,
@@ -141,7 +176,7 @@ describe("prune", () => {
     );
     expect(actual).toEqual(
       Object.fromEntries(
-        Object.entries(expected).map(([name, [action, reason]]) => [
+        Object.entries(all).map(([name, [action, reason]]) => [
           name,
           { action, reason: expect.stringMatching(reason), printed: true },
         ]),
@@ -152,21 +187,32 @@ describe("prune", () => {
   }, 60_000);
 
   it("--apply removes the candidates, deletes their branches and prunes the missing ones", () => {
-    const result = prune({ cwd: wt("current"), apply: true, fetch: false, listPullRequests: () => prs, log: () => {} });
+    const result = prune({
+      cwd: wt("current"),
+      apply: true,
+      fetch: false,
+      idleHours: 24,
+      now: Date.now(),
+      listPullRequests: () => prs,
+      log: () => {},
+    });
     expect(result.failed).toEqual([]);
+    expect(result.branchFailed).toEqual([]);
 
-    const present = Object.entries(expected).filter(([name]) => name !== "gone");
+    const present = Object.entries(all).filter(([name]) => name !== "gone");
     expect(Object.fromEntries(present.map(([name]) => [name, existsSync(wt(name))]))).toEqual(
       Object.fromEntries(present.map(([name, [action]]) => [name, action !== "remove"])),
     );
     const left = worktreePaths().map((p) => p.replace(/\\/g, "/"));
     expect(left.some((p) => p.endsWith("/wt/gone"))).toBe(false);
-    expect(left).toHaveLength(1 + Object.values(expected).filter(([a]) => a === "keep").length);
+    expect(left).toHaveLength(1 + Object.values(all).filter(([a]) => a === "keep").length);
 
     const branches = git(repo, "branch", "--format=%(refname:short)").split("\n");
-    expect(branches.filter((b) => ["feat/1-merged", "t3/review-pr-1-round-1", "feat/2-closed"].includes(b))).toEqual(
-      [],
-    );
+    expect(
+      branches.filter((b) =>
+        ["feat/1-merged", "t3/review-pr-1-round-1", "feat/2-closed", "feat/12-ignored-build"].includes(b),
+      ),
+    ).toEqual([]);
     expect(branches).toEqual(
       expect.arrayContaining([
         "main",
@@ -175,6 +221,8 @@ describe("prune", () => {
         "feat/4-dirty",
         "feat/6-unpushed",
         "feat/8-current",
+        "feat/11-ignored-secret",
+        "feat/13-fresh-merged",
       ]),
     );
   }, 60_000);
