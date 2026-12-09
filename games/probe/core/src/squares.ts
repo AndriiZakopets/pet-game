@@ -1,6 +1,7 @@
 /**
  * `probe-realtime`'s simulation (ADR-0011 → Probe game; ADR-0005 → Decision 2): squares that walk,
- * jump and stand on each other in one room with a floor and two walls. Pure and deterministic:
+ * jump and stand on each other in one room with a floor and two walls (no ceiling: a jump off a
+ * high tower may leave the top of the drawn room for a moment). Pure and deterministic:
  * integer sub-pixels only, so every engine computes the same state. Physics constants are per
  * second and converted at the fixed tick rate, which is part of `SIM_VERSION`.
  */

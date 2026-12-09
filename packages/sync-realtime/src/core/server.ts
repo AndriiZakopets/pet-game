@@ -88,6 +88,8 @@ export function advance<S>(game: RealtimeGame<S>, room: ServerRoom<S>, idleTicks
       pending.delete(tick);
       next = { pending, applied: received, lastReceivedAt: tick };
     } else {
+      // The server repeats a missing input only for `idleTicks`, then idles the seat; clients keep
+      // guessing the last one (client.ts) until a snapshot says otherwise.
       const applied = tick - current.lastReceivedAt <= idleTicks ? current.applied : 0;
       next = applied === current.applied ? current : { ...current, applied };
     }
@@ -101,12 +103,10 @@ export function advance<S>(game: RealtimeGame<S>, room: ServerRoom<S>, idleTicks
 export function snapshotOf<S>(game: RealtimeGame<S>, room: ServerRoom<S>): SnapshotMessage {
   const seats: SeatInputsView[] = [];
   for (const [seat, inputs] of [...room.seats].toSorted(([a], [b]) => a - b)) {
-    const relayed: number[] = [];
-    for (let t = room.tick + 1; relayed.length < MAX_RELAYED; t++) {
-      const bits = inputs.pending.get(t);
-      if (bits === undefined) break;
-      relayed.push(bits);
-    }
+    // Every held input up to MAX_RELAYED ticks ahead, gaps included (ADR-0005 → Decision 4).
+    const held = [...inputs.pending.keys()].filter((t) => t > room.tick && t <= room.tick + MAX_RELAYED);
+    const span = held.length === 0 ? 0 : Math.max(...held) - room.tick;
+    const relayed = Array.from({ length: span }, (_, i) => inputs.pending.get(room.tick + 1 + i) ?? null);
     seats.push({ seat, applied: inputs.applied, relayed });
   }
   return { type: "snapshot", tick: room.tick, seats, state: game.encodeState(room.state) };

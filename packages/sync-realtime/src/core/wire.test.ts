@@ -25,9 +25,16 @@ const message: fc.Arbitrary<GameMessage> = fc.oneof(
   fc.record({
     type: fc.constant("snapshot" as const),
     tick: u32,
-    seats: fc.array(fc.record({ seat: byte, applied: byte, relayed: fc.array(byte, { maxLength: MAX_RELAYED }) }), {
-      maxLength: MAX_SEATS,
-    }),
+    seats: fc.array(
+      fc.record({
+        seat: byte,
+        applied: byte,
+        relayed: fc.array(fc.option(byte, { nil: null }), { maxLength: MAX_RELAYED }),
+      }),
+      {
+        maxLength: MAX_SEATS,
+      },
+    ),
     state: fc.uint8Array({ maxLength: 256 }),
   }),
 );
@@ -65,6 +72,16 @@ describe("game messages", () => {
     });
   });
 
+  it("relays inputs after a gap: span, a presence bitmap and only the present inputs", () => {
+    const bytes = encodeGameMessage({
+      type: "snapshot",
+      tick: 9,
+      seats: [{ seat: 1, applied: 0, relayed: [null, 4, 4] }],
+      state: new Uint8Array(),
+    });
+    expect([...bytes.subarray(6, 6 + 6)]).toEqual([1, 0, 3, 0b110, 4, 4]);
+  });
+
   it("keeps inputs small: one byte per tick plus six", () => {
     expect(encodeGameMessage({ type: "inputs", firstTick: 1, buttons: [1, 2, 3] })).toHaveLength(9);
   });
@@ -77,6 +94,8 @@ describe("game messages", () => {
     ["a snapshot with too many seats", [4, 0, 0, 0, 0, MAX_SEATS + 1, 0, 0]],
     ["a snapshot seat with too many relayed inputs", [4, 0, 0, 0, 0, 1, 0, 0, MAX_RELAYED + 1, 0, 0]],
     ["a snapshot seat cut short", [4, 0, 0, 0, 0, 1, 0]],
+    ["a relayed input marked present but missing", [4, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0]],
+    ["presence bits past the span", [4, 0, 0, 0, 0, 1, 0, 0, 1, 0b10, 0, 0]],
   ])("rejects %s", (_name, bytes) => {
     expect(decodeGameMessage(new Uint8Array(bytes))).toBeNull();
   });

@@ -1,6 +1,6 @@
 import { EMPTY, hashSquares } from "@pet-game/probe-core";
 import { describe, expect, it } from "vitest";
-import { SAFE_POINT_EVERY_TICKS, probeRealtimeGame as game } from "./index.ts";
+import { createProbeRealtimeGame, probeRealtimeGame as game } from "./index.ts";
 
 describe("probeRealtimeGame", () => {
   it("runs the squares at 256 Hz with eight seats", () => {
@@ -14,9 +14,16 @@ describe("probeRealtimeGame", () => {
     expect(game.step(two, []).squares).toHaveLength(2);
   });
 
-  it("has a safe point every 5 s", () => {
+  it("has a safe point every 5 s by default", () => {
     expect(game.isSafePoint(EMPTY, 0)).toBe(true);
-    expect(game.isSafePoint(EMPTY, SAFE_POINT_EVERY_TICKS - 1)).toBe(false);
-    expect(game.isSafePoint(EMPTY, SAFE_POINT_EVERY_TICKS)).toBe(true);
+    expect(game.isSafePoint(EMPTY, 5 * 256 - 1)).toBe(false);
+    expect(game.isSafePoint(EMPTY, 5 * 256)).toBe(true);
+  });
+
+  it("takes another safe-point interval, at least one tick", () => {
+    const every = createProbeRealtimeGame({ safePointEveryMs: 500 });
+    expect(every.isSafePoint(EMPTY, 128)).toBe(true);
+    expect(every.isSafePoint(EMPTY, 127)).toBe(false);
+    expect(createProbeRealtimeGame({ safePointEveryMs: 0 }).isSafePoint(EMPTY, 3)).toBe(true);
   });
 });

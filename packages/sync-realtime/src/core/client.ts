@@ -67,7 +67,9 @@ export function receiveSnapshot<S>(
   const applied = new Map<number, number>();
   for (const seat of snapshot.seats) {
     applied.set(seat.seat, seat.applied);
-    seat.relayed.forEach((bits, i) => setKnown(known, seat.seat, snapshot.tick + 1 + i, bits, true));
+    seat.relayed.forEach((bits, i) => {
+      if (bits !== null) setKnown(known, seat.seat, snapshot.tick + 1 + i, bits, true);
+    });
   }
   return { base: { tick: snapshot.tick, state, applied }, known };
 }
@@ -111,6 +113,8 @@ export function simulateTo<S>(
   let previous = base.state;
   let current = base.state;
   for (let tick = base.tick + 1; tick <= end; tick++) {
+    // An unknown input repeats the seat's last known one: a guess (ADR-0005 → Decision 5). The
+    // server idles a silent seat after `idleAfterMs`; the next snapshot corrects the guess.
     const inputs: number[] = [];
     for (const [seat, bits] of last) inputs[seat] = bits;
     for (const [seat, seatInputs] of model.known) {

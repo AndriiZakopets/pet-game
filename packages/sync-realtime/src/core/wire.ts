@@ -9,7 +9,7 @@ export const MESSAGE_TYPE = { inputs: 1, ping: 2, pong: 3, snapshot: 4 } as cons
 
 /** At most this many ticks of inputs in one message: covers the redundancy window at 256 Hz. */
 export const MAX_INPUTS = 64;
-/** At most this many relayed inputs per seat in one snapshot. */
+/** A snapshot relays a seat's inputs for at most this many ticks after its own. */
 export const MAX_RELAYED = 64;
 export const MAX_SEATS = 16;
 /** A game's encoded state is at most this long. */
@@ -40,11 +40,20 @@ export interface SeatInputsView {
   readonly seat: number;
   /** The input the server applied at the snapshot's tick. */
   readonly applied: number;
-  /** Inputs the server already holds for the ticks after the snapshot, from `tick + 1` on. */
-  readonly relayed: readonly number[];
+  /**
+   * Every input the server already holds for the ticks after the snapshot (ADR-0005 → Decision 4):
+   * `relayed[i]` is for tick `tick + 1 + i`, `null` where none arrived yet. A gap never hides
+   * the inputs after it.
+   */
+  readonly relayed: readonly (number | null)[];
 }
 
-/** Server → client: a netcode snapshot (a keyframe: the full state) with relayed inputs. */
+/**
+ * Server → client: a netcode snapshot (a keyframe: the full state) with relayed inputs. Per-player
+ * acks and delta encoding come with the delta codec (#69). Per seat on the wire: seat, applied,
+ * span (ticks covered), a presence bitmap of `ceil(span / 8)` bytes (bit i: tick + 1 + i), then
+ * one byte per present input.
+ */
 export interface SnapshotMessage {
   readonly type: "snapshot";
   readonly tick: number;
@@ -94,10 +103,11 @@ export function encodeGameMessage(message: GameMessage): Uint8Array {
   }
   let size = 6 + 2 + state.length;
   for (const s of seats) {
-    if (!isByte(s.seat) || !isByte(s.applied) || s.relayed.length > MAX_RELAYED || !s.relayed.every(isByte)) {
+    const present = s.relayed.filter((bits) => bits !== null);
+    if (!isByte(s.seat) || !isByte(s.applied) || s.relayed.length > MAX_RELAYED || !present.every(isByte)) {
       throw new RangeError("snapshot seat out of range");
     }
-    size += 3 + s.relayed.length;
+    size += 3 + Math.ceil(s.relayed.length / 8) + present.length;
   }
   const out = new Uint8Array(size);
   const view = new DataView(out.buffer);
@@ -109,8 +119,14 @@ export function encodeGameMessage(message: GameMessage): Uint8Array {
     out[at] = s.seat;
     out[at + 1] = s.applied;
     out[at + 2] = s.relayed.length;
-    out.set(s.relayed, at + 3);
-    at += 3 + s.relayed.length;
+    const mask = at + 3;
+    let value = mask + Math.ceil(s.relayed.length / 8);
+    s.relayed.forEach((bits, i) => {
+      if (bits === null) return;
+      out[mask + (i >> 3)] = (out[mask + (i >> 3)] ?? 0) | (1 << (i & 7));
+      out[value++] = bits;
+    });
+    at = value;
   }
   view.setUint16(at, state.length, true);
   out.set(state, at + 2);
@@ -151,14 +167,24 @@ function decodeSnapshot(bytes: Uint8Array, view: DataView): SnapshotMessage | nu
   let at = 6;
   for (let i = 0; i < count; i++) {
     if (at + 3 > bytes.length) return null;
-    const relayedCount = bytes[at + 2] ?? 0;
-    if (relayedCount > MAX_RELAYED || at + 3 + relayedCount > bytes.length) return null;
-    seats.push({
-      seat: bytes[at] ?? 0,
-      applied: bytes[at + 1] ?? 0,
-      relayed: [...bytes.subarray(at + 3, at + 3 + relayedCount)],
-    });
-    at += 3 + relayedCount;
+    const span = bytes[at + 2] ?? 0;
+    const maskBytes = Math.ceil(span / 8);
+    if (span > MAX_RELAYED || at + 3 + maskBytes > bytes.length) return null;
+    const mask = at + 3;
+    // Bits past the span must be clear, so every snapshot has exactly one encoding.
+    if (span % 8 !== 0 && (bytes[mask + maskBytes - 1] ?? 0) >> (span % 8) !== 0) return null;
+    let value = mask + maskBytes;
+    const relayed: (number | null)[] = [];
+    for (let t = 0; t < span; t++) {
+      if ((((bytes[mask + (t >> 3)] ?? 0) >> (t & 7)) & 1) === 0) relayed.push(null);
+      else {
+        const bits = bytes[value++];
+        if (bits === undefined) return null;
+        relayed.push(bits);
+      }
+    }
+    seats.push({ seat: bytes[at] ?? 0, applied: bytes[at + 1] ?? 0, relayed });
+    at = value;
   }
   if (at + 2 > bytes.length) return null;
   const length = view.getUint16(at, true);

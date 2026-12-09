@@ -212,12 +212,15 @@ describe("invariants", () => {
     { minLength: 1, maxLength: 40 },
   );
 
-  test.prop([scripts], { numRuns: 60 })("squares never overlap and stay inside the room", (steps) => {
-    for (const state of play(steps)) {
-      expect(overlapping(state)).toBe(false);
-      expect(inside(state)).toBe(true);
-    }
-  });
+  test.prop([scripts], { numRuns: 60 })(
+    "squares never overlap, stay between the walls and never sink into the floor",
+    (steps) => {
+      for (const state of play(steps)) {
+        expect(overlapping(state)).toBe(false);
+        expect(inside(state)).toBe(true);
+      }
+    },
+  );
 
   test.prop([scripts], { numRuns: 30 })("the same inputs give the same states", (steps) => {
     const a = play(steps).map((s) => hashSquares(s));

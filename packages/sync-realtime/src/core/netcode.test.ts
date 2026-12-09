@@ -48,12 +48,12 @@ describe("server room", () => {
 
   it("relays the inputs it holds right after the snapshot's tick", () => {
     let room = receiveInputs(game, room0, 0, 1, [1, 2], 10);
-    room = receiveInputs(game, room, 1, 2, [1], 10); // tick 1 missing: nothing relayed
+    room = receiveInputs(game, room, 1, 2, [1], 10); // tick 1 missing: a gap, then tick 2
     const snapshot = snapshotOf(game, room);
     expect(snapshot.tick).toBe(0);
     expect(snapshot.seats).toEqual([
       { seat: 0, applied: 0, relayed: [1, 2] },
-      { seat: 1, applied: 0, relayed: [] },
+      { seat: 1, applied: 0, relayed: [null, 1] },
     ]);
     expect(game.decodeState(snapshot.state)).toEqual(room.state);
   });
@@ -93,6 +93,19 @@ describe("client model", () => {
     expect(scheduleInputs(model, 0, 1, [1]).known.get(0)?.has(1)).toBe(false); // before the snapshot
   });
 
+  // Regression (review of #148): a gap before held inputs used to hide them from the snapshot.
+  it("hears inputs the server holds after a gap", () => {
+    let room = room0;
+    for (let t = 0; t < 9; t++) room = advance(game, room, 0);
+    room = receiveInputs(game, room, 1, 11, [1, 1], 10); // nothing for tick 10
+    const snapshot = decodeGameMessage(encodeGameMessage(snapshotOf(game, room)));
+    if (snapshot?.type !== "snapshot") throw new Error("snapshot lost");
+    const model = receiveSnapshot(game, emptyClient(), snapshot);
+    for (let t = 0; t < 3; t++) room = advance(game, room, 0);
+    expect(simulateTo(game, model, 12, 100)?.current).toEqual(room.state);
+    expect(room.state[1]).toBe(102);
+  });
+
   it("stops at maxTicks and draws the snapshot for a target before it", () => {
     let model = receiveSnapshot(game, emptyClient(), snapshotOf(game, room0));
     model = scheduleInputs(model, 0, 1, [1]);
@@ -105,26 +118,32 @@ describe("client model", () => {
     });
   });
 
-  // The heart of ADR-0005 option 5: with every scheduled input known in time, every client draws
-  // exactly the server's state at the same tick: no corrections, nothing guessed.
+  // The heart of ADR-0005 option 5: a client that knows every scheduled input draws exactly the
+  // server's state at the same tick, from whichever snapshot reached it last: no corrections,
+  // nothing guessed. Snapshots are dropped at random, so the client re-simulates many ticks.
   test.prop([
-    fc.array(fc.array(fc.integer({ min: 0, max: 3 }), { minLength: 2, maxLength: 2 }), {
-      minLength: 1,
-      maxLength: 60,
-    }),
+    fc.array(
+      fc.record({
+        inputs: fc.array(fc.integer({ min: 0, max: 3 }), { minLength: 2, maxLength: 2 }),
+        delivered: fc.boolean(),
+      }),
+      { minLength: 1, maxLength: 80 },
+    ),
     fc.integer({ min: 1, max: 8 }),
   ])("a client that knows every input draws the server's state", (ticks, delay) => {
     let room = room0;
-    let client = emptyClient<typeof room0.state>();
-    for (const inputs of ticks) {
-      // Both seats schedule tick i + delay; the server takes them and the client hears them relayed.
+    let client = receiveSnapshot(game, emptyClient<typeof room0.state>(), snapshotOf(game, room0));
+    for (const { inputs, delivered } of ticks) {
+      // Each seat schedules tick + delay; the server takes it and the client hears of it in time.
       inputs.forEach((bits, seat) => {
         room = receiveInputs(game, room, seat, room.tick + delay, [bits], 64);
+        client = scheduleInputs(client, seat, room.tick + delay, [bits]);
       });
+      room = advance(game, room, msToTicks(DEFAULT_REALTIME_CONFIG.idleAfterMs, game.tickHz));
+      if (!delivered) continue;
       const snapshot = decodeGameMessage(encodeGameMessage(snapshotOf(game, room)));
       if (snapshot?.type !== "snapshot") throw new Error("snapshot lost");
       client = receiveSnapshot(game, client, snapshot);
-      room = advance(game, room, msToTicks(DEFAULT_REALTIME_CONFIG.idleAfterMs, game.tickHz));
     }
     expect(simulateTo(game, client, room.tick, 1_000)?.current).toEqual(room.state);
   });
