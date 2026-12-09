@@ -1,0 +1,17 @@
+{
+  "name": "@pet-game/sync-realtime",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/core/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@fast-check/vitest": "catalog:",
+    "fast-check": "catalog:",
+    "vitest": "catalog:"
+  }
+}

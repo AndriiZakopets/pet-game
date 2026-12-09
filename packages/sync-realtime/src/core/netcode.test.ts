@@ -1,0 +1,166 @@
+import { fc, test } from "@fast-check/vitest";
+import { describe, expect, it } from "vitest";
+import { emptyClient, receiveSnapshot, scheduleInputs, simulateTo } from "./client.ts";
+import { EMPTY_CLOCK, addClockSample, bestSample, inputDelayTicks, serverTickAt } from "./clock.ts";
+import { DEFAULT_REALTIME_CONFIG, msToTicks } from "./config.ts";
+import { walkGame as game } from "./fixtures/walk-game.ts";
+import { advance, createServerRoom, receiveInputs, setSeats, snapshotOf } from "./server.ts";
+import { decodeGameMessage, encodeGameMessage } from "./wire.ts";
+
+const room0 = setSeats(game, createServerRoom(game), [0, 1]);
+
+describe("server room", () => {
+  it("adds and removes players as seats change", () => {
+    expect(room0.state).toEqual([0, 100, null, null]);
+    const later = setSeats(game, room0, [1, 3, 9, -1, 0.5]);
+    expect(later.state).toEqual([null, 100, null, 300]);
+    expect([...later.seats.keys()].toSorted((a, b) => a - b)).toEqual([1, 3]);
+    expect(setSeats(game, later, [3, 1])).toBe(later);
+  });
+
+  it("keeps inputs for future ticks within reach, masked, never replacing one", () => {
+    let room = advance(game, room0, 10); // tick 1
+    room = receiveInputs(game, room, 0, 0, [1, 1, 7, 1], 3); // ticks 0–3: 0 and 1 are past
+    expect([...(room.seats.get(0)?.pending ?? [])]).toEqual([
+      [2, 3],
+      [3, 1],
+    ]);
+    room = receiveInputs(game, room, 0, 2, [2, 2, 2], 3); // tick 2 and 3 already held, 5 too far
+    expect([...(room.seats.get(0)?.pending ?? [])]).toEqual([
+      [2, 3],
+      [3, 1],
+      [4, 2],
+    ]);
+    expect(receiveInputs(game, room, 2, 2, [1], 3)).toBe(room); // not seated
+    expect(receiveInputs(game, room, 0, 2, [1], 3)).toBe(room); // nothing new
+  });
+
+  it("applies inputs at their tick, repeats the last one for the idle time, then idles", () => {
+    let room = receiveInputs(game, room0, 0, 1, [1, 1], 10);
+    for (let t = 0; t < 2; t++) room = advance(game, room, 3);
+    expect(room.state[0]).toBe(2);
+    expect(room.seats.get(0)?.pending.size).toBe(0);
+    for (let t = 0; t < 5; t++) room = advance(game, room, 3);
+    expect(room.state[0]).toBe(5); // 3 repeats after tick 2, then idle
+    expect(room.seats.get(0)?.applied).toBe(0);
+    expect(room.state[1]).toBe(100);
+  });
+
+  it("relays the inputs it holds right after the snapshot's tick", () => {
+    let room = receiveInputs(game, room0, 0, 1, [1, 2], 10);
+    room = receiveInputs(game, room, 1, 2, [1], 10); // tick 1 missing: nothing relayed
+    const snapshot = snapshotOf(game, room);
+    expect(snapshot.tick).toBe(0);
+    expect(snapshot.seats).toEqual([
+      { seat: 0, applied: 0, relayed: [1, 2] },
+      { seat: 1, applied: 0, relayed: [] },
+    ]);
+    expect(game.decodeState(snapshot.state)).toEqual(room.state);
+  });
+});
+
+describe("client model", () => {
+  it("draws nothing before the first snapshot", () => {
+    expect(simulateTo(game, emptyClient(), 5, 100)).toBeNull();
+  });
+
+  it("ignores old and undecodable snapshots", () => {
+    const snapshot = snapshotOf(game, advance(game, room0, 10));
+    const model = receiveSnapshot(game, emptyClient(), snapshot);
+    expect(receiveSnapshot(game, model, snapshot)).toBe(model);
+    expect(receiveSnapshot(game, model, { ...snapshot, tick: 0 })).toBe(model);
+    expect(receiveSnapshot(game, model, { ...snapshot, tick: 9, state: new Uint8Array(3) })).toBe(model);
+  });
+
+  it("re-simulates with known inputs and repeats a seat's last known input", () => {
+    let model = receiveSnapshot(game, emptyClient(), snapshotOf(game, room0));
+    model = scheduleInputs(model, 0, 1, [1, 1, 0]);
+    model = scheduleInputs(model, 1, 1, [2]); // then unknown: seat 1 keeps going down
+    const at4 = simulateTo(game, model, 4, 100);
+    expect(at4?.tick).toBe(4);
+    expect(at4?.current).toEqual([2, 96, null, null]);
+    expect(at4?.previous).toEqual([2, 97, null, null]);
+  });
+
+  it("keeps a scheduled input once known, but takes the server's relayed one", () => {
+    let model = receiveSnapshot(game, emptyClient(), snapshotOf(game, room0));
+    model = scheduleInputs(model, 0, 1, [1]);
+    model = scheduleInputs(model, 0, 1, [2]);
+    expect(simulateTo(game, model, 1, 100)?.current[0]).toBe(1);
+    const relayed = receiveInputs(game, advance(game, room0, 10), 0, 2, [2], 10);
+    model = receiveSnapshot(game, scheduleInputs(model, 0, 2, [1]), snapshotOf(game, relayed));
+    expect(simulateTo(game, model, 2, 100)?.current[0]).toBe(-1);
+    expect(scheduleInputs(model, 0, 1, [1]).known.get(0)?.has(1)).toBe(false); // before the snapshot
+  });
+
+  it("stops at maxTicks and draws the snapshot for a target before it", () => {
+    let model = receiveSnapshot(game, emptyClient(), snapshotOf(game, room0));
+    model = scheduleInputs(model, 0, 1, [1]);
+    expect(simulateTo(game, model, 50, 10)).toMatchObject({ tick: 10, current: [10, 100, null, null] });
+    const later = receiveSnapshot(game, model, snapshotOf(game, advance(game, advance(game, room0, 0), 0)));
+    expect(simulateTo(game, later, 1, 10)).toEqual({
+      tick: 2,
+      previous: [0, 100, null, null],
+      current: [0, 100, null, null],
+    });
+  });
+
+  // The heart of ADR-0005 option 5: with every scheduled input known in time, every client draws
+  // exactly the server's state at the same tick: no corrections, nothing guessed.
+  test.prop([
+    fc.array(fc.array(fc.integer({ min: 0, max: 3 }), { minLength: 2, maxLength: 2 }), {
+      minLength: 1,
+      maxLength: 60,
+    }),
+    fc.integer({ min: 1, max: 8 }),
+  ])("a client that knows every input draws the server's state", (ticks, delay) => {
+    let room = room0;
+    let client = emptyClient<typeof room0.state>();
+    for (const inputs of ticks) {
+      // Both seats schedule tick i + delay; the server takes them and the client hears them relayed.
+      inputs.forEach((bits, seat) => {
+        room = receiveInputs(game, room, seat, room.tick + delay, [bits], 64);
+      });
+      const snapshot = decodeGameMessage(encodeGameMessage(snapshotOf(game, room)));
+      if (snapshot?.type !== "snapshot") throw new Error("snapshot lost");
+      client = receiveSnapshot(game, client, snapshot);
+      room = advance(game, room, msToTicks(DEFAULT_REALTIME_CONFIG.idleAfterMs, game.tickHz));
+    }
+    expect(simulateTo(game, client, room.tick, 1_000)?.current).toEqual(room.state);
+  });
+});
+
+describe("clock sync", () => {
+  it("knows nothing before the first pong", () => {
+    expect(bestSample(EMPTY_CLOCK)).toBeNull();
+    expect(serverTickAt(EMPTY_CLOCK, 0, 256)).toBeNull();
+  });
+
+  it("finds the server's tick from a symmetric round trip", () => {
+    // Server tick 1000 at client time 5000 + 20 ms one way; 256 Hz.
+    const clock = addClockSample(EMPTY_CLOCK, { sentAt: 4_980, receivedAt: 5_020, serverTick: 1_000 }, 256);
+    expect(serverTickAt(clock, 5_020, 256)).toBeCloseTo(1_000 + 0.02 * 256, 9);
+    expect(serverTickAt(clock, 6_020, 256)).toBeCloseTo(1_000 + 1.02 * 256, 9);
+  });
+
+  it("trusts the sample with the smallest round trip among the latest", () => {
+    let clock = EMPTY_CLOCK;
+    clock = addClockSample(clock, { sentAt: 0, receivedAt: 10, serverTick: 0 }, 1_000);
+    clock = addClockSample(clock, { sentAt: 100, receivedAt: 200, serverTick: 50 }, 1_000);
+    expect(bestSample(clock)?.rttMs).toBe(10);
+    for (let i = 0; i < 8; i++) clock = addClockSample(clock, { sentAt: 0, receivedAt: 30, serverTick: 0 }, 1_000);
+    expect(clock.samples).toHaveLength(8);
+    expect(bestSample(clock)?.rttMs).toBe(30);
+    expect(addClockSample(EMPTY_CLOCK, { sentAt: 10, receivedAt: 5, serverTick: 0 }, 1_000).samples[0]?.rttMs).toBe(0);
+  });
+
+  it.each([
+    [0, 1],
+    [10, 4], // ceil(2.56) + 1
+    [39, 11], // ≈ 43 ms (ADR-0005: measured 39 ms → about 43 ms of input delay)
+    [100, 26], // the cap: 100 ms = 26 ticks
+    [300, 40], // above the cap, never below the trip to the server: ceil(38.4) + 1
+  ])("input delay at %i ms round trip is %i ticks at 256 Hz", (rtt, ticks) => {
+    expect(inputDelayTicks(rtt, 256, 100)).toBe(ticks);
+  });
+});
