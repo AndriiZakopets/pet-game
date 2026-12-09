@@ -15,7 +15,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 - `docs/standards/` — the standards below, in full, with how each rule is enforced. Read the matching file when work touches its area; `ai-agents.md` covers how agents work here.
 - `docs/git-workflow.md` — branch, merge, release and hotfix commands (ADR-0003). Read before creating a branch or a PR.
 - `README.md` → Setup — clone setup, prerequisites (gitleaks, lychee, Node, pnpm), file policy, MCP servers. Read when a tool is missing or a check fails.
-- `.claude/skills/` — procedures for recurring steps: `run-task` (one task, end to end), `orchestrate` (a goal over several tasks), `work-task`, `write-spec`, `research-report`, `docs-sweep`, `review-change`, `open-pr`, `accept-adr`. Whatever tool you use, read the matching `SKILL.md` before that step.
+- `.claude/skills/` — procedures for recurring steps: `run-task` (one task, end to end), `orchestrate` (a goal over several tasks, plus open Dependabot PRs), `work-task`, `write-spec`, `research-report`, `docs-sweep`, `review-change`, `open-pr`, `accept-adr`. Whatever tool you use, read the matching `SKILL.md` before that step.
 - `docs/runbooks/` — release, rollback, `github-settings.md` (expected repository and account settings, read-only audit), `infra-bootstrap.md` (the owner's one-time OpenTofu bootstrap). Read before touching deploy pipelines, infrastructure or GitHub settings.
 - `prototypes/` — throwaway spikes, each with a README. Never imported by product code; deleted or archived by the task its ADR names (its README says which).
 - `CONTRIBUTING.md` — the human entry point; it only points here.

@@ -36,7 +36,8 @@ gh pr list --author app/dependabot --state open --json number,title,headRefOid,m
 
 There is no issue, no task agent and no `run-task`. Check `gh pr checks <n>` first:
 
-- `mergeStateStatus` `BEHIND`, or a check red only because `main` moved since: comment `@dependabot rebase` and wait for the new head.
+- `mergeStateStatus` `BEHIND` or `DIRTY`, or a check red only because `main` moved since: comment `@dependabot rebase` and wait for the new head.
+- Pending: wait for the checks (`gh pr checks <n> --watch --fail-fast` as a background command), then read this list again. A pending head never goes to a reviewer.
 - Green: step 4.
 - Red for a real reason (a major that breaks the code): no review round; the step 4 Dependabot item below.
 
@@ -113,4 +114,4 @@ Relay each answer to the task agent that needs it: it records the answer in the 
 
 ## 8. Finish
 
-**Done when:** every task of the goal and every Dependabot PR found in step 1 is closed by a merged PR (or the Dependabot PR is closed with the reason) or waits for the owner with the reason in its PR, and the final batch summary is sent.
+**Done when:** every task of the goal and every Dependabot PR found in step 1 is merged, or closed with the reason (`@dependabot ignore`, or by the `run-task` PR that took the update), or waits for the owner with the reason in its PR, and the final batch summary is sent.

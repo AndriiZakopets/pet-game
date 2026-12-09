@@ -26,7 +26,7 @@ How agents (and humans) work in this repository: which instructions load when, t
 
 | Skill | Use | Lanes |
 |---|---|---|
-| `orchestrate` | the owner's goal over several tasks: picks them, starts task agents, runs reviews and merges, batches owner questions | all |
+| `orchestrate` | the owner's goal over several tasks, plus the open Dependabot PRs on every run: picks them, starts task agents, runs reviews and merges, batches owner questions | all |
 | `run-task` | one task from the issue to the merge, owner checkpoints, resume; started by the owner or by `orchestrate` | all |
 | `work-task` | start a task: read, branch, status, lane, definition of done | all |
 | `write-spec` | EARS acceptance criteria, clarify, analyze against standards, test level per criterion | F |
