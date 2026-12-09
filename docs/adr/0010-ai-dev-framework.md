@@ -88,7 +88,7 @@ This is the consumable list for task-11. "Now" means plain Markdown and POSIX `s
 | `open-pr` | Rebase on `origin/main`, PR body (docs touched, sweep, skills used, decided-by-agent items, owner questions, monthly cost), `gh pr create` | `engineering.md` → Change management, ADR-0008 | Now |
 | `accept-adr` | Record the owner's verdict: ADR status, ADR index, ROADMAP row, follow-ups copied into tasks, sweep, close the task | ADR README, `engineering.md` rules 2–4 | Now |
 | `run-task` | One task end to end: the steps of section 3, owner checkpoints, stage record for resuming (ADR-0025, 2026-12-10) | `docs/standards/ai-agents.md` → Task lifecycle | Now |
-| `orchestrate` | A goal over several tasks: task agents, reviews, merges, batched owner questions (ADR-0025, 2026-12-10) | `docs/standards/ai-agents.md` → Task lifecycle 8 | Now |
+| `orchestrate` | A goal over several tasks, plus the open Dependabot PRs on every run: task agents, reviews, merges, batched owner questions (ADR-0025, 2026-12-10; #171) | `docs/standards/ai-agents.md` → Task lifecycle 8 | Now |
 | `tdd-core` | Red, green, refactor on the functional core with the real test, property and mutation commands | ADR-0014, ADR-0006 test stack | Phase B |
 
 **Subagents** (`.claude/agents/<name>.md`, Claude Code only; other tools run the same skill inline)

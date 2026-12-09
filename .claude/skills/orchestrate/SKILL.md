@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: Drive several pet-game tasks toward a goal the owner gives, such as working on an epic or "do the next tasks of milestone B". Picks the tasks, starts one task agent per task on run-task (in parallel where they do not conflict), runs the fresh-context review rounds, merges or stops per the rules, and asks the owner only what the owner must decide, in a short Ukrainian batch summary. Never writes the code itself. Use when the owner names a goal bigger than one task or asks you to orchestrate.
+description: Drive several pet-game tasks toward a goal the owner gives, such as working on an epic or "do the next tasks of milestone B". Picks the tasks (and, on every run, the open Dependabot PRs), starts one task agent per task on run-task (in parallel where they do not conflict), runs the fresh-context review rounds, merges or stops per the rules, and asks the owner only what the owner must decide, in a short Ukrainian batch summary. Never writes the code itself. Use when the owner names a goal bigger than one task or asks you to orchestrate.
 ---
 
 # Orchestrate a batch of tasks
@@ -31,10 +31,14 @@ Or the next-task command in `backlog/README.md`. Keep open, unblocked, unassigne
 **Every run also takes the open Dependabot PRs** (ADR-0020), whatever the goal, so the owner never has to watch for them:
 
 ```sh
-gh pr list --author app/dependabot --state open --json number,title,headRefOid
+gh pr list --author app/dependabot --state open --json number,title,headRefOid,mergeStateStatus
 ```
 
-Each one goes straight to step 4: there is no issue, no task agent and no `run-task`. Behind `main` or with a red `pr-title` only because `main` moved: comment `@dependabot rebase` and wait for the new head first.
+There is no issue, no task agent and no `run-task`. Check `gh pr checks <n>` first:
+
+- `mergeStateStatus` `BEHIND`, or a check red only because `main` moved since: comment `@dependabot rebase` and wait for the new head.
+- Green: step 4.
+- Red for a real reason (a major that breaks the code): no review round; the step 4 Dependabot item below.
 
 Report the batch to the owner in two lines and go ahead; the owner can stop or change it at any time.
 
@@ -83,7 +87,7 @@ Run `review-change` steps 1–2 yourself: a new reviewer per round with the roun
 
   Its reply is what the round-(k+1) prompt lists after each finding.
 - After round 3 with a blocker or should-fix open: owner question (step 6).
-- **Dependabot PR:** the reviewer gets "task issue: none, check it against ADR-0020 and green CI". On `VERDICT: fix` (red CI, a major that breaks the code) create an issue for the fix and start a task agent on it (step 2) that works in that PR's branch or a follow-up PR; or, when the update is not worth taking now, close the PR with `@dependabot ignore this major version` and say why in the summary (ADR-0020 → Decision 6).
+- **Dependabot PR:** the reviewer gets "task issue: none, check it against ADR-0020 and green CI". On `VERDICT: fix`, or red CI from step 1, either create an issue for the fix and start a task agent on it (step 2); it takes the update in its own `run-task` PR, which also closes the Dependabot PR with a comment naming it; or, when the update is not worth taking now, close the PR with `@dependabot ignore this major version` (or `minor`) and say why in the summary (ADR-0020 → Decision 6).
 - `ready` or `owner — …`: step 5.
 
 ## 5. Merge or hold
