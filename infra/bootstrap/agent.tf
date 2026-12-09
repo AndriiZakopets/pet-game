@@ -72,9 +72,21 @@ resource "google_service_account_iam_member" "agent_impersonation" {
 }
 
 # Google's recipe: deny every MCP tool call that is not read-only, for everyone, in both projects
-# (https://docs.cloud.google.com/mcp/prevent-read-write-tool-use).
+# (https://docs.cloud.google.com/mcp/prevent-read-write-tool-use). Off by default: creating a deny
+# policy needs iam.denypolicies.create, which Project Owner lacks and whose role (Deny Admin) can be
+# granted only on an organization (https://docs.cloud.google.com/iam/docs/roles-overview,
+# https://docs.cloud.google.com/iam/docs/roles-permissions/iam → Deny Admin), and these projects
+# have none. Without it, agents stay read-only because agent-reader holds only viewer-type roles: an
+# MCP tool runs with the caller's permissions, so a write tool fails on the service's own IAM check.
+# Turn it on (mcp_deny_policy = true) if the projects ever move under an organization.
+variable "mcp_deny_policy" {
+  description = "Create the IAM deny policy on non-read-only MCP tools (needs Deny Admin on an organization)."
+  type        = bool
+  default     = false
+}
+
 resource "google_iam_deny_policy" "mcp_read_only" {
-  for_each = local.projects
+  for_each = var.mcp_deny_policy ? local.projects : {}
 
   parent       = urlencode("cloudresourcemanager.googleapis.com/projects/${google_project.env[each.key].project_id}")
   name         = "mcp-read-only"

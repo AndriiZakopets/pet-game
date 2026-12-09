@@ -57,10 +57,31 @@ locals {
     "roles/run.developer",
   ]
 
-  # Read-only, for `tofu plan` of both environments (IAM policies included).
+  # Read-only, for `tofu plan` of both environments (resource settings and IAM policies). Not
+  # roles/viewer: it reads Firestore documents and logs, so any pull request job could read prod
+  # room records (nicknames), the data ADR-0012 keeps even from agent-reader. These roles and the
+  # custom role below read configuration only. If the first real plan (#141) lacks a permission,
+  # add it to the custom role; never datastore.viewer, logging.viewer or roles/viewer.
   read_only_roles = [
-    "roles/viewer",
     "roles/iam.securityReviewer",
+    "roles/iam.roleViewer",
+    "roles/browser",
+    "roles/serviceusage.serviceUsageViewer",
+    "roles/artifactregistry.reader",
+    "roles/compute.viewer",
+    "roles/dns.reader",
+    "roles/firebase.managementServiceViewer",
+    "roles/firebasehosting.viewer",
+    "roles/run.viewer",
+  ]
+
+  plan_reader_permissions = [
+    "datastore.databases.get",
+    "datastore.databases.getMetadata",
+    "datastore.indexes.get",
+    "datastore.indexes.list",
+    "storage.buckets.get",
+    "storage.buckets.list",
   ]
 
   project_role_grants = merge(
@@ -73,7 +94,24 @@ locals {
     { for pair in setproduct(keys(local.projects), local.read_only_roles) :
       "preview/${pair[0]}/${pair[1]}" => { env = pair[0], role = pair[1], member = google_service_account.deploy_preview.member }
     },
+    { for env in keys(local.projects) :
+      "preview/${env}/planReader" => { env = env, role = google_project_iam_custom_role.plan_reader[env].id, member = google_service_account.deploy_preview.member }
+    },
+    # Previews read staging's manifest for the deployables they do not deploy (ADR-0007).
+    { "preview/nonprod/roles/storage.objectViewer" = { env = "nonprod", role = "roles/storage.objectViewer", member = google_service_account.deploy_preview.member } },
   )
+}
+
+resource "google_project_iam_custom_role" "plan_reader" {
+  for_each = local.projects
+
+  project     = google_project.env[each.key].project_id
+  role_id     = "planReader"
+  title       = "Plan reader"
+  description = "Configuration reads for tofu plan that no viewer role grants without data access."
+  permissions = local.plan_reader_permissions
+
+  depends_on = [google_project_service.env]
 }
 
 resource "google_project_iam_member" "grants" {

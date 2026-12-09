@@ -15,6 +15,11 @@ mock_provider "google" {
       name = "projects/123456789012/locations/global/workloadIdentityPools/github"
     }
   }
+  mock_resource "google_project_iam_custom_role" {
+    defaults = {
+      id = "projects/test/roles/planReader"
+    }
+  }
   mock_resource "google_pubsub_topic" {
     defaults = {
       id = "projects/test-prod/topics/budget-alerts"
@@ -180,8 +185,18 @@ run "least_privilege" {
   }
 
   assert {
-    condition     = alltrue([for p in google_iam_deny_policy.mcp_read_only : p.rules[0].deny_rule[0].denied_permissions == tolist(["mcp.googleapis.com/tools.call"]) && p.rules[0].deny_rule[0].denial_condition[0].expression == "api.getAttribute('mcp.googleapis.com/tool.isReadOnly', false) == false"])
-    error_message = "Google's deny recipe for non-read-only MCP tools, in both projects."
+    condition     = length([for k in keys(google_project_iam_member.grants) : k if startswith(k, "preview/") && can(regex("roles/(viewer|datastore[.]viewer|datastore[.]user|logging[.].*)$", k)) && !startswith(k, "preview/nonprod/roles/datastore.user")]) == 0
+    error_message = "deploy-preview reads no Firestore documents or logs for its plans (prod room records hold nicknames)."
+  }
+
+  assert {
+    condition     = toset(google_project_iam_custom_role.plan_reader["prod"].permissions) == toset(["datastore.databases.get", "datastore.databases.getMetadata", "datastore.indexes.get", "datastore.indexes.list", "storage.buckets.get", "storage.buckets.list"])
+    error_message = "The plan reader reads configuration, not documents or objects."
+  }
+
+  assert {
+    condition     = length(google_iam_deny_policy.mcp_read_only) == 0
+    error_message = "No deny policy by default: it needs Deny Admin on an organization."
   }
 
   assert {
@@ -200,5 +215,18 @@ run "agent_account_gets_impersonation" {
   assert {
     condition     = length(google_service_account_iam_member.agent_impersonation) == 2 && alltrue([for m in google_service_account_iam_member.agent_impersonation : m.role == "roles/iam.serviceAccountTokenCreator" && m.member == "user:agent@example.com"])
     error_message = "The agent account may impersonate both agent-reader accounts."
+  }
+}
+
+run "mcp_deny_policy_with_an_organization" {
+  command = plan
+
+  variables {
+    mcp_deny_policy = true
+  }
+
+  assert {
+    condition     = length(google_iam_deny_policy.mcp_read_only) == 2 && alltrue([for p in google_iam_deny_policy.mcp_read_only : p.rules[0].deny_rule[0].denied_permissions == tolist(["mcp.googleapis.com/tools.call"]) && p.rules[0].deny_rule[0].denial_condition[0].expression == "api.getAttribute('mcp.googleapis.com/tool.isReadOnly', false) == false"])
+    error_message = "Google's deny recipe for non-read-only MCP tools, in both projects."
   }
 }

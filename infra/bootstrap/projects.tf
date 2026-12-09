@@ -6,7 +6,7 @@ locals {
   }
 
   # Every API the environments use, enabled here so the deploy identities need no Service Usage
-  # admin rights. MCP endpoints are enabled separately (mcp.tf).
+  # admin rights. MCP endpoints: agent.tf and runbook step 9.
   services = [
     "artifactregistry.googleapis.com",
     "billingbudgets.googleapis.com",

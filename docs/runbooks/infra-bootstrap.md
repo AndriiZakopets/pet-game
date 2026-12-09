@@ -64,7 +64,7 @@ Read the plan before applying: about 120 resources, all `create`, nothing `destr
 If the apply stops part-way, fix the cause and run step 6 again; finished resources are kept. Known causes:
 
 - **A project ID is taken:** go back to step 1.
-- **An API was enabled moments ago** (budgets, quotas, IAM deny policies answer "API not enabled" or "permission denied" for a few minutes): wait 5 minutes and run step 6 again.
+- **An API was enabled moments ago** (budgets and quotas answer "API not enabled" or "permission denied" for a few minutes): wait 5 minutes and run step 6 again.
 - **A CPU quota ID is unknown:** list the real IDs and pass them for this run, then tell the agent so the default in `infra/bootstrap/guards.tf` is fixed:
 
   ```sh
@@ -72,6 +72,8 @@ If the apply stops part-way, fix the cause and run step 6 again; finished resour
     --filter='quotaId~CPUS-per-project-region' --format='value(quotaId)'
   export TF_VAR_cpu_quota_ids='["CPUS-per-project-region","<T2D quota ID from the list>"]'
   ```
+
+- **`iam.denypolicies.create` denied** (`google_iam_deny_policy`): you set `TF_VAR_mcp_deny_policy=true`. Leave it unset (the default is off): creating a deny policy needs Deny Admin, which can be granted only on an organization, and Project Owner does not include it ([roles overview](https://docs.cloud.google.com/iam/docs/roles-overview), [Deny Admin](https://docs.cloud.google.com/iam/docs/roles-permissions/iam)). These projects have no organization; `agent-reader`'s read-only roles keep agents read-only instead.
 
 ### 7. Move the state into the bucket
 
@@ -156,7 +158,7 @@ CI applies `infra/envs/prod` first and then `infra/envs/nonprod` (nonprod's Clou
 | CPU quota caps: 4 vCPUs in prod, 2 in nonprod, in `europe-central2` | both | $0 |
 | State bucket `<prod>-tofu-state` (versioned, last 30 versions) | prod | < $0.01 (KBs) |
 | Workload identity pool `github`, provider `github-actions` | prod | $0 |
-| Service accounts `deploy-release`, `deploy-preview`, `budget-guard`, `agent-reader` ×2 and their roles; IAM deny policy on non-read-only MCP tools | both | $0 |
+| Service accounts `deploy-release`, `deploy-preview`, `budget-guard`, `agent-reader` ×2 and their roles; custom role `planReader` (configuration reads for pull-request plans) | both | $0 |
 | **Total** | | **≈ $0** |
 
 The environments CI applies later cost about **$1.4–1.6 a month idle** for both projects: two Cloud DNS zones ($0.40), the two stopped VMs' 10 GB standard boot disks (≈ $0.96, at ≈ $0.048 per GB-month; third-party figure, not confirmed on Google's page), release and preview images above Artifact Registry's free 0.5 GB (≈ $0.10–0.20), bucket objects (< $0.01); Cloud Run, Firestore, Firebase Hosting, Pub/Sub, logging and metrics stay inside their free tiers. Use adds VM hours (≈ $0.056 per hour, capped at 80 h in prod and 12 h in nonprod) and egress; ADR-0013's reference busy month is $5.87, and both caps together stay ≤ $8.01, under the $10 budget (VISION).
@@ -174,4 +176,4 @@ tofu apply bootstrap.tfplan && rm bootstrap.tfplan
 ## Recovery
 
 - **The kill switch fired** (billing detached from both projects, ADR-0013 → item 5): relink after finding the cause, `gcloud billing projects link <project> --billing-account=XXXXXX-XXXXXX-XXXXXX` for each project, then `tofu plan` here (expect no changes).
-- **A copy of the state outside Google Cloud** (ADR-0013: the state must be recoverable from elsewhere): after each apply, `tofu state pull > bootstrap-state.json` and keep it next to the passphrase; it holds no secrets, but it lists your billing account and project numbers.
+- **A copy of the state outside Google Cloud** (ADR-0013: the state must be recoverable from elsewhere): after each apply, `tofu state pull > bootstrap-state.json` and keep it next to the passphrase, outside the repository. The file is **decrypted plaintext**: never commit it or leave it in the working tree (`*.tfstate` is git-ignored, `*.json` is not). It holds no secrets, but it lists your billing account and project numbers.
