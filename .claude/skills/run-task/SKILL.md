@@ -1,0 +1,151 @@
+---
+name: run-task
+description: Carry one task issue of the pet-game repository from start to merge on your own. Chains the stages (start, plan, spec, implement test-first, verify, docs sweep, PR, CI, fresh-context review rounds, merge) through the other skills, stops at the owner's checkpoints, and resumes an interrupted task from its stage comment. Use when a chat says "work on #N", "take the next task" or "continue #N", or picks a task up after an interruption.
+---
+
+# Run a task end to end
+
+Restates `docs/standards/ai-agents.md` → Task lifecycle and Review and merge (ADR-0025). When they disagree, the standard wins; fix this skill.
+
+You run every stage yourself. Each stage ends on its **done when** line; leave it only when that holds. Between stages, look for owner messages: the chat, and new comments (`gh issue view N --comments`, `gh pr view <n> --comments`). An owner message wins over the next stage (see Owner checkpoints).
+
+## 0. Resume or start
+
+```sh
+gh issue view N --comments                               # latest "Stage:" comment, plan, owner messages
+gh pr list --state all --search "#N in:body" --json number,state,headRefName,title
+git fetch origin && git branch -r --list "origin/*/N-*"
+```
+
+- A stage comment exists: `git switch <branch>`, check it against the PR (head SHA, checks, review rounds in the body) and continue at that stage. Trust GitHub's state over the comment when they differ.
+- None: stage 1.
+
+**Done when:** you know the stage to run next.
+
+## 1. Start
+
+Follow `work-task`: read, assign, branch, lane, definition of done.
+
+**Done when:** the issue is assigned, the topic branch exists, the lane is picked and each acceptance criterion has its planned evidence.
+
+## 2. Plan
+
+Write the plan and post it: `gh issue comment N --body-file plan.md`. Lane S fits in five lines.
+
+```markdown
+## Plan
+
+Stage: plan — <goes ahead | waits for the owner: why>
+
+- Lane: S | F | R
+- Approach: <how, in a few lines>
+- PRs: <one, or the split: 1. <title> (Refs #N), 2. <title> (Closes #N); sequential or stacked and why>
+- Criteria → evidence: <criterion → test name, command or file>
+- Risks: <what could go wrong, and the fallback>
+- Owner questions: <each with options and a recommendation; say whether the approach depends on it>; or none
+```
+
+Stop here and report (see Report) when the issue's Notes say `Checkpoint: plan`, the owner asked for it, or an owner question decides the approach. Otherwise go on at once.
+
+**Done when:** the plan comment is posted, and it goes ahead or the owner said "continue".
+
+## 3. Spec (lane F)
+
+Follow `write-spec`.
+
+**Done when:** EARS criteria with a test level each are in the issue body, and the decisions and questions in its Notes.
+
+## 4. Implement test-first
+
+Lane R: follow `research-report` instead of stages 4 and 5.
+
+For each criterion of this PR: write the test at the lowest level that can catch the failure (`docs/standards/engineering.md` → Testing), see it fail, make it pass, refactor (`tdd-core` once [#103](https://github.com/AndriiZakopets/pet-game/issues/103) adds it). Commit in small Conventional Commits.
+
+**Done when:** every criterion this PR claims has a passing test or check, and `pnpm verify` passes (docs-only: `sh scripts/checks/all.sh`).
+
+## 5. Verify
+
+Run the change in a real environment where tests do not cover the behaviour (`ai-agents.md` → Verifying a change). Note the environment, steps and observations for the PR body.
+
+**Done when:** the behaviour was seen working, or the change is docs only.
+
+## 6. Docs sweep
+
+Follow `docs-sweep`.
+
+**Done when:** every old value is searched in the repository and open issues, the hits fixed, the searches written down for the PR body.
+
+## 7. Open the PR
+
+Follow `open-pr`. Then `gh issue comment N --body "Stage: PR #<n> opened (<k> of <m>)"`.
+
+**Done when:** the PR exists and its `closingIssuesReferences` is right (`open-pr` → Create).
+
+## 8. CI
+
+```sh
+gh pr checks <n> --watch --fail-fast
+gh pr view <n> --json headRefOid --jq .headRefOid        # the head the checks ran on
+```
+
+Right after a push GitHub may report no checks yet; wait a minute and run it again. A failing check: `gh run view <run-id> --log-failed`, fix, push, and run this stage again.
+
+**Done when:** every check passed on the current head SHA.
+
+## 9. Review rounds
+
+Follow `review-change` steps 1–4: a new fresh reviewer per round with the round inputs it lists, triage, fix, record the round, back to stage 8 after every push.
+
+**Done when:** the last round says `VERDICT: ready` or `VERDICT: owner — …` on the current head, or round 3 left a blocker or should-fix open (then stop for the owner).
+
+## 10. Merge or stop
+
+Follow `review-change` step 5 (merge checklist) or step 6 (leave it for the owner). After a merge:
+
+```sh
+gh issue view N --json state --jq .state                 # CLOSED after the PR that says Closes #N
+gh issue comment N --body "Stage: merged — PR #<n> (<k> of <m>)"
+```
+
+More PRs in the plan: back to stage 4 on a new branch from `origin/main` (sequential), or rebase the stacked one (Several PRs). Waiting for the owner: comment `Stage: waiting for the owner — <why>`, then report.
+
+**Done when:** the issue is closed by the last PR, or the PR waits for the owner with the reason in the PR body and a stage comment. Report either way.
+
+## Owner checkpoints
+
+The owner can speak in the chat or comment on the issue or the PR, at any stage.
+
+| Owner says | You |
+|---|---|
+| `Checkpoint: plan` in Notes, "stop after the plan" | stop after stage 2, report, wait |
+| "pause" | finish the current step, commit and push, `Stage: paused at <stage>`, report, stop |
+| "continue", or answers your questions | apply the answers (record them in the issue's Notes), then stage 0 |
+| `Checkpoint: merge` in Notes, "I'll review this one myself" | run stages 8–9, then leave the PR open for the owner |
+| "stop" | `Stage: stopped at <stage>`, leave the branch and PR, report |
+
+An owner question you find: if the approach depends on it, stop and ask; otherwise continue with your recommendation and list it under the PR's Owner questions, which makes the PR wait at stage 10.
+
+## Report
+
+At each checkpoint and at the end, in chat, short, in Ukrainian (the repository stays English):
+
+1. The stage reached, with links to the issue, PR and head SHA.
+2. What changed, in two to five lines.
+3. Decisions taken by you, each to confirm.
+4. Owner questions: options and your recommendation.
+5. What you wait for, or "done".
+
+## Several PRs
+
+- Branch per PR: `<type>/<N>-<slug>` with a different slug each, for example `feat/139-realtime-cores`.
+- Every PR runs stages 4–10. Body: `Refs #N` (part k of m) on the earlier ones, `Closes #N` only on the last; Merge order names the PR it depends on.
+- Stacked: create the upper branch from the lower one and open its PR with `--base <lower-branch>`. After the lower PR merges:
+
+```sh
+git fetch origin
+git rebase --onto origin/main origin/<lower-branch>
+git push --force-with-lease
+gh pr edit <n> --base main
+```
+
+Then stage 8 again; the rebase was conflict-free only if git stopped for nothing, otherwise run one more review round.

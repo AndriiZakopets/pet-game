@@ -1,6 +1,6 @@
 ---
 name: open-pr
-description: Open a pull request into main for the current topic branch. Rebases on origin/main, writes the body with every section of the repository's PR template (summary, task, testing, skills used, docs touched, sweep, decided-by-agent items, owner questions, monthly cost, live-compatibility impact, merge order) and runs gh pr create. Use before review-change in every lane.
+description: Open a pull request into main for the current topic branch. Rebases on origin/main, writes the body with every section of the repository's PR template (summary, task, testing, skills used, docs touched, sweep, decided-by-agent items, owner questions, monthly cost, live-compatibility impact, merge order), runs gh pr create and checks which issue it closes. Use before review-change in every lane (run-task stage 7).
 ---
 
 # Open a pull request
@@ -31,7 +31,7 @@ A Conventional Commit, because with squash merges it becomes the commit on `main
 
 Use every heading of `.github/pull_request_template.md`, in order. `gh pr create --body` does not apply the template, so write the headings yourself (or `--template .github/pull_request_template.md` interactively). Write "none" with a reason rather than dropping a heading. Required content:
 
-- **Task:** `Closes #N` (merging closes the issue), or `Refs #N` for research whose ADR awaits the owner and for partial work.
+- **Task:** `Closes #N` (merging closes the issue), or `Refs #N` for research whose ADR awaits the owner and for partial work, including every PR but the last of a split task (`run-task` → Several PRs). Anywhere else in the body, write other issue numbers without `close`, `fix` or `resolve` in front of them: GitHub reads those as closing keywords even inside backticks.
 - **How it was tested:** commands and results; for behaviour the tests do not cover, where you ran it (local stack or preview URL), the steps and what you saw (`docs/standards/ai-agents.md` → Verifying a change); or "docs only".
 - **Skills used:** each skill from `.claude/skills/` followed in this work (ADR-0010 counts them to find unused skills), or "none".
 - **Docs touched** and **Sweep:** from `docs-sweep`.
@@ -49,4 +49,10 @@ End the body with the attribution line your tool requires, if any.
 gh pr create --base main --title "<title>" --body-file <file>
 ```
 
-The PR links the issue through `Closes #N` / `Refs #N`; nothing else to update. Do not merge yet: next comes the review loop in `review-change`, which ends with the merge.
+Check the closing references right away:
+
+```sh
+gh pr view <n> --json closingIssuesReferences --jq '[.closingIssuesReferences[].number]'   # [N] with Closes #N, [] with Refs #N
+```
+
+Wrong: fix the body (`gh pr edit <n> --body-file <file>`) and check again. Do not merge yet: next come CI and the review loop in `review-change`, which ends with the merge.

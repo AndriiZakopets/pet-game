@@ -1,44 +1,78 @@
 ---
 name: review-change
-description: Review an open pull request in a fresh context, fix the findings in rounds, then merge it. Hands the PR and the task issue to a reviewer with none of the task's history (a fresh thread or the read-only reviewer subagent), triages and fixes, repeats up to 3 rounds, and merges with gh pr merge --squash unless the PR waits for the owner. Use after open-pr in every lane.
+description: Review an open pull request in a fresh context, fix the findings in rounds, then merge it. Waits for green CI, hands the PR to a new reviewer with none of the task's history each round (later rounds also get the previous findings to verify), triages and fixes, repeats up to 3 rounds, runs the merge checklist and merges with gh pr merge --squash unless the PR waits for the owner. Use after open-pr in every lane (run-task stages 9 and 10).
 ---
 
 # Review and merge a change
 
-Restates `docs/standards/ai-agents.md` → Review and merge (ADR-0021). When they disagree, the standard wins; fix this skill.
+Restates `docs/standards/ai-agents.md` → Review and merge (ADR-0021, ADR-0025). When they disagree, the standard wins; fix this skill.
 
-## 1. Get a fresh review
+## 1. Green CI first
 
-The reviewer has none of the task's history. Give it only the PR number, the issue number (none for a Dependabot PR) and the base branch name (`main`); never your own conclusions, because a reviewer handed your hypothesis tends to confirm it.
+`run-task` stage 8: `gh pr checks <n> --watch --fail-fast` passes on the head you will have reviewed. Note that head: `gh pr view <n> --json headRefOid --jq .headRefOid`.
 
-- **Claude Code:** a new `reviewer` subagent call (never a continued one), or a fresh thread when the orchestrator runs one.
-- **Other tools:** a fresh chat that reads `.claude/agents/reviewer.md` and follows it.
+## 2. Ask a fresh reviewer
 
-## 2. Triage and fix
+A reviewer handed your conclusions tends to confirm them, so it gets only the inputs below: never your reasoning, a summary of the task, or what you think is fine.
+
+- **Claude Code:** a new `reviewer` subagent call every round, never a continued one.
+- **Other tools, or when the owner asks for a thread:** a fresh chat that reads `.claude/agents/reviewer.md` and follows it.
+
+Round 1 prompt:
+
+```text
+Review PR #<n> for issue #<N> against base main. Round 1. Head <sha>.
+```
+
+Round 2 and later:
+
+```text
+Review PR #<n> for issue #<N> against base main. Round <k>. Head <sha>.
+Findings of round <k-1>, verbatim, each followed by what addresses it:
+1. <finding as the reviewer wrote it> — fixed in <sha> | answered: <PR comment URL>
+2. …
+Verify each one, then review the whole diff again.
+```
+
+The reviewer's last line is `VERDICT: ready`, `VERDICT: fix` or `VERDICT: owner — <reason>`. No verdict line: ask a new reviewer again.
+
+## 3. Triage and fix
 
 For each finding:
 
-- **Blocker or should-fix:** fix it, or answer it on the PR with evidence.
+- **Blocker or should-fix:** fix it, or answer it on the PR with evidence (`gh pr comment <n>`).
 - **Nit:** fix it if it takes a minute; otherwise leave it.
 - **Out of scope:** create an issue (`backlog/README.md` → Commands) and mention it in the PR body.
 
-Re-run the checks the reviewer cited, re-run `docs-sweep` for values the fix changed, push, and record the round in the PR body: "Review round N (date): X findings, Y fixed, Z answered with reason".
+Re-run the checks the reviewer cited, re-run `docs-sweep` for values the fix changed, push, and add the round to the PR body (`gh pr edit <n> --body-file`): "Review round N (date, head `<sha>`): VERDICT fix; X findings, Y fixed, Z answered with reason".
 
-## 3. Repeat
+## 4. Repeat
 
-Back to step 1 with a new fresh reviewer until a round leaves no blocker or should-fix. After round 3 with one still open: stop, list them in the PR under Owner questions, and ask the owner.
+After a push: back to step 1, then a new reviewer with the round-k prompt. Stop when a round says `ready` or `owner`. After round 3 with a blocker or should-fix still open: list them under Owner questions in the PR, comment `Stage: waiting for the owner — review round 3 left findings open` on the issue, and report to the owner.
 
-## 4. Merge or hand to the owner
-
-Leave the PR open for the owner, and say why in the PR, when it has an open owner question, an `owner-decision` or `owner-action` item, a Proposed ADR awaiting a verdict, a new paid resource or cost increase, the `do-not-merge` label, or it is a Release PR.
-
-Otherwise:
+## 5. Merge checklist
 
 ```sh
-git fetch origin && git rebase origin/main && git push --force-with-lease   # only if main moved
-# if the rebase had conflicts, run one more review round first
-gh pr checks <n>                       # green, when the PR has checks
-gh pr merge <n> --squash               # the PR title becomes the commit on main
+gh pr view <n> --json closingIssuesReferences,headRefOid,labels,isDraft,mergeStateStatus \
+  --jq '{closes: [.closingIssuesReferences[].number], head: .headRefOid, labels: [.labels[].name], draft: .isDraft, state: .mergeStateStatus}'
+gh pr checks <n>
 ```
 
-A merge with `Closes #N` closes the issue. The work is done.
+Every line must hold:
+
+- **Closes:** exactly `[N]` on the PR that finishes the task, `[]` on a `Refs #N` PR. Wrong: rewrite the body so `close`, `fix` or `resolve` (any form) is followed by `#M` only for the issue it should close, even inside backticks, then check again.
+- **Head:** equals the SHA of the last `ready` review. If `main` moved, rebase first (`git fetch origin && git rebase origin/main && git push --force-with-lease`), then step 1 again; a conflict-free rebase keeps the review, a rebase with conflicts needs one more round.
+- **Checks:** all green on that head.
+- **Not draft**, and no case from step 6.
+
+Then merge that exact head:
+
+```sh
+gh pr merge <n> --squash --match-head-commit <sha>       # the PR title becomes the commit on main
+```
+
+A merge with `Closes #N` closes the issue. Record it: `run-task` stage 10.
+
+## 6. Leave it for the owner
+
+Do not merge, and say why in the PR body and in a `Stage:` comment on the issue, when the PR has an open owner question, an `owner-decision` or `owner-action` item, a Proposed ADR awaiting a verdict, a new paid resource or cost increase, the `do-not-merge` label, the task says `Checkpoint: merge`, or it is a Release PR. Then report to the owner (`run-task` → Report).

@@ -1,11 +1,11 @@
 ---
 name: work-task
-description: Start work on a task issue in the pet-game repository. Finds the next task or reads the given issue and every linked document, assigns it (In Progress), creates the topic branch, picks a lane (small change, feature, research) and states what done means. Use at the start of every chat that says "work on #N" or "take the next task".
+description: Start work on a task issue in the pet-game repository, the first stage of run-task. Finds the next task or reads the given issue and every linked document, assigns it (In Progress), creates the topic branch, picks a lane (small change, feature, research) and states what done means. Use from run-task stage 1, or alone when the owner asks only to start a task.
 ---
 
 # Work a task
 
-Condenses `AGENTS.md` → "Working a task" and `backlog/README.md`. When they disagree, they win; fix this skill.
+Condenses `AGENTS.md` → "Working a task" and `backlog/README.md`. When they disagree, they win; fix this skill. This is stage 1 of `run-task`, which chains the rest.
 
 ## 1. Read
 
@@ -29,17 +29,17 @@ Never work on `main`; the git hooks and `.claude/hooks/guard-bash.sh` block it a
 
 ## 3. Pick a lane
 
-| Lane | When | Steps after this one |
+| Lane | When | Stages after this one (`run-task`) |
 |---|---|---|
-| **S**: small change | fits one chat, criteria already in the issue | implement test-first → `docs-sweep` → `open-pr` → `review-change` (review loop, merge) |
-| **F**: feature | new behaviour, or criteria missing or vague | `write-spec` (into the issue body) → plan → implement test-first → `docs-sweep` → `open-pr` → `review-change` (review loop, merge) |
-| **R**: research or decision | the issue asks for a report or ADR | `research-report` → `docs-sweep` → `open-pr` → `review-change` (review loop; the Proposed ADR waits for the owner, no merge); later `accept-adr` |
+| **S**: small change | fits one chat, criteria already in the issue | plan → implement test-first → verify → `docs-sweep` → `open-pr` → CI → `review-change` (review loop, merge) |
+| **F**: feature | new behaviour, or criteria missing or vague | plan → `write-spec` (into the issue body) → implement test-first → verify → `docs-sweep` → `open-pr` → CI → `review-change` (review loop, merge) |
+| **R**: research or decision | the issue asks for a report or ADR | plan → `research-report` → `docs-sweep` → `open-pr` → CI → `review-change` (review loop; the Proposed ADR waits for the owner, no merge); later `accept-adr` |
 
-If the work does not fit one chat, split it into issues first (`backlog/README.md` → Conventions). Ideas outside the scope become new issues, not scope creep.
+If the work does not fit one PR, split it into several in the plan (`run-task` → Several PRs); if it does not fit one task, split it into issues first (`backlog/README.md` → Conventions). Ideas outside the scope become new issues, not scope creep.
 
 ## 4. Define done
 
-Write down, before starting, how each acceptance criterion will be shown: a file path, a test name, a command and its output. A task is done when every criterion is checked off in the issue body with that evidence in the PR body, the docs sweep is recorded in the PR body, and the PR, merged by you after the review loop (`review-change`), says `Closes #N` (research whose ADR awaits the owner: `Refs #N`, the issue stays open).
+Write down, before starting, how each acceptance criterion will be shown: a file path, a test name, a command and its output. A task is done when every criterion is checked off in the issue body with that evidence in the PR body, the docs sweep is recorded in the PR body, and the PR, merged by you after the review loop (`review-change`), says `Closes #N` (with several PRs, the last one) (research whose ADR awaits the owner: `Refs #N`, the issue stays open).
 
 ## Decision policy
 
