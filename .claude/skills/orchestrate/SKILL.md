@@ -28,9 +28,17 @@ gh issue list --milestone <M> --search "is:open -is:blocked no:assignee -type:Ep
 
 Or the next-task command in `backlog/README.md`. Keep open, unblocked, unassigned tasks; read each issue. Run two tasks in parallel only when they touch different packages and different living docs; tasks that both edit `AGENTS.md`, `docs/ROADMAP.md` or one package run one after the other, or with "keep your edits there minimal" in both briefs. Two or three parallel agents unless the owner said otherwise.
 
+**Every run also takes the open Dependabot PRs** (ADR-0020), whatever the goal, so the owner never has to watch for them:
+
+```sh
+gh pr list --author app/dependabot --state open --json number,title,headRefOid
+```
+
+Each one goes straight to step 4: there is no issue, no task agent and no `run-task`. Behind `main` or with a red `pr-title` only because `main` moved: comment `@dependabot rebase` and wait for the new head first.
+
 Report the batch to the owner in two lines and go ahead; the owner can stop or change it at any time.
 
-**Done when:** every task in the goal is in the batch, queued after a named task, or left out with the reason.
+**Done when:** every task in the goal and every open Dependabot PR is in the batch, queued after a named task, or left out with the reason.
 
 ## 2. Brief each task agent
 
@@ -75,6 +83,7 @@ Run `review-change` steps 1–2 yourself: a new reviewer per round with the roun
 
   Its reply is what the round-(k+1) prompt lists after each finding.
 - After round 3 with a blocker or should-fix open: owner question (step 6).
+- **Dependabot PR:** the reviewer gets "task issue: none, check it against ADR-0020 and green CI". On `VERDICT: fix` (red CI, a major that breaks the code) create an issue for the fix and start a task agent on it (step 2) that works in that PR's branch or a follow-up PR; or, when the update is not worth taking now, close the PR with `@dependabot ignore this major version` and say why in the summary (ADR-0020 → Decision 6).
 - `ready` or `owner — …`: step 5.
 
 ## 5. Merge or hold
@@ -87,7 +96,7 @@ Ask the owner only for: owner questions, `owner-decision` and `owner-action` ite
 
 Batch summary, in chat, short, in Ukrainian (the repository stays English), when the batch ends or every running task waits for the owner:
 
-1. One line per task: issue, PR, state (merged, waiting for the owner and why, in progress).
+1. One line per task: issue, PR, state (merged, waiting for the owner and why, in progress). Dependabot PRs get one line each too.
 2. Decisions taken without the owner, each to confirm, and each use of the heavy role (`ai-agents.md` → Model and session 2): the question and who asked it.
 3. Owner questions, numbered, each with options and a recommendation.
 
@@ -100,4 +109,4 @@ Relay each answer to the task agent that needs it: it records the answer in the 
 
 ## 8. Finish
 
-**Done when:** every task of the goal is closed by a merged PR or waits for the owner with the reason in its PR, and the final batch summary is sent.
+**Done when:** every task of the goal and every Dependabot PR found in step 1 is closed by a merged PR (or the Dependabot PR is closed with the reason) or waits for the owner with the reason in its PR, and the final batch summary is sent.

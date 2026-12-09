@@ -123,7 +123,7 @@ Owner's decision (2026-12-07, ADR-0021): nobody reviews PRs by hand; agents revi
    After the merge: `pnpm worktrees:prune --apply` (Task lifecycle 9).
 6. **Wait for the owner instead** when the PR has an open owner question, an `owner-decision` or `owner-action` item, a Proposed ADR awaiting a verdict, a new paid resource or a cost increase, the `do-not-merge` label, or the task says `Checkpoint: merge`. Say so in the PR and leave it open. When the owner answers, the task agent applies it (for an ADR verdict, `accept-adr`, in both modes), commits and pushes; that new head starts a new review loop of at most 3 rounds.
 7. **Release PRs** (release-please, production promotion) are merged by the owner (ADR-0003).
-8. **Dependabot PRs** (ADR-0020) go through the same loop; with no issue, the reviewer checks them against ADR-0020 and green CI.
+8. **Dependabot PRs** (ADR-0020) go through the same loop; with no issue, the reviewer checks them against ADR-0020 and green CI. Every `orchestrate` run picks up the open ones, so the owner does not watch for them (#171).
 
 ## Verifying a change
 
