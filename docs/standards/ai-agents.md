@@ -26,7 +26,8 @@ How agents (and humans) work in this repository: which instructions load when, t
 
 | Skill | Use | Lanes |
 |---|---|---|
-| `run-task` | the entry point: chains every stage below from the issue to the merge, owner checkpoints, resume | all |
+| `orchestrate` | the owner's goal over several tasks: picks them, starts task agents, runs reviews and merges, batches owner questions | all |
+| `run-task` | one task from the issue to the merge, owner checkpoints, resume; started by the owner or by `orchestrate` | all |
 | `work-task` | start a task: read, branch, status, lane, definition of done | all |
 | `write-spec` | EARS acceptance criteria, clarify, analyze against standards, test level per criterion | F |
 | `research-report` | research report and Proposed ADR | R |
@@ -48,7 +49,7 @@ Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or
 1. Pick the model at chat start and keep it; switching models or editing AGENTS.md mid-chat throws away the prompt cache.
 2. Opus for research, specs, architecture, ADRs and review; Sonnet (or `opusplan`) for implementation from a clear spec; Haiku or Sonnet subagents for exploration, fetching and sweeps. Effort `medium` by default, `high` for specs and architecture.
 3. One task per chat. After two failed corrections, restart with a summary prompt.
-4. Parallel multi-agent runs are opt-in by the owner.
+4. Parallel multi-agent runs are opt-in by the owner; starting `orchestrate` is that opt-in.
 
 ## Branches and pull requests
 
@@ -62,7 +63,7 @@ Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or
 
 ## Task lifecycle
 
-Owner's request (2026-12-09, [#152](https://github.com/AndriiZakopets/pet-game/issues/152)): one agent carries a task from the issue to the merge, and the owner can step in at any stage without an orchestrator. Procedure: `run-task`.
+Owner's request (2026-12-09, [#152](https://github.com/AndriiZakopets/pet-game/issues/152)): one agent carries a task from the issue to the merge, and the owner can step in at any stage without an orchestrator. Procedure: `run-task`; over several tasks, `orchestrate`.
 
 1. **Stages.** Start → plan → spec (lane F) → implement test-first → verify → docs sweep → PR → CI → review rounds → merge, or a stop for the owner. Lane R runs `research-report` in place of implement and verify, and its PR waits for the owner's verdict.
 2. **Plan before code.** The agent posts the plan as an issue comment: lane, approach, PR split, how each acceptance criterion will be shown, risks, owner questions. It goes ahead at once unless a checkpoint in rule 3 applies.
@@ -80,13 +81,14 @@ Owner's request (2026-12-09, [#152](https://github.com/AndriiZakopets/pet-game/i
 4. **Reports.** At every checkpoint and at the end, the agent reports in chat, short and in Ukrainian: the stage reached with links, what changed, decisions to confirm, owner questions with options and a recommendation, and what it waits for. Issues, PRs and commits stay in English (ADR-0002).
 5. **Stage record.** The agent comments `Stage: <stage> — <detail>` on the issue when it posts the plan, opens a PR, stops for the owner or pauses, and merges; the PR body holds the review rounds. A new chat or another tool resumes from the latest stage comment, the branch, the PR body and the checks.
 6. **Several PRs.** A task too big for one PR is split in the plan. Sequential by default: each PR branches from `origin/main` after the previous one merged. Stacked (based on the previous PR's branch) only when waiting would block; once the lower PR merges, the upper one is rebased onto `origin/main` and its base switched to `main`. Every PR goes through the whole review loop. Only the last says `Closes #N`; the earlier ones say `Refs #N`.
+7. **Two modes.** *Solo*: the owner starts one task agent ("work on #N"), which runs every stage, its own review rounds and the merge. *Orchestrated*: the owner gives a goal bigger than one task ("work on epic #N") to an orchestrator (`orchestrate`), which picks the tasks, starts one task agent per task on `run-task` (in parallel only where they do not conflict), runs the review rounds and merges; the task agents stop at green CI and fix what the orchestrator relays. The orchestrator never changes a branch itself, and asks the owner only what rule 3 and Review and merge 6 reserve for the owner, in one Ukrainian batch summary. On a host without separate agents, it runs the tasks one by one in solo mode.
 
 ## Review and merge
 
 Owner's decision (2026-12-07, ADR-0021): nobody reviews PRs by hand; agents review in a fresh context and merge.
 
 1. **CI first.** After every push the agent waits for the PR's checks and fixes red ones before asking for a review; a review round is spent only on a head with green checks.
-2. **Independent review.** The reviewer is a separate context with none of the task's history: a new `reviewer` subagent call every round, or a fresh thread (`review-change`). Round 1 receives the PR number, the issue number, the base, the round number and the head SHA. Round 2 and later also receive the previous round's findings verbatim, each with the commit or PR comment that addresses it, to verify before reviewing the whole diff again. Never pass the agent's own reasoning or a summary of the task.
+2. **Independent review.** The task agent (solo) or the orchestrator gets the review from a separate context with none of the task's history: a new `reviewer` subagent call every round, or a fresh thread (`review-change`). Round 1 receives the PR number, the issue number, the base, the round number and the head SHA. Round 2 and later also receive the previous round's findings verbatim, each with the commit or PR comment that addresses it, to verify before reviewing the whole diff again. Never pass the agent's own reasoning or a summary of the task.
 3. **Verdict.** The reviewer ends with one line: `VERDICT: ready` (no blocker or should-fix), `VERDICT: fix`, or `VERDICT: owner — <reason>` (ready, but rule 6 applies).
 4. **Fix loop.** The task agent fixes every blocker and should-fix, or answers it on the PR with evidence, pushes, and asks for a new fresh review. At most **3 rounds**; if a blocker or should-fix is still open after the third, stop and ask the owner.
 5. **Merge checklist.** All of these on the head being merged, then `gh pr merge <n> --squash --match-head-commit <sha>` (the PR title becomes the commit on `main`):
@@ -130,7 +132,7 @@ Every rule above is enforced by a named check, or marked review-only. "Now" exis
 | Affected lint, typecheck and tests pass before a turn ends | `Stop` hook | Claude Code | [#103](https://github.com/AndriiZakopets/pet-game/issues/103), after measuring its cost |
 | Verifying 1–2: run the change in a real environment, record it in "How it was tested" | PR template section (presence only, `pr-body` job in [#100](https://github.com/AndriiZakopets/pet-game/issues/100)) | — | review-only (whether the check was real and enough) |
 | Layers 1–2 and 5, model and session, Branches 1, 3 and 7, decision policy | — | — | review-only (`reviewer` subagent checks the PR) |
-| Task lifecycle 1–6: plan, checkpoints, reports, stage record, PR split | — | — | review-only (the agent follows `run-task`; the plan and stage comments are on the issue) |
+| Task lifecycle 1–7: plan, checkpoints, reports, stage record, PR split, modes | — | — | review-only (the agent follows `run-task`; the plan and stage comments are on the issue) |
 | Review and merge 1–8: CI first, fresh review and round inputs, verdict, 3-round cap, merge checklist, owner-wait cases | `--match-head-commit` refuses a merge of an unreviewed head | GitHub | the rest review-only (the agent follows `review-change`; the review record is in the PR) |
 
 Claude Code hooks are fast feedback, never the only enforcement: each rule they cover also lives in git hooks or CI, which bind every tool.

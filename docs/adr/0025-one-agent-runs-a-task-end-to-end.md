@@ -1,15 +1,15 @@
-# ADR-0025: One agent runs a task end to end, with owner checkpoints
+# ADR-0025: One agent runs a task end to end, with owner checkpoints and an optional orchestrator
 
 - **Status:** Proposed
 - **Date:** 2026-12-09
 - **Research:** none; the practice of #138–#151, recorded in [#152](https://github.com/AndriiZakopets/pet-game/issues/152) → Context.
 - **Changes:**
-  - [ADR-0010](0010-ai-dev-framework.md) → section 3 (feature lifecycle): a plan step, posted on the issue, comes after step 1 in every lane; CI is waited for before each review; the `run-task` skill chains the steps. ADR-0010's status line gets `Amended by ADR-0025: plan step and the run-task skill`.
+  - [ADR-0010](0010-ai-dev-framework.md) → section 3 (feature lifecycle): a plan step, posted on the issue, comes after step 1 in every lane; CI is waited for before each review; the `run-task` skill chains the steps and `orchestrate` runs several tasks. ADR-0010's status line gets `Amended by ADR-0025: plan step, the run-task and orchestrate skills`.
   - [ADR-0021](0021-agent-merges-after-review-loop.md) → decision items 2 and 4: a review in round 2 or later also receives the previous round's findings to verify; every reviewer ends with a `VERDICT:` line; the merge also checks the closing references and the reviewed head SHA. ADR-0021's status line gets `Amended by ADR-0025: what later review rounds receive, merge checklist`.
 
 ## Context
 
-The owner, 2026-12-09 (#152): one agent should take a task issue through the whole lifecycle by following the skills, and the owner should be able to step in at any stage without an orchestrator relaying messages.
+The owner, 2026-12-09 (#152): one agent should take a task issue through the whole lifecycle by following the skills, and the owner should be able to step in at any stage without an orchestrator relaying messages. The same day the owner added an orchestrator mode for goals bigger than one task ("work on epic #N"), written down as a skill too, with the single-task skill unchanged inside it.
 
 For #138–#151 an orchestrator chat did by hand what no document says: it launched every review in a fresh thread and gave rounds 2 and 3 the previous findings to verify, waited for CI before each review and before the merge, checked `closingIssuesReferences` before merging (PR #121 closed #28 by accident; a closing phrase inside backticks counted in #148), split #139 into three PRs with only the last closing it, resumed work after usage limits and restarts, and stopped for owner questions with a short summary in Ukrainian. ADR-0021 says the reviewer gets "only the PR number, the issue number and the base", which the later rounds did not follow.
 
@@ -17,7 +17,8 @@ For #138–#151 an orchestrator chat did by hand what no document says: it launc
 
 1. **Keep the orchestrator.** Works, but the owner relays or watches two chats per task, and the practice lives in nobody's instructions. $0.
 2. **One entry skill that chains the existing skills, with the rules in the standard** (chosen). The task agent runs every stage itself, records the stage on the issue and stops only at owner checkpoints. $0; one docs task.
-3. **A scripted workflow or bot** (GitHub Actions or an agent SDK loop driving the stages). More moving parts, tool-specific, and a token or account to manage; out of proportion for a pet project.
+3. **Option 2 plus an `orchestrate` skill for goals over several tasks** (chosen, the owner's addition). The orchestrator starts task agents on the same single-task skill, runs reviews and merges, and batches owner questions. On a host without separate agents it falls back to option 2, one task at a time.
+4. **A scripted workflow or bot** (GitHub Actions or an agent SDK loop driving the stages). More moving parts, tool-specific, and a token or account to manage; out of proportion for a pet project.
 
 Later review rounds:
 
@@ -26,7 +27,7 @@ Later review rounds:
 
 ## Decision
 
-Rule text: [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Task lifecycle and Review and merge. Procedure: the `run-task` skill.
+Rule text: [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Task lifecycle and Review and merge. Procedures: the `run-task` and `orchestrate` skills.
 
 1. One agent runs the stages: start, plan, spec (lane F), implement test-first, verify, docs sweep, PR, CI, review rounds, merge, or a stop for the owner.
 2. The plan is an issue comment written before code. The agent goes ahead without waiting unless a checkpoint applies: the owner asked for it (`Checkpoint: plan` in the issue, or in chat), or the plan has an owner question the approach depends on.
@@ -34,7 +35,8 @@ Rule text: [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Task l
 4. The current stage is recorded as `Stage:` comments on the issue and the review record in the PR body, so any chat or tool resumes from them.
 5. A task split into several PRs: sequential by default, stacked only when waiting would block; each goes through the full loop; only the last says `Closes #N`.
 6. Review rounds as option B; every reviewer ends with `VERDICT: ready`, `VERDICT: fix` or `VERDICT: owner — <reason>`. A review round is spent only on a head with green checks.
-7. Before merging: the closing references list exactly the issue this PR should close (or none), the head SHA is the one the last `ready` review saw (or differs only by a conflict-free rebase), checks are green on it, no owner-wait case applies; then `gh pr merge <n> --squash --match-head-commit <sha>`.
+7. Two modes. Solo: the owner starts a task agent, which runs its own reviews and merges. Orchestrated: the owner starts `orchestrate` with a goal; it picks tasks, starts one task agent per task on `run-task` (in parallel only where they do not conflict), runs the review rounds and merges; task agents stop at green CI and fix the relayed findings. The orchestrator never changes a branch itself, and asks the owner only what checkpoints and the owner-wait cases reserve for the owner, in one Ukrainian batch summary.
+8. Before merging: the closing references list exactly the issue this PR should close (or none), the head SHA is the one the last `ready` review saw (or differs only by a conflict-free rebase), checks are green on it, no owner-wait case applies; then `gh pr merge <n> --squash --match-head-commit <sha>`.
 
 ## Consequences
 

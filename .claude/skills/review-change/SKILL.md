@@ -7,6 +7,8 @@ description: Review an open pull request in a fresh context, fix the findings in
 
 Restates `docs/standards/ai-agents.md` → Review and merge (ADR-0021, ADR-0025). When they disagree, the standard wins; fix this skill.
 
+Who runs it: the task agent in solo mode; in orchestrated mode the orchestrator runs steps 1, 2, 5 and 6 and the task agent runs step 3 on the findings it relays (`orchestrate` step 4).
+
 ## 1. Green CI first
 
 `run-task` stage 8: `gh pr checks <n> --watch --fail-fast` passes on the head you will have reviewed. Note that head: `gh pr view <n> --json headRefOid --jq .headRefOid`.

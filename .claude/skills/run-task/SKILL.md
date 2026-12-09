@@ -1,13 +1,25 @@
 ---
 name: run-task
-description: Carry one task issue of the pet-game repository from start to merge on your own. Chains the stages (start, plan, spec, implement test-first, verify, docs sweep, PR, CI, fresh-context review rounds, merge) through the other skills, stops at the owner's checkpoints, and resumes an interrupted task from its stage comment. Use when a chat says "work on #N", "take the next task" or "continue #N", or picks a task up after an interruption.
+description: Carry one task issue of the pet-game repository from start to merge on your own. Chains the stages (start, plan, spec, implement test-first, verify, docs sweep, PR, CI, fresh-context review rounds, merge) through the other skills, stops at the owner's checkpoints, and resumes an interrupted task from its stage comment. Runs the same whether the owner or an orchestrator starts it. Use when a chat says "work on #N", "take the next task" or "continue #N", or picks a task up after an interruption.
 ---
 
 # Run a task end to end
 
 Restates `docs/standards/ai-agents.md` → Task lifecycle and Review and merge (ADR-0025). When they disagree, the standard wins; fix this skill.
 
-You run every stage yourself. Each stage ends on its **done when** line; leave it only when that holds. Between stages, look for owner messages: the chat, and new comments (`gh issue view N --comments`, `gh pr view <n> --comments`). An owner message wins over the next stage (see Owner checkpoints).
+## Modes
+
+| | Solo: the owner started you ("work on #N") | Orchestrated: an `orchestrate` brief started you |
+|---|---|---|
+| Stages you run | 0–10 | 0–8, then reply to the orchestrator and wait |
+| Review rounds and merge | you (`review-change`) | the orchestrator; it sends you each round's findings, you fix, push, run stage 8 and reply with the new head SHA and, per finding, the commit or PR comment that addresses it |
+| Owner checkpoints and questions | the owner talks to you; you report to the owner | the orchestrator relays both ways; your replies use the Report format, in English |
+
+Everything else (plan, stage comments, PR body, the review record in it) is yours in both modes. The brief says which mode; no brief means solo.
+
+## Stages
+
+You run every stage of your mode yourself. Each stage ends on its **done when** line; leave it only when that holds. Between stages, look for owner messages: the chat, and new comments (`gh issue view N --comments`, `gh pr view <n> --comments`). An owner message wins over the next stage (see Owner checkpoints).
 
 ## 0. Resume or start
 
@@ -90,7 +102,7 @@ gh pr view <n> --json headRefOid --jq .headRefOid        # the head the checks r
 
 Right after a push GitHub may report no checks yet; wait a minute and run it again. A failing check: `gh run view <run-id> --log-failed`, fix, push, and run this stage again.
 
-**Done when:** every check passed on the current head SHA.
+**Done when:** every check passed on the current head SHA. Orchestrated mode: reply to the orchestrator (PR URL, head SHA, CI state, decisions to confirm, owner questions) and wait for its next message.
 
 ## 9. Review rounds
 
