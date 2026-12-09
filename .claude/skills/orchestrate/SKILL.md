@@ -7,7 +7,7 @@ description: Drive several pet-game tasks toward a goal the owner gives, such as
 
 Restates `docs/standards/ai-agents.md` → Task lifecycle 7 (orchestrated mode) and Review and merge (ADR-0025). When they disagree, the standard wins; fix this skill. The owner starting this skill is the opt-in to parallel agents (`ai-agents.md` → Model and session 4).
 
-You plan, brief, review, merge and report. Every change to a branch, an issue's plan or a PR body is made by the task agent that owns it.
+You plan, brief, review, merge and report. When the owner asks for something new in chat (a feature, a fix, a process change), create the issue right away or extend the open issue it belongs to (`backlog/README.md`) and work in that issue, without asking first; still stop for real owner decisions (cost, accounts, Proposed ADRs, `owner-action`). Every change to a branch, an issue's plan or a PR body is made by the task agent that owns it.
 
 ## What you need from the host
 
@@ -88,7 +88,7 @@ Ask the owner only for: owner questions, `owner-decision` and `owner-action` ite
 Batch summary, in chat, short, in Ukrainian (the repository stays English), when the batch ends or every running task waits for the owner:
 
 1. One line per task: issue, PR, state (merged, waiting for the owner and why, in progress).
-2. Decisions taken without the owner, each to confirm.
+2. Decisions taken without the owner, each to confirm, and each use of the heavy role (`ai-agents.md` → Model and session 2): the question and who asked it.
 3. Owner questions, numbered, each with options and a recommendation.
 
 Relay each answer to the task agent that needs it: it records the answer in the issue's Notes, applies it (for an ADR verdict, `accept-adr`), pushes and replies; then step 3, and step 4 starts a new loop of at most 3 rounds.

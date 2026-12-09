@@ -37,7 +37,7 @@ Rule text: [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Task l
 6. Review rounds as option B; every reviewer ends with `VERDICT: ready`, `VERDICT: fix` or `VERDICT: owner — <reason>`. A review round is spent only on a head with green checks. Applying an owner's answer to a held PR (for example `accept-adr`) makes a new head, which starts a new loop of at most 3 rounds.
 7. Two modes. Solo: the owner starts a task agent, which runs its own reviews and merges. Orchestrated: the owner starts `orchestrate` with a goal; it picks tasks, starts one task agent per task on `run-task` (in parallel only where they do not conflict), runs the review rounds and merges; task agents stop at green CI and fix the relayed findings. The orchestrator never changes a branch itself, and asks the owner only what checkpoints and the owner-wait cases reserve for the owner, in one Ukrainian batch summary.
 8. Before merging: the closing references list exactly the issue this PR should close (or none), the head SHA is the one the last `ready` review saw (or differs only by a conflict-free rebase), checks are green on it, no owner-wait case applies; then `gh pr merge <n> --squash --match-head-commit <sha>`.
-9. Model and effort by role (owner, 2026-12-09, to save tokens): default (`opus`, `medium`) and light (`sonnet`, `medium`), mapped to kinds of work in `ai-agents.md` → Model and session 2 and applied in the subagent files, the per-call model option and the orchestrator's choice of model for task agents and reviewers. The owner overrides per task with a `Model:` line in Notes or in chat.
+9. Model and effort by role (owner, 2026-12-09 and 2026-12-10, to save tokens): default (`opus`, `medium`), light (`sonnet`, `medium`) and heavy (`opus`, `high`; rare, one short self-contained question behind a costly-to-reverse choice, in a separate subagent or thread with only the files it needs, never a chat's or the orchestrator's model), mapped to kinds of work in `ai-agents.md` → Model and session 2 and applied in the subagent files, the per-call model option and the orchestrator's choice of model for task agents and reviewers. The owner overrides per task with a `Model:` line in Notes or in chat.
 
 ## Consequences
 
@@ -52,6 +52,7 @@ Rule text: [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Task l
   1. ADR-0025: accepted as written, plus the addition above.
   2. Dry run on a real small issue: after this PR merges, the owner starts it in a fresh thread on #101 (with `Checkpoint: plan`) and records the result on #152; this PR says `Refs #152`.
   3. Default checkpoint: none by default (the recommended option); `Checkpoint: plan` only on #101 for the dry run.
+- **2026-12-10, additions** (owner, in chat, applied in the same PR): a third model role, heavy (decision item 9); and a new request from the owner in chat becomes an issue right away, or extends the open issue it belongs to, without asking first (`orchestrate`, `run-task`).
 
 ## Revision log
 

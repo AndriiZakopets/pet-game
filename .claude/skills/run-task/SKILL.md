@@ -141,6 +141,10 @@ The owner can speak in the chat or comment on the issue or the PR, at any stage.
 | `Checkpoint: merge` in Notes, "I'll review this one myself" | add `Checkpoint: merge` to the issue's Notes if it was said in chat, run stages 8–9, then leave the PR open for the owner |
 | "stop" | `Stage: stopped at <stage>`, leave the branch and PR, report |
 
+A new request from the owner in chat (a feature, a fix, a process change): extend this task's issue if it belongs there, otherwise create an issue right away (`backlog/README.md`), without asking first.
+
+A choice the decision policy marks costly to reverse may get one heavy-role consult first: a separate subagent or thread with only the question and the few files it needs (`ai-agents.md` → Model and session 2); name it in the PR body.
+
 An owner question you find: if the approach depends on it, stop and ask; otherwise continue with your recommendation and list it under the PR's Owner questions, which makes the PR wait at stage 10.
 
 ## Report

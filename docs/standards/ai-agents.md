@@ -47,12 +47,13 @@ Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or
 ## Model and session
 
 1. Pick the model at chat start and keep it; switching models or editing AGENTS.md mid-chat throws away the prompt cache.
-2. **Model and effort by role** (owner, 2026-12-09, to save tokens). Two roles; a model rename changes the role table and the `model:` lines in `.claude/agents/`, nothing else.
+2. **Model and effort by role** (owner, 2026-12-09 and 2026-12-10, to save tokens). Three roles; a model rename changes the role table and the `model:` lines in `.claude/agents/`, nothing else.
 
    | Role | Claude Code model | Effort | Other tools |
    |---|---|---|---|
    | **default** | `opus` | `medium` | the tool's strongest model, medium reasoning |
    | **light** | `sonnet` | `medium` | a cheaper, faster model |
+   | **heavy** | `opus` | `high` | the strongest model, high reasoning |
 
    | Work | Role |
    |---|---|
@@ -61,6 +62,9 @@ Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or
    | Docs-only changes, chores, mechanical edits (renames, sweeps, formatting) | light |
    | Reviews of docs-only PRs (every changed file is Markdown, `.claude/` or a template) | light |
    | Fetching sources (`source-fetcher`), exploration searches | light |
+   | One short, self-contained question behind a choice the decision policy marks costly to reverse (a design or security choice, an ADR's key trade-off, a hard netcode or consistency bug) | heavy |
+
+   Heavy is rare and runs on small context only: a separate subagent call or thread that receives the question and the few files it needs, started by the task agent or the orchestrator. It is never a chat's or the orchestrator's model and never gets a whole task's or epic's context; the orchestrator lists each use in its batch summary.
 
    The role applies where a model is picked: a chat's model at its start (the owner, or the orchestrator starting a task agent), a subagent's `model:` and `effort:` lines, and the per-call model option when the caller starts a subagent or thread. The owner overrides it per task with a `Model: default` or `Model: light` line in the issue's Notes, or in chat.
 3. One task per chat. After two failed corrections, restart with a summary prompt.
