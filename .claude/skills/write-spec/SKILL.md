@@ -5,7 +5,7 @@ description: Turn a task issue's goal into a checkable spec before implementing 
 
 # Write a spec
 
-Run with high effort (Opus). The spec goes into the issue body before any code is written; the PR links the issue.
+Default role (`docs/standards/ai-agents.md` → Model and session 2). The spec goes into the issue body before any code is written; the PR links the issue.
 
 ## 1. Clarify
 

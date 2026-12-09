@@ -2,7 +2,7 @@
 
 How agents (and humans) work in this repository: which instructions load when, the skills and subagents, the hooks, and the rules for branches and pull requests.
 
-> **Rests on [ADR-0010](../adr/0010-ai-dev-framework.md)** (AI development framework, task-6) and the agent rules of **[ADR-0003](../adr/0003-git-workflow.md)** (git workflow, task-7; commands in [docs/git-workflow.md](../git-workflow.md)), both Accepted on 2026-12-06, and on **[ADR-0021](../adr/0021-agent-merges-after-review-loop.md)** (agents merge after an independent review loop, Accepted 2026-12-07). ADR-0010's Spec Kit trial ([#105](https://github.com/AndriiZakopets/pet-game/issues/105)) may change lane F after the first Phase C feature.
+> **Rests on [ADR-0010](../adr/0010-ai-dev-framework.md)** (AI development framework, task-6) and the agent rules of **[ADR-0003](../adr/0003-git-workflow.md)** (git workflow, task-7; commands in [docs/git-workflow.md](../git-workflow.md)), both Accepted on 2026-12-06, and on **[ADR-0021](../adr/0021-agent-merges-after-review-loop.md)** (agents merge after an independent review loop, Accepted 2026-12-07). Task lifecycle and the review-round inputs and merge checklist below rest on **[ADR-0025](../adr/0025-one-agent-runs-a-task-end-to-end.md)** (one agent runs a task end to end, Accepted 2026-12-10). ADR-0010's Spec Kit trial ([#105](https://github.com/AndriiZakopets/pet-game/issues/105)) may change lane F after the first Phase C feature.
 
 ## Instruction layers
 
@@ -26,6 +26,8 @@ How agents (and humans) work in this repository: which instructions load when, t
 
 | Skill | Use | Lanes |
 |---|---|---|
+| `orchestrate` | the owner's goal over several tasks: picks them, starts task agents, runs reviews and merges, batches owner questions | all |
+| `run-task` | one task from the issue to the merge, owner checkpoints, resume; started by the owner or by `orchestrate` | all |
 | `work-task` | start a task: read, branch, status, lane, definition of done | all |
 | `write-spec` | EARS acceptance criteria, clarify, analyze against standards, test level per criterion | F |
 | `research-report` | research report and Proposed ADR | R |
@@ -37,17 +39,38 @@ How agents (and humans) work in this repository: which instructions load when, t
 
 | Subagent | Tools | Model | Role |
 |---|---|---|---|
-| `reviewer` | Read, Grep, Glob, read-only Bash | `opus` | review a diff against the task criteria and standards; findings only |
-| `source-fetcher` | WebFetch, WebSearch | `sonnet` | fetch primary sources; facts with URL, access date and `unverified` marks |
+| `reviewer` | Read, Grep, Glob, read-only Bash | default (`opus`, `medium`); light per call for docs-only PRs (Model and session 2) | review a diff against the task criteria and standards; findings only |
+| `source-fetcher` | WebFetch, WebSearch | light (`sonnet`, `medium`) | fetch primary sources; facts with URL, access date and `unverified` marks |
 
 Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or decision; `work-task` picks one. Tools without subagents run the same procedure inline (the skill says how).
 
 ## Model and session
 
 1. Pick the model at chat start and keep it; switching models or editing AGENTS.md mid-chat throws away the prompt cache.
-2. Opus for research, specs, architecture, ADRs and review; Sonnet (or `opusplan`) for implementation from a clear spec; Haiku or Sonnet subagents for exploration, fetching and sweeps. Effort `medium` by default, `high` for specs and architecture.
+2. **Model and effort by role** (owner, 2026-12-09 and 2026-12-10, to save tokens). Three roles; a model rename changes the role table and the `model:` lines in `.claude/agents/`, nothing else.
+
+   | Role | Claude Code model | Effort | Other tools |
+   |---|---|---|---|
+   | **default** | `opus` | `medium` | the tool's strongest model, medium reasoning |
+   | **light** | `sonnet` | `medium` | a cheaper, faster model |
+   | **heavy** | `opus` | `high` | the strongest model, high reasoning |
+
+   | Work | Role |
+   |---|---|
+   | Code, netcode, security, design, specs, research, ADRs; the orchestrator itself | default |
+   | Reviews of PRs that change code, security, infrastructure or design | default |
+   | Docs-only changes, chores, mechanical edits (renames, sweeps, formatting) | light |
+   | Reviews of docs-only PRs | light |
+   | Fetching sources (`source-fetcher`), exploration searches | light |
+   | One short, self-contained question behind a choice the decision policy marks costly to reverse (a design or security choice, an ADR's key trade-off, a hard netcode or consistency bug) | heavy |
+
+   **Docs-only** means every changed file is Markdown and none is an agent instruction or rule: nothing in `AGENTS.md`, `docs/standards/`, `docs/adr/`, `.claude/` (skills, agents, hooks, settings), `.githooks/` or `.github/`. A change or PR that touches those is reviewed on the default role (orchestrator's decision, 2026-12-10, delegated by the owner). Check a PR with `gh pr diff <n> --name-only`.
+
+   Heavy is rare and runs on small context only: a separate subagent call or thread that receives the question and the few files it needs, started by the task agent or the orchestrator. It is never a chat's or the orchestrator's model and never gets a whole task's or epic's context; the orchestrator lists each use in its batch summary. In Claude Code: an `Agent` call with `model: opus` and `effort: high` (the per-call `effort` needs Claude Code v2.1.292 or later); `CLAUDE_CODE_EFFORT_LEVEL` and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, when set, override the roles.
+
+   The role applies where a model is picked: a chat's model at its start (the owner, or the orchestrator starting a task agent), a subagent's `model:` and `effort:` lines, and the per-call model option when the caller starts a subagent or thread. The owner overrides it per task with a `Model: default` or `Model: light` line in the issue's Notes, or in chat.
 3. One task per chat. After two failed corrections, restart with a summary prompt.
-4. Parallel multi-agent runs are opt-in by the owner.
+4. Parallel multi-agent runs are opt-in by the owner; starting `orchestrate` is that opt-in.
 
 ## Branches and pull requests
 
@@ -59,16 +82,45 @@ Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or
 6. **Never merge a `try/*` branch or a PR labelled `do-not-merge`**; topic PRs are merged by the agent only as Review and merge below says.
 7. **One release per migration step**: an expand, migrate or contract step (`live-compatibility.md` rules 2 and 6) is released before the next step's PR merges.
 
+## Task lifecycle
+
+Owner's request (2026-12-09, [#152](https://github.com/AndriiZakopets/pet-game/issues/152)): one agent carries a task from the issue to the merge, and the owner can step in at any stage without an orchestrator. Procedure: `run-task`; over several tasks, `orchestrate`.
+
+1. **Stages.** Start → plan → spec (lane F) → implement test-first → verify → docs sweep → PR → CI → review rounds → merge, or a stop for the owner. Lane R runs `research-report` in place of implement and verify, and its PR waits for the owner's verdict.
+2. **Plan before code.** The agent posts the plan as an issue comment: lane, approach, PR split, how each acceptance criterion will be shown, risks, owner questions. It goes ahead at once unless a checkpoint in rule 3 applies.
+3. **Owner checkpoints.** Default for every task: none (the plan goes ahead, the agent merges). The owner changes this default by editing this line.
+
+   | Checkpoint | The owner triggers it with | The agent |
+   |---|---|---|
+   | Plan approval | `Checkpoint: plan` in the issue's Notes, or "stop after the plan" in chat or a comment; automatic when an owner question decides the approach | posts the plan, reports, waits for "continue" or a changed plan |
+   | Pause | "pause" in chat, or an issue or PR comment | finishes the current step, pushes its commits, records the stage, reports, stops |
+   | Continue | "continue", or answers to the owner questions | resumes from the recorded stage (rule 5) |
+   | Owner reviews or merges | `Checkpoint: merge` in the issue's Notes, or "I'll review this one myself" (the agent then adds that line to Notes) | runs the review loop, then leaves the PR open for the owner |
+   | Stop | "stop" | records the stage, leaves the branch and the PR as they are, reports |
+   | Owner question | found by the agent | if the approach depends on it: stops and asks; otherwise goes on with its recommendation, and the PR waits for the owner at the merge (Review and merge 6) |
+
+4. **Reports.** At every checkpoint and at the end, the agent reports in chat, short and in Ukrainian: the stage reached with links, what changed, decisions to confirm, owner questions with options and a recommendation, and what it waits for. Issues, PRs and commits stay in English (ADR-0002).
+5. **Stage record.** The agent pushes its branch after the plan and after every commit, and comments `Stage: <stage> — <detail>` on the issue when it posts the plan, opens a PR, stops for the owner or pauses, and merges; the PR body holds the review rounds. A new chat or another tool resumes from the latest stage comment, the branch, the PR body and the checks.
+6. **New owner requests become issues.** When the owner asks for something new in chat (a feature, a fix, a process change), the agent creates the issue right away, or extends the open issue it belongs to (`backlog/README.md`), and works in that issue, without asking first. It still stops for real owner decisions: cost, accounts, Proposed ADRs, `owner-action` (owner, 2026-12-10).
+7. **Several PRs.** A task too big for one PR is split in the plan. Sequential by default: each PR branches from `origin/main` after the previous one merged. Stacked (based on the previous PR's branch) only when waiting would block; once the lower PR merges, the upper one is rebased onto `origin/main` and its base switched to `main`. Every PR goes through the whole review loop. Only the last says `Closes #N`; the earlier ones say `Refs #N`.
+8. **Two modes.** *Solo*: the owner starts one task agent ("work on #N"), which runs every stage, its own review rounds and the merge. *Orchestrated*: the owner gives a goal bigger than one task ("work on epic #N") to an orchestrator (`orchestrate`), which picks the tasks, starts one task agent per task on `run-task` (in parallel only where they do not conflict), runs the review rounds and merges; the task agents stop at green CI and fix what the orchestrator relays. The orchestrator never changes a branch itself, and asks the owner only what rule 3 and Review and merge 6 reserve for the owner, in one Ukrainian batch summary. On a host without separate agents, it runs the tasks one by one in solo mode.
+
 ## Review and merge
 
 Owner's decision (2026-12-07, ADR-0021): nobody reviews PRs by hand; agents review in a fresh context and merge.
 
-1. **Independent review.** After opening the PR, the task agent gets a review from a separate context that has none of the task's history: a fresh thread, or the `reviewer` subagent given only the PR number, the issue number and the base (`review-change`). Never pass it your own conclusions.
-2. **Fix loop.** The task agent fixes every blocker and should-fix, or answers it on the PR with evidence, pushes, and asks for a new fresh review. At most **3 rounds**; if a blocker or should-fix is still open after the third, stop and ask the owner.
-3. **Merge.** When the last review leaves no blocker or should-fix and the PR's checks are green (if it has any), the agent rebases if needed and merges: `gh pr merge <n> --squash`. The PR title becomes the commit on `main`.
-4. **Wait for the owner instead** when the PR has an open owner question, an `owner-decision` or `owner-action` item, a Proposed ADR awaiting a verdict, a new paid resource or a cost increase, or the `do-not-merge` label. Say so in the PR and leave it open.
-5. **Release PRs** (release-please, production promotion) are merged by the owner (ADR-0003).
-6. **Dependabot PRs** (ADR-0020) go through the same loop; with no issue, the reviewer checks them against ADR-0020 and green CI.
+1. **CI first.** After every push the agent waits for the PR's checks and fixes red ones before asking for a review; a review round is spent only on a head with green checks.
+2. **Independent review.** The task agent (solo) or the orchestrator gets the review from a separate context with none of the task's history: a new `reviewer` subagent call every round, or a fresh thread (`review-change`). Round 1 receives the PR number, the issue number, the base, the round number and the head SHA. Round 2 and later also receive the previous round's findings verbatim, each with the commit or PR comment that addresses it, to verify before reviewing the whole diff again. Never pass the agent's own reasoning or a summary of the task.
+3. **Verdict.** The reviewer ends with one line: `VERDICT: ready` (no blocker or should-fix), `VERDICT: fix`, or `VERDICT: owner — <reason>` (ready, but rule 6 applies).
+4. **Fix loop.** The task agent fixes every blocker and should-fix, or answers it on the PR with evidence, pushes, and asks for a new fresh review. At most **3 rounds**; if a blocker or should-fix is still open after the third, stop and ask the owner.
+5. **Merge checklist.** All of these on the head being merged, then `gh pr merge <n> --squash --match-head-commit <sha>` (the PR title becomes the commit on `main`):
+   - `closingIssuesReferences` lists exactly the issue this PR closes, or nothing for a `Refs #N` PR. GitHub treats a closing keyword (`close`, `fix`, `resolve` and their forms) followed by `#N` anywhere in the body as closing, even inside backticks.
+   - The head SHA is the one the last `ready` review saw, or differs from it only by a conflict-free rebase onto `origin/main`; anything else needs another round.
+   - The checks are green on that SHA (if the PR has checks).
+   - No case of rule 6 applies.
+6. **Wait for the owner instead** when the PR has an open owner question, an `owner-decision` or `owner-action` item, a Proposed ADR awaiting a verdict, a new paid resource or a cost increase, the `do-not-merge` label, or the task says `Checkpoint: merge`. Say so in the PR and leave it open. When the owner answers, the task agent applies it (for an ADR verdict, `accept-adr`, in both modes), commits and pushes; that new head starts a new review loop of at most 3 rounds.
+7. **Release PRs** (release-please, production promotion) are merged by the owner (ADR-0003).
+8. **Dependabot PRs** (ADR-0020) go through the same loop; with no issue, the reviewer checks them against ADR-0020 and green CI.
 
 ## Verifying a change
 
@@ -102,7 +154,8 @@ Every rule above is enforced by a named check, or marked review-only. "Now" exis
 | Affected lint, typecheck and tests pass before a turn ends | `Stop` hook | Claude Code | [#103](https://github.com/AndriiZakopets/pet-game/issues/103), after measuring its cost |
 | Verifying 1–2: run the change in a real environment, record it in "How it was tested" | PR template section (presence only, `pr-body` job in [#100](https://github.com/AndriiZakopets/pet-game/issues/100)) | — | review-only (whether the check was real and enough) |
 | Layers 1–2 and 5, model and session, Branches 1, 3 and 7, decision policy | — | — | review-only (`reviewer` subagent checks the PR) |
-| Review and merge 1–6: fresh review, 3-round cap, squash merge, owner-wait cases | — | — | review-only (the agent follows `review-change`; the review record is in the PR) |
+| Task lifecycle 1–8: plan, checkpoints, reports, stage record, new owner requests, PR split, modes | — | — | review-only (the agent follows `run-task`; the plan and stage comments are on the issue) |
+| Review and merge 1–8: CI first, fresh review and round inputs, verdict, 3-round cap, merge checklist, owner-wait cases | `--match-head-commit` refuses a merge if the head moved after the checklist read it | GitHub | the rest review-only (the agent follows `review-change`; the review record is in the PR) |
 
 Claude Code hooks are fast feedback, never the only enforcement: each rule they cover also lives in git hooks or CI, which bind every tool.
 
@@ -111,7 +164,7 @@ Claude Code hooks are fast feedback, never the only enforcement: each rule they 
 Accessed 2026-12-06.
 
 - Claude Code hooks reference (events, `matcher`, `tool_input.command` on stdin, exit code 2 blocks and returns stderr to the model, `$CLAUDE_PROJECT_DIR`, SessionStart stdout added to context): https://code.claude.com/docs/en/hooks
-- Claude Code subagents (`.claude/agents/<name>.md`; `name`, `description`, `tools`, `model`: `opus`, `sonnet`, `haiku`, `inherit`): https://code.claude.com/docs/en/sub-agents
+- Claude Code subagents (`.claude/agents/<name>.md`; `name`, `description`, `tools`, `model`: `sonnet`, `opus`, `haiku`, `fable`, a full model ID or `inherit`; `effort`: `low` to `max`; a per-call `model` alias overrides the file's `model`; accessed 2026-12-09): https://code.claude.com/docs/en/sub-agents
 - Claude Code skills (`.claude/skills/<name>/SKILL.md`; keep `SKILL.md` under 500 lines): https://code.claude.com/docs/en/skills
 - Agent Skills specification (`name` 1–64 characters, lowercase and hyphens, equals the folder; `description` 1–1,024 characters): https://agentskills.io/specification
 - Claude Code best practices (keep `CLAUDE.md` to what the agent cannot learn from the code; rules that must always hold belong in hooks or deny rules; a `Stop` hook is overridden after eight consecutive blocks): https://code.claude.com/docs/en/best-practices

@@ -3,6 +3,7 @@ name: source-fetcher
 description: Fetches primary sources (official docs, pricing pages, release notes, source repositories) for a research question and returns facts with URL and access date, marking anything unconfirmed as unverified. Use from the research-report skill instead of fetching pages in the main context.
 tools: WebFetch, WebSearch
 model: sonnet
+effort: medium
 ---
 
 You gather facts for a research report in the pet-game repository. The caller gives you questions and, often, URLs.

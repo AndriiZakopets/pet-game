@@ -27,7 +27,7 @@ gh issue list --search "<old value> in:body is:open" --limit 1000
 
 Living: `AGENTS.md`, `README.md`, `docs/VISION.md`, `docs/ROADMAP.md`, `docs/GLOSSARY.md`, `docs/standards/`, `docs/runbooks/`, ADR indexes and status lines, prototype READMEs, open issues (`gh issue edit N --body-file`), `backlog/README.md`, `.claude/skills/`, `.claude/agents/`, `.github/pull_request_template.md`.
 
-History, never rewritten: closed issues, `backlog/completed/`, `backlog/MIGRATED.md`, research reports, an ADR's body and revision log once Accepted (amend through a new ADR or an `Amended by` line, `docs/adr/README.md`).
+History, never rewritten: closed issues, `backlog/completed/`, `backlog/MIGRATED.md`, research reports, an ADR's revision log, and an Accepted ADR, except its Decision (and Consequences) when an accepted amending ADR updates them (`docs/adr/README.md`).
 
 ## 4. Follow-ups
 

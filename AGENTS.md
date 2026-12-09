@@ -15,19 +15,21 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 - `docs/standards/` — the standards below, in full, with how each rule is enforced. Read the matching file when work touches its area; `ai-agents.md` covers how agents work here.
 - `docs/git-workflow.md` — branch, merge, release and hotfix commands (ADR-0003). Read before creating a branch or a PR.
 - `README.md` → Setup — clone setup, prerequisites (gitleaks, lychee, Node, pnpm), file policy, MCP servers. Read when a tool is missing or a check fails.
-- `.claude/skills/` — procedures for recurring steps: `work-task`, `write-spec`, `research-report`, `docs-sweep`, `review-change`, `open-pr`, `accept-adr`. Whatever tool you use, read the matching `SKILL.md` before that step.
+- `.claude/skills/` — procedures for recurring steps: `run-task` (one task, end to end), `orchestrate` (a goal over several tasks), `work-task`, `write-spec`, `research-report`, `docs-sweep`, `review-change`, `open-pr`, `accept-adr`. Whatever tool you use, read the matching `SKILL.md` before that step.
 - `docs/runbooks/` — release, rollback, `github-settings.md` (expected repository and account settings, read-only audit). Read before touching deploy pipelines, infrastructure or GitHub settings.
 - `prototypes/` — throwaway spikes, each with a README. Never imported by product code; deleted or archived by the task its ADR names (its README says which).
 - `CONTRIBUTING.md` — the human entry point; it only points here.
 
 ## Working a task
 
+Follow the `run-task` skill: it chains these steps with a plan on the issue, CI waits, review rounds and the owner's checkpoints (`docs/standards/ai-agents.md` → Task lifecycle). For a goal over several tasks ("work on epic #N"), follow `orchestrate`.
+
 1. Read the issue (`gh issue view N`) and every document it links.
 2. Assign yourself (`gh issue edit N --add-assignee @me`): that is In Progress.
 3. Do the work inside the issue's scope; new ideas become new issues (`backlog/README.md`).
 4. Research tasks: follow `docs/research/README.md`, then draft the ADR with status `Proposed`. The owner makes the final call.
 5. Update every document the change affects: AGENTS.md, VISION, ROADMAP, standards, runbooks, ADRs, READMEs, open issues. When a value, term, status or decision changes, `git grep` the old one (and search open issues) and fix every hit in a living document; when an ADR is accepted, copy its follow-ups into the issues they name (`docs/standards/engineering.md` → Documentation stays current).
-6. Open the PR, get an independent review in a fresh context, fix, repeat (at most 3 rounds), then merge it yourself with `gh pr merge <n> --squash` unless it waits for the owner (ADR-0021; rules in `docs/standards/ai-agents.md` → Review and merge).
+6. Open the PR, get an independent review in a fresh context, fix, repeat (at most 3 rounds), then merge it yourself with `gh pr merge <n> --squash --match-head-commit <sha>` (an orchestrator, if one started you, reviews and merges) unless it waits for the owner (ADR-0021; rules in `docs/standards/ai-agents.md` → Review and merge).
 7. Done when every acceptance criterion is checked off in the issue with evidence (file path, test name, command output) in the PR body, the docs sweep is recorded in the PR body, and the merged PR says `Closes #N`.
 
 ## Non-negotiables
