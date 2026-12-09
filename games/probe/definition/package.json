@@ -1,0 +1,22 @@
+{
+  "name": "@pet-game/probe-definition",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pet-game/probe-core": "workspace:*",
+    "@pet-game/probe-manifest": "workspace:*",
+    "@pet-game/sync-realtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@fast-check/vitest": "catalog:",
+    "fast-check": "catalog:",
+    "vitest": "catalog:"
+  }
+}

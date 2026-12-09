@@ -8,6 +8,12 @@
       "path": "apps/web"
     },
     {
+      "path": "games/probe/core"
+    },
+    {
+      "path": "games/probe/definition"
+    },
+    {
       "path": "games/probe/manifest"
     },
     {
@@ -21,6 +27,9 @@
     },
     {
       "path": "packages/room-server"
+    },
+    {
+      "path": "packages/sync-realtime"
     },
     {
       "path": "packages/transport-ws"

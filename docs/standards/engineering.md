@@ -150,7 +150,7 @@ Latest two versions of Chrome, Edge, Firefox, Safari (desktop).
 | Purity 1–2: core imports | oxlint `no-restricted-imports` overrides on core paths; core `package.json` dependency check; pnpm strict dependencies | pre-commit, CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
 | Purity 3: ambient globals | oxlint `no-restricted-globals` on core paths; `types: []` → `tsc -b` | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
 | Purity 4: `Math.random` and approximated `Math` functions | oxlint `no-restricted-properties` on core paths | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
-| Architecture 5: determinism | replay tests with golden state hashes, in Node and three browsers | CI `checks`, e2e | [#28](https://github.com/AndriiZakopets/pet-game/issues/28) (ADR-0011) |
+| Architecture 5: determinism | replay tests with golden state hashes (`games/probe/core/fixtures/`), in Node (`golden.test.ts`) and three browsers (`apps/web/e2e/replay.spec.ts`; Chromium in CI, all three with `pnpm --filter @pet-game/web e2e:all`) | CI `checks`, e2e | Now |
 | Package boundaries | oxlint `no-restricted-imports` overrides per path | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |
 | Lint and format | `oxfmt --check`, `oxlint --type-aware` | pre-commit (staged), CI | [#98](https://github.com/AndriiZakopets/pet-game/issues/98), [#101](https://github.com/AndriiZakopets/pet-game/issues/101) |
 | Inline disable has a reason; no `.only`; skip names an issue (`#N`) | oxlint (`no-focused-tests`, disable-directive check) + a grep check | CI `checks` | [#98](https://github.com/AndriiZakopets/pet-game/issues/98) |

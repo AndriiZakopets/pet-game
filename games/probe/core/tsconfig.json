@@ -1,0 +1,5 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "include": ["src", "fixtures/*.json", "vitest.config.ts"],
+  "compilerOptions": { "outDir": "dist/tsc", "resolveJsonModule": true }
+}
