@@ -74,7 +74,7 @@ jobs:
           echo "infra=$infra" >> "$GITHUB_OUTPUT"
           echo "base: ${base:-none (everything affected)}; lockfile changed: $lockfile; infra changed: $infra"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -139,7 +139,7 @@ jobs:
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         run: gitleaks git --config .gitleaks.toml --redact --verbose --no-banner --exit-code 1 --log-opts="$GITHUB_SHA" .
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: ${{ !cancelled() }}
         with:
           node-version-file: .node-version
@@ -247,7 +247,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
