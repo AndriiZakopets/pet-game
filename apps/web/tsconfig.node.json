@@ -1,6 +1,14 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["e2e", "src/messages/*.json", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"],
+  "include": [
+    "e2e",
+    "e2e-preview",
+    "src/messages/*.json",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "playwright.preview.config.ts"
+  ],
   "compilerOptions": {
     "lib": ["es2024", "dom"],
     "types": ["node"],

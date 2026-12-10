@@ -4,16 +4,24 @@
 # deploy-release (.github/actions/gcp-auth); agents never run it (AGENTS.md → Non-negotiables).
 # Manifest edits are scripts/release/manifest.ts; this file moves them to and from the bucket.
 #
+# <lineage> is `staging`, `production` or a preview's `pr-<n>` (nonprod; ci.yml → preview). A
+# preview's room-standard revision is tagged `pr-<n>` instead of `b-<build>`, its web goes to the
+# channel `pr-<n>` instead of `release`, and it never takes traffic or goes live.
+#
 #   deploy.sh manifest-get <lineage> <file>             download; prints the generation (0: none yet, file is empty)
 #   deploy.sh manifest-put <lineage> <file> <generation> upload if the object is still at <generation>; prints the new one
 #   deploy.sh standard <lineage> <image@digest> <build>  deploy dark as tag b-<build>; prints the tag URL
 #   deploy.sh traffic <lineage> <build> [<keep build>]   all main-URL traffic to b-<build>; drop b-* tags but these two
 #   deploy.sh untag <lineage> <build>                    remove the tag b-<build> (a dark build that failed its smoke)
-#   deploy.sh web <lineage> <archive gs://…> <build>     deploy the archive to the `release` channel; prints its URL
+#   deploy.sh preview-cleanup <lineage>                  a closed PR: remove its tag, channel and manifest
+#   deploy.sh web <lineage> <archive gs://… or a local file> <build>     deploy the archive to the `release` channel; prints its URL
 #   deploy.sh web-live <lineage>                         clone the `release` channel to live
 #   deploy.sh tag-url <lineage> <build>                  the URL the build's room-standard revision answers on
 #   deploy.sh realtime-url <lineage> <build>             the VM path a realtime build serves at
 #   deploy.sh main-url <lineage>                         room-standard's main URL
+#
+# Optional environment: EXTRA_ORIGINS (comma-separated, added to ALLOWED_ORIGINS: a preview's
+# channel), ROOM_SERVER_URL (the web's config.json; default the main URL; a preview's tag URL).
 #
 # Needs: gcloud (authenticated), node, and firebase-tools through npx at FIREBASE_TOOLS_VERSION.
 set -euo pipefail
@@ -34,17 +42,31 @@ lineage_env() {
       WEB_DOMAIN=game.snailz3.com
       RT_HOST=rt.prod.game.snailz3.com
       ;;
+    pr-[1-9]*)
+      PROJECT=${GCP_NONPROD_PROJECT_ID:?}
+      WEB_DOMAIN=staging.game.snailz3.com
+      RT_HOST=rt.nonprod.game.snailz3.com
+      ;;
     *) echo "unknown lineage $1" >&2; exit 2 ;;
   esac
   MANIFEST_URL="gs://$PROJECT-releases/manifests/$1.json"
+  case "$1" in
+    pr-*) PREVIEW=true; CHANNEL=$1 ;;
+    *) PREVIEW=false; CHANNEL=release ;;
+  esac
+}
+
+# The Cloud Run tag of a build: `b-<build>` in a lineage, the PR's own `pr-<n>` for a preview.
+run_tag() {
+  if [ "$PREVIEW" = true ]; then echo "$LINEAGE"; else echo "b-$1"; fi
+}
+
+tag_url() {
+  echo "https://$(run_tag "$1")---room-standard-$(project_number).$REGION.run.app"
 }
 
 project_number() {
   gcloud projects describe "$PROJECT" --format='value(projectNumber)'
-}
-
-tag_url() {
-  echo "https://b-$1---room-standard-$(project_number).$REGION.run.app"
 }
 
 main_url() {
@@ -53,7 +75,8 @@ main_url() {
 
 cmd=${1:?usage: see the header of scripts/release/deploy.sh}
 shift
-lineage_env "${1:?lineage}"
+LINEAGE=${1:?lineage}
+lineage_env "$LINEAGE"
 
 case "$cmd" in
   manifest-get)
@@ -80,6 +103,7 @@ case "$cmd" in
   standard)
     image=${2:?image}
     build=${3:?build}
+    tag=$(run_tag "$build")
     tag_url=$(tag_url "$build")
     env_file=$(mktemp)
     # Every revision setting is explicit: OpenTofu ignores the service's template (infra/modules/standard-pool).
@@ -89,14 +113,14 @@ HOST: "0.0.0.0"
 BUILD: "$build"
 LINEAGE: "$1"
 PUBLIC_URL: "$tag_url"
-ALLOWED_ORIGINS: "https://$WEB_DOMAIN,https://$PROJECT.web.app,https://$PROJECT.firebaseapp.com"
+ALLOWED_ORIGINS: "https://$WEB_DOMAIN,https://$PROJECT.web.app,https://$PROJECT.firebaseapp.com${EXTRA_ORIGINS:+,$EXTRA_ORIGINS}"
 ROOM_STORE: "firestore"
 GOOGLE_CLOUD_PROJECT: "$PROJECT"
 MANIFEST_URL: "$MANIFEST_URL"
 REALTIME_URL: "https://$RT_HOST"
 EOF
     gcloud run deploy room-standard --project "$PROJECT" --region "$REGION" --image "$image" \
-      --no-traffic --tag "b-$build" \
+      --no-traffic --tag "$tag" \
       --cpu 1 --memory 512Mi --concurrency 1000 --timeout 3600 \
       --min-instances 0 --max-instances 1 --cpu-throttling --session-affinity \
       --service-account "room-standard@$PROJECT.iam.gserviceaccount.com" \
@@ -106,6 +130,8 @@ EOF
     ;;
 
   traffic)
+    # A preview never moves traffic (ADR-0007 → Per-PR previews): it is reached by its tag only.
+    [ "$PREVIEW" = false ] || { echo "a preview never moves traffic" >&2; exit 2; }
     build=${2:?build}
     keep=${3:-}
     gcloud run services update-traffic room-standard --project "$PROJECT" --region "$REGION" \
@@ -124,19 +150,22 @@ EOF
 
   untag)
     gcloud run services update-traffic room-standard --project "$PROJECT" --region "$REGION" \
-      --remove-tags "b-${2:?build}" --quiet >&2
+      --remove-tags "$(run_tag "${2:?build}")" --quiet >&2
     ;;
 
   web)
     archive=${2:?archive}
     build=${3:?build}
     dir=$(mktemp -d)
-    gcloud storage cp "$archive" "$dir/web.tar.gz" --quiet >&2
+    case $archive in
+      gs://*) gcloud storage cp "$archive" "$dir/web.tar.gz" --quiet >&2 ;;
+      *) cp "$archive" "$dir/web.tar.gz" ;; # a preview's local build
+    esac
     tar -xzf "$dir/web.tar.gz" -C "$dir"
     # The bundle is the same everywhere; only config.json differs per environment (ADR-0007).
-    printf '{"roomServerUrl":"%s"}\n' "$(main_url)" > "$dir/dist/config.json"
+    printf '{"roomServerUrl":"%s"}\n' "${ROOM_SERVER_URL:-$(main_url)}" > "$dir/dist/config.json"
     echo "$build" > "$dir/dist/build.txt"
-    (cd "$dir" && npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" hosting:channel:deploy release \
+    (cd "$dir" && npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" hosting:channel:deploy "$CHANNEL" \
       --project "$PROJECT" --expires 7d --json > channel.json)
     node -e '
       const out = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
@@ -148,6 +177,7 @@ EOF
     ;;
 
   web-live)
+    [ "$PREVIEW" = false ] || { echo "a preview never goes live" >&2; exit 2; }
     npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" hosting:clone "$PROJECT:release" "$PROJECT:live" \
       --project "$PROJECT" >&2
     ;;
@@ -162,6 +192,33 @@ EOF
 
   main-url)
     main_url
+    ;;
+
+  preview-cleanup)
+    [ "$PREVIEW" = true ] || { echo "preview-cleanup is for pr-<n> lineages only" >&2; exit 2; }
+    # Each step looks first and skips only what is already gone, so a re-run or a PR that never had
+    # a preview passes; any other error (a missing permission) fails the cleanup.
+    tags=$(gcloud run services describe room-standard --project "$PROJECT" --region "$REGION" \
+      --format='value(status.traffic[].tag)')
+    if tr ';,' '\n\n' <<< "$tags" | grep -qx "$LINEAGE"; then
+      gcloud run services update-traffic room-standard --project "$PROJECT" --region "$REGION" \
+        --remove-tags "$LINEAGE" --quiet >&2
+    else echo "no tag $LINEAGE" >&2; fi
+    channels=$(mktemp)
+    npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" hosting:channel:list --project "$PROJECT" --json > "$channels"
+    if node -e '
+      const out = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+      if (out.status !== "success") throw new Error(JSON.stringify(out));
+      process.exit(out.result.channels.some((c) => c.name.endsWith("/channels/" + process.argv[2])) ? 0 : 1);
+    ' "$channels" "$CHANNEL"; then
+      npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" hosting:channel:delete "$CHANNEL" \
+        --project "$PROJECT" --force >&2
+    else echo "no channel $CHANNEL" >&2; fi
+    rm -f "$channels"
+    if listed=$(gcloud storage ls "$MANIFEST_URL" 2>&1); then
+      gcloud storage rm "$MANIFEST_URL" --quiet >&2
+    elif grep -q "matched no objects" <<< "$listed"; then echo "no manifest $MANIFEST_URL" >&2
+    else echo "$listed" >&2; exit 1; fi
     ;;
 
   *)

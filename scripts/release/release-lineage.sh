@@ -69,8 +69,8 @@ if [ -n "$REALTIME_IMAGE" ]; then
     --image="$REALTIME_IMAGE" --url="$(deploy realtime-url "$lineage" "$REALTIME_BUILD")"
 fi
 if [ -n "$STANDARD_IMAGE$REALTIME_IMAGE" ]; then
-  pending=true
   generation=$(deploy manifest-put "$lineage" "$m" "$generation")
+  pending=true # only once written: a refused put leaves nothing to roll back
 fi
 if [ -n "$STANDARD_IMAGE" ]; then
   dark_tag=$STANDARD_BUILD
@@ -80,8 +80,8 @@ web_url=""
 if [ -n "$WEB_ARCHIVE" ]; then
   web_url=$(deploy web "$lineage" "$WEB_ARCHIVE" "$WEB_BUILD")
   manifest candidate "$m" web --commit="${WEB_COMMIT:-$commit}" --build="$WEB_BUILD" --archive="$WEB_ARCHIVE" --url="$web_url"
-  pending=true
   generation=$(deploy manifest-put "$lineage" "$m" "$generation")
+  pending=true # only once written: a refused put leaves nothing to roll back
 fi
 
 # 2. Smoke, 3. canary.

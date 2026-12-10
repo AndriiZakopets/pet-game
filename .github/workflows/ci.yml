@@ -1,7 +1,8 @@
 # CI (ADR-0008): runs on every pull request, every push to main and weekly. It always runs;
 # jobs are skipped with `if:`. Today: `affected` → `checks` → `e2e`, `affected` → `infra` → `plan`
-# (pull requests), and `affected` → `images`. Later slices of #28 add `mutation` and `preview`;
-# #98–#104 add their checks to `checks`. Releases are release.yml's.
+# (pull requests), `affected` → `images`, and `affected` → `preview` (pull requests; cleanup on
+# close: preview-cleanup.yml). A later slice of #28 adds `mutation`; #98–#104 add their checks to
+# `checks`. Releases are release.yml's.
 # Locally: `pnpm verify` (code), `pnpm e2e` (browser tests), `sh scripts/checks/all.sh` (docs) and
 # `sh infra/check.sh` (OpenTofu);
 # the secret scan, commit message, format and lint checks run in the git hooks (tests: `.githooks/hooks.test.sh`).
@@ -15,6 +16,8 @@ name: ci
 
 on:
   pull_request:
+    # ready_for_review and labeled: a draft that becomes ready or gets the `preview` label gets its preview
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   push:
     branches: [main]
   schedule:
@@ -47,6 +50,9 @@ jobs:
       infra: ${{ steps.diff.outputs.infra }}
       e2e: ${{ steps.e2e.outputs.e2e }}
       images: ${{ steps.e2e.outputs.images }}
+      web: ${{ steps.e2e.outputs.web }}
+      standard: ${{ steps.e2e.outputs.standard }}
+      realtime: ${{ steps.e2e.outputs.realtime }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,7 +92,7 @@ jobs:
           BASE: ${{ steps.diff.outputs.base }}
         run: |
           set -eu
-          if [ -z "$BASE" ]; then e2e=true; images=true
+          if [ -z "$BASE" ]; then e2e=true; images=true; web=true; standard=true; realtime=true
           else
             turbo_version=$(sed -n 's/^  turbo: //p' pnpm-workspace.yaml) # the catalog's exact version
             [ -n "$turbo_version" ] || { echo "turbo version not found in pnpm-workspace.yaml"; exit 1; }
@@ -102,10 +108,17 @@ jobs:
             # The images: a room server app (its Dockerfile is in the package) or the build context filter.
             images=$(node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(j.packages.items.some((p) => ["@pet-game/room-server-standard", "@pet-game/room-server-realtime"].includes(p.name)))' "$RUNNER_TEMP/affected.json")
             if [ "$images" = false ] && ! git diff --quiet "$BASE" HEAD -- .dockerignore; then images=true; fi
+            # Per deployable, for the preview (same rules as scripts/release/affected.ts).
+            has() { node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(j.packages.items.some((p) => p.name === process.argv[2]))' "$RUNNER_TEMP/affected.json" "$1"; }
+            web=$(has @pet-game/web); standard=$(has @pet-game/room-server-standard); realtime=$(has @pet-game/room-server-realtime)
+            if ! git diff --quiet "$BASE" HEAD -- scripts/licenses scripts/setup/pnpm.ts; then web=true; fi
+            if ! git diff --quiet "$BASE" HEAD -- .dockerignore; then standard=true; realtime=true; fi
           fi
-          echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
-          echo "images=$images" >> "$GITHUB_OUTPUT"
-          echo "web shell, a room server or probe simulation affected: $e2e; room server images: $images"
+          {
+            echo "e2e=$e2e"; echo "images=$images"
+            echo "web=$web"; echo "standard=$standard"; echo "realtime=$realtime"
+          } >> "$GITHUB_OUTPUT"
+          echo "web shell, a room server or probe simulation affected: $e2e; room server images: $images; deployables: web=$web standard=$standard realtime=$realtime"
 
   checks:
     needs: affected
@@ -349,8 +362,8 @@ jobs:
 
   e2e:
     # ADR-0011 level 8: Playwright with axe in Chromium on pull requests, against the production
-    # build served locally until the preview environment exists (#141); Firefox and WebKit run
-    # on staging before production (ADR-0011). Runs when the web shell or the standard room server is affected.
+    # build served locally (the in-runner stack; `preview` runs a smaller spec against the real
+    # deployment: headers, CSP, a room); Firefox and WebKit run on staging before production (ADR-0011). Runs when the web shell or the standard room server is affected.
     needs: [affected, checks]
     if: ${{ needs.affected.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest # browsers need more than the 1-core runner
@@ -385,6 +398,88 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 3
+
+  preview:
+    # A preview of the PR in nonprod (ADR-0007 → Per-PR previews, ADR-0011 → Previews), as the
+    # deploy-preview identity (bound to pull_request events, infra/bootstrap/wif.tf): when any
+    # deployable is affected, for ready PRs and for drafts labelled `preview` or `do-not-merge`.
+    # Deploys only a Hosting channel and a `--no-traffic` revision tagged `pr-<n>`
+    # (scripts/release/preview.sh), runs the deploy smoke and Playwright on the channel, and keeps
+    # one comment on the PR with the URLs (scripts/release/preview-comment.ts; also the job summary).
+    # Dependabot PRs get none (no OIDC token for them). preview-cleanup.yml removes it all when the
+    # PR closes; `labeled` also fires on closed PRs, hence the open check.
+    needs: affected
+    if: >-
+      ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && github.actor != 'dependabot[bot]'
+      && (needs.affected.outputs.web == 'true' || needs.affected.outputs.standard == 'true' || needs.affected.outputs.realtime == 'true')
+      && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'preview') || contains(github.event.pull_request.labels.*.name, 'do-not-merge')) }}
+    runs-on: ubuntu-latest # Docker, gcloud, browsers
+    timeout-minutes: 30
+    concurrency:
+      group: preview-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    env:
+      REGION: europe-central2
+      GCP_NONPROD_PROJECT_ID: ${{ vars.GCP_NONPROD_PROJECT_ID }}
+      GCP_PROD_PROJECT_ID: ${{ vars.GCP_PROD_PROJECT_ID }}
+      FIREBASE_TOOLS_VERSION: "15.39.0" # same pin as release.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/pnpm-install
+        with:
+          filter: "@pet-game/web... @pet-game/scripts... @pet-game/bots..."
+
+      - uses: ./.github/actions/gcp-auth
+        with:
+          provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_DEPLOY_PREVIEW_SA }}
+
+      - name: Deploy the preview
+        id: deploy
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          STANDARD: ${{ needs.affected.outputs.standard }}
+          REALTIME: ${{ needs.affected.outputs.realtime }}
+        shell: bash # pipefail: a failed deploy fails the step despite the tee
+        run: scripts/release/preview.sh "$PR" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Chromium on the preview (headers, CSP, a room)
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.web_url }}
+        run: |
+          set -eu
+          pnpm --filter @pet-game/web exec playwright install --with-deps chromium
+          pnpm --filter @pet-game/web e2e:preview
+
+      - name: Comment the preview URLs (and the job summary)
+        if: ${{ !cancelled() && steps.deploy.outcome != 'skipped' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          WEB_URL: ${{ steps.deploy.outputs.web_url }}
+          SERVER_URL: ${{ steps.deploy.outputs.server_url }}
+          OUTCOME: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/release/preview-comment.ts
+
+      - name: Keep the report and traces (3 days)
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-e2e-report
           path: |
             apps/web/playwright-report/
             apps/web/test-results/
