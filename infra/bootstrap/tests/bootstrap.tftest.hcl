@@ -187,8 +187,8 @@ run "least_privilege" {
   }
 
   assert {
-    condition     = length(google_service_account_iam_member.agent_impersonation) == 0
-    error_message = "No impersonation grant until the agent account exists."
+    condition     = length(google_service_account_iam_member.agent_impersonation) == 2 && alltrue([for m in google_service_account_iam_member.agent_impersonation : m.member == "user:snailz839bot@gmail.com" && m.role == "roles/iam.serviceAccountTokenCreator"])
+    error_message = "By default only the owner's agent account (runbook step 10) may impersonate the two agent-reader accounts."
   }
 
   # Every role deploy-preview holds, by project. Prod gets only the plan roles: an allow-list, so a
@@ -271,6 +271,19 @@ run "agent_account_gets_impersonation" {
   assert {
     condition     = length(google_service_account_iam_member.agent_impersonation) == 2 && alltrue([for m in google_service_account_iam_member.agent_impersonation : m.role == "roles/iam.serviceAccountTokenCreator" && m.member == "user:agent@example.com"])
     error_message = "The agent account may impersonate both agent-reader accounts."
+  }
+}
+
+run "no_agent_account_no_grant" {
+  command = plan
+
+  variables {
+    agent_google_account = ""
+  }
+
+  assert {
+    condition     = length(google_service_account_iam_member.agent_impersonation) == 0
+    error_message = "An empty agent account grants no impersonation."
   }
 }
 
