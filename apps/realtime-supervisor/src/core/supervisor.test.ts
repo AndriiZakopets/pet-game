@@ -49,12 +49,13 @@ function want(lineage: string, build: string): Want {
   };
 }
 
-function running(lineage: string, build: string, block: number, rooms: number | null): Running {
+function running(lineage: string, build: string, block: number, rooms: number | null, alive = true): Running {
   return {
     name: `rs-${lineage}-${build}`,
     lineage,
     build,
     block,
+    alive,
     health: rooms === null ? null : { rooms, draining: false },
   };
 }
@@ -133,7 +134,14 @@ describe("plan", () => {
     expect(plan(wants, [busyOld]).remove).toEqual([]);
     expect(plan(wants, [busyOld]).start).toEqual([{ want: wants[0], block: 1 }]);
     expect(plan(wants, [running("staging", "b1", 0, 0)]).remove).toEqual(["rs-staging-b1"]);
-    expect(plan(wants, [running("staging", "b1", 0, null)]).remove).toEqual(["rs-staging-b1"]);
+    expect(plan(wants, [running("staging", "b1", 0, null, false)]).remove).toEqual(["rs-staging-b1"]);
+  });
+
+  it("keeps an unwanted container that is running but missed its health check: it may hold games", () => {
+    const wants = [want("staging", "b2")];
+    expect(plan(wants, [running("staging", "b1", 0, null)]).remove).toEqual([]);
+    // It still counts as idle, so it cannot keep the VM running.
+    expect(busy([running("staging", "b1", 0, null)])).toBe(false);
   });
 
   it("never removes a wanted build that does not answer yet", () => {
@@ -173,20 +181,25 @@ describe("plan", () => {
         fc.constantFrom("a", "b", "c", "d"),
         fc.integer({ min: 0, max: 5 }),
         fc.option(fc.nat(3)),
+        fc.boolean(),
       ),
       { maxLength: 6 },
     ),
   ])("never gives one block twice, never drops a busy container, places what it can", (wantKeys, runs) => {
     const wants = wantKeys.map(([l, b]) => want(l, b));
     // Docker names are unique.
-    const current = runs.map(([l, b, block, rooms], i) => ({ ...running(l, b, block, rooms), name: `c${i}` }));
+    const current = runs.map(([l, b, block, rooms, alive], i) => ({
+      ...running(l, b, block, rooms, alive),
+      name: `c${i}`,
+    }));
     const round = plan(wants, current);
     const kept = current.filter((r) => !round.remove.includes(r.name));
     const blocks = [...kept.map((r) => r.block), ...round.start.map((s) => s.block)];
     expect(new Set(blocks).size).toBe(blocks.length);
     expect(blocks.every((s) => s >= 0 && s < PORT_BLOCKS)).toBe(true);
     for (const r of current) {
-      const busyHere = (r.health?.rooms ?? 0) > 0 && r.block < PORT_BLOCKS;
+      // Running and either busy or not answering: it may hold games. A stopped container holds none.
+      const busyHere = r.alive && (r.health === null || r.health.rooms > 0) && r.block < PORT_BLOCKS;
       const first = current.find((o) => o.lineage === r.lineage && o.build === r.build) === r;
       const blockFirst = current.find((o) => o.block === r.block) === r;
       if (busyHere && first && blockFirst) expect(round.remove).not.toContain(r.name);
@@ -229,8 +242,9 @@ describe("containerSpec", () => {
     });
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the spec's labels, built above
     const labels = spec["Labels"] as Record<string, string>;
-    expect(runningOf("rs-staging-b1", labels, null)).toEqual(running("staging", "b1", 3, null));
-    expect(runningOf("caddy", {}, null)).toBeUndefined();
+    expect(runningOf("rs-staging-b1", labels, true, null)).toEqual(running("staging", "b1", 3, null));
+    expect(runningOf("rs-staging-b1", labels, false, null)?.alive).toBe(false);
+    expect(runningOf("caddy", {}, true, null)).toBeUndefined();
   });
 });
 

@@ -100,13 +100,15 @@ export interface Running {
   readonly lineage: string;
   readonly build: string;
   readonly block: number;
-  /** `null`: the container did not answer `/health` (starting, or broken). */
+  /** Docker reports the container's process as running. */
+  readonly alive: boolean;
+  /** `null`: the container did not answer `/health` (starting, busy, or broken). */
   readonly health: { readonly rooms: number; readonly draining: boolean } | null;
 }
 
 export interface Plan {
   readonly start: readonly { readonly want: Want; readonly block: number }[];
-  /** Container names to remove: not wanted and empty (or not answering). */
+  /** Container names to remove: not wanted and either reported empty or no longer running. */
   readonly remove: readonly string[];
   /** Wanted builds with no free block this round. */
   readonly unplaced: readonly Want[];
@@ -127,7 +129,9 @@ export function plan(wants: readonly Want[], running: readonly Running[]): Plan 
   for (const r of running) {
     const k = key(r.lineage, r.build);
     const duplicate = kept.has(k) || [...kept.values()].some((other) => other.block === r.block);
-    const empty = r.health === null || r.health.rooms === 0;
+    // A running container that missed one health check may still hold games: only its own answer
+    // (no rooms) or a stopped process makes it empty. The idle stop still counts it as idle (`busy`).
+    const empty = r.health?.rooms === 0 || !r.alive;
     if (duplicate || r.block < 0 || r.block >= PORT_BLOCKS || (!wanted.has(k) && empty)) remove.push(r.name);
     else kept.set(k, r);
   }
@@ -260,6 +264,7 @@ export function containerSpec(want: Want, block: number, vm: VmSettings): Record
 export function runningOf(
   name: string,
   labels: Readonly<Record<string, string>>,
+  alive: boolean,
   health: Running["health"],
 ): Running | undefined {
   if (labels[LABEL] !== "room-server") return undefined;
@@ -267,7 +272,7 @@ export function runningOf(
   const build = labels[`${LABEL}.build`];
   const block = Number(labels[`${LABEL}.block`]);
   if (lineage === undefined || build === undefined || !Number.isInteger(block)) return undefined;
-  return { name, lineage, build, block, health };
+  return { name, lineage, build, block, alive, health };
 }
 
 // --- Proxy ----------------------------------------------------------------------------------

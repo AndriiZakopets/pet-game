@@ -200,12 +200,14 @@ async function runningContainers(): Promise<Running[]> {
   const result = await docker("GET", `/containers/json?all=true&filters=${encodeURIComponent(filters)}`);
   if (result.status !== 200) throw new Error(`list containers: ${result.status} ${result.text}`);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Docker Engine API's container list
-  const list = JSON.parse(result.text) as { Names: string[]; Labels: Record<string, string> }[];
+  const list = JSON.parse(result.text) as { Names: string[]; Labels: Record<string, string>; State: string }[];
   const running: Running[] = [];
   for (const c of list) {
     const name = (c.Names[0] ?? "").replace(/^\//, "");
     const block = Number(c.Labels[`${LABEL}.block`]);
-    const r = runningOf(name, c.Labels, Number.isInteger(block) ? await health(blockPorts(block).http) : null);
+    const alive = c.State === "running";
+    const answer = alive && Number.isInteger(block) ? await health(blockPorts(block).http) : null;
+    const r = runningOf(name, c.Labels, alive, answer);
     if (r !== undefined) running.push(r);
   }
   return running;
