@@ -202,14 +202,14 @@ function gatedStore(failRealtime = false) {
     create: (record) => inner.create(record),
     get: (code) => inner.get(code),
     deleteExpired: (now) => inner.deleteExpired(now),
-    put: async (record) => {
+    put: async (record, expected) => {
       puts.push(`${record.location.pool} ${record.status}`);
       if (record.location.pool === "realtime" && record.status === "starting") {
         held = true;
         await gate;
         if (failRealtime) throw new Error("store unavailable");
       }
-      await inner.put(record);
+      return inner.put(record, expected);
     },
   };
   return { store, puts, release, isHeld: () => held };
@@ -284,7 +284,7 @@ describe("hand-off records", () => {
     await waitFor(async () => (await store.get(code))?.members.length === 1);
     const record = await store.get(code);
     if (record === null) throw new Error("no record");
-    await store.put({ ...record, status: "starting" });
+    await store.put({ ...record, status: "starting" }, record);
 
     const restarted = await startServer({ store, pool: { pool: "standard", games: [GAME, REALTIME_GAME] } });
     harnesses.push(restarted);
@@ -301,12 +301,15 @@ describe("hand-off records", () => {
     await waitFor(async () => (await store.get(code))?.members.length === 1);
     const record = await store.get(code);
     if (record === null) throw new Error("no record");
-    await store.put({
-      ...record,
-      status: "starting",
-      location: { pool: "realtime", hostUrl: realtime.url, build: "test" },
-      epoch: 1,
-    });
+    await store.put(
+      {
+        ...record,
+        status: "starting",
+        location: { pool: "realtime", hostUrl: realtime.url, build: "test" },
+        epoch: 1,
+      },
+      record,
+    );
     const moved = await ready(realtime);
     expect((await moved.join(code, who)).message).toMatchObject({ room: { status: "lobby" } });
     expect(realtime.logs.some((l) => l.includes("no runtime for the room's game"))).toBe(true);

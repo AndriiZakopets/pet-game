@@ -7,7 +7,17 @@ export type {
   GameRuntime,
   RunningGame,
 } from "./ports.ts";
-export { type RoomServer, type RoomServerOptions, createRoomServer } from "./server.ts";
+export { metadataToken, parseGsUrl, readGcsObject } from "./google.ts";
+export { type ManifestSource, manifestSource } from "./manifest-source.ts";
+export { MANIFEST_POLL_MS, type RoomServer, type RoomServerOptions, createRoomServer } from "./server.ts";
 export { fileRoomStore } from "./store/file.ts";
+export { type FirestoreStoreOptions, firestoreRoomStore } from "./store/firestore.ts";
 export { memoryRoomStore } from "./store/memory.ts";
-export { RECORD_TTL_MS, type RoomLocation, type RoomRecord, type RoomStore } from "./store/types.ts";
+export { type StoreConfig, openRoomStore, parseStoreConfig } from "./store/open.ts";
+export {
+  RECORD_TTL_MS,
+  type RecordVersion,
+  type RoomLocation,
+  type RoomRecord,
+  type RoomStore,
+} from "./store/types.ts";

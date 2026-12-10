@@ -16,6 +16,7 @@ describe("parseConfig", () => {
       trustProxy: false,
       relaxedLimits: false,
       store: { kind: "file", path: DIR },
+      manifestUrl: null,
       webrtc: {
         portRangeBegin: DEFAULT_UDP_PORTS[0],
         portRangeEnd: DEFAULT_UDP_PORTS[1],
@@ -73,5 +74,34 @@ describe("parseConfig", () => {
     [[], { ROOM_STORE: "disk" }, "invalid store disk"],
   ])("refuses %j %j", (argv, env, message) => {
     expect(() => parseConfig(argv, env, DIR)).toThrow(message);
+  });
+});
+
+describe("cloud configuration", () => {
+  it("opens Firestore in the project from GOOGLE_CLOUD_PROJECT, and the emulator when it is set", () => {
+    expect(parseConfig([], { ROOM_STORE: "firestore", GOOGLE_CLOUD_PROJECT: "p-nonprod" }, DIR).store).toEqual({
+      kind: "firestore",
+      projectId: "p-nonprod",
+    });
+    expect(
+      parseConfig(
+        ["--store=firestore"],
+        { GOOGLE_CLOUD_PROJECT: "demo", FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080" },
+        DIR,
+      ).store,
+    ).toEqual({ kind: "firestore", projectId: "demo", emulatorHost: "127.0.0.1:8080" });
+    expect(() => parseConfig([], { ROOM_STORE: "firestore" }, DIR)).toThrow(/GOOGLE_CLOUD_PROJECT/);
+    expect(parseConfig(["--store=emulator"], {}, DIR).store).toEqual({
+      kind: "firestore",
+      projectId: "demo-pet-game",
+      emulatorHost: "127.0.0.1:8080",
+    });
+  });
+
+  it("follows the release manifest at MANIFEST_URL", () => {
+    expect(parseConfig([], { MANIFEST_URL: "gs://p-releases/manifests/staging.json" }, DIR).manifestUrl).toBe(
+      "gs://p-releases/manifests/staging.json",
+    );
+    expect(parseConfig([], { MANIFEST_URL: "" }, DIR).manifestUrl).toBeNull();
   });
 });

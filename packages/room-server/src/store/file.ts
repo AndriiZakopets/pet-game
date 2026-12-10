@@ -2,10 +2,13 @@
 // credentials). One JSON file per room in a directory, read on every `get` with no cache, so the
 // standard and the realtime room servers share it across processes like they share the cloud
 // store. `create` opens with `wx` (fails when the file exists, so two processes never take one
-// code); `put` writes a temporary file and renames it, so a crash never leaves half a record.
+// code); `put` checks the expected epoch and location, writes a temporary file and renames it, so a
+// crash never leaves half a record. The check and the rename are not one atomic step across
+// processes; locally two processes never write one room at the same moment (the cloud store's
+// precondition is atomic).
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type RoomRecord, type RoomStore, isExpired } from "./types.ts";
+import { type RoomRecord, type RoomStore, isExpired, isVersion } from "./types.ts";
 
 const FORMAT_VERSION = 2;
 const SUFFIX = ".json";
@@ -61,12 +64,14 @@ export function fileRoomStore(directory: string): RoomStore {
       }
     },
     get: (code) => read(pathOf(code)),
-    put: async (record) => {
-      await mkdir(directory, { recursive: true });
+    put: async (record, expected) => {
+      const stored = await read(pathOf(record.code));
+      if (stored === null || !isVersion(stored, expected)) return false;
       temporaries += 1;
       const temporary = join(directory, `${record.code}.${process.pid}.${temporaries}.tmp`);
       await writeFile(temporary, serialize(record), "utf8");
       await rename(temporary, pathOf(record.code));
+      return true;
     },
     deleteExpired: async (now) => {
       let names: string[];

@@ -1,4 +1,4 @@
-import { type RoomRecord, type RoomStore, isExpired } from "./types.ts";
+import { type RoomRecord, type RoomStore, isExpired, isVersion } from "./types.ts";
 
 /** In-memory `RoomStore`: tests and single-process runs (`--store=memory`). */
 export function memoryRoomStore(): RoomStore {
@@ -10,8 +10,11 @@ export function memoryRoomStore(): RoomStore {
       return true;
     },
     get: async (code) => records.get(code) ?? null,
-    put: async (record) => {
+    put: async (record, expected) => {
+      const stored = records.get(record.code);
+      if (stored === undefined || !isVersion(stored, expected)) return false;
       records.set(record.code, record);
+      return true;
     },
     deleteExpired: async (now) => {
       let deleted = 0;
