@@ -2,7 +2,7 @@
 
 Browser platform of casual online games for friends: game catalog, anonymous sessions, join by code. Games plug into a shared platform core. First game: an original co-op puzzle platformer.
 
-**Stage: Phase B in progress** (`docs/ROADMAP.md`). Monorepo skeleton, CI, the platform web shell, rooms on the standard pool and the probe squares on the realtime pool exist; staging deploys through the pipelines ([#141](https://github.com/AndriiZakopets/pet-game/issues/141)), production through a Release PR. Next: the rest of Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28), ADR-0006); each refinement session ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)–[#109](https://github.com/AndriiZakopets/pet-game/issues/109)) runs when its area is next. Work moves through task issues on GitHub; research tasks end in a report and a Proposed ADR that the owner accepts or rejects.
+**Stage: Phase B in progress** (`docs/ROADMAP.md`). Monorepo skeleton, CI, the platform web shell, rooms on both pools and the probe squares exist; staging deploys through the pipelines ([#141](https://github.com/AndriiZakopets/pet-game/issues/141)), production through a Release PR. Next: the rest of Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28), ADR-0006); each refinement session ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)–[#109](https://github.com/AndriiZakopets/pet-game/issues/109)) runs when its area is next. Work moves through task issues on GitHub; research tasks end in a report and a Proposed ADR that the owner accepts or rejects.
 
 ## Map
 
@@ -17,7 +17,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 - `README.md` → Setup — clone setup, prerequisites (gitleaks, lychee, Node, pnpm), file policy, MCP servers. Read when a tool is missing or a check fails.
 - `.claude/skills/` — procedures for recurring steps: `run-task` (one task, end to end), `orchestrate` (a goal over several tasks, plus open Dependabot PRs), `work-task`, `write-spec`, `research-report`, `docs-sweep`, `review-change`, `open-pr`, `accept-adr`. Whatever tool you use, read the matching `SKILL.md` before that step.
 - `docs/runbooks/` — release, rollback, `github-settings.md` (expected repository and account settings, read-only audit), `infra-bootstrap.md` (the owner's one-time OpenTofu bootstrap). Read before touching deploy pipelines, infrastructure or GitHub settings.
-- `prototypes/` — throwaway spikes, each with a README. Never imported by product code; deleted or archived by the task its ADR names (its README says which).
+- `prototypes/` — throwaway spikes, each with a README. Never imported by product code; deleted or archived by the task its README names.
 - `CONTRIBUTING.md` — the human entry point; it only points here.
 
 ## Working a task
@@ -44,7 +44,7 @@ Each has a full standard in `docs/standards/`.
 - **Functional core, imperative shell.** Business and game logic are pure functions over data; I/O lives in a thin shell. Everything is tested — core exhaustively. → `engineering.md`
 - **Documentation is always current.** A change updates every doc that describes it in the same PR. → `engineering.md`
 - **Budget: the AI subscription plus ≤ $10/month for everything else (up to $15 only with the owner's approval in a PR).** Every paid resource is justified with its monthly cost in the PR. → `docs/VISION.md`
-- **Production changes ship only through the CI/CD pipeline.** Agents work against local, preview and staging.
+- **Production changes ship only through the CI/CD pipeline.** Agents work against local and staging (preview while switched on).
 - **Secrets live in a secret manager or CI secrets**, referenced by name.
 
 ## Conventions
@@ -61,6 +61,6 @@ Each has a full standard in `docs/standards/`.
 Prerequisites and details: `README.md` → Setup.
 
 - **Once per clone:** `git config core.hooksPath .githooks`. The hooks guard `main`, scan for secrets with gitleaks (ADR-0008), check the commit message and format and lint staged files (`README.md` → Setup); never bypass them with `--no-verify`.
-- **Code:** `pnpm run setup` once (also installs Chromium; `--all` adds Firefox and WebKit); `pnpm verify` before a PR (format, lint, typecheck, tests, licenses); `pnpm e2e` for the browser tests; `pnpm dev` for the web shell and both room servers; `pnpm bots` for bots playing a realtime room on that stack; `pnpm test:release` for the deploy-during-game test and live N-1 (two builds, bots follow the switch); `pnpm format` to fix.
-- **Docs checks:** `sh scripts/checks/all.sh` (links and anchors, ADR index, file policy; needs lychee). A new `*.sh` needs `git add --chmod=+x <file>`.
+- **Code:** `pnpm run setup` once (also installs Chromium; `--all` adds Firefox and WebKit); `pnpm verify` before a PR (format, lint, typecheck, tests, licenses); `pnpm e2e` for the browser tests; `pnpm dev` for the web shell and both room servers; `pnpm bots` for bots playing a realtime room on that stack; `pnpm test:release` for the deploy-during-game test and live N-1; `pnpm format` to fix.
+- **Docs checks:** `sh scripts/checks/all.sh` (links, ADR index, file policy, previews switch; needs lychee). A new `*.sh` needs `git add --chmod=+x <file>`.
 - **Infrastructure:** `sh infra/check.sh` (OpenTofu format, validate and tests against mocked providers; needs `tofu`). Never `tofu apply` or a `gcloud` write: the owner applies `infra/bootstrap`, CI the environments (`infra/README.md`).
