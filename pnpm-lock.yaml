@@ -333,6 +333,9 @@ importers:
       '@pet-game/transport-webrtc':
         specifier: workspace:*
         version: link:../../packages/transport-webrtc
+      '@pet-game/transport-ws':
+        specifier: workspace:*
+        version: link:../../packages/transport-ws
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11

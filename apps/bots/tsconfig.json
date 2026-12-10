@@ -10,6 +10,7 @@
     { "path": "../../packages/room-protocol" },
     { "path": "../../packages/room-server" },
     { "path": "../../packages/sync-realtime/tsconfig.shell.json" },
-    { "path": "../../packages/transport-webrtc" }
+    { "path": "../../packages/transport-webrtc" },
+    { "path": "../../packages/transport-ws" }
   ]
 }
