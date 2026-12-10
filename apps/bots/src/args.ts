@@ -6,7 +6,7 @@ export type BotTransport = "webrtc" | "websocket";
 export interface BotArgs {
   /** The standard pool's room server, which creates the room. */
   readonly url: string;
-  /** The web shell, for the join link the bots print. */
+  /** The web shell, for the invite link the bots print. */
   readonly web: string;
   readonly game: string;
   /** A room to join (one a person made); `null`: the bots create a room and start it. */
@@ -36,7 +36,7 @@ export const USAGE =
 
 function integer(name: string, text: string, min: number, max: number): number {
   const value = Number(text);
-  if (!Number.isInteger(value) || value < min || value > max) throw new Error(`invalid --${name}=${text}`);
+  if (!Number.isInteger(value) || value < min || value > max) throw new Error(`invalid --${name}=${text}\n${USAGE}`);
   return value;
 }
 
@@ -53,7 +53,7 @@ export function parseArgs(argv: readonly string[]): BotArgs {
     else if (name === "game") args = { ...args, game: value };
     else if (name === "room") {
       const room = parseRoomCode(value);
-      if (room === null) throw new Error(`invalid --room=${value}`);
+      if (room === null) throw new Error(`invalid --room=${value}\n${USAGE}`);
       args = { ...args, room };
     } else if (name === "players") args = { ...args, players: integer(name, value, 1, 8) };
     else if (name === "duration") args = { ...args, durationMs: integer(name, value, 0, 3_600) * 1_000 };

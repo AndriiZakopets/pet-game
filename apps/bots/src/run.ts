@@ -17,7 +17,7 @@ const BUTTONS_EVERY_MS = 250;
 const START_TIMEOUT_MS = 15_000;
 
 export interface RunOptions {
-  /** Progress lines for a person (the room code, the join link); `main.ts` writes them to stderr. */
+  /** Progress lines for a person (the room code, the invite link); `main.ts` writes them to stderr. */
   readonly log: (line: string) => void;
   /** Stops the run early; the bots leave and the summary covers what they saw. */
   readonly signal?: AbortSignal;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ARGS, parseArgs } from "./args.ts";
+import { DEFAULT_ARGS, USAGE, parseArgs } from "./args.ts";
 
 describe("parseArgs", () => {
   it("defaults to two bots on the local stack over WebRTC", () => {
@@ -43,5 +43,6 @@ describe("parseArgs", () => {
     ["--verbose", "unknown argument --verbose"],
   ])("refuses %s", (arg, message) => {
     expect(() => parseArgs([arg])).toThrow(message);
+    expect(() => parseArgs([arg])).toThrow(USAGE);
   });
 });

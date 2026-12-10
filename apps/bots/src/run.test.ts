@@ -107,7 +107,7 @@ describe("bots", () => {
     30_000,
   );
 
-  it("prints the room code and join link before any bot joins", async () => {
+  it("prints the room code and invite link before any bot joins", async () => {
     const url = await stack(false);
     const lines: string[] = [];
     const summary = await runBots(
