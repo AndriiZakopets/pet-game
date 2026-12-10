@@ -12,9 +12,13 @@
 //
 // A failed release exits with its own code: it dropped its candidates (rollback scenario A) and the
 // bots are not judged. A passed release with a failed assertion (check.ts → checkStaging) exits 1,
-// after the promote: staging runs B, and production is not promoted from this run. Bots that do not
-// start on N (the realtime VM did not come up) fail the run as an infrastructure error, after the
-// release. The JSON report goes to stdout. Shell: gcloud through scripts/release/deploy.sh.
+// after the promote: staging runs B. Bots that do not start on N (room creation failed, or the
+// realtime VM did not come up) are an infrastructure problem, judged after the release, which still
+// runs. Every judged release records its verdict on staging's manifest (`formB`; manifest.ts
+// form-b): while a failed one names a build staging still runs, `promotable` refuses production.
+// A release Form B skips (no room server in it, or none on staging yet) records nothing. The JSON
+// report goes to stdout. Shell: gcloud through scripts/release/deploy.sh (DEPLOY_SH: a stub).
+// Decisions without staging: form-b-parts.ts.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,6 +29,7 @@ import { probeRealtimeGame } from "@pet-game/probe-definition";
 import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
 import { type ReleaseManifest, parseManifest } from "@pet-game/release-manifest";
 import { type BotRun, SIZES, type StagingRun, checkStaging } from "./check.ts";
+import { PART_DEPLOYABLE, type Part, arrivedAt, expectsMove, partsOf, startParts } from "./form-b-parts.ts";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const LINEAGE = "staging";
@@ -38,8 +43,6 @@ const START_TIMEOUT_MS = 240_000;
  * refilled evenly; packages/room-server/src/limits.ts), and the parts join 4 + 7 times from the runner.
  */
 const PART_SPACING_MS = 20_000;
-
-type Part = "realtime" | "lobby";
 
 const log = (line: string) => process.stderr.write(`[form-b] ${line}\n`);
 
@@ -85,7 +88,7 @@ function botRun(result: PromiseSettledResult<RunSummary>): BotRun {
     : { room: "", problems: [`the bots failed: ${String(result.reason)}`], bots: [] };
 }
 
-/** One part's bots: where each one is (`onMigrate`), and whether they all started playing. */
+/** One part's bots, playing until `stop`: where each one is (`onMigrate`), and when they all play. */
 function startPart(part: Part, url: string, stop: AbortSignal) {
   const where = new Map<number, { url: string; at: number }>();
   const playing = Promise.withResolvers<void>();
@@ -101,34 +104,48 @@ function startPart(part: Part, url: string, stop: AbortSignal) {
     },
     probeRealtimeGame,
     {
-      log: (line) => {
-        log(`${part}: ${line}`);
-        if (line.startsWith("playing")) playing.resolve();
-      },
+      log: (line) => log(`${part}: ${line}`),
       signal: stop,
       startTimeoutMs: START_TIMEOUT_MS,
       lobby: part === "lobby",
       onMigrate: (bot, to) => where.set(bot, { url: to, at: Date.now() }),
+      onPlaying: () => playing.resolve(),
     },
   );
-  const started = Promise.race([playing.promise.then(() => true), run.then(() => false)]);
-  return { where, run, started };
+  return { where, run, playing: playing.promise };
 }
 
-/** When every bot of a part had followed a migrate to `target` (ms since the epoch); `null`: not yet. */
-function arrivedAt(where: ReadonlyMap<number, { url: string; at: number }>, size: number, target: string) {
-  const all = [...where.values()];
-  return all.length === size && all.every((w) => w.url === target) ? Math.max(...all.map((w) => w.at)) : null;
+/** Writes Form B's verdict onto staging's manifest (with the generation it read: no lost update). */
+function recordVerdict(dir: string, ok: boolean, after: ReleaseManifest, parts: readonly Part[]): void {
+  const file = join(dir, "verdict.json");
+  const generation = deploy("manifest-get", LINEAGE, file);
+  const builds = parts.flatMap((part) => {
+    const build = after.deployables[PART_DEPLOYABLE[part]]?.build;
+    return build === undefined ? [] : [`${PART_DEPLOYABLE[part]}=${build}`];
+  });
+  execFileSync(
+    process.execPath,
+    [
+      join(ROOT, "scripts/release/manifest.ts"),
+      "form-b",
+      file,
+      ok ? "passed" : "failed",
+      after.commit ?? "",
+      ...builds,
+    ],
+    { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] },
+  );
+  deploy("manifest-put", LINEAGE, file, generation);
+  log(`recorded the verdict on staging's manifest: ${ok ? "passed" : "failed"} (${builds.join(", ")})`);
 }
 
 async function main(command: readonly string[]): Promise<number> {
   const dir = mkdtempSync(join(tmpdir(), "form-b-"));
   const before = manifestNow(dir, "n.json");
-  const has = (d: "room-server-standard" | "room-server-realtime") => before?.deployables[d] !== undefined;
-  const parts: Part[] = [];
-  if ((process.env["STANDARD_IMAGE"] ?? "") !== "" && has("room-server-standard")) parts.push("lobby");
-  if ((process.env["REALTIME_IMAGE"] ?? "") !== "" && has("room-server-standard") && has("room-server-realtime"))
-    parts.push("realtime");
+  const parts = partsOf(before, {
+    standard: process.env["STANDARD_IMAGE"] ?? "",
+    realtime: process.env["REALTIME_IMAGE"] ?? "",
+  });
   if (parts.length === 0) {
     log("no room server in this release that staging already runs: no bots");
     return runRelease(command);
@@ -136,17 +153,13 @@ async function main(command: readonly string[]): Promise<number> {
 
   const mainUrl = deploy("main-url", LINEAGE);
   const stop = new AbortController();
-  const running = new Map<Part, ReturnType<typeof startPart>>();
-  const problems: string[] = [];
-  const playing: Part[] = [];
-  for (const part of parts) {
-    if (running.size > 0) await sleep(PART_SPACING_MS);
-    const started = startPart(part, mainUrl, stop.signal);
-    running.set(part, started);
-    if (await started.started) playing.push(part);
-    else problems.push(`the ${part} bots did not start playing on staging's N (infrastructure)`);
-  }
-  log(`bots playing on N: ${parts.join(", ")}; releasing`);
+  const { running, playing, problems } = await startParts(
+    parts,
+    (part) => startPart(part, mainUrl, stop.signal),
+    (ms) => sleep(ms),
+    PART_SPACING_MS,
+  );
+  log(`bots playing on N: ${playing.join(", ") || "none"}; releasing`);
 
   const status = await runRelease(command);
   const releasedAt = Date.now();
@@ -164,10 +177,9 @@ async function main(command: readonly string[]): Promise<number> {
     realtime: parts.includes("realtime") ? (realtimeB?.url ?? null) : null,
     lobby: parts.includes("lobby") ? (after?.deployables["room-server-standard"]?.url ?? null) : null,
   };
-  // The realtime room moves only to a B that names its game's simVersion (live-compatibility.md
-  // rule 1). The bots learn N's when they play; B's code is this checkout, so B names this one.
-  const expectsMove = realtimeB?.simVersions?.[probeRealtime.id] === probeRealtimeGame.simVersion;
-  const awaited = playing.filter((part) => part === "lobby" || expectsMove);
+  // The realtime room moves only to a B that names its game's simVersion (live-compatibility.md rule 1).
+  const moves = expectsMove(before, after, probeRealtime.id, probeRealtimeGame.simVersion);
+  const awaited = playing.filter((part) => part === "lobby" || moves);
   const reached = (part: Part) => {
     const target = targets[part];
     const at = target === null ? null : arrivedAt(running.get(part)?.where ?? new Map(), SIZES[part], target);
@@ -196,9 +208,12 @@ async function main(command: readonly string[]): Promise<number> {
     maxResumeGapMs: MAX_RESUME_GAP_MS,
   };
   problems.push(...checkStaging(report));
-  console.log(JSON.stringify({ ...report, ok: problems.length === 0, problems }, null, 2));
-  log(problems.length === 0 ? "passed" : `failed: ${problems.length} problems`);
-  return problems.length === 0 ? 0 : 1;
+  const ok = problems.length === 0;
+  console.log(JSON.stringify({ ...report, ok, problems }, null, 2));
+  log(ok ? "passed" : `failed: ${problems.length} problems`);
+  if (after === null) throw new Error("staging has no manifest after its release");
+  recordVerdict(dir, ok, after, parts);
+  return ok ? 0 : 1;
 }
 
 if (import.meta.main) {
