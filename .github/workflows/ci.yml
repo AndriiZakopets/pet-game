@@ -245,9 +245,11 @@ jobs:
     # to pull_request events, infra/bootstrap/wif.tf), without the state lock, so a plan never
     # blocks release.yml's apply. Dependabot runs get no Actions secrets: without the state
     # passphrase the plan is skipped with a warning (it needs a Dependabot secret of the same name).
+    # Before release.yml's first apply a root has no state yet, and creating it needs write access:
+    # such a root is planned against an empty local state (a CI-only `backend_override.tf`).
     needs: [affected, infra]
     if: ${{ github.event_name == 'pull_request' && needs.affected.outputs.infra == 'true' }}
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest # gcloud, for the state check
     timeout-minutes: 15
     permissions:
       contents: read
@@ -255,6 +257,7 @@ jobs:
     env:
       TF_VAR_state_passphrase: ${{ secrets.TOFU_STATE_PASSPHRASE }}
       TF_IN_AUTOMATION: "1"
+      GCP_PROD_PROJECT_ID: ${{ vars.GCP_PROD_PROJECT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -296,6 +299,11 @@ jobs:
           export TF_PLUGIN_CACHE_DIR="$HOME/.cache/opentofu-plugins"
           for env in prod nonprod; do
             echo "::group::infra/envs/$env"
+            state="gs://$GCP_PROD_PROJECT_ID-tofu-state/envs/$env/default.tfstate"
+            if ! gcloud storage objects describe "$state" --format='value(name)' > /dev/null 2>&1; then
+              echo "::notice::infra/envs/$env has no state yet (never applied): planning against an empty state"
+              printf 'terraform {\n  backend "local" {}\n}\n' > "infra/envs/$env/backend_override.tf"
+            fi
             tofu -chdir="infra/envs/$env" init -input=false -lock=false
             tofu -chdir="infra/envs/$env" plan -input=false -lock=false
             echo "::endgroup::"
