@@ -1,7 +1,7 @@
 // The deploy-during-game assertions on a run that kept every game, and on each way one breaks.
 import type { BotSummary } from "@pet-game/bots/run";
 import { describe, expect, it } from "vitest";
-import { type BotRun, type LogLine, type ReleaseRun, checkRelease } from "./check.ts";
+import { type BotRun, type LogLine, type ReleaseRun, type StagingRun, checkRelease, checkStaging } from "./check.ts";
 
 const SWITCH = Date.UTC(2026, 11, 10, 12);
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -25,6 +25,8 @@ function bot(overrides: Partial<BotSummary> = {}): BotSummary {
     moves: 1,
     maxResumeGapMs: 120,
     gameMoves: [{ before: SAFE_POINT, firstTickAfter: 2_600 }],
+    url: null,
+    simVersion: 1,
     errors: [],
     ...overrides,
   };
@@ -267,6 +269,99 @@ describe("checkRelease", () => {
     };
     expect(checkRelease(run({ logs }))).toEqual([
       'build a1 logged ERROR "room record write failed" for LBLBLB (assertion 6)',
+    ]);
+  });
+});
+
+const RT_B = "https://rt.nonprod.example/staging/b/b2";
+const STD_B = "https://b-b2---room-standard.example";
+
+function staging(overrides: Partial<StagingRun> = {}): StagingRun {
+  const base: StagingRun = {
+    realtime: { room: "RTRTRT", problems: [], bots: seated(7, (o) => bot({ url: RT_B, ...o })) },
+    lobby: { room: "LBLBLB", problems: [], bots: seated(4, (o) => lobbyBot({ url: STD_B, ...o })) },
+    targets: { realtime: RT_B, lobby: STD_B },
+    reachedB: { realtime: 45_000, lobby: 30_000 },
+    sameSimVersion: true,
+    deadlineMs: 300_000,
+    maxResumeGapMs: 2_000,
+    ...overrides,
+  };
+  return {
+    ...base,
+    realtime: base.realtime === null ? null : viewed(base.realtime),
+    lobby: base.lobby === null ? null : viewed(base.lobby),
+  };
+}
+
+/** A realtime bot still on N: its room did not move in its game. */
+const onN = (o?: Partial<BotSummary>) =>
+  bot({ url: "https://rt/staging/b/b1", moves: 0, migrates: 1, gameMoves: [], ...o });
+
+describe("checkStaging (Form B)", () => {
+  it("passes a release where both rooms moved to B at a safe point and every bot kept playing", () => {
+    expect(checkStaging(staging())).toEqual([]);
+  });
+
+  it("checks only the parts the release contained", () => {
+    expect(checkStaging(staging({ realtime: null, lobby: null }))).toEqual([]);
+    expect(checkStaging(staging({ realtime: null, reachedB: { realtime: null, lobby: 30_000 } }))).toEqual([]);
+  });
+
+  it("reports a long resume, a room late or never on B, and a bot left on N (assertions 2, 4)", () => {
+    const problems = checkStaging(
+      staging({
+        realtime: {
+          room: "RTRTRT",
+          problems: [],
+          bots: seated(
+            7,
+            (o) => bot({ url: RT_B, ...o }),
+            { maxResumeGapMs: 2_500 },
+            { url: "https://rt/staging/b/b1" },
+          ),
+        },
+        reachedB: { realtime: 301_000, lobby: null },
+      }),
+    );
+    expect(problems).toEqual([
+      "realtime bot 1 resumed after 2500 ms, over 2000 ms (assertion 2)",
+      "the realtime room ran on B after 301000 ms, not within 300000 ms (assertion 4)",
+      `realtime bot 2 ended on https://rt/staging/b/b1, not B's ${RT_B} (assertion 4)`,
+      "the lobby room ran on B never, not within 300000 ms (assertion 4)",
+    ]);
+  });
+
+  it("reports bots that disagree on the safe point or went back in ticks (assertion 3)", () => {
+    const problems = checkStaging(
+      staging({
+        realtime: {
+          room: "RTRTRT",
+          problems: [],
+          bots: seated(
+            7,
+            (o) => bot({ url: RT_B, ...o }),
+            {},
+            { gameMoves: [{ before: { ...SAFE_POINT, hash: 1 }, firstTickAfter: 2_600 }] },
+            { gameMoves: [{ before: SAFE_POINT, firstTickAfter: 2_000 }] },
+          ),
+        },
+      }),
+    );
+    expect(problems).toEqual([
+      `realtime bot 2 last saw {"tick":2560,"hash":1} on N, not {"tick":2560,"hash":123456} as bot 1 did (assertion 3)`,
+      "realtime bot 3's first tick on B, 2000, is not after 2560 (assertion 3)",
+    ]);
+  });
+
+  it("keeps the game on N when B has another simVersion (live-compatibility.md rule 1)", () => {
+    const stays = { room: "RTRTRT", problems: [], bots: seated(7, onN) };
+    expect(
+      checkStaging(staging({ sameSimVersion: false, realtime: stays, reachedB: { realtime: null, lobby: 30_000 } })),
+    ).toEqual([]);
+    const moved = { room: "RTRTRT", problems: [], bots: seated(7, onN, { url: RT_B }) };
+    expect(checkStaging(staging({ sameSimVersion: false, realtime: moved }))).toEqual([
+      "the realtime room moved to a build of another simVersion (live-compatibility.md rule 1)",
     ]);
   });
 });

@@ -9,7 +9,9 @@
 #
 # - Production credentials exist only here: the deploy-release identity is bound to this file on
 #   refs/heads/main (infra/bootstrap/wif.tf). Triggers stay `push` to main and `workflow_dispatch`
-#   (never pull_request_target or workflow_run). A dispatch on main retries a failed promotion.
+#   (never pull_request_target or workflow_run). A dispatch on main retries a failed promotion;
+#   with `form_b_rerelease` its staging job re-releases staging's room servers under Form B instead,
+#   to lift an unjudged hold (scripts/release/form-b-rerelease.sh; never a failed one).
 # - One release at a time, never cancelled (ADR-0003). A run that waits replaces an older waiting
 #   one; the newer run catches up, because `plan` compares with the commit staging last released.
 # - Third-party actions are not allowed (docs/runbooks/github-settings.md): Google Cloud access is
@@ -22,6 +24,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      form_b_rerelease:
+        description: "Re-release staging's room-server images as new builds under Form B, to lift an unjudged hold; refused while staging runs a failed build (runbook → Form B)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -156,6 +163,13 @@ jobs:
             done
           fi
           node scripts/release/affected-cli.ts "$base" "$deployed"
+      - name: A Form B re-release builds nothing (dispatch, form_b_rerelease)
+        if: ${{ inputs.form_b_rerelease == true && steps.affected.outputs.deployables != '' }}
+        env:
+          DEPLOYABLES: ${{ steps.affected.outputs.deployables }}
+        run: |
+          echo "this run would build $DEPLOYABLES: release them with a normal run first, then re-release" >&2
+          exit 1
 
   infra:
     # OpenTofu as deploy-release: prod first (the release images and identities both projects
@@ -273,10 +287,15 @@ jobs:
     # Deploy dark → manifest candidate → smoke → 5-minute canary → promote (manifest, then traffic,
     # then the web channel goes live). With nothing affected it only records the commit, which
     # `promote` and the next `plan` read. A failure drops the candidates (rollback scenario A).
+    # Form B (ADR-0011): bots play on staging's N through the release of a room server and must
+    # reach the new build within 5 minutes of the promote, or the job fails (tests/release/src/form-b.ts).
     needs: [gate, plan, infra, build]
     if: ${{ !cancelled() && needs.gate.result == 'success' && needs.plan.result == 'success' && needs.infra.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # About 32 min at worst: Form B's bots starting on N (≤ 8½ min: each part up to 4 min, 20 s
+    # apart), deploy, smokes and canary (≈ 18 min with the realtime smoke waiting up to 8 min for a
+    # stopped VM), the drain (≤ 5 min) and 10 s more.
+    timeout-minutes: 40
     permissions:
       contents: read
       id-token: write
@@ -292,13 +311,17 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/pnpm-install
         with:
-          filter: "@pet-game/scripts... @pet-game/bots..."
+          filter: "@pet-game/scripts... @pet-game/bots... @pet-game/release-tests..."
       - uses: ./.github/actions/gcp-auth
         with:
           provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service-account: ${{ vars.GCP_DEPLOY_RELEASE_SA }}
-      - name: Release staging
-        run: scripts/release/release-lineage.sh "$LINEAGE" "$GITHUB_SHA"
+      - name: Release staging, bots playing through it (Form B)
+        if: ${{ inputs.form_b_rerelease != true }}
+        run: node tests/release/src/form-b.ts --commit="$GITHUB_SHA" -- scripts/release/release-lineage.sh "$LINEAGE" "$GITHUB_SHA"
+      - name: Re-release staging's room servers under Form B (dispatch, form_b_rerelease)
+        if: ${{ inputs.form_b_rerelease == true }}
+        run: scripts/release/form-b-rerelease.sh
 
   preview-sweep:
     # Previews of pull requests that are no longer open, which preview-cleanup.yml failed to remove

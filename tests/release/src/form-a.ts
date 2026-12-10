@@ -187,9 +187,10 @@ const summarySchema = z.looseObject({ room: z.string(), problems: z.array(z.stri
 
 /**
  * Build A's own bots CLI (its `apps/bots`, from its worktree) playing a realtime room through `url`
- * for `seconds`: an old client against the new servers (N-1 check 1).
+ * for `seconds`: an old client against the new servers (N-1 check 1). The child joins `processes`,
+ * so the run's `finally` stops it.
  */
-async function oldBots(checkout: string, url: string, seconds: number, logFile: string) {
+async function oldBots(checkout: string, url: string, seconds: number, logFile: string, processes: ChildProcess[]) {
   const child = spawn(
     process.execPath,
     [
@@ -202,10 +203,18 @@ async function oldBots(checkout: string, url: string, seconds: number, logFile: 
     ],
     { cwd: checkout, stdio: ["ignore", "pipe", "pipe"] },
   );
+  processes.push(child);
   let stdout = "";
   child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString("utf8")));
   child.stderr.on("data", (chunk: Buffer) => appendFileSync(logFile, chunk));
-  const exitCode = await new Promise<number | null>((done) => child.once("exit", (code) => done(code)));
+  // `error`: the child could not start (or be stopped); it never sends `exit` then.
+  const exitCode = await new Promise<number | null>((done) => {
+    child.once("exit", (code) => done(code));
+    child.once("error", (error) => {
+      appendFileSync(logFile, `${String(error)}\n`);
+      done(null);
+    });
+  });
   appendFileSync(logFile, stdout);
   try {
     const summary = summarySchema.parse(JSON.parse(stdout));
@@ -437,7 +446,7 @@ async function main(): Promise<number> {
       return targets.every(([which]) => reachedB[which] !== null);
     });
     // N-1 check 1 runs while Form A's bots play on: build A's bots on B's servers, 30 s.
-    const oldClient = oldBots(checkoutA, stdB.url, 30, join(dir, "a-bots.log"));
+    const oldClient = oldBots(checkoutA, stdB.url, 30, join(dir, "a-bots.log"), processes);
     await sleep(PLAY_AFTER_MS);
     stop.abort();
     const [realtime, lobby, joiner, latecomer] = (
@@ -603,7 +612,8 @@ async function main(): Promise<number> {
     await Promise.allSettled(runs);
     await Promise.all(
       processes.map(async (child) => {
-        if (child.exitCode !== null || child.signalCode !== null) return;
+        // No pid: it never started, so no `exit` comes.
+        if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
         const exited = new Promise((done) => child.once("exit", done));
         child.kill();
         await exited;

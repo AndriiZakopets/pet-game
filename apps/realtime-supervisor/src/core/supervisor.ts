@@ -249,6 +249,9 @@ export function containerSpec(want: Want, block: number, vm: VmSettings): Record
       `ICE_SERVERS=${vm.iceServers.join(",")}`,
       // Caddy replaces X-Forwarded-For with the client's address; the server takes the last entry.
       "TRUST_PROXY=1",
+      // Staging moves rooms in a game at safe points (ADR-0007 → Joiners during a drain; #142);
+      // previews and production keep them until their game ends.
+      ...(want.lineage === "staging" ? ["IN_GAME_MOVES=1"] : []),
     ],
     Labels: {
       [LABEL]: "room-server",

@@ -218,7 +218,8 @@ jobs:
           else pnpm test --concurrency=1; fi
 
       # A released fixture edited together with its hash passes fixtures.test.ts; only the base
-      # shows it changed (live-compatibility.md rule 2). Without a base (schedule) it is skipped.
+      # shows it changed (live-compatibility.md rule 2). Skipped without a base (`affected`): the
+      # weekly schedule, a manual dispatch, and a first or force push to main.
       - name: Golden fixtures stay frozen against the base (live-compatibility.md rule 2)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.affected.outputs.base != '' }}
         env:

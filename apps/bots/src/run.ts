@@ -28,6 +28,10 @@ export interface RunOptions {
    * (probe-event), which the release harness keeps on the standard pool through a drain.
    */
   readonly lobby?: boolean;
+  /** Told each time a bot (by index) follows a `migrate` to `url`: where the room went (Form B watches it). */
+  readonly onMigrate?: (bot: number, url: string) => void;
+  /** Told once when every bot plays (in the lobby: waits there), before the run's playing time. */
+  readonly onPlaying?: () => void;
 }
 
 /** One tick of the game as a bot saw it in a netcode snapshot. */
@@ -73,6 +77,10 @@ export interface BotSummary {
    * it saw before the move, and the first tick after it.
    */
   readonly gameMoves: readonly { readonly before: SeenTick | null; readonly firstTickAfter: number | null }[];
+  /** The room server the bot was last connected to: the first URL, or the last `migrate`'s. */
+  readonly url: string | null;
+  /** The game's `simVersion` on the first realtime build the bot played on; `null`: no game. */
+  readonly simVersion: number | null;
   readonly errors: readonly string[];
 }
 
@@ -131,6 +139,8 @@ class Bot<S> {
   firstView: SeenIdentity | null = null;
   lastView: SeenIdentity | null = null;
   maxResumeGapMs: number | null = null;
+  url: string | null = null;
+  simVersion: number | null = null;
   readonly gameMoves: { before: SeenTick | null; firstTickAfter: number | null }[] = [];
   /** The last snapshot's tick and state hash, read from the WebSocket's binary frames. */
   private lastSeen: SeenTick | null = null;
@@ -154,8 +164,18 @@ class Bot<S> {
   private readonly game: RealtimeGame<S>;
   private readonly rng: () => number;
   private readonly lobby: boolean;
+  private readonly onMigrate: (url: string) => void;
 
-  constructor(index: number, code: string, args: BotArgs, game: RealtimeGame<S>, rng: () => number, lobby: boolean) {
+  constructor(
+    index: number,
+    code: string,
+    args: BotArgs,
+    game: RealtimeGame<S>,
+    rng: () => number,
+    lobby: boolean,
+    onMigrate: (url: string) => void,
+  ) {
+    this.onMigrate = onMigrate;
     this.index = index;
     this.code = code;
     this.args = args;
@@ -165,6 +185,7 @@ class Bot<S> {
   }
 
   connect(url: string): void {
+    this.url = url;
     const socket = new WebSocket(wsUrl(url));
     socket.binaryType = "arraybuffer";
     this.socket = socket;
@@ -232,9 +253,11 @@ class Bot<S> {
       }
       this.client = null;
       this.connect(message.url);
+      this.onMigrate(message.url);
     } else if (message.type === "realtime") {
       // A new client draws on the next build's clock: its ticks are not compared with the last ones.
       this.lastTick = -1;
+      this.simVersion ??= message.simVersion;
       this.client = new RealtimeClient({
         game: this.game,
         config: message.config,
@@ -327,6 +350,8 @@ class Bot<S> {
       moves: this.moves,
       maxResumeGapMs: this.maxResumeGapMs,
       gameMoves: this.gameMoves,
+      url: this.url,
+      simVersion: this.simVersion,
       errors: this.errors,
     };
   }
@@ -365,7 +390,9 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 export async function runBots<S>(
   args: BotArgs,
   game: RealtimeGame<S>,
-  { log, signal, startTimeoutMs = START_TIMEOUT_MS, lobby = false }: RunOptions = { log: () => {} },
+  { log, signal, startTimeoutMs = START_TIMEOUT_MS, lobby = false, onMigrate, onPlaying }: RunOptions = {
+    log: () => {},
+  },
 ): Promise<RunSummary> {
   const room = args.room ?? (await createRoom(args.url, args.game));
   log(`room ${room}: ${args.web}/join/${room}`);
@@ -373,7 +400,7 @@ export async function runBots<S>(
   const seeds = random(args.seed);
   const bots = Array.from(
     { length: args.players },
-    (_, i) => new Bot(i, room, args, game, random(Math.floor(seeds() * 2 ** 32)), lobby),
+    (_, i) => new Bot(i, room, args, game, random(Math.floor(seeds() * 2 ** 32)), lobby, (url) => onMigrate?.(i, url)),
   );
   // The host first, so it is the host; the others once it is in.
   bots[0]?.connect(args.url);
@@ -393,6 +420,7 @@ export async function runBots<S>(
     while (!ready() && performance.now() < deadline && bots.every((b) => b.errors.length === 0) && !stopped())
       await sleep(20);
     if (ready()) {
+      onPlaying?.();
       log(args.durationMs === 0 ? "playing until Ctrl+C" : `playing for ${args.durationMs / 1_000} s`);
       await sleep(args.durationMs === 0 ? Infinity : args.durationMs, signal);
     }

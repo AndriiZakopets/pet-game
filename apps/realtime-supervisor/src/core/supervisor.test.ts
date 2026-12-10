@@ -247,6 +247,16 @@ describe("containerSpec", () => {
     expect(spec["HostConfig"]).toMatchObject({ NetworkMode: "host" });
   });
 
+  it.each([
+    ["staging", true],
+    ["production", false],
+    ["pr-7", false],
+  ])("moves rooms in a game at safe points in %s: %s", (lineage, moves) => {
+    const spec = containerSpec(want(lineage, "b1"), 0, { host: "h", project: "p", allowedOrigins: [], iceServers: [] });
+    const env: unknown = spec["Env"];
+    expect(Array.isArray(env) && env.includes("IN_GAME_MOVES=1")).toBe(moves);
+  });
+
   it("reads back what it labels", () => {
     const spec = containerSpec(want("staging", "b1"), 3, {
       host: "h",

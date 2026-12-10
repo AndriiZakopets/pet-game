@@ -1,6 +1,7 @@
 // The assertions of the deploy-during-game test (ADR-0011 → Deploy-during-game test, assertions
 // 1–6), pure: `form-a.ts` runs the builds and the bots and hands what it saw to `checkRelease`,
-// which returns every problem it finds (none: the release kept every game).
+// `form-b.ts` (staging) to `checkStaging`; each returns every problem it finds (none: the release
+// kept every game).
 import type { BotSummary } from "@pet-game/bots/run";
 
 /** One JSON log line of a room server (`packages/room-server/src/log.ts`). */
@@ -199,5 +200,80 @@ export function checkRelease(run: ReleaseRun): string[] {
       problems.push(
         `build ${String(line.build)} logged ${line.severity} "${line.message}" for ${line.roomId} (assertion 6)`,
       );
+  return problems;
+}
+
+/**
+ * What Form B saw on staging (ADR-0011 → Deploy-during-game test, Form B; `form-b.ts`): bots that
+ * played on staging's N while `release.yml` released N+1 (B). A part is `null` when the release
+ * did not contain its room server, or staging had no N for it yet.
+ */
+export interface StagingRun {
+  /** The probe-realtime room (7 bots, handed off to the realtime pool): the release contains the realtime server. */
+  readonly realtime: BotRun | null;
+  /** The probe-event lobby (4 bots) on the standard pool: the release contains the standard server. */
+  readonly lobby: BotRun | null;
+  /** B's URL for each part's pool after the promote (the manifest entry's `url`). */
+  readonly targets: { readonly realtime: string | null; readonly lobby: string | null };
+  /** How long after the release ended every bot of a part had followed a migrate to its target; `null`: never. */
+  readonly reachedB: { readonly realtime: number | null; readonly lobby: number | null };
+  /** B names the simVersion the realtime bots played on N: only then may their room move in its game. */
+  readonly sameSimVersion: boolean;
+  /** Assertion 4's deadline (Form B: 5 minutes) and assertion 2's longest resume gap (Form B: 2 s). */
+  readonly deadlineMs: number;
+  readonly maxResumeGapMs: number;
+}
+
+/** Assertion 3 without server logs: every bot last saw one safe point on N, and B went on after it. */
+function checkBotContinuity(run: BotRun): string[] {
+  const first = run.bots[0]?.gameMoves[0]?.before ?? null;
+  if (first === null) return ["realtime bot 1 saw no tick before the move (assertion 3)"];
+  const problems: string[] = [];
+  run.bots.forEach((bot, i) => {
+    const [move] = bot.gameMoves;
+    if (move?.before?.tick !== first.tick || move.before.hash !== first.hash)
+      problems.push(
+        `realtime bot ${i + 1} last saw ${JSON.stringify(move?.before ?? null)} on N, not ${JSON.stringify(first)} as bot 1 did (assertion 3)`,
+      );
+    const after = move?.firstTickAfter;
+    if (after === null || after === undefined || after <= first.tick)
+      problems.push(
+        `realtime bot ${i + 1}'s first tick on B, ${String(after)}, is not after ${first.tick} (assertion 3)`,
+      );
+  });
+  return problems;
+}
+
+/** Assertion 4 for one part: every bot on B's URL within the deadline. */
+function checkOnB(name: "realtime" | "lobby", run: StagingRun, group: BotRun): string[] {
+  const problems: string[] = [];
+  const took = run.reachedB[name];
+  if (took === null || took > run.deadlineMs)
+    problems.push(
+      `the ${name} room ran on B ${took === null ? "never" : `after ${took} ms`}, not within ${run.deadlineMs} ms (assertion 4)`,
+    );
+  group.bots.forEach((bot, i) => {
+    if (bot.url !== run.targets[name])
+      problems.push(
+        `${name} bot ${i + 1} ended on ${String(bot.url)}, not B's ${String(run.targets[name])} (assertion 4)`,
+      );
+  });
+  return problems;
+}
+
+/** Form B's assertions 1–4 (assertions 5 and 6 need the servers' logs: Form A only). */
+export function checkStaging(run: StagingRun): string[] {
+  const problems: string[] = [];
+  if (run.realtime !== null) {
+    const moves = run.sameSimVersion ? 1 : 0;
+    // The start hand-off, then the move.
+    problems.push(...checkPlayers("realtime", run.realtime, moves, 1 + moves, run.maxResumeGapMs));
+    if (run.sameSimVersion)
+      problems.push(...checkBotContinuity(run.realtime), ...checkOnB("realtime", run, run.realtime));
+    else if (run.realtime.bots.some((b) => b.url === run.targets.realtime))
+      problems.push("the realtime room moved to a build of another simVersion (live-compatibility.md rule 1)");
+  }
+  if (run.lobby !== null)
+    problems.push(...checkPlayers("lobby", run.lobby, 1, 1, run.maxResumeGapMs), ...checkOnB("lobby", run, run.lobby));
   return problems;
 }

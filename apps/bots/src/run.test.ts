@@ -199,9 +199,11 @@ describe("bots", () => {
     });
     await r1.server.pollManifest();
 
+    const migrated: string[] = [];
     const run = runBots({ ...DEFAULT_ARGS, url, players: 2, durationMs: 2_500, transport: "websocket" }, game, {
-      log: (line) => {
-        if (!line.startsWith("playing")) return;
+      onMigrate: (bot, to) => migrated.push(`${bot} ${to}`),
+      log: () => {},
+      onPlaying: () => {
         setTimeout(() => {
           manifest = release("r2", r2.url);
           void r1.server.pollManifest();
@@ -225,7 +227,12 @@ describe("bots", () => {
       const [move] = bot.gameMoves;
       expect(move?.before?.tick).toBeGreaterThan(0);
       expect(move?.firstTickAfter).toBeGreaterThan(move?.before?.tick ?? Infinity);
+      // Where it ended, and the simVersion it played (Form B reads both).
+      expect(bot.url).toBe(r2.url);
+      expect(bot.simVersion).toBe(game.simVersion);
     }
+    // Each bot told of both migrates: the start hand-off to r1, then the move to r2.
+    expect(migrated.toSorted()).toEqual([`0 ${r1.url}`, `0 ${r2.url}`, `1 ${r1.url}`, `1 ${r2.url}`]);
     expect((await store.get(summary.room))?.location.build).toBe("r2");
   }, 30_000);
 

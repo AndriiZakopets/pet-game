@@ -4,19 +4,31 @@
 // workflows move the files to and from the bucket with `gcloud storage cp --if-generation-match`.
 //
 //   node scripts/release/manifest.ts init <lineage>                    print an empty manifest
-//   node scripts/release/manifest.ts candidate <file> <deployable> --commit=<sha> --build=<id> [--image=<ref@digest>] [--url=<url>] [--archive=<gs://…>] [--carried=<gs://…,…>]
+//   node scripts/release/manifest.ts candidate <file> <deployable> --commit=<sha> --build=<id> [--image=<ref@digest>] [--url=<url>] [--archive=<gs://…>] [--carried=<gs://…,…>] [--sim-versions=<{"game":n}>]
 //   node scripts/release/manifest.ts carried <file> <archive>          print the archives a new web release carries the assets of
 //   node scripts/release/manifest.ts promote <file> <commit>           candidates become the builds; the lineage released <commit>
 //   node scripts/release/manifest.ts drop-candidates <file>            rollback scenario A
 //   node scripts/release/manifest.ts changed <production> <staging>    print the deployables a promotion deploys
 //   node scripts/release/manifest.ts promotable <staging> <tag commit> <parent commit>
-//   node scripts/release/manifest.ts get <file> <deployable> <field>   print one field of an entry ("" when missing)
+//   node scripts/release/manifest.ts get <file> <deployable> <field>   print one field of an entry ("" when missing; simVersions as JSON)
 //   node scripts/release/manifest.ts commit <file>                     print the commit the lineage last released
 //   node scripts/release/manifest.ts retired-tags <keep builds, comma-separated> <tag>…   print the Cloud Run tags to remove
+//   node scripts/release/manifest.ts held <file>                       print `<deployable> <build> <failed|unjudged>` per Form B hold on a build the lineage runs
+//   node scripts/release/manifest.ts form-b <file> <passed|failed|unjudged> <commit> [<deployable>=<build>…]   record Form B on those builds
+//
+// `--sim-versions` is what the realtime build's own image prints (`deploy.sh sim-versions`), or, when
+// production promotes staging's build, staging's entry for that build: a candidate gets it only from
+// its own build, and `promote` replaces the entry with the candidate, so an older entry or a rollback
+// target never gains one (a build from before #142 never receives a room in a game).
+//
+// `form-b` is what tests/release/src/form-b.ts writes: `unjudged` on a release's room-server builds
+// before the release, then `passed` or `failed`. A failed or unjudged build makes `promotable`
+// refuse while staging still runs it; a pass lifts only the builds it names.
 import { readFileSync, writeFileSync } from "node:fs";
 import {
   DEPLOYABLES,
   type Deployable,
+  activeHolds,
   type Release,
   type ReleaseManifest,
   carriedArchives,
@@ -29,6 +41,7 @@ import {
   promoteCandidates,
   retiredTags,
   withCandidate,
+  withFormB,
 } from "@pet-game/release-manifest";
 
 export interface Io {
@@ -38,7 +51,7 @@ export interface Io {
 }
 
 export const USAGE =
-  "usage: manifest.ts init <lineage> | candidate <file> <deployable> --commit= --build= [--image=] [--url=] [--archive=] [--carried=] | carried <file> <archive> | promote <file> <commit> | drop-candidates <file> | changed <production> <staging> | promotable <staging> <tag commit> <parent commit> | get <file> <deployable> <field> | commit <file> | retired-tags <keep,…> <tag>…";
+  "usage: manifest.ts init <lineage> | candidate <file> <deployable> --commit= --build= [--image=] [--url=] [--archive=] [--carried=] [--sim-versions=] | carried <file> <archive> | promote <file> <commit> | drop-candidates <file> | changed <production> <staging> | promotable <staging> <tag commit> <parent commit> | get <file> <deployable> <field> | commit <file> | held <file> | retired-tags <keep,…> <tag>… | form-b <file> <passed|failed|unjudged> <commit> [<deployable>=<build>…]";
 
 function usage(): never {
   throw new Error(USAGE);
@@ -56,10 +69,23 @@ function serialize(manifest: ReleaseManifest): string {
   return text;
 }
 
+/** `--sim-versions`: a JSON object of game id → simVersion; `parseManifest` checks the numbers. */
+function simVersionsFrom(text: string): Record<string, number> {
+  const value: unknown = JSON.parse(text);
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw new Error(`invalid --sim-versions=${text}: not a JSON object`);
+  const versions: Record<string, number> = {};
+  for (const [game, version] of Object.entries(value)) {
+    if (typeof version !== "number") throw new Error(`invalid --sim-versions=${text}: ${game} is not a number`);
+    versions[game] = version;
+  }
+  return versions;
+}
+
 function releaseFrom(flags: readonly string[]): Release {
   const values = new Map<string, string>();
   for (const flag of flags) {
-    const match = /^--(commit|build|image|url|archive|carried)=(.+)$/.exec(flag);
+    const match = /^--(commit|build|image|url|archive|carried|sim-versions)=(.+)$/.exec(flag);
     if (match?.[1] === undefined || match[2] === undefined) throw new Error(`unknown argument ${flag}\n${USAGE}`);
     values.set(match[1], match[2]);
   }
@@ -74,9 +100,11 @@ function releaseFrom(flags: readonly string[]): Release {
     .get("carried")
     ?.split(",")
     .filter((a) => a !== "");
+  const simVersions = values.get("sim-versions");
   return {
     commit,
     build,
+    ...(simVersions === undefined ? {} : { simVersions: simVersionsFrom(simVersions) }),
     ...optional("image"),
     ...optional("url"),
     ...optional("archive"),
@@ -128,6 +156,11 @@ export function run(argv: readonly string[], io: Io): number {
     }
     case "get": {
       const [name, field] = rest;
+      if (field === "simVersions") {
+        const versions = load(file).deployables[deployable(name)]?.simVersions;
+        io.out(versions === undefined ? "" : JSON.stringify(versions));
+        return 0;
+      }
       const fields = ["commit", "build", "image", "url", "archive"] as const;
       const key = fields.find((f) => f === field);
       if (key === undefined) usage();
@@ -137,6 +170,22 @@ export function run(argv: readonly string[], io: Io): number {
     case "commit":
       io.out(load(file).commit ?? "");
       return 0;
+    case "held":
+      for (const h of activeHolds(load(file))) io.out(`${h.deployable} ${h.build} ${h.why}`);
+      return 0;
+    case "form-b": {
+      const [verdict, commit, ...pairs] = rest;
+      const result = (["passed", "failed", "unjudged"] as const).find((v) => v === verdict);
+      if (result === undefined || commit === undefined) usage();
+      const builds: Partial<Record<Deployable, string>> = {};
+      for (const pair of pairs) {
+        const [name, build] = pair.split("=");
+        if (build === undefined) usage();
+        builds[deployable(name)] = build;
+      }
+      io.write(file, serialize(withFormB(load(file), { commit, result, builds })));
+      return 0;
+    }
     case "retired-tags":
       io.out(retiredTags(rest, file.split(",")).join(","));
       return 0;
