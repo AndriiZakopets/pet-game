@@ -3,7 +3,7 @@
 // field a newer build added is kept (`live-compatibility.md` rule 6, build N reads what N+1 writes)
 // and written back by `put` (`withUnknownFields`); only the fields this build uses are checked.
 import { z } from "zod";
-import type { RoomRecord } from "./types.ts";
+import { MAX_SNAPSHOT_STATE_BYTES, type RoomRecord } from "./types.ts";
 
 const count = z.number().int().nonnegative();
 
@@ -29,4 +29,14 @@ export const roomRecordSchema = z.looseObject({
   lastActivityAt: count,
   closedAt: count.nullable(),
   epoch: count,
+  snapshot: z
+    .looseObject({
+      simVersion: count,
+      tick: count,
+      seats: z.array(count),
+      // Base64: 4 characters per 3 bytes.
+      state: z.string().max(Math.ceil(MAX_SNAPSHOT_STATE_BYTES / 3) * 4),
+    })
+    .nullable()
+    .optional(),
 }) satisfies z.ZodType<RoomRecord>;

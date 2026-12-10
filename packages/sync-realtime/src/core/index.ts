@@ -23,6 +23,7 @@ export {
   type ServerRoom,
   advance,
   createServerRoom,
+  resumeServerRoom,
   receiveInputs,
   setSeats,
   snapshotOf,

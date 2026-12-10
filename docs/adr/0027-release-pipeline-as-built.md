@@ -76,7 +76,7 @@ All $0 beyond the costs the owner approved on 2026-12-10 (≈ $1.4–1.6/month i
 2. **Drain details** (#180, decision 7 and review round 1).
    - A draining process still answers `POST /api/rooms`: only its tag URL reaches it once traffic has moved. Such a room moves on its first join or the next poll.
    - Joiners of a draining or leaving room get `migrate` to the record's URL, not `migrating`.
-   - A drain moves lobby rooms only; rooms in a game stay until they end, until #142 adds moves at safe points.
+   - A drain moves lobby rooms only; rooms in a game stay until they end, until #142 adds moves at safe points. *(Done in #142, 2026-12-10: rooms in a game move at their game's next safe point to a build that reads their snapshot, behind the `IN_GAME_MOVES` flag; ADR-0007 → Joiners during a drain.)*
 3. **Images are esbuild bundles** (#181, decision 1). Each room-server image is one bundled entry on a glibc Node 26 base, pinned by digest. `pnpm deploy` remains only for the realtime image's `node-datachannel` native module.
 4. **A release is detected by its tag** (#181, decisions 3–6).
    - release-please runs as its CLI through `npx` at an exact version.
@@ -134,3 +134,4 @@ All $0 beyond the costs the owner approved on 2026-12-10 (≈ $1.4–1.6/month i
 - 2026-12-10, proposed (#141, PR #190).
 - 2026-12-10, review round 1 of #190: Changes → ADR-0011 names the realtime pool's preview URL and Form B's drain answer.
 - 2026-12-10, accepted (see Owner's verdict). Changes → ADR-0008 also names Pipeline shape item 4, which the docs sweep found still describing the full e2e suite against the preview (Decision 7). The amended ADRs' Decision text, status lines and revision logs are updated in the same PR.
+- 2026-12-10, follow-up done (#142): rooms in a game move at safe points (Decision 2).

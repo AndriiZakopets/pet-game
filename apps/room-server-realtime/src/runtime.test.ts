@@ -1,4 +1,4 @@
-import { probeRealtimeGame } from "@pet-game/probe-definition";
+import { createProbeRealtimeGame, probeRealtimeGame } from "@pet-game/probe-definition";
 import { DEFAULT_REALTIME_CONFIG, decodeGameMessage, encodeGameMessage } from "@pet-game/sync-realtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gameRuntime, realtimeGame } from "./runtime.ts";
@@ -40,5 +40,75 @@ describe("gameRuntime", () => {
     const calls = broadcast.mock.calls.length;
     vi.advanceTimersByTime(100);
     expect(broadcast.mock.calls.length).toBe(calls);
+  });
+
+  it("freezes at the next safe point with a snapshot another process resumes at that tick", async () => {
+    const quick = gameRuntime(
+      new Map([
+        [
+          "probe-realtime",
+          realtimeGame(createProbeRealtimeGame({ safePointEveryMs: 1_000 }), { config: DEFAULT_REALTIME_CONFIG }),
+        ],
+      ]),
+    );
+    const first = quick.start("probe-realtime", { broadcast: () => {} });
+    first?.setSeats([0, 2]);
+    vi.advanceTimersByTime(300);
+    const frozen = first?.freezeAtSafePoint?.();
+    vi.advanceTimersByTime(1_000);
+    const snapshot = await frozen;
+    expect(snapshot).toMatchObject({
+      simVersion: probeRealtimeGame.simVersion,
+      tick: probeRealtimeGame.tickHz,
+      seats: [0, 2],
+    });
+    first?.stop();
+    if (snapshot === undefined || snapshot === null) throw new Error("no snapshot");
+
+    const snapshots: unknown[] = [];
+    const second = quick.start(
+      "probe-realtime",
+      { broadcast: (bytes) => snapshots.push(decodeGameMessage(bytes)) },
+      snapshot,
+    );
+    expect(second?.resumed).toBe(true);
+    second?.setSeats([0, 2]);
+    vi.advanceTimersByTime(10);
+    expect(snapshots[0]).toMatchObject({ type: "snapshot", tick: probeRealtimeGame.tickHz + 1 });
+    second?.stop();
+
+    // Another simVersion, or bytes that are no state: the game begins again.
+    for (const unreadable of [
+      { ...snapshot, simVersion: 99 },
+      { ...snapshot, state: "/w==" },
+    ]) {
+      const again = quick.start("probe-realtime", { broadcast: () => {} }, unreadable);
+      expect(again?.resumed).toBe(false);
+      again?.stop();
+    }
+  });
+
+  it("gives no snapshot when the state is over the cap, and the game runs on", async () => {
+    const capped = gameRuntime(
+      new Map([
+        [
+          "probe-realtime",
+          realtimeGame(createProbeRealtimeGame({ safePointEveryMs: 100 }), {
+            config: DEFAULT_REALTIME_CONFIG,
+            maxSnapshotBytes: 1,
+          }),
+        ],
+      ]),
+    );
+    const broadcast = vi.fn<(bytes: Uint8Array) => void>();
+    const game = capped.start("probe-realtime", { broadcast });
+    game?.setSeats([0]);
+    const frozen = game?.freezeAtSafePoint?.();
+    vi.advanceTimersByTime(200);
+    await expect(frozen).resolves.toBeNull();
+    const calls = broadcast.mock.calls.length;
+    vi.advanceTimersByTime(100);
+    expect(broadcast.mock.calls.length).toBeGreaterThan(calls); // thawed: still ticking
+    game?.stop();
   });
 });

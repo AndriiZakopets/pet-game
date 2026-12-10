@@ -5,7 +5,8 @@
 // claims that room, runs its game behind the `GameRuntime` port and carries the game channel
 // (binary WebSocket frames, or a DataChannel behind the `DatagramTransport` port). It follows its
 // lineage's release manifest (ADR-0007 → Drain by pull): when the manifest names another build for
-// its pool, it drains, and its lobby rooms move to that build through the room record.
+// its pool, it drains, and its rooms move to that build through the room record: a lobby room at
+// once, a room in a game at the game's next safe point, with the game's snapshot.
 import { randomBytes as nodeRandomBytes } from "node:crypto";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -48,7 +49,14 @@ import { LIMITS, type Limits } from "./limits.ts";
 import { type Logger, throttle } from "./log.ts";
 import { createRoomRequestSchema, parseClientMessage } from "./protocol-schema.ts";
 import type { DatagramPeer, DatagramTransport, GameRuntime, RunningGame } from "./ports.ts";
-import { type RoomLocation, type RoomRecord, type RoomStore, recordFromRoom, roomFromRecord } from "./store/types.ts";
+import {
+  type RoomSnapshot,
+  type RoomLocation,
+  type RoomRecord,
+  type RoomStore,
+  recordFromRoom,
+  roomFromRecord,
+} from "./store/types.ts";
 
 /** ADR-0007: every process reads its lineage's manifest at start and every 30 seconds. */
 export const MANIFEST_POLL_MS = 30_000;
@@ -89,6 +97,13 @@ export interface RoomServerOptions {
   };
   /** Realtime pool: runs the games of rooms that begin here. */
   readonly runtime?: GameRuntime;
+  /**
+   * A drain moves rooms in a game at their next safe point (ADR-0017 → Safe points and migration),
+   * when the target build names the game's `simVersion` as its own (the manifest's `simVersions`).
+   * Off: they stay until their game ends. Off by default until every build a rollback can reach
+   * resumes room snapshots (#142).
+   */
+  readonly inGameMoves?: boolean;
   /** Realtime pool: the UDP game channel. Absent: the game channel is the WebSocket only. */
   readonly datagrams?: DatagramTransport;
   /**
@@ -140,6 +155,10 @@ interface LiveRoom {
    * room back here.
    */
   handingOff: boolean;
+  /** Set while a drain's move waits for the game's next safe point. */
+  moving: boolean;
+  /** Its game gave no snapshot at a safe point (too large): the room stays until its game ends. */
+  unmovable: boolean;
 }
 
 /** Where a code resolves: a room in this process, a room elsewhere, or nothing. */
@@ -382,6 +401,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       epoch,
       game: null,
       handingOff: false,
+      moving: false,
+      unmovable: false,
     };
     rooms.set(restored.room.code, restored);
     const roomId = restored.room.code;
@@ -401,24 +422,35 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       logger.log("WARNING", "unfinished start hand-off undone", { roomId });
     } else {
       logger.log("INFO", "room restored from its record", { roomId });
-      if (restored.room.status === "inGame") startGame(restored);
+      // A room a release moved in its game runs on from the safe point the record carries.
+      if (restored.room.status === "inGame") startGame(restored, record.snapshot ?? undefined);
     }
     return restored;
   }
 
-  function startGame(live: LiveRoom): void {
+  function startGame(live: LiveRoom, from?: RoomSnapshot): void {
     if (live.game !== null || options.runtime === undefined) return;
-    live.game = options.runtime.start(live.room.gameId, {
-      broadcast: (bytes) => {
+    const output = {
+      broadcast: (bytes: Uint8Array) => {
         for (const client of live.connections.values()) sendGame(client, bytes);
       },
-    });
+    };
+    live.game = options.runtime.start(live.room.gameId, output, from);
+    const roomId = live.room.code;
     if (live.game === null) {
-      logger.log("ERROR", "no runtime for the room's game", { roomId: live.room.code, game: live.room.gameId });
+      logger.log("ERROR", "no runtime for the room's game", { roomId, game: live.room.gameId });
       return;
     }
     live.game.setSeats(seatsOf(live.room));
-    logger.log("INFO", "game started", { roomId: live.room.code, game: live.room.gameId });
+    if (from === undefined) logger.log("INFO", "game started", { roomId, game: live.room.gameId });
+    else if (live.game.resumed === true)
+      logger.log("INFO", "game resumed at its safe point", { roomId, tick: from.tick });
+    else
+      // A move happens only to a build that names the snapshot's simVersion, so this is a fault.
+      logger.log("ERROR", "room snapshot not readable here; the game began again", {
+        roomId,
+        simVersion: from.simVersion,
+      });
   }
 
   /**
@@ -485,19 +517,55 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   }
 
   /**
-   * A drain's move (ADR-0007 → Drain by pull): a lobby room, a safe point, goes to the build the
-   * manifest names. The record names that build's URL with the next epoch, the members are told to
-   * `migrate`, and the target claims the room on the first join. In-game rooms stay until they end
-   * (the safe-point migration of running games is #142's). `true` when the room left.
+   * A drain's move (ADR-0007 → Drain by pull; ADR-0017 → Safe points and migration): a room goes to
+   * the build the manifest names at a safe point. A lobby is one; a room in a game waits for the
+   * game's next safe point, where the game freezes and its snapshot goes into the record. The record
+   * names that build's URL with the next epoch, the members are told to `migrate`, and the target
+   * claims the room on the first join and runs the game on from the snapshot. A room in a game stays
+   * here until its game ends when in-game moves are off, when the target does not name the game's
+   * `simVersion` as its own (rule 1 of `live-compatibility.md`: it could not read the snapshot), or
+   * when the game cannot freeze or gives no snapshot. `true` when the room left.
    */
   async function moveRoom(live: LiveRoom, to: Release): Promise<boolean> {
     const code = live.room.code;
-    if (to.url === undefined || live.handingOff || live.room.status !== "lobby" || rooms.get(code) !== live)
-      return false;
+    if (to.url === undefined || live.handingOff || live.moving || rooms.get(code) !== live) return false;
+    let snapshot: RoomSnapshot | null = null;
+    const running = live.game;
+    if (live.room.status === "inGame") {
+      if (options.inGameMoves !== true || live.unmovable || running?.freezeAtSafePoint === undefined) return false;
+      const simVersion = running.welcome.type === "realtime" ? running.welcome.simVersion : undefined;
+      if (simVersion === undefined || to.simVersions?.[live.room.gameId] !== simVersion) return false;
+      live.moving = true;
+      snapshot = await running.freezeAtSafePoint();
+      live.moving = false;
+      if (snapshot === null) {
+        if (rooms.get(code) === live && live.game === running) {
+          live.unmovable = true;
+          logger.log("WARNING", "room snapshot too large; the room stays until its game ends", { roomId: code });
+        }
+        return false;
+      }
+      // The room ended or another process took it while the game ran to its safe point, or the
+      // manifest no longer names this target (a rollback): the game runs on here.
+      const target = drainTarget;
+      if (
+        rooms.get(code) !== live ||
+        live.handingOff ||
+        live.room.status !== "inGame" ||
+        live.game !== running ||
+        !draining ||
+        target?.build !== to.build ||
+        target.url !== to.url
+      ) {
+        running.thaw?.();
+        return false;
+      }
+    } else if (live.room.status !== "lobby") return false;
+    const status = live.room.status;
     const next: RoomLocation = { pool: options.pool, hostUrl: to.url, build: to.build };
     live.handingOff = true;
     const write = live.writes.then(() =>
-      store.put(recordFromRoom(live.room, next, null, live.epoch + 1), { epoch: live.epoch, location }),
+      store.put(recordFromRoom(live.room, next, null, live.epoch + 1, snapshot), { epoch: live.epoch, location }),
     );
     live.writes = write.then(
       () => undefined,
@@ -509,6 +577,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     } catch (error) {
       logger.log("ERROR", "room record write failed", { roomId: code, error: String(error) });
       live.handingOff = false;
+      running?.thaw?.();
       return false;
     }
     if (!moved) {
@@ -516,17 +585,20 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       return true;
     }
     rooms.delete(code);
+    live.game?.stop();
+    live.game = null;
     for (const client of live.connections.values()) {
       client.member = null;
       send(client, { type: "migrate", url: to.url });
       client.connection.close(1000, "migrate");
     }
     live.connections.clear();
-    if (live.room.status !== "lobby") logger.log("WARNING", "room changed while it moved", { roomId: code });
+    if (live.room.status !== status) logger.log("WARNING", "room changed while it moved", { roomId: code });
     logger.log("INFO", "room moved to the manifest's build", {
       roomId: code,
       toBuild: to.build,
       epoch: live.epoch + 1,
+      ...(snapshot === null ? {} : { tick: snapshot.tick }),
     });
     return true;
   }
@@ -534,7 +606,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   function drainRooms(): void {
     const to = drainTarget;
     if (!draining || to === null) return;
-    for (const live of rooms.values()) if (live.room.status === "lobby") void moveRoom(live, to);
+    for (const live of rooms.values()) void moveRoom(live, to);
   }
 
   let manifestFailures = 0;
@@ -599,6 +671,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
         epoch: 0,
         game: null,
         handingOff: false,
+        moving: false,
+        unmovable: false,
       });
       logger.log("INFO", "room created", { roomId: code, game: game.id });
       // Players gather in the lobby while the VM boots (43–46 s, ADR-0007).

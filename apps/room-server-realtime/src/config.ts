@@ -28,6 +28,8 @@ export interface Config {
   } | null;
   /** The kit's tunables sent to every client (ADR-0005 → Decision 8). */
   readonly realtime: RealtimeConfig;
+  /** `IN_GAME_MOVES=1`: a drain moves rooms in a game at safe points (#142); off by default. */
+  readonly inGameMoves: boolean;
 }
 
 export const LOCAL_ORIGINS = ["http://localhost:5173", "http://localhost:4173"] as const;
@@ -64,7 +66,7 @@ function list(text: string | undefined): string[] {
  * Flags win over environment variables: `--port=` / `PORT`, `HOST`, `--store=file|memory|firestore|emulator` /
  * `ROOM_STORE` (Firestore: `GOOGLE_CLOUD_PROJECT`, `FIRESTORE_EMULATOR_HOST`), `--store-dir=` / `ROOM_STORE_DIR`, `ALLOWED_ORIGINS`, `MANIFEST_URL`, `BUILD`, `LINEAGE`,
  * `PUBLIC_URL`, `TRUST_PROXY=1`, `UDP_PORT_BEGIN`, `UDP_PORT_END`, `ICE_SERVERS` (comma-separated
- * STUN URLs), `RTC_BIND_ADDRESS` (default: `HOST` when it is loopback, else every interface), `NETCODE_*`. `--relaxed-limits` and `--no-webrtc` are flags only.
+ * STUN URLs), `RTC_BIND_ADDRESS` (default: `HOST` when it is loopback, else every interface), `NETCODE_*`, `IN_GAME_MOVES=1`. `--relaxed-limits` and `--no-webrtc` are flags only.
  */
 export function parseConfig(
   argv: readonly string[],
@@ -128,5 +130,6 @@ export function parseConfig(
     manifestUrl,
     webrtc: webrtc ? { portRangeBegin, portRangeEnd, iceServers: list(env["ICE_SERVERS"]), bindAddress } : null,
     realtime,
+    inGameMoves: env["IN_GAME_MOVES"] === "1",
   };
 }

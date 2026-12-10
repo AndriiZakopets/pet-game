@@ -18,6 +18,7 @@ const MANIFEST: ReleaseManifest = {
   deployables: {
     web: { commit: SHA, build: "41", archive: "gs://p-releases/web/41.tar.gz" },
     "room-server-standard": { ...release("41"), candidate: release("42") },
+    "room-server-realtime": { ...release("41"), simVersions: { "probe-realtime": 1 } },
   },
 };
 
@@ -51,6 +52,14 @@ describe("parseManifest", () => {
       "a build that cannot be a tag",
       JSON.stringify({ ...MANIFEST, deployables: { web: { commit: SHA, build: "Build_1" } } }),
       /build/,
+    ],
+    [
+      "a simVersion that is not a whole number",
+      JSON.stringify({
+        ...MANIFEST,
+        deployables: { "room-server-realtime": { ...release("1"), simVersions: { "probe-realtime": 1.5 } } },
+      }),
+      /simVersions/,
     ],
     ["a released commit that is not a SHA", JSON.stringify({ ...MANIFEST, commit: "main" }), /commit/],
     [

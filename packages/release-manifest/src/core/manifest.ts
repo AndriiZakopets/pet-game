@@ -41,6 +41,12 @@ export interface Release {
    * its lazy chunks). See `carriedArchives`.
    */
   readonly carried?: readonly string[] | undefined;
+  /**
+   * Realtime room servers: the `simVersion` of each game the build runs, by game id. A draining
+   * build moves a room in a game only to a build that names the game's `simVersion` as its own,
+   * because only that build can read the room snapshot (ADR-0017 → Versions; #142).
+   */
+  readonly simVersions?: Readonly<Record<string, number>> | undefined;
 }
 
 export interface Entry extends Release {

@@ -33,6 +33,14 @@ export function createServerRoom<S>(game: RealtimeGame<S>, tick = 0): ServerRoom
   return { tick, state: game.initialState(), seats: new Map() };
 }
 
+/**
+ * A room moved here at a safe point (ADR-0017 → Safe points and migration): its tick, state and
+ * seats, with no inputs held yet. The players are already in `state`, so `addPlayer` does not run.
+ */
+export function resumeServerRoom<S>(tick: number, state: S, seats: readonly number[]): ServerRoom<S> {
+  return { tick, state, seats: new Map(seats.map((seat) => [seat, NO_INPUTS])) };
+}
+
 /** Makes the room's players exactly `seats`: newcomers appear, vacated seats disappear. */
 export function setSeats<S>(game: RealtimeGame<S>, room: ServerRoom<S>, seats: readonly number[]): ServerRoom<S> {
   const wanted = new Set(seats.filter((s) => Number.isInteger(s) && s >= 0 && s < game.maxPlayers));

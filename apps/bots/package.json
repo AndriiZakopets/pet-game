@@ -17,6 +17,7 @@
     "node-datachannel": "catalog:"
   },
   "devDependencies": {
+    "@pet-game/release-manifest": "workspace:*",
     "@pet-game/room-server": "workspace:*",
     "@pet-game/transport-webrtc": "workspace:*",
     "@types/node": "catalog:",
