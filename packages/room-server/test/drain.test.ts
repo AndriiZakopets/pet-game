@@ -164,6 +164,40 @@ describe("drain", () => {
     expect(await store.get(code)).toMatchObject({ location: { build: "2" } });
   });
 
+  it("sends a joiner who arrives while the room's move is being written to the new build", async () => {
+    // A store that holds the move's write (the record naming build 2) until released.
+    const inner = memoryRoomStore();
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+    let held = false;
+    const store: RoomStore = {
+      ...inner,
+      put: async (record, expected) => {
+        if (record.location.build === "2" && record.epoch === 1) {
+          held = true;
+          await gate;
+        }
+        return inner.put(record, expected);
+      },
+    };
+    const m = manifest({ build: "1", url: "http://unused" });
+    const old = await start(store, "1", m.option);
+    const next = await start(store, "2", m.option);
+    const code = await createRoom(old);
+    await (await ready(old)).join(code);
+    m.name("room-server-standard", { build: "2", url: next.url });
+    const polled = old.server.pollManifest();
+    await waitFor(() => held);
+    const joinerWho = identity("Late");
+    const joiner = await ready(old);
+    joiner.send({ type: "join", code, ...joinerWho });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(joiner.received.some((message) => message.type === "room")).toBe(false); // not seated in a leaving room
+    release();
+    await polled;
+    expect(await joiner.next(isMigrate)).toEqual({ type: "migrate", url: next.url });
+    expect((await store.get(code))?.members.some((member) => member.playerId === joinerWho.playerId)).toBe(false);
+  });
+
   it("keeps an in-game room where it is while its process drains", async () => {
     const store = memoryRoomStore();
     const m = manifest({ build: "1", url: "http://unused" }, { build: "r1", url: "http://unused" });

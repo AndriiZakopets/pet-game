@@ -603,10 +603,22 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       return send(client, { type: "error", reason: "room-not-found" });
     }
     if ("migrate" in live) return send(client, { type: "migrate", url: live.migrate });
-    // A draining process takes no new joiners: the lobby room moves first and the joiner follows it.
+    // A room leaving this process (a hand-off or a drain's move in flight) takes no joiner: once its
+    // record is written, the joiner follows the record. A draining process takes no new joiners
+    // either: its lobby room moves first, and the joiner follows it.
+    if (live.handingOff) await live.writes;
     const to = drainTarget;
-    if (draining && to?.url !== undefined && live.room.status === "lobby" && (await moveRoom(live, to)))
-      return send(client, { type: "migrate", url: (await store.get(live.room.code))?.location.hostUrl ?? to.url });
+    const leaving =
+      live.handingOff ||
+      rooms.get(live.room.code) !== live ||
+      (draining && to?.url !== undefined && live.room.status === "lobby" && (await moveRoom(live, to)));
+    if (client.closed) return;
+    if (leaving) {
+      const record = await store.get(live.room.code);
+      if (record === null || record.status === "closed")
+        return send(client, { type: "error", reason: "room-not-found" });
+      return send(client, { type: "migrate", url: record.location.hostUrl });
+    }
     const { playerId } = message;
     const outcome = reduceRoom(live.room, {
       type: "join",
