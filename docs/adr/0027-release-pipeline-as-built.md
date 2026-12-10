@@ -86,7 +86,7 @@ All $0 beyond the costs the owner approved on 2026-12-10 (≈ $1.4–1.6/month i
    - At every boot the VM's startup script writes the supervisor's TypeScript sources from instance metadata. It runs them in a Node container (the realtime image's base, by digest) with the Docker socket, on the host network.
    - The supervisor's decisions are a pure core (`apps/realtime-supervisor/src/core/`, a core path).
    - It runs one room-server container per wanted build of each followed lineage, each in its own **port block** (4 per VM: HTTP 8081–8084, 25 UDP ports each inside 40000–40099).
-   - It removes a container that is no longer wanted once that container reports no rooms, has stopped, or has not answered `/health` for the idle time.
+   - It removes a container that is no longer wanted once that container reports no rooms, has stopped, or has not answered `/health` for the idle time. *(#142, 2026-12-10: "no rooms" must hold for 30 s, so the Caddy reload of a removal does not reset the sockets its drain just sent to the next build; see ADR-0007 → Realtime pool.)*
    - It routes through Caddy, configured over an admin API on a unix socket that the room servers cannot reach.
    - It stops the VM after 15 idle minutes, and a failed round counts as idle.
    - A systemd unit, `rt-guard`, started first by the startup script, powers the VM off when no rooms have been reported for the idle time plus 10 minutes. This is the budget backstop for a broken supervisor; a game still running then ends.

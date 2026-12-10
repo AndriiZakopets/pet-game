@@ -40,6 +40,7 @@ import {
   arrivedAt,
   expectsMove,
   formBSteps,
+  inGameMovesOfHealth,
   partBuilds,
   partsOf,
   judgeParts,
@@ -131,14 +132,18 @@ function startPart(part: Part, url: string, stop: AbortSignal) {
   return { where, run, playing: playing.promise };
 }
 
-/** N's realtime build's `/health` `inGameMoves`; `null`: not reported (a build from before #206) or not read. */
+/**
+ * N's realtime build's `/health` `inGameMoves`; `null`: not reported (a build from before #206) or
+ * not read. Read while N's realtime bots play: before, the VM is usually stopped; after the
+ * release, N has moved its last room and the VM removes it.
+ */
 async function inGameMovesOf(url: string | undefined): Promise<boolean | null> {
   if (url === undefined) return null;
   try {
-    const body: unknown = await (await fetch(`${url}/health`, { signal: AbortSignal.timeout(5_000) })).json();
-    const value = typeof body === "object" && body !== null && "inGameMoves" in body ? body.inGameMoves : null;
-    log(`N's realtime /health inGameMoves: ${String(value)}`);
-    return typeof value === "boolean" ? value : null;
+    const response = await fetch(`${url}/health`, { signal: AbortSignal.timeout(5_000) });
+    const value = inGameMovesOfHealth(await response.text());
+    log(`N's realtime /health (${response.status}) inGameMoves: ${String(value)}`);
+    return value;
   } catch (error) {
     log(`N's realtime /health was not read: ${String(error)}`);
     return null;
@@ -176,6 +181,7 @@ async function main(commit: string, command: readonly string[]): Promise<number>
   const stop = new AbortController();
   let bots: Awaited<ReturnType<typeof startParts<ReturnType<typeof startPart>>>> | undefined;
   let releasedAt = 0;
+  let nInGameMoves: boolean | null = null;
 
   return formBSteps({
     parts,
@@ -189,6 +195,13 @@ async function main(commit: string, command: readonly string[]): Promise<number>
         PART_SPACING_MS,
       );
       log(`bots playing on N: ${bots.playing.join(", ") || "none"}; releasing`);
+      return bots.playing;
+    },
+    // N's flag while its realtime bots play: the VM is up for their game, and N still runs (once
+    // the release moved N's last room, the VM removes it).
+    beforeRelease: async (playing) => {
+      if (playing.includes("realtime"))
+        nInGameMoves = await inGameMovesOf(before?.deployables["room-server-realtime"]?.url);
     },
     release: async () => {
       const status = await runRelease(command);
@@ -247,9 +260,6 @@ async function main(commit: string, command: readonly string[]): Promise<number>
         maxResumeGapMs: MAX_RESUME_GAP_MS,
       };
       // Each part on its own: a verdict per room-server build (form-b-parts.ts → judgeParts).
-      const nInGameMoves = parts.includes("realtime")
-        ? await inGameMovesOf(before?.deployables["room-server-realtime"]?.url)
-        : null;
       const judged = judgeParts(report, parts, notStarted, nInGameMoves);
       const verdicts = Object.fromEntries([...judged].map(([part, j]) => [part, { ...j, verdict: verdictOf(j) }]));
       console.log(JSON.stringify({ ...report, verdicts }, null, 2));

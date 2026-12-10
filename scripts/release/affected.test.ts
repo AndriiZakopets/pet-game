@@ -41,6 +41,9 @@ describe("affected deployables", () => {
       "room-server-standard",
       "room-server-realtime",
     ]);
+    expect(affectedDeployables(input({ changedFiles: ["apps/realtime-supervisor/src/main.ts"] }))).toEqual([
+      "room-server-realtime",
+    ]);
   });
 
   it("releases a deployable staging has no entry for, even with nothing changed", () => {

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   BUILD_PATTERN,
   CADDY_ADMIN_SOCKET,
+  EMPTY_REMOVE_MS,
   PORT_BLOCKS,
   STREAM_CLOSE_DELAY,
   type Running,
@@ -23,6 +24,7 @@ import {
   containerSpec,
   idleStep,
   lineageOfUrl,
+  nextEmptySince,
   orderWants,
   plan,
   routesAfter,
@@ -50,7 +52,15 @@ function want(lineage: string, build: string): Want {
   };
 }
 
-function running(lineage: string, build: string, block: number, rooms: number | null, alive = true): Running {
+/** A container in `block`; one with no rooms has held none for `EMPTY_REMOVE_MS` unless `emptyMs` says otherwise. */
+function running(
+  lineage: string,
+  build: string,
+  block: number,
+  rooms: number | null,
+  alive = true,
+  emptyMs = rooms === 0 ? EMPTY_REMOVE_MS : 0,
+): Running {
   return {
     name: `rs-${lineage}-${build}`,
     lineage,
@@ -59,6 +69,7 @@ function running(lineage: string, build: string, block: number, rooms: number | 
     alive,
     health: rooms === null ? null : { rooms, draining: false },
     silentMs: 0,
+    emptyMs,
   };
 }
 
@@ -115,6 +126,31 @@ describe("lineageOfUrl", () => {
   });
 });
 
+describe("nextEmptySince", () => {
+  const empty = { rooms: 0, draining: true };
+  it("starts the timer on a 0-room answer and keeps it while the answers stay at 0", () => {
+    const started = nextEmptySince(new Map(), new Map([["rs-a", empty]]), 1_000);
+    expect(started).toEqual(new Map([["rs-a", 1_000]]));
+    expect(nextEmptySince(started, new Map([["rs-a", empty]]), 6_000)).toEqual(new Map([["rs-a", 1_000]]));
+  });
+
+  it("resets it on an answer with rooms and on a missed answer", () => {
+    const prev = new Map([["rs-a", 1_000]]);
+    expect(nextEmptySince(prev, new Map([["rs-a", { rooms: 1, draining: true }]]), 6_000)).toEqual(new Map());
+    expect(nextEmptySince(prev, new Map([["rs-a", null]]), 6_000)).toEqual(new Map());
+    // The next 0-room answer starts it again from then.
+    expect(nextEmptySince(new Map(), new Map([["rs-a", empty]]), 11_000)).toEqual(new Map([["rs-a", 11_000]]));
+  });
+
+  it("drops containers the round did not list", () => {
+    const prev = new Map([
+      ["rs-a", 1_000],
+      ["rs-gone", 1_000],
+    ]);
+    expect(nextEmptySince(prev, new Map([["rs-a", empty]]), 6_000)).toEqual(new Map([["rs-a", 1_000]]));
+  });
+});
+
 describe("plan", () => {
   it("starts the wanted builds in free blocks, in order", () => {
     const wants = [want("staging", "b1"), want("staging", "b2")];
@@ -133,12 +169,24 @@ describe("plan", () => {
     expect(plan(wants, [running("staging", "b1", 2, 0)])).toEqual({ start: [], remove: [], unplaced: [] });
   });
 
-  it("removes an unwanted build only once it is empty", () => {
+  it("removes an unwanted build only once it is empty (for EMPTY_REMOVE_MS)", () => {
     const wants = [want("staging", "b2")];
     const busyOld = running("staging", "b1", 0, 3);
     expect(plan(wants, [busyOld]).remove).toEqual([]);
     expect(plan(wants, [busyOld]).start).toEqual([{ want: wants[0], block: 1 }]);
     expect(plan(wants, [running("staging", "b1", 0, 0)]).remove).toEqual(["rs-staging-b1"]);
+    expect(plan(wants, [running("staging", "b1", 0, null, false)]).remove).toEqual(["rs-staging-b1"]);
+  });
+
+  it("waits until an unwanted container has held no rooms for a while: its players are still hopping", () => {
+    // Removing it reloads Caddy, which resets the TLS handshakes of the sockets its drain just sent
+    // to the next build (#142, release run 48651386140).
+    const wants = [want("staging", "b2")];
+    const justEmptied = (ms: number): Running => running("staging", "b1", 0, 0, true, ms);
+    expect(plan(wants, [justEmptied(0)]).remove).toEqual([]);
+    expect(plan(wants, [justEmptied(EMPTY_REMOVE_MS - 1)]).remove).toEqual([]);
+    expect(plan(wants, [justEmptied(EMPTY_REMOVE_MS)]).remove).toEqual(["rs-staging-b1"]);
+    // A stopped container goes at once: it holds no sockets.
     expect(plan(wants, [running("staging", "b1", 0, null, false)]).remove).toEqual(["rs-staging-b1"]);
   });
 

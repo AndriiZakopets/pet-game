@@ -364,5 +364,9 @@ describe("checkStaging (Form B)", () => {
     expect(checkStaging(staging({ sameSimVersion: false, realtime: moved }))).toEqual([
       "the realtime room moved to a build of another simVersion (live-compatibility.md rule 1)",
     ]);
+    const frozen = { room: "RTRTRT", problems: [], bots: seated(7, onN, { status: "frozen" }) };
+    expect(checkStaging(staging({ sameSimVersion: false, realtime: frozen }))).toEqual([
+      "realtime bot 1 ended frozen on N: the room did not play on (rule 1)",
+    ]);
   });
 });

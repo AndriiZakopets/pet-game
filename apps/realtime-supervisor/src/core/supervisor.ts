@@ -106,11 +106,13 @@ export interface Running {
   readonly health: { readonly rooms: number; readonly draining: boolean } | null;
   /** How long it has not answered `/health`, in ms: 0 when it answered this round. */
   readonly silentMs: number;
+  /** How long it has answered `/health` with no rooms, in ms: 0 when it holds rooms or did not answer. */
+  readonly emptyMs: number;
 }
 
 export interface Plan {
   readonly start: readonly { readonly want: Want; readonly block: number }[];
-  /** Container names to remove: not wanted and reported empty, stopped, or silent for `hungMs`. */
+  /** Container names to remove: not wanted and empty for `EMPTY_REMOVE_MS`, stopped, or silent for `hungMs`. */
   readonly remove: readonly string[];
   /** Wanted builds with no free block this round. */
   readonly unplaced: readonly Want[];
@@ -119,8 +121,33 @@ export interface Plan {
 const key = (lineage: string, build: string): string => `${lineage}/${build}`;
 
 /**
+ * How long an unwanted container must report no rooms before it goes. Removing it changes Caddy's
+ * routes, and a reload resets every TLS handshake in flight (a client sees close 1006). A drain
+ * empties the container by moving its rooms, so its players are opening sockets to the next build
+ * at that moment: removing it in the same round reset six of seven bots' hops (#142, release run
+ * 48651386140). By this time those sockets are open, and open ones survive the reload.
+ */
+export const EMPTY_REMOVE_MS = 30_000;
+
+/**
+ * Since when each container has answered `/health` with no rooms, after a round's answers (`null`:
+ * no answer): a 0-room answer starts the timer (or keeps it), rooms or a missed answer reset it,
+ * and a container the round did not list is gone and dropped. `Running.emptyMs` is `now` minus it.
+ */
+export function nextEmptySince(
+  prev: ReadonlyMap<string, number>,
+  answers: ReadonlyMap<string, Running["health"]>,
+  now: number,
+): Map<string, number> {
+  const next = new Map<string, number>();
+  for (const [name, answer] of answers) if (answer?.rooms === 0) next.set(name, prev.get(name) ?? now);
+  return next;
+}
+
+/**
  * One round: start what is wanted and not running, in the order of `wants` (the VM's own lineages
- * first, so previews never take staging's block); remove what is not wanted once it holds no rooms.
+ * first, so previews never take staging's block); remove what is not wanted once it has held no
+ * rooms for `EMPTY_REMOVE_MS`.
  * A container that is no longer wanted but still holds rooms keeps running until they end
  * (ADR-0007 → drain: N exits only when it has no rooms). One that has not answered for `hungMs`
  * (the shell passes the idle time) is hung: any game on it has long stopped, so it frees its
@@ -135,7 +162,10 @@ export function plan(wants: readonly Want[], running: readonly Running[], hungMs
     const duplicate = kept.has(k) || [...kept.values()].some((other) => other.block === r.block);
     // A running container that missed one health check may still hold games: only its own answer
     // (no rooms) or a stopped process makes it empty. The idle stop still counts it as idle (`busy`).
-    const empty = r.health?.rooms === 0 || !r.alive || (r.health === null && r.silentMs >= hungMs);
+    const empty =
+      (r.health?.rooms === 0 && r.emptyMs >= EMPTY_REMOVE_MS) ||
+      !r.alive ||
+      (r.health === null && r.silentMs >= hungMs);
     if (duplicate || r.block < 0 || r.block >= PORT_BLOCKS || (!wanted.has(k) && empty)) remove.push(r.name);
     else kept.set(k, r);
   }
@@ -274,20 +304,22 @@ export function runningOf(
   alive: boolean,
   health: Running["health"],
   silentMs = 0,
+  emptyMs = 0,
 ): Running | undefined {
   if (labels[LABEL] !== "room-server") return undefined;
   const lineage = labels[`${LABEL}.lineage`];
   const build = labels[`${LABEL}.build`];
   const block = Number(labels[`${LABEL}.block`]);
   if (lineage === undefined || build === undefined || !Number.isInteger(block)) return undefined;
-  return { name, lineage, build, block, alive, health, silentMs };
+  return { name, lineage, build, block, alive, health, silentMs, emptyMs };
 }
 
 // --- Proxy ----------------------------------------------------------------------------------
 
 /**
  * How long a WebSocket stays open after a configuration reload. A container is removed only once
- * it reports no rooms, and the old configuration stays in memory while a stream holds it.
+ * it has reported no rooms for `EMPTY_REMOVE_MS`, and the old configuration stays in memory while a
+ * stream holds it. Only open streams survive a reload: TLS handshakes in flight are reset.
  */
 export const STREAM_CLOSE_DELAY = "24h";
 
