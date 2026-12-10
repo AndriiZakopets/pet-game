@@ -1,0 +1,54 @@
+# Keyless Google Cloud credentials for one job (ADR-0007 → Workload identity federation): the job's
+# GitHub OIDC token is exchanged at Google's STS and the deploy service account is impersonated.
+# Written here instead of google-github-actions/auth because the repository allows GitHub's own
+# actions only (docs/runbooks/github-settings.md); the credentials file has the same
+# `external_account` form. The job needs `permissions: id-token: write`. Afterwards gcloud,
+# OpenTofu, Docker (through gcloud) and firebase-tools use the impersonated account.
+name: gcp-auth
+description: Impersonate a deploy service account through workload identity federation.
+inputs:
+  provider:
+    description: Full resource name of the workload identity provider (repository variable GCP_WORKLOAD_IDENTITY_PROVIDER).
+    required: true
+  service-account:
+    description: Email of the service account to impersonate (GCP_DEPLOY_RELEASE_SA or GCP_DEPLOY_PREVIEW_SA).
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Write the external account credentials
+      shell: bash
+      env:
+        PROVIDER: ${{ inputs.provider }}
+        SERVICE_ACCOUNT: ${{ inputs.service-account }}
+      run: |
+        set -eu
+        [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || { echo "no OIDC token: the job needs permissions: id-token: write"; exit 1; }
+        [ -n "$PROVIDER" ] && [ -n "$SERVICE_ACCOUNT" ] || { echo "provider and service account are required (repository variables)"; exit 1; }
+        creds="$RUNNER_TEMP/gcp-credentials-$GITHUB_JOB.json"
+        umask 077
+        # The request token stays in this file, outside the workspace, for this job only.
+        node -e '
+          const [provider, account, file] = process.argv.slice(1);
+          const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          url.searchParams.set("audience", `https://iam.googleapis.com/${provider}`);
+          const credentials = {
+            type: "external_account",
+            audience: `//iam.googleapis.com/${provider}`,
+            subject_token_type: "urn:ietf:params:oauth:token-type:jwt",
+            token_url: "https://sts.googleapis.com/v1/token",
+            service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${account}:generateAccessToken`,
+            credential_source: {
+              url: url.toString(),
+              headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` },
+              format: { type: "json", subject_token_field_name: "value" },
+            },
+          };
+          require("fs").writeFileSync(file, JSON.stringify(credentials));
+        ' "$PROVIDER" "$SERVICE_ACCOUNT" "$creds"
+        {
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$creds"
+          echo "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$creds"
+          echo "CLOUDSDK_CORE_DISABLE_PROMPTS=1"
+        } >> "$GITHUB_ENV"
+        echo "credentials for $SERVICE_ACCOUNT written"

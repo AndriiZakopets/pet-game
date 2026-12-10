@@ -1,0 +1,14 @@
+# Build context of the room server images (apps/room-server-*/Dockerfile): the repository root.
+# Each image installs and bundles inside the build, so nothing built or installed locally goes in.
+.git
+**/node_modules
+**/dist
+**/.turbo
+.local
+**/playwright-report
+**/test-results
+coverage
+prototypes
+infra
+docs
+backlog

@@ -1,5 +1,6 @@
 {
   "extends": "../tsconfig.base.json",
-  "include": ["commitlint", "licenses", "setup", "worktrees", "vitest.config.ts"],
-  "compilerOptions": { "types": ["node"], "outDir": "dist/tsc" }
+  "include": ["commitlint", "licenses", "release", "setup", "worktrees", "vitest.config.ts"],
+  "compilerOptions": { "types": ["node"], "outDir": "dist/tsc" },
+  "references": [{ "path": "../packages/release-manifest" }]
 }

@@ -1,6 +1,7 @@
 # CI (ADR-0008): runs on every pull request, every push to main and weekly. It always runs;
-# jobs are skipped with `if:`. Today: `affected` → `checks` → `e2e`, and `affected` → `infra`. Later
-# slices of #28 add `mutation` and `preview`; #98–#104 add their checks to `checks`.
+# jobs are skipped with `if:`. Today: `affected` → `checks` → `e2e`, `affected` → `infra` → `plan`
+# (pull requests), and `affected` → `images`. Later slices of #28 add `mutation` and `preview`;
+# #98–#104 add their checks to `checks`. Releases are release.yml's.
 # Locally: `pnpm verify` (code), `pnpm e2e` (browser tests), `sh scripts/checks/all.sh` (docs) and
 # `sh infra/check.sh` (OpenTofu);
 # the secret scan, commit message, format and lint checks run in the git hooks (tests: `.githooks/hooks.test.sh`).
@@ -32,7 +33,7 @@ env:
   LYCHEE_SHA256: 1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a # lychee-x86_64-unknown-linux-gnu.tar.gz
   GITLEAKS_VERSION: "8.30.1"
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb # gitleaks_8.30.1_linux_x64.tar.gz
-  TOFU_VERSION: "1.13.11" # also infra/*/versions.tf → required_version and README.md → Setup
+  TOFU_VERSION: "1.13.11" # also release.yml, infra/*/versions.tf → required_version and README.md → Setup
   TOFU_SHA256: a1a6709a90d0e83a8ad8108df9a1aeec7e9d33127670e5a4ccbe244125a79e44 # tofu_1.13.11_linux_amd64.tar.gz
   TURBO_TELEMETRY_DISABLED: "1"
 
@@ -45,6 +46,7 @@ jobs:
       lockfile_changed: ${{ steps.diff.outputs.lockfile_changed }}
       infra: ${{ steps.diff.outputs.infra }}
       e2e: ${{ steps.e2e.outputs.e2e }}
+      images: ${{ steps.e2e.outputs.images }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,13 +80,13 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - name: Are the web shell or the standard room server affected? (Turborepo's package graph, no install)
+      - name: Are the web shell or the room servers affected? (Turborepo's package graph, no install)
         id: e2e
         env:
           BASE: ${{ steps.diff.outputs.base }}
         run: |
           set -eu
-          if [ -z "$BASE" ]; then e2e=true
+          if [ -z "$BASE" ]; then e2e=true; images=true
           else
             turbo_version=$(sed -n 's/^  turbo: //p' pnpm-workspace.yaml) # the catalog's exact version
             [ -n "$turbo_version" ] || { echo "turbo version not found in pnpm-workspace.yaml"; exit 1; }
@@ -97,9 +99,13 @@ jobs:
             # The web build and the e2e job's setup also run scripts outside the package (turbo.json →
             # "@pet-game/web#build" inputs; `pnpm run setup` installs the browsers); affectedness misses them.
             if [ "$e2e" = false ] && ! git diff --quiet "$BASE" HEAD -- scripts/licenses scripts/setup; then e2e=true; fi
+            # The images: a room server app (its Dockerfile is in the package) or the build context filter.
+            images=$(node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(j.packages.items.some((p) => ["@pet-game/room-server-standard", "@pet-game/room-server-realtime"].includes(p.name)))' "$RUNNER_TEMP/affected.json")
+            if [ "$images" = false ] && ! git diff --quiet "$BASE" HEAD -- .dockerignore; then images=true; fi
           fi
           echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
-          echo "web shell, a room server or probe simulation affected: $e2e"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          echo "web shell, a room server or probe simulation affected: $e2e; room server images: $images"
 
   checks:
     needs: affected
@@ -203,8 +209,7 @@ jobs:
 
   infra:
     # OpenTofu (ADR-0007): format, validate and `tofu test` (plans against mocked providers) for
-    # every root and module in infra/; no credentials and no cloud calls. Real plans with the
-    # deploy identities arrive with the pipelines (#141).
+    # every root and module in infra/; no credentials and no cloud calls. The real plan is `plan`.
     needs: affected
     if: ${{ needs.affected.outputs.infra == 'true' }}
     runs-on: ubuntu-slim
@@ -233,6 +238,114 @@ jobs:
 
       - name: Format, validate, test (sh infra/check.sh)
         run: sh infra/check.sh
+
+  plan:
+    # A real `tofu plan` of both environment roots against Google Cloud (ADR-0007 → IaC), as the
+    # read-only deploy-preview identity: pull requests only (the identity's `preview` role is bound
+    # to pull_request events, infra/bootstrap/wif.tf), without the state lock, so a plan never
+    # blocks release.yml's apply. Dependabot runs get no Actions secrets: without the state
+    # passphrase the plan is skipped with a warning (it needs a Dependabot secret of the same name).
+    # Before release.yml's first apply a root has no state yet, and creating it needs write access:
+    # such a root is planned against an empty local state (a CI-only `backend_override.tf`).
+    needs: [affected, infra]
+    if: ${{ github.event_name == 'pull_request' && needs.affected.outputs.infra == 'true' }}
+    runs-on: ubuntu-latest # gcloud, for the state check
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_VAR_state_passphrase: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+      TF_IN_AUTOMATION: "1"
+      GCP_PROD_PROJECT_ID: ${{ vars.GCP_PROD_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install OpenTofu (pinned, SHA-256 verified)
+        run: |
+          set -eu
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; cd "$RUNNER_TEMP"
+          tofu=tofu_${TOFU_VERSION}_linux_amd64.tar.gz
+          curl -sSfLo "$tofu" "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/$tofu"
+          printf '%s  %s\n' "$TOFU_SHA256" "$tofu" | sha256sum -c -
+          tar -xzf "$tofu" -C "$bin" tofu
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Provider cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/opentofu-plugins
+          key: tofu-providers-${{ hashFiles('infra/**/.terraform.lock.hcl') }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - uses: ./.github/actions/gcp-auth
+        with:
+          provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_DEPLOY_PREVIEW_SA }}
+
+      - name: Plan prod and nonprod (read-only, no lock)
+        run: |
+          set -eu
+          if [ -z "$TF_VAR_state_passphrase" ]; then
+            echo "::warning::secret TOFU_STATE_PASSPHRASE is not available to this run (Dependabot): plan skipped"
+            exit 0
+          fi
+          mkdir -p "$HOME/.cache/opentofu-plugins"
+          export TF_PLUGIN_CACHE_DIR="$HOME/.cache/opentofu-plugins"
+          for env in prod nonprod; do
+            echo "::group::infra/envs/$env"
+            state="gs://$GCP_PROD_PROJECT_ID-tofu-state/envs/$env/default.tfstate"
+            # Only "not found" means never applied; any other error (permissions, auth, the API) fails the job.
+            if ! err=$(gcloud storage objects describe "$state" --format='value(name)' 2>&1 >/dev/null); then
+              if ! printf '%s' "$err" | grep -qiE 'not found|404'; then echo "$err"; exit 1; fi
+              echo "::notice::infra/envs/$env has no state yet (never applied): planning against an empty state"
+              printf 'terraform {\n  backend "local" {}\n}\n' > "infra/envs/$env/backend_override.tf"
+            fi
+            tofu -chdir="infra/envs/$env" init -input=false -lock=false
+            tofu -chdir="infra/envs/$env" plan -input=false -lock=false
+            echo "::endgroup::"
+          done
+
+  images:
+    # The room server images build and start (apps/room-server-*/Dockerfile): the same build
+    # release.yml runs, without pushing anywhere. Runs when a room server app is affected.
+    needs: affected
+    if: ${{ needs.affected.outputs.images == 'true' }}
+    runs-on: ubuntu-latest # Docker
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [room-server-standard, room-server-realtime]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: docker build --pull -f "apps/${{ matrix.app }}/Dockerfile" -t "ci/${{ matrix.app }}" .
+
+      - name: Start and answer /health
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          set -eu
+          docker run -d --name server -p 8080:8080 -e PORT=8080 -e ROOM_STORE=memory -e BUILD=ci "ci/$APP"
+          for _ in $(seq 1 30); do
+            if health=$(curl -sSf http://127.0.0.1:8080/health 2>/dev/null); then
+              echo "$health"
+              echo "$health" | grep -q '"build":"ci"'
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs server
+          exit 1
 
   e2e:
     # ADR-0011 level 8: Playwright with axe in Chromium on pull requests, against the production

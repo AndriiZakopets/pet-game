@@ -1,0 +1,140 @@
+// The release manifest edits that release.yml and ci.yml run (ADR-0007 → Releases, drain and
+// lineages). The edits and decisions are pure, in @pet-game/release-manifest (core/edit.ts); this
+// file reads and writes the files, and every manifest it writes parses (parseManifest). The
+// workflows move the files to and from the bucket with `gcloud storage cp --if-generation-match`.
+//
+//   node scripts/release/manifest.ts init <lineage>                    print an empty manifest
+//   node scripts/release/manifest.ts candidate <file> <deployable> --commit=<sha> --build=<id> [--image=<ref@digest>] [--url=<url>] [--archive=<gs://…>]
+//   node scripts/release/manifest.ts promote <file> <commit>           candidates become the builds; the lineage released <commit>
+//   node scripts/release/manifest.ts drop-candidates <file>            rollback scenario A
+//   node scripts/release/manifest.ts changed <production> <staging>    print the deployables a promotion deploys
+//   node scripts/release/manifest.ts promotable <staging> <tag commit> <parent commit>
+//   node scripts/release/manifest.ts get <file> <deployable> <field>   print one field of an entry ("" when missing)
+//   node scripts/release/manifest.ts commit <file>                     print the commit the lineage last released
+//   node scripts/release/manifest.ts retired-tags <keep builds, comma-separated> <tag>…   print the Cloud Run tags to remove
+import { readFileSync, writeFileSync } from "node:fs";
+import {
+  DEPLOYABLES,
+  type Deployable,
+  type Release,
+  type ReleaseManifest,
+  changedDeployables,
+  dropCandidates,
+  emptyManifest,
+  parseManifest,
+  promotable,
+  markReleased,
+  promoteCandidates,
+  retiredTags,
+  withCandidate,
+} from "@pet-game/release-manifest";
+
+export interface Io {
+  readonly read: (path: string) => string;
+  readonly write: (path: string, text: string) => void;
+  readonly out: (line: string) => void;
+}
+
+export const USAGE =
+  "usage: manifest.ts init <lineage> | candidate <file> <deployable> --commit= --build= [--image=] [--url=] [--archive=] | promote <file> <commit> | drop-candidates <file> | changed <production> <staging> | promotable <staging> <tag commit> <parent commit> | get <file> <deployable> <field> | commit <file> | retired-tags <keep,…> <tag>…";
+
+function usage(): never {
+  throw new Error(USAGE);
+}
+
+function deployable(name: string | undefined): Deployable {
+  const found = DEPLOYABLES.find((d) => d === name);
+  if (found === undefined) throw new Error(`unknown deployable ${String(name)}; one of ${DEPLOYABLES.join(", ")}`);
+  return found;
+}
+
+function serialize(manifest: ReleaseManifest): string {
+  const text = `${JSON.stringify(manifest, null, 2)}\n`;
+  parseManifest(text); // never write a manifest a room server would refuse
+  return text;
+}
+
+function releaseFrom(flags: readonly string[]): Release {
+  const values = new Map<string, string>();
+  for (const flag of flags) {
+    const match = /^--(commit|build|image|url|archive)=(.+)$/.exec(flag);
+    if (match?.[1] === undefined || match[2] === undefined) throw new Error(`unknown argument ${flag}\n${USAGE}`);
+    values.set(match[1], match[2]);
+  }
+  const commit = values.get("commit");
+  const build = values.get("build");
+  if (commit === undefined || build === undefined) throw new Error(`--commit and --build are required\n${USAGE}`);
+  const optional = (name: "image" | "url" | "archive") => {
+    const value = values.get(name);
+    return value === undefined ? {} : { [name]: value };
+  };
+  return { commit, build, ...optional("image"), ...optional("url"), ...optional("archive") };
+}
+
+/** Runs one command; returns the exit code. */
+export function run(argv: readonly string[], io: Io): number {
+  const [command, file, ...rest] = argv;
+  if (file === undefined) usage();
+  const load = (path: string) => parseManifest(io.read(path));
+  switch (command) {
+    case "init":
+      io.out(serialize(emptyManifest(file)).trimEnd());
+      return 0;
+    case "candidate": {
+      const [name, ...flags] = rest;
+      io.write(file, serialize(withCandidate(load(file), deployable(name), releaseFrom(flags))));
+      return 0;
+    }
+    case "promote": {
+      const [commit] = rest;
+      if (commit === undefined) usage();
+      io.write(file, serialize(markReleased(promoteCandidates(load(file)), commit)));
+      return 0;
+    }
+    case "drop-candidates":
+      io.write(file, serialize(dropCandidates(load(file))));
+      return 0;
+    case "changed": {
+      const [staging] = rest;
+      if (staging === undefined) usage();
+      io.out(changedDeployables(load(file), load(staging)).join(" "));
+      return 0;
+    }
+    case "promotable": {
+      const [commit, parent] = rest;
+      if (commit === undefined || parent === undefined) usage();
+      const verdict = promotable(load(file), { commit, parent });
+      io.out(verdict.ok ? "staging passed at the tag commit or its parent" : verdict.reason);
+      return verdict.ok ? 0 : 1;
+    }
+    case "get": {
+      const [name, field] = rest;
+      const fields = ["commit", "build", "image", "url", "archive"] as const;
+      const key = fields.find((f) => f === field);
+      if (key === undefined) usage();
+      io.out(load(file).deployables[deployable(name)]?.[key] ?? "");
+      return 0;
+    }
+    case "commit":
+      io.out(load(file).commit ?? "");
+      return 0;
+    case "retired-tags":
+      io.out(retiredTags(rest, file.split(",")).join(","));
+      return 0;
+    default:
+      return usage();
+  }
+}
+
+if (import.meta.main) {
+  try {
+    process.exitCode = run(process.argv.slice(2), {
+      read: (path) => readFileSync(path, "utf8"),
+      write: (path, text) => writeFileSync(path, text),
+      out: (line) => console.log(line),
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 2;
+  }
+}

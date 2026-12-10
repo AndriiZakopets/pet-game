@@ -9,10 +9,13 @@
 import { z } from "zod";
 import { BUILD_PATTERN, MANIFEST_VERSION, type ReleaseManifest } from "./core/manifest.ts";
 
+export * from "./core/edit.ts";
 export * from "./core/manifest.ts";
 
+const commitSchema = z.string().regex(/^[0-9a-f]{7,40}$/);
+
 const releaseSchema = z.looseObject({
-  commit: z.string().regex(/^[0-9a-f]{7,40}$/),
+  commit: commitSchema,
   build: z.string().regex(BUILD_PATTERN),
   image: z
     .string()
@@ -30,6 +33,7 @@ const entrySchema = releaseSchema.extend({ candidate: releaseSchema.optional() }
 const manifestSchema = z.looseObject({
   version: z.literal(MANIFEST_VERSION),
   lineage: z.string().regex(/^(production|staging|pr-[1-9][0-9]*|local|ci)$/),
+  commit: commitSchema.optional(),
   deployables: z.looseObject({
     web: entrySchema.optional(),
     "room-server-standard": entrySchema.optional(),

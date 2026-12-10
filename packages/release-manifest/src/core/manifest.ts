@@ -45,6 +45,12 @@ export interface Entry extends Release {
 export interface ReleaseManifest {
   readonly version: typeof MANIFEST_VERSION;
   readonly lineage: string;
+  /**
+   * The commit of `main` this lineage last released in full (release.yml writes it when a staging
+   * run passes, with or without new builds). The next run's affected set is computed against it,
+   * and production is promoted only when staging's is the release tag's commit or its parent.
+   */
+  readonly commit?: string | undefined;
   readonly deployables: { readonly [D in Deployable]?: Entry | undefined };
 }
 

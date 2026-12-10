@@ -1,0 +1,324 @@
+# Release (ADR-0003 → Flow, ADR-0007 → Build once, promote, ADR-0008 → Release gate, ADR-0011):
+# every push to `main` releases staging; the push that merges release-please's Release PR also
+# promotes staging's builds to production. Stages: docs/runbooks/release-and-rollback.md.
+#
+#   gate ──┬─ release-please ─────────────────────────────┐
+#          ├─ plan (what changed since staging's commit)  │
+#          └─ infra (tofu apply: prod, then nonprod) ─ build ─ staging ─ promote (tag at this commit)
+#
+# - Production credentials exist only here: the deploy-release identity is bound to this file on
+#   refs/heads/main (infra/bootstrap/wif.tf). Triggers stay `push` to main and `workflow_dispatch`
+#   (never pull_request_target or workflow_run). A dispatch on main retries a failed promotion.
+# - One release at a time, never cancelled (ADR-0003). A run that waits replaces an older waiting
+#   one; the newer run catches up, because `plan` compares with the commit staging last released.
+# - Third-party actions are not allowed (docs/runbooks/github-settings.md): Google Cloud access is
+#   .github/actions/gcp-auth, release-please and firebase-tools run through npx at exact versions
+#   (npm versions are immutable), and gcloud and Docker come with the ubuntu-latest image.
+# - Agents never run any of this by hand; failures after a merge are fixed forward through a PR.
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  REGION: europe-central2
+  GCP_PROD_PROJECT_ID: ${{ vars.GCP_PROD_PROJECT_ID }}
+  GCP_NONPROD_PROJECT_ID: ${{ vars.GCP_NONPROD_PROJECT_ID }}
+  TOFU_VERSION: "1.13.11" # same pin as ci.yml
+  TOFU_SHA256: a1a6709a90d0e83a8ad8108df9a1aeec7e9d33127670e5a4ccbe244125a79e44 # tofu_1.13.11_linux_amd64.tar.gz
+  RELEASE_PLEASE_VERSION: "17.12.0"
+  FIREBASE_TOOLS_VERSION: "15.39.0"
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  gate:
+    # Only a commit a PR merge produced, with that PR's CI green, goes further. A Release PR commit
+    # waits for its own ci.yml push run. Anything else fails and opens an alarm issue.
+    runs-on: ubuntu-slim
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: write
+    outputs:
+      pr: ${{ steps.gate.outputs.pr }}
+      release_pr: ${{ steps.gate.outputs.release_pr }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Release gate
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release/check-gate.ts
+
+  release-please:
+    # Keeps the Release PR current; when this push merged it, tags vX.Y.Z and makes the GitHub
+    # Release. `tag_at_head`: this commit carries the release tag, so `promote` runs.
+    needs: gate
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      tag_at_head: ${{ steps.tag.outputs.tag_at_head }}
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Release, then the Release PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          rp() { npx --yes "release-please@$RELEASE_PLEASE_VERSION" "$@" --token="$GH_TOKEN" --repo-url="$GITHUB_REPOSITORY"; }
+          rp github-release
+          rp release-pr
+      - name: Is this commit a release tag?
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=$(node -p "require('./.release-please-manifest.json')['.'] ?? ''")
+          tag_at_head=false; tag=""
+          if [ -n "$version" ]; then
+            tag="v$version"
+            target=$(curl -sSf -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$tag" | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).sha" || true)
+            [ "$target" = "$GITHUB_SHA" ] && tag_at_head=true
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "tag_at_head=$tag_at_head" >> "$GITHUB_OUTPUT"
+          echo "release tag: ${tag:-none}; at this commit: $tag_at_head"
+
+  plan:
+    # What this run releases: deployables affected since the commit staging last released, plus
+    # any staging has no entry for (scripts/release/affected.ts).
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      deployables: ${{ steps.affected.outputs.deployables }}
+      web: ${{ steps.affected.outputs.web }}
+      standard: ${{ steps.affected.outputs.room-server-standard }}
+      realtime: ${{ steps.affected.outputs.room-server-realtime }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm-install
+        with:
+          filter: "@pet-game/scripts..."
+      - uses: ./.github/actions/gcp-auth
+        with:
+          provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_DEPLOY_RELEASE_SA }}
+      - name: Affected deployables
+        id: affected
+        run: |
+          set -eu
+          m="$RUNNER_TEMP/staging.json"
+          # Before the first apply the bucket does not exist yet: no manifest, so everything.
+          generation=$(scripts/release/deploy.sh manifest-get staging "$m" 2>/dev/null || echo 0)
+          base=""; deployed=""
+          if [ "$generation" != 0 ] && [ -s "$m" ]; then
+            base=$(node scripts/release/manifest.ts commit "$m")
+            for d in web room-server-standard room-server-realtime; do
+              [ -n "$(node scripts/release/manifest.ts get "$m" "$d" build)" ] && deployed="$deployed $d"
+            done
+          fi
+          node scripts/release/affected-cli.ts "$base" "$deployed"
+
+  infra:
+    # OpenTofu as deploy-release: prod first (the release images and identities both projects
+    # use), then nonprod. A root is applied only when its plan has changes.
+    needs: gate
+    runs-on: ubuntu-slim
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_VAR_state_passphrase: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+      TF_IN_AUTOMATION: "1"
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.tofu-plugins
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Install OpenTofu (pinned, SHA-256 verified)
+        run: |
+          set -eu
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin" "$TF_PLUGIN_CACHE_DIR"; cd "$RUNNER_TEMP"
+          tofu=tofu_${TOFU_VERSION}_linux_amd64.tar.gz
+          curl -sSfLo "$tofu" "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/$tofu"
+          printf '%s  %s\n' "$TOFU_SHA256" "$tofu" | sha256sum -c -
+          tar -xzf "$tofu" -C "$bin" tofu
+          echo "$bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/gcp-auth
+        with:
+          provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_DEPLOY_RELEASE_SA }}
+      - name: Apply prod, then nonprod
+        run: |
+          set -eu
+          [ -n "$TF_VAR_state_passphrase" ] || { echo "secret TOFU_STATE_PASSPHRASE is not set"; exit 1; }
+          for env in prod nonprod; do
+            echo "::group::infra/envs/$env"
+            tofu -chdir="infra/envs/$env" init -input=false
+            status=0
+            tofu -chdir="infra/envs/$env" plan -input=false -detailed-exitcode -out=release.tfplan || status=$?
+            case "$status" in
+              0) echo "infra/envs/$env: no changes" ;;
+              2) tofu -chdir="infra/envs/$env" apply -input=false release.tfplan ;;
+              *) exit "$status" ;;
+            esac
+            echo "::endgroup::"
+          done
+
+  build:
+    # Build once (ADR-0007): each affected image into prod's `releases` repository, tagged with the
+    # commit and recorded by digest; the web shell as an archive with its firebase.json.
+    needs: [gate, plan, infra]
+    if: ${{ needs.plan.outputs.deployables != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      build: ${{ steps.id.outputs.build }}
+      standard_image: ${{ steps.images.outputs.room-server-standard }}
+      realtime_image: ${{ steps.images.outputs.room-server-realtime }}
+      web_archive: ${{ steps.web.outputs.archive }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build id
+        id: id
+        # <commit>-r<run>: unique per run, ≤ 40 characters, usable as the Cloud Run tag b-<build>.
+        run: echo "build=${GITHUB_SHA::7}-r${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/gcp-auth
+        with:
+          provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_DEPLOY_RELEASE_SA }}
+      - name: Images
+        id: images
+        env:
+          STANDARD: ${{ needs.plan.outputs.standard }}
+          REALTIME: ${{ needs.plan.outputs.realtime }}
+        run: |
+          set -eu
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          repo="$REGION-docker.pkg.dev/$GCP_PROD_PROJECT_ID/releases"
+          for app in room-server-standard room-server-realtime; do
+            case "$app" in room-server-standard) wanted=$STANDARD ;; *) wanted=$REALTIME ;; esac
+            [ "$wanted" = true ] || continue
+            docker build --pull -f "apps/$app/Dockerfile" -t "$repo/$app:$GITHUB_SHA" .
+            docker push "$repo/$app:$GITHUB_SHA"
+            digest=$(docker inspect --format='{{index .RepoDigests 0}}' "$repo/$app:$GITHUB_SHA")
+            echo "$app=$digest" >> "$GITHUB_OUTPUT"
+            echo "$app: $digest"
+          done
+      - uses: ./.github/actions/pnpm-install
+        if: ${{ needs.plan.outputs.web == 'true' }}
+        with:
+          filter: "@pet-game/web..."
+      - name: Web archive
+        id: web
+        if: ${{ needs.plan.outputs.web == 'true' }}
+        env:
+          BUILD: ${{ steps.id.outputs.build }}
+        run: |
+          set -eu
+          pnpm --filter @pet-game/web build
+          tar -czf "$RUNNER_TEMP/web.tar.gz" -C apps/web firebase.json dist
+          archive="gs://$GCP_PROD_PROJECT_ID-releases/web/$BUILD.tar.gz"
+          gcloud storage cp "$RUNNER_TEMP/web.tar.gz" "$archive" --if-generation-match=0 --quiet
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+
+  staging:
+    # Deploy dark → manifest candidate → smoke → 5-minute canary → promote (manifest, then traffic,
+    # then the web channel goes live). With nothing affected it only records the commit, which
+    # `promote` and the next `plan` read. A failure drops the candidates (rollback scenario A).
+    needs: [gate, plan, infra, build]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.plan.result == 'success' && needs.infra.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      LINEAGE: staging
+      BUILD: ${{ needs.build.outputs.build }}
+      STANDARD_IMAGE: ${{ needs.build.outputs.standard_image }}
+      REALTIME_IMAGE: ${{ needs.build.outputs.realtime_image }}
+      WEB_ARCHIVE: ${{ needs.build.outputs.web_archive }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm-install
+        with:
+          filter: "@pet-game/scripts... @pet-game/bots..."
+      - uses: ./.github/actions/gcp-auth
+        with:
+          provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_DEPLOY_RELEASE_SA }}
+      - name: Release staging
+        run: scripts/release/release-lineage.sh "$LINEAGE" "$GITHUB_SHA"
+
+  promote:
+    # Production takes staging's builds, by the same digests and archives, when this commit carries
+    # the release tag and staging passed at it or its parent (ADR-0003 → Flow, step 4).
+    needs: [gate, release-please, staging]
+    if: ${{ !cancelled() && needs.staging.result == 'success' && needs.release-please.outputs.tag_at_head == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm-install
+        with:
+          filter: "@pet-game/scripts... @pet-game/bots..."
+      - uses: ./.github/actions/gcp-auth
+        with:
+          provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_DEPLOY_RELEASE_SA }}
+      - name: Promote ${{ needs.release-please.outputs.tag }} to production
+        run: scripts/release/promote.sh "$GITHUB_SHA" "$(git rev-parse HEAD^)"

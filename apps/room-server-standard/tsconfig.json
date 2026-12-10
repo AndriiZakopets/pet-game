@@ -1,6 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "vitest.config.ts"],
+  "include": ["src", "build.ts", "vitest.config.ts"],
   "compilerOptions": { "outDir": "dist/tsc", "types": ["node"] },
   "references": [{ "path": "../../games/probe/manifest" }, { "path": "../../packages/room-server" }]
 }

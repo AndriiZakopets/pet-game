@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Releases one lineage (staging or production) through the stages of
+# docs/runbooks/release-and-rollback.md, for release.yml's `staging` and `promote` jobs:
+#   1. deploy dark: room-standard as tag b-<build>, the realtime build's VM path, the web archive
+#      on the `release` Hosting channel; all written to the manifest as candidates;
+#   2. smoke: scripts in apps/bots against the dark room-standard build; the web channel serves
+#      the build and its config.json;
+#   3. canary (staging only): the smoke again every 20 s for CANARY_SECONDS (5 minutes, ADR-0011);
+#   4. promote: the manifest's candidates become its builds (old processes drain), then
+#      room-standard's main-URL traffic and the web channel go live; older tags are retired.
+# A failure drops the candidates and the dark tag (rollback scenario A); nothing reached players.
+#
+#   release-lineage.sh <lineage> <commit the lineage then runs>
+#
+# What to deploy comes from the environment; an empty image or archive skips that deployable:
+#   STANDARD_IMAGE, REALTIME_IMAGE, WEB_ARCHIVE    image@digest / gs:// archive
+#   BUILD                                          the build id (staging: this run's)
+#   STANDARD_BUILD, REALTIME_BUILD, WEB_BUILD      per deployable, default BUILD (production: staging's)
+#   STANDARD_COMMIT, REALTIME_COMMIT, WEB_COMMIT   per deployable, default <commit>
+set -euo pipefail
+
+lineage=${1:?lineage}
+commit=${2:?commit}
+here=$(dirname "$0")
+deploy() { "$here/deploy.sh" "$@"; }
+manifest() { node "$here/manifest.ts" "$@"; }
+
+STANDARD_IMAGE=${STANDARD_IMAGE:-}
+REALTIME_IMAGE=${REALTIME_IMAGE:-}
+WEB_ARCHIVE=${WEB_ARCHIVE:-}
+BUILD=${BUILD:-}
+STANDARD_BUILD=${STANDARD_BUILD:-$BUILD}
+REALTIME_BUILD=${REALTIME_BUILD:-$BUILD}
+WEB_BUILD=${WEB_BUILD:-$BUILD}
+CANARY_SECONDS=${CANARY_SECONDS:-300}
+
+m=$(mktemp)
+generation=$(deploy manifest-get "$lineage" "$m")
+[ "$generation" != 0 ] || manifest init "$lineage" > "$m"
+previous_standard=$(manifest get "$m" room-server-standard build)
+
+pending=false
+dark_tag=""
+rollback() {
+  status=$?
+  [ "$status" -ne 0 ] || return 0
+  echo "release of $lineage failed: dropping the candidates (rollback scenario A)" >&2
+  if [ "$pending" = true ]; then
+    manifest drop-candidates "$m"
+    deploy manifest-put "$lineage" "$m" "$generation" > /dev/null || echo "could not write the manifest back; fix it by hand (runbook)" >&2
+  fi
+  [ -z "$dark_tag" ] || deploy untag "$lineage" "$dark_tag" || true
+  exit "$status"
+}
+trap rollback EXIT
+
+# 1. Deploy dark.
+standard_url=""
+if [ -n "$STANDARD_IMAGE" ]; then
+  standard_url=$(deploy standard "$lineage" "$STANDARD_IMAGE" "$STANDARD_BUILD")
+  dark_tag=$STANDARD_BUILD
+  manifest candidate "$m" room-server-standard --commit="${STANDARD_COMMIT:-$commit}" --build="$STANDARD_BUILD" \
+    --image="$STANDARD_IMAGE" --url="$standard_url"
+fi
+if [ -n "$REALTIME_IMAGE" ]; then
+  # The VM starts the candidate next to the current build (#141, realtime-pool supervisor).
+  manifest candidate "$m" room-server-realtime --commit="${REALTIME_COMMIT:-$commit}" --build="$REALTIME_BUILD" \
+    --image="$REALTIME_IMAGE" --url="$(deploy realtime-url "$lineage" "$REALTIME_BUILD")"
+fi
+web_url=""
+if [ -n "$WEB_ARCHIVE" ]; then
+  web_url=$(deploy web "$lineage" "$WEB_ARCHIVE" "$WEB_BUILD")
+  manifest candidate "$m" web --commit="${WEB_COMMIT:-$commit}" --build="$WEB_BUILD" --archive="$WEB_ARCHIVE" --url="$web_url"
+fi
+if [ -n "$STANDARD_IMAGE$REALTIME_IMAGE$WEB_ARCHIVE" ]; then
+  generation=$(deploy manifest-put "$lineage" "$m" "$generation")
+  pending=true
+fi
+
+# 2. Smoke, 3. canary.
+smoke() { pnpm --silent --filter @pet-game/bots smoke -- "$@"; }
+if [ -n "$standard_url" ]; then
+  smoke --url="$standard_url" --build="$STANDARD_BUILD"
+  [ "$lineage" != staging ] || smoke --url="$standard_url" --build="$STANDARD_BUILD" --repeat-for="$CANARY_SECONDS"
+fi
+if [ -n "$web_url" ]; then
+  served=$(curl -sSf "${web_url%/}/build.txt")
+  [ "$served" = "$WEB_BUILD" ] || { echo "web channel serves build $served, not $WEB_BUILD" >&2; exit 1; }
+  curl -sSf "${web_url%/}/config.json" | grep -qF "$(deploy main-url "$lineage")" ||
+    { echo "web channel's config.json does not name this lineage's room server" >&2; exit 1; }
+  curl -sSf "${web_url%/}/" | grep -q '<div id="root"' || { echo "web channel serves no app shell" >&2; exit 1; }
+fi
+
+# 4. Promote: the manifest first (old processes see it and drain), then traffic and the web.
+manifest promote "$m" "$commit"
+generation=$(deploy manifest-put "$lineage" "$m" "$generation")
+pending=false
+dark_tag=""
+[ -z "$standard_url" ] || deploy traffic "$lineage" "$STANDARD_BUILD" "$previous_standard"
+[ -z "$web_url" ] || deploy web-live "$lineage"
+echo "$lineage now runs $commit: $(tr -d '\n ' < "$m")"

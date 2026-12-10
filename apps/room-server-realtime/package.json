@@ -4,6 +4,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
+    "build": "node build.ts",
     "dev": "node --watch src/main.ts",
     "start": "node src/main.ts",
     "test": "vitest run"
@@ -14,10 +15,12 @@
     "@pet-game/room-protocol": "workspace:*",
     "@pet-game/room-server": "workspace:*",
     "@pet-game/sync-realtime": "workspace:*",
-    "@pet-game/transport-webrtc": "workspace:*"
+    "@pet-game/transport-webrtc": "workspace:*",
+    "node-datachannel": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "esbuild": "catalog:",
     "vitest": "catalog:"
   }
 }

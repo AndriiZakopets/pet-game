@@ -2,7 +2,7 @@
 
 Commands for the workflow in [ADR-0003](adr/0003-git-workflow.md) (Accepted 2026-12-06). Background and scenarios: [research 007](research/007-git-workflow.md).
 
-Until [#28](https://github.com/AndriiZakopets/pet-game/issues/28) adds `release.yml`, release-please and the full PR checks (today `.github/workflows/ci.yml` runs the docs, secret, format, lint, type, test and license checks), steps marked *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))* describe the target and have no automation yet.
+`.github/workflows/ci.yml` runs the PR checks and `.github/workflows/release.yml` releases `main` (staging on every merge, production on a Release PR; [docs/runbooks/release-and-rollback.md](runbooks/release-and-rollback.md) → Pipeline). Steps marked *([#141](https://github.com/AndriiZakopets/pet-game/issues/141))* describe the target and have no automation yet: per-PR previews.
 
 ## Once per clone
 
@@ -59,9 +59,9 @@ git fetch origin && git rebase origin/main && git push --force-with-lease
 gh pr checks                          # CI green
 ```
 
-After the independent review loop (`docs/standards/ai-agents.md` → Review and merge, ADR-0021), the agent (or the orchestrator) runs the merge checklist in Review and merge 5 and merges with **squash** on the reviewed head (`gh pr merge <n> --squash --match-head-commit <sha>`); the branch is deleted on merge. `main` then deploys to staging *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*.
+After the independent review loop (`docs/standards/ai-agents.md` → Review and merge, ADR-0021), the agent (or the orchestrator) runs the merge checklist in Review and merge 5 and merges with **squash** on the reviewed head (`gh pr merge <n> --squash --match-head-commit <sha>`); the branch is deleted on merge. `main` then deploys to staging (`release.yml`).
 
-## Release *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*
+## Release
 
 release-please keeps a Release PR (`chore(main): release X.Y.Z`) open with the next version and `CHANGELOG.md`. When staging looks good, the owner merges it:
 
@@ -70,7 +70,11 @@ gh pr list --label "autorelease: pending"
 gh pr merge <number> --squash
 ```
 
-That creates tag `vX.Y.Z` and a GitHub Release; the same push-to-`main` run of `release.yml` sees release-please's `release_created` output and promotes the staged builds to production.
+That creates tag `vX.Y.Z` and a GitHub Release; the same push-to-`main` run of `release.yml` finds the tag at its commit and promotes the staged builds to production. If that promotion failed, a manual run retries it once staging is green at the tag commit or its parent:
+
+```sh
+gh workflow run release.yml --ref main
+```
 
 ## Hotfix
 

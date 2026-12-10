@@ -6,6 +6,9 @@
   "scripts": {
     "test": "vitest run"
   },
+  "dependencies": {
+    "@pet-game/release-manifest": "workspace:*"
+  },
   "devDependencies": {
     "@commitlint/lint": "catalog:",
     "@commitlint/load": "catalog:",
