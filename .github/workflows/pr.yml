@@ -7,6 +7,8 @@
 # An `edited` event that changed only the body skips the job (#202: agents edit bodies often),
 # unless the PR carries `do-not-merge`, so a skipped run never stands in for that failure. Such a
 # run gets its own concurrency group, so it never cancels a run that checks.
+# GitHub then shows `pr` as skipped, which can hide an earlier failed title check, so the merge
+# checklist (`review-change` step 5) also runs commitlint on the title.
 # GitHub Free cannot make checks required (ADR-0008); the merge checklist (`review-change`) waits for green.
 # Actions are pinned by full commit SHA like in ci.yml; Dependabot updates the pins.
 name: pr

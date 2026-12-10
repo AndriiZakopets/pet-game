@@ -119,6 +119,7 @@ Owner's decision (2026-12-07, ADR-0021): nobody reviews PRs by hand; agents revi
    - After any `Refs #N` merge the issue is still open; if a branch link closed it, the agent reopens it with a comment (#168).
    - The head SHA is the one the last `ready` review saw, or differs from it only by a conflict-free rebase onto `origin/main`; anything else needs another round.
    - The checks are green on that SHA (if the PR has checks).
+   - The title passes commitlint (`gh pr view <n> --json title --jq .title | pnpm exec commitlint`): `pr.yml` skips body-only edits ([#202](https://github.com/AndriiZakopets/pet-game/issues/202)), and the skipped run can hide an earlier failed title check.
    - No case of rule 6 applies.
 
    After the merge: `pnpm worktrees:prune --apply` (Task lifecycle 9).
