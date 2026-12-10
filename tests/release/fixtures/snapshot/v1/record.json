@@ -85,7 +85,6 @@
     "createdAt": 1796900000000,
     "lastActivityAt": 1796900030000,
     "closedAt": null,
-    "epoch": 0,
-    "snapshot": null
+    "epoch": 0
   }
 }

@@ -1,6 +1,6 @@
 {
   "protocol/v1/control.json": "b1f12abe244e8e88e64e6efe239e1de0f446f911481507205b61cb0921127e30",
   "protocol/v1/game.json": "024c58cccffc4493ef7fb064ae0a9e722cbe9ea94a51cc3d150c704ff9da544e",
-  "snapshot/v1/record.json": "acec7533f36daabe152af99dca9e326a37f996a4cedbb0dd9f0f22c6e7f26740",
+  "snapshot/v1/record.json": "8c0cfd70777e00c455f9de5a324663d4f77a73f43d78bdd1df0cc68e1ab2cf97",
   "snapshot/v1/state.json": "7f2de0601964f2db67a5eb8619fe53369e94234f7d197645b4a96fa25a5d1b75"
 }

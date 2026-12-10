@@ -136,16 +136,13 @@ export function sampleRecord(): RoomRecord {
   };
 }
 
-/** The lobby room of `probe-event` (no game, no snapshot): what every build has written since rooms exist. */
+/**
+ * The lobby room of `probe-event` as every build has written it since rooms exist: no `snapshot`
+ * field at all (builds before #142 never wrote one; later ones write `null`).
+ */
 export function sampleLobbyRecord(): RoomRecord {
-  return {
-    ...sampleRecord(),
-    gameId: probeEvent.id,
-    status: "lobby",
-    epoch: 0,
-    location: lobbyLocation,
-    snapshot: null,
-  };
+  const { snapshot: _none, ...record } = sampleRecord();
+  return { ...record, gameId: probeEvent.id, status: "lobby", epoch: 0, location: lobbyLocation };
 }
 const lobbyLocation = { pool: "standard", hostUrl: "https://room.example", build: "b1" } as const;
 
