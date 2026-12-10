@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { type Io, run } from "./manifest.ts";
+
+const A = "a".repeat(40);
+const B = "b".repeat(40);
+const IMAGE = `europe-central2-docker.pkg.dev/p/releases/room-server-standard@sha256:${"0".repeat(64)}`;
+const URL_2 = "https://b-2---room-standard-1.europe-central2.run.app";
+
+function memory(files: Record<string, string> = {}) {
+  const out: string[] = [];
+  const io: Io = {
+    read: (path) => {
+      const text = files[path];
+      if (text === undefined) throw new Error(`no file ${path}`);
+      return text;
+    },
+    write: (path, text) => {
+      files[path] = text;
+    },
+    out: (line) => out.push(line),
+  };
+  return { io, files, out };
+}
+
+describe("manifest.ts", () => {
+  it("takes a staging manifest through a release: init, candidate, promote", () => {
+    const m = memory();
+    expect(run(["init", "staging"], m.io)).toBe(0);
+    m.files["s.json"] = m.out.pop() ?? "";
+    expect(JSON.parse(m.files["s.json"])).toEqual({ version: 1, lineage: "staging", deployables: {} });
+
+    run(
+      [
+        "candidate",
+        "s.json",
+        "room-server-standard",
+        `--commit=${B}`,
+        "--build=2",
+        `--image=${IMAGE}`,
+        `--url=${URL_2}`,
+      ],
+      m.io,
+    );
+    run(["get", "s.json", "room-server-standard", "url"], m.io);
+    expect(m.out.pop()).toBe(URL_2);
+
+    run(["promote", "s.json", B], m.io);
+    const promoted = JSON.parse(m.files["s.json"]);
+    expect(promoted.commit).toBe(B);
+    expect(promoted.deployables["room-server-standard"]).toEqual({ commit: B, build: "2", image: IMAGE, url: URL_2 });
+    run(["commit", "s.json"], m.io);
+    expect(m.out.pop()).toBe(B);
+    run(["get", "s.json", "web", "build"], m.io);
+    expect(m.out.pop()).toBe("");
+  });
+
+  it("drops candidates, lists what changed and decides promotion", () => {
+    const staging = { version: 1, lineage: "staging", commit: B, deployables: { web: { commit: B, build: "2" } } };
+    const production = { version: 1, lineage: "production", deployables: { web: { commit: A, build: "1" } } };
+    const m = memory({ "s.json": JSON.stringify(staging), "p.json": JSON.stringify(production) });
+
+    run(["changed", "p.json", "s.json"], m.io);
+    expect(m.out.pop()).toBe("web");
+    expect(run(["promotable", "s.json", B, A], m.io)).toBe(0);
+    expect(run(["promotable", "s.json", A, A], m.io)).toBe(1);
+    expect(m.out.pop()).toMatch(/neither the tag commit/);
+
+    run(["candidate", "s.json", "web", `--commit=${A}`, "--build=3", "--archive=gs://b/web/3.tar.gz"], m.io);
+    run(["drop-candidates", "s.json"], m.io);
+    expect(JSON.parse(m.files["s.json"] ?? "")).toEqual(staging);
+  });
+
+  it.each([
+    [[], /usage/],
+    [["init"], /usage/],
+    [["nope", "x"], /usage/],
+    [["candidate", "s.json", "api", "--commit=x"], /unknown deployable api/],
+    [["candidate", "s.json", "web", "--build=1"], /--commit and --build are required/],
+    [["candidate", "s.json", "web", "--color=red"], /unknown argument --color=red/],
+    [["candidate", "s.json", "web", "--commit=xyz", "--build=1"], /invalid/],
+    [["promote", "s.json"], /usage/],
+    [["changed", "s.json"], /usage/],
+    [["promotable", "s.json", A], /usage/],
+    [["get", "s.json", "web", "secret"], /usage/],
+  ])("refuses %j", (argv, reason) => {
+    const m = memory({ "s.json": JSON.stringify({ version: 1, lineage: "staging", deployables: {} }) });
+    expect(() => run(argv, m.io)).toThrow(reason);
+  });
+});

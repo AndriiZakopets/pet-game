@@ -1,0 +1,132 @@
+import { fc, test } from "@fast-check/vitest";
+import { describe, expect, it } from "vitest";
+import {
+  changedDeployables,
+  dropCandidates,
+  emptyManifest,
+  markReleased,
+  promotable,
+  promoteCandidates,
+  withCandidate,
+} from "./edit.ts";
+import { BUILD_PATTERN, type Release, type ReleaseManifest, poolState } from "./manifest.ts";
+
+const A = "a".repeat(40);
+const B = "b".repeat(40);
+const C = "c".repeat(40);
+
+function release(build: string, commit = A): Release {
+  return { commit, build, url: `https://b-${build}---room-standard-1.europe-central2.run.app` };
+}
+
+describe("deploy dark, promote, drop", () => {
+  it("starts a lineage with no entries", () => {
+    expect(emptyManifest("staging")).toEqual({ version: 1, lineage: "staging", deployables: {} });
+  });
+
+  it("makes the first release of a deployable both the entry and its candidate", () => {
+    const next = withCandidate(emptyManifest("staging"), "room-server-standard", release("1"));
+    expect(next.deployables["room-server-standard"]).toEqual({ ...release("1"), candidate: release("1") });
+    expect(poolState(next, "standard", "1").draining).toBe(false);
+  });
+
+  it("keeps the entry's build serving while a candidate is dark, then promotes it", () => {
+    const current: ReleaseManifest = {
+      ...emptyManifest("staging"),
+      deployables: {
+        "room-server-standard": release("1"),
+        web: { commit: A, build: "1", archive: "gs://b/web/1.tar.gz" },
+      },
+    };
+    const dark = withCandidate(current, "room-server-standard", release("2", B));
+    expect(poolState(dark, "standard", "1")).toEqual({ draining: false, target: release("1") });
+    expect(poolState(dark, "standard", "2").draining).toBe(false);
+
+    const promoted = promoteCandidates(dark);
+    expect(promoted.deployables["room-server-standard"]).toEqual(release("2", B));
+    expect(promoted.deployables.web).toEqual(current.deployables.web);
+    expect(poolState(promoted, "standard", "1").draining).toBe(true);
+  });
+
+  it("drops the candidates and leaves the entries as they were (rollback scenario A)", () => {
+    const current: ReleaseManifest = {
+      ...emptyManifest("staging"),
+      deployables: { "room-server-realtime": release("1") },
+    };
+    const dark = withCandidate(withCandidate(current, "room-server-realtime", release("2")), "web", release("2"));
+    const dropped = dropCandidates(dark);
+    expect(dropped.deployables["room-server-realtime"]).toEqual(release("1"));
+    expect(dropped.deployables.web).toEqual(release("2"));
+    expect(dropped.deployables["room-server-standard"]).toBeUndefined();
+  });
+
+  it("keeps fields it does not know (live-compatibility.md rule 6)", () => {
+    const current = { ...emptyManifest("staging"), extra: 1, deployables: { web: { ...release("1"), note: "n" } } };
+    const next = promoteCandidates(withCandidate(current, "web", release("2")));
+    expect(next).toMatchObject({ extra: 1 });
+    expect(dropCandidates(current).deployables.web).toMatchObject({ note: "n" });
+  });
+
+  it("records the commit the lineage released", () => {
+    expect(markReleased(emptyManifest("staging"), C).commit).toBe(C);
+  });
+
+  test.prop([fc.stringMatching(BUILD_PATTERN), fc.stringMatching(BUILD_PATTERN)])(
+    "after a promotion only the candidate's build serves; before it both do",
+    (old, next) => {
+      fc.pre(old !== next);
+      const dark = withCandidate(
+        { ...emptyManifest("ci"), deployables: { "room-server-realtime": release(old) } },
+        "room-server-realtime",
+        release(next),
+      );
+      expect([poolState(dark, "realtime", old).draining, poolState(dark, "realtime", next).draining]).toEqual([
+        false,
+        false,
+      ]);
+      const promoted = promoteCandidates(dark);
+      expect([poolState(promoted, "realtime", old).draining, poolState(promoted, "realtime", next).draining]).toEqual([
+        true,
+        false,
+      ]);
+    },
+  );
+});
+
+describe("promotion to production", () => {
+  const staging: ReleaseManifest = {
+    ...emptyManifest("staging"),
+    commit: B,
+    deployables: { web: release("2"), "room-server-standard": release("1"), "room-server-realtime": release("3") },
+  };
+
+  it("deploys the deployables whose build differs, in a fixed order", () => {
+    const production: ReleaseManifest = {
+      ...emptyManifest("production"),
+      deployables: { "room-server-standard": release("1"), web: release("1") },
+    };
+    expect(changedDeployables(production, staging)).toEqual(["web", "room-server-realtime"]);
+    expect(changedDeployables(staging, emptyManifest("staging"))).toEqual([]);
+  });
+
+  it("goes ahead when staging released the tag commit or its parent", () => {
+    expect(promotable(staging, { commit: B, parent: A })).toEqual({ ok: true });
+    expect(promotable(staging, { commit: C, parent: B })).toEqual({ ok: true });
+  });
+
+  it("refuses when staging moved on, never released, or has a candidate pending", () => {
+    expect(promotable(staging, { commit: C, parent: A })).toEqual({
+      ok: false,
+      reason: `staging last released ${B}, neither the tag commit ${C} nor its parent ${A}`,
+    });
+    expect(promotable(emptyManifest("staging"), { commit: B, parent: A })).toEqual({
+      ok: false,
+      reason: "staging has not released a commit yet",
+    });
+    const pending = withCandidate(staging, "room-server-standard", release("4"));
+    expect(promotable(pending, { commit: B, parent: A })).toEqual({
+      ok: false,
+      reason: "staging has candidates still pending: room-server-standard",
+    });
+  });
+});

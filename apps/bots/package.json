@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/main.ts",
+    "smoke": "node src/smoke-main.ts",
     "test": "vitest run"
   },
   "dependencies": {

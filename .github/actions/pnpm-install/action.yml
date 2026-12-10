@@ -1,0 +1,27 @@
+# Node at .node-version, pnpm at package.json → packageManager, and a frozen install of the
+# workspace packages a release job runs (`--filter`), as ci.yml's jobs do it. Needs a checkout.
+name: pnpm-install
+description: Set up Node and pnpm and install some workspace packages with their dependencies.
+inputs:
+  filter:
+    description: pnpm --filter selectors, space-separated (e.g. "@pet-game/scripts... @pet-game/bots...").
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .node-version
+
+    - name: Install pnpm and the packages
+      shell: bash
+      env:
+        FILTER: ${{ inputs.filter }}
+      run: |
+        set -eu
+        version=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
+        npm install --global "pnpm@$version"
+        args=""
+        for f in $FILTER; do args="$args --filter $f"; done
+        # shellcheck disable=SC2086 # one --filter per selector
+        pnpm install --frozen-lockfile $args

@@ -14,6 +14,7 @@ const release = (build: string) => ({
 const MANIFEST: ReleaseManifest = {
   version: 1,
   lineage: "staging",
+  commit: SHA,
   deployables: {
     web: { commit: SHA, build: "41", archive: "gs://p-releases/web/41.tar.gz" },
     "room-server-standard": { ...release("41"), candidate: release("42") },
@@ -51,6 +52,7 @@ describe("parseManifest", () => {
       JSON.stringify({ ...MANIFEST, deployables: { web: { commit: SHA, build: "Build_1" } } }),
       /build/,
     ],
+    ["a released commit that is not a SHA", JSON.stringify({ ...MANIFEST, commit: "main" }), /commit/],
     [
       "an image by tag, not by digest",
       JSON.stringify({ ...MANIFEST, deployables: { web: { ...release("1"), image: "x/y:latest" } } }),

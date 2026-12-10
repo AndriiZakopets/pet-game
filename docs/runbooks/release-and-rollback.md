@@ -1,6 +1,6 @@
 # Release and rollback
 
-The generic procedure, and how it maps onto the Google Cloud services of ADR-0007 (Accepted; verified live in task-20) in "On Google Cloud" below. Concrete commands and pipeline wiring are filled in by [#28](https://github.com/AndriiZakopets/pet-game/issues/28) (bootstrap). Every step below is automated by the pipeline; the manual commands exist for emergencies only.
+The generic procedure, how it maps onto the Google Cloud services of ADR-0007 (Accepted; verified live in task-20) in "On Google Cloud", and the pipeline that runs it in "Pipeline" below. Every step is automated by `.github/workflows/release.yml`; the manual commands exist for emergencies only.
 
 ## Terms
 
@@ -78,6 +78,31 @@ When the realtime VM is stopped, a realtime release is only stage 4: the next st
 | F. Broken client bundle only | `firebase hosting:rollback` to the previous release (or redeploy its archive); servers untouched. |
 
 Rollback is per deployable: the other entries of the manifest are not touched.
+
+## Pipeline (`release.yml`)
+
+Every push to `main` runs `.github/workflows/release.yml`, one run at a time (concurrency group `release`, never cancelled). Its jobs:
+
+| Job | What it does | Code |
+|---|---|---|
+| `gate` | Stage 0: deploys only a commit a PR merge produced whose PR CI passed; a Release PR commit waits for its own `ci.yml` push run. Any other commit fails the run and opens an issue "Release gate alarm" (ADR-0008). | `scripts/release/check-gate.ts`, `gate.ts` |
+| `release-please` | Keeps the Release PR current; after the owner merges it, tags `vX.Y.Z` and makes the GitHub Release. Tells `promote` whether this commit carries the tag. | `release-please-config.json` |
+| `plan` | The deployables affected since the commit staging last released (`commit` in `manifests/staging.json`), plus any staging has no entry for; release-please's own files mark nothing. | `scripts/release/affected.ts` |
+| `infra` | `tofu plan` of `infra/envs/prod`, then `nonprod`; applies a root only when its plan has changes. | |
+| `build` | Builds each affected image once (`apps/room-server-*/Dockerfile`) into prod's `releases` repository, tagged with the commit, and the web shell into `gs://<prod>-releases/web/<build>.tar.gz`. Build id: `<commit 7>-r<run number>`. | |
+| `staging` | Stages 1–4 on staging, below. With nothing affected it only records the commit in the manifest. | `scripts/release/release-lineage.sh` |
+| `promote` | When this commit carries the release tag and staging released the tag commit or its parent with no candidate pending: production gets each deployable whose build differs from staging's, by the same digest and archive, through stages 1, 2 and 4. | `scripts/release/promote.sh` |
+
+Stages 1–4 of one lineage (`release-lineage.sh`, its Google Cloud steps in `scripts/release/deploy.sh`):
+
+1. **Deploy dark.** `room-standard`: `gcloud run deploy --no-traffic --tag b-<build>` with every revision setting (1 vCPU, 512 MiB, concurrency 1,000, timeout 3,600 s, 1 instance per revision, CPU throttling, session affinity, the `room-standard` account, `HOST=0.0.0.0`) and the lineage's environment (`LINEAGE`, `BUILD`, `PUBLIC_URL` = the tag URL, `ALLOWED_ORIGINS`, `ROOM_STORE=firestore`, `MANIFEST_URL`, `REALTIME_URL`). Realtime: the build's VM path `https://rt.<env>.game.snailz3.com/b/<build>/`. Web: the archive with this environment's `config.json` on the Hosting channel `release`. Each goes into the manifest as its entry's `candidate` (`--if-generation-match`).
+2. **Smoke.** `pnpm --filter @pet-game/bots smoke` against the tag URL: `/health` names the build, a probe-event room is created and two players join it. Web: the channel serves the build (`/build.txt`), its `config.json` and the app shell.
+3. **Canary** (staging only): the smoke every 20 s for 5 minutes.
+4. **Promote.** The manifest's candidates become its builds and it records the commit; processes on older builds see it within 30 s and drain. Then all of `room-standard`'s main-URL traffic goes to `b-<build>`, tags older than the previous build are removed (stage 6; revisions stay), and the channel is cloned to the live site.
+
+A failure in stages 1–3 drops the candidates from the manifest and removes the dark tag (scenario A): nothing reached players. A failed promotion leaves production untouched; once staging is green at the tag commit or its parent, `gh workflow run release.yml --ref main` retries it. If staging has moved past the tag, the release goes out with the next Release PR.
+
+Not in the pipeline yet (#141, later PRs): per-PR previews, the realtime VM's supervisor that runs the candidate next to the current build (until then a realtime release is only its manifest entry), the last 3 releases' web assets in every web deploy (`live-compatibility.md` rule 4), and the smoke starting a game. Deploy-during-game (Form B), the weekly rollback drill and `release.yml` waiting for a running drill come with [#142](https://github.com/AndriiZakopets/pet-game/issues/142); SLI-based automatic rollback needs the metrics of [#143](https://github.com/AndriiZakopets/pet-game/issues/143).
 
 ## Practice
 

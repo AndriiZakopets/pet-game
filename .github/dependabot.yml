@@ -1,7 +1,7 @@
 # Dependency updates (ADR-0020). Dependabot jobs do not use Actions minutes.
-# Draft: research 014 → "Draft .github/dependabot.yml". The docker block lands with the first
-# Dockerfile (#141): Dependabot fails on directories that hold no manifest. Tool binaries pinned
-# inside workflows (lychee, gitleaks, OpenTofu in ci.yml) are not covered and are bumped by hand.
+# Draft: research 014 → "Draft .github/dependabot.yml". Tool binaries and npx versions pinned
+# inside workflows (lychee, gitleaks, OpenTofu in ci.yml and release.yml; release-please and
+# firebase-tools in release.yml) are not covered and are bumped by hand.
 # The npm cooldown must stay >= pnpm's minimumReleaseAge (pnpm default: 1 day).
 version: 2
 updates:
@@ -28,7 +28,9 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: github-actions # updates the SHA and the "# vX.Y.Z" comment
-    directory: /
+    directories: # the workflows, and the composite actions they use
+      - /
+      - /.github/actions/*
     schedule:
       interval: monthly
       timezone: Europe/Kyiv
@@ -57,4 +59,20 @@ updates:
       include: scope
     groups:
       opentofu-providers: # google and google-beta move together
+        patterns: ["*"]
+
+  - package-ecosystem: docker # the Node base image pins (by digest) of the room server images
+    directories:
+      - /apps/room-server-standard
+      - /apps/room-server-realtime
+    schedule:
+      interval: monthly
+      timezone: Europe/Kyiv
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      node-image: # both images move together; a Node major also needs .node-version and engines
         patterns: ["*"]
