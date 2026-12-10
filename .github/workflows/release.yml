@@ -10,8 +10,8 @@
 # - Production credentials exist only here: the deploy-release identity is bound to this file on
 #   refs/heads/main (infra/bootstrap/wif.tf). Triggers stay `push` to main and `workflow_dispatch`
 #   (never pull_request_target or workflow_run). A dispatch on main retries a failed promotion;
-#   with `form_b_rerelease` its staging job re-releases staging's room servers under Form B instead
-#   (scripts/release/form-b-rerelease.sh).
+#   with `form_b_rerelease` its staging job re-releases staging's room servers under Form B instead,
+#   to lift an unjudged hold (scripts/release/form-b-rerelease.sh; never a failed one).
 # - One release at a time, never cancelled (ADR-0003). A run that waits replaces an older waiting
 #   one; the newer run catches up, because `plan` compares with the commit staging last released.
 # - Third-party actions are not allowed (docs/runbooks/github-settings.md): Google Cloud access is
@@ -26,7 +26,7 @@ on:
   workflow_dispatch:
     inputs:
       form_b_rerelease:
-        description: "Re-release staging's room-server images as new builds under Form B, to lift a hold no code change is needed for (runbook → Form B)"
+        description: "Re-release staging's room-server images as new builds under Form B, to lift an unjudged hold; refused while staging runs a failed build (runbook → Form B)"
         type: boolean
         default: false
 
@@ -163,6 +163,13 @@ jobs:
             done
           fi
           node scripts/release/affected-cli.ts "$base" "$deployed"
+      - name: A Form B re-release builds nothing (dispatch, form_b_rerelease)
+        if: ${{ inputs.form_b_rerelease == true && steps.affected.outputs.deployables != '' }}
+        env:
+          DEPLOYABLES: ${{ steps.affected.outputs.deployables }}
+        run: |
+          echo "this run would build $DEPLOYABLES: release them with a normal run first, then re-release" >&2
+          exit 1
 
   infra:
     # OpenTofu as deploy-release: prod first (the release images and identities both projects
