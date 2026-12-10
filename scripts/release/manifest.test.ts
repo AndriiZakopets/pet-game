@@ -70,6 +70,12 @@ describe("manifest.ts", () => {
     expect(JSON.parse(m.files["s.json"] ?? "")).toEqual(staging);
   });
 
+  it("lists the tags to retire", () => {
+    const m = memory();
+    run(["retired-tags", "3,2", "b-3", "b-2", "b-1", "b-0"], m.io);
+    expect(m.out.pop()).toBe("b-1,b-0");
+  });
+
   it.each([
     [[], /usage/],
     [["init"], /usage/],

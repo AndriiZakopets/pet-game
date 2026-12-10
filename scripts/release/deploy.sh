@@ -108,12 +108,13 @@ EOF
       --to-tags "b-$build=100" --quiet >&2
     # Retire (stage 6): a build two releases old has had a whole release to drain; its revision
     # stays for rollback, only the tag goes.
-    stale=$(gcloud run services describe room-standard --project "$PROJECT" --region "$REGION" \
-      --format='value(status.traffic[].tag)' | tr ';,' '\n\n' |
-      grep '^b-' | grep -vx "b-$build" | { if [ -n "$keep" ]; then grep -vx "b-$keep"; else cat; fi; } || true)
+    tags=$(gcloud run services describe room-standard --project "$PROJECT" --region "$REGION" \
+      --format='value(status.traffic[].tag)' | tr ';,' '  ')
+    # shellcheck disable=SC2086 # one argument per tag
+    stale=$(node "$(dirname "$0")/manifest.ts" retired-tags "$build,$keep" $tags)
     if [ -n "$stale" ]; then
       gcloud run services update-traffic room-standard --project "$PROJECT" --region "$REGION" \
-        --remove-tags "$(echo "$stale" | paste -sd, -)" --quiet >&2
+        --remove-tags "$stale" --quiet >&2
     fi
     ;;
 

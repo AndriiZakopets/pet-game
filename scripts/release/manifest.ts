@@ -11,6 +11,7 @@
 //   node scripts/release/manifest.ts promotable <staging> <tag commit> <parent commit>
 //   node scripts/release/manifest.ts get <file> <deployable> <field>   print one field of an entry ("" when missing)
 //   node scripts/release/manifest.ts commit <file>                     print the commit the lineage last released
+//   node scripts/release/manifest.ts retired-tags <keep builds, comma-separated> <tag>…   print the Cloud Run tags to remove
 import { readFileSync, writeFileSync } from "node:fs";
 import {
   DEPLOYABLES,
@@ -24,6 +25,7 @@ import {
   promotable,
   markReleased,
   promoteCandidates,
+  retiredTags,
   withCandidate,
 } from "@pet-game/release-manifest";
 
@@ -34,7 +36,7 @@ export interface Io {
 }
 
 export const USAGE =
-  "usage: manifest.ts init <lineage> | candidate <file> <deployable> --commit= --build= [--image=] [--url=] [--archive=] | promote <file> <commit> | drop-candidates <file> | changed <production> <staging> | promotable <staging> <tag commit> <parent commit> | get <file> <deployable> <field> | commit <file>";
+  "usage: manifest.ts init <lineage> | candidate <file> <deployable> --commit= --build= [--image=] [--url=] [--archive=] | promote <file> <commit> | drop-candidates <file> | changed <production> <staging> | promotable <staging> <tag commit> <parent commit> | get <file> <deployable> <field> | commit <file> | retired-tags <keep,…> <tag>…";
 
 function usage(): never {
   throw new Error(USAGE);
@@ -115,6 +117,9 @@ export function run(argv: readonly string[], io: Io): number {
     }
     case "commit":
       io.out(load(file).commit ?? "");
+      return 0;
+    case "retired-tags":
+      io.out(retiredTags(rest, file.split(",")).join(","));
       return 0;
     default:
       return usage();

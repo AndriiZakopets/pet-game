@@ -46,9 +46,29 @@ export function promoteCandidates(manifest: ReleaseManifest): ReleaseManifest {
   return mapEntries(manifest, (entry) => entry.candidate ?? withoutCandidate(entry));
 }
 
-/** Rollback scenario A (smoke or canary failed): the candidates go; the entries never changed. */
+/**
+ * Rollback scenario A (smoke or canary failed): the candidates go; the entries are as before the
+ * release. A first release (`withCandidate` with no entry: the candidate's build is the entry's
+ * own) leaves no entry at all, so the next release deploys that deployable again. Build ids are
+ * unique per release run, so an existing entry never has its own build as a candidate.
+ */
 export function dropCandidates(manifest: ReleaseManifest): ReleaseManifest {
-  return mapEntries(manifest, withoutCandidate);
+  const deployables: Partial<Record<Deployable, Entry>> = {};
+  for (const deployable of DEPLOYABLES) {
+    const entry = manifest.deployables[deployable];
+    if (entry !== undefined && entry.candidate?.build !== entry.build)
+      deployables[deployable] = withoutCandidate(entry);
+  }
+  const { deployables: _all, ...rest } = manifest;
+  const unknown = Object.fromEntries(
+    Object.entries(manifest.deployables).filter(([name]) => !DEPLOYABLES.some((d) => d === name)),
+  );
+  return { ...rest, deployables: { ...unknown, ...deployables } };
+}
+
+/** Cloud Run tags to remove when `keep` serve (stage 6, retire): every other `b-<build>` tag. */
+export function retiredTags(tags: readonly string[], keep: readonly string[]): string[] {
+  return tags.filter((tag) => tag.startsWith("b-") && !keep.some((build) => tag === `b-${build}`));
 }
 
 /** Records that the lineage now runs everything of `commit` (see `ReleaseManifest.commit`). */

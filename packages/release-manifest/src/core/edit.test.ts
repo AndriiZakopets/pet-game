@@ -7,6 +7,7 @@ import {
   markReleased,
   promotable,
   promoteCandidates,
+  retiredTags,
   withCandidate,
 } from "./edit.ts";
 import { BUILD_PATTERN, type Release, type ReleaseManifest, poolState } from "./manifest.ts";
@@ -56,8 +57,17 @@ describe("deploy dark, promote, drop", () => {
     const dark = withCandidate(withCandidate(current, "room-server-realtime", release("2")), "web", release("2"));
     const dropped = dropCandidates(dark);
     expect(dropped.deployables["room-server-realtime"]).toEqual(release("1"));
-    expect(dropped.deployables.web).toEqual(release("2"));
+    // web's first release failed: no entry is left, so the next release deploys it again.
+    expect(dropped.deployables.web).toBeUndefined();
     expect(dropped.deployables["room-server-standard"]).toBeUndefined();
+    expect(changedDeployables(emptyManifest("production"), { ...dropped, deployables: { web: release("2") } })).toEqual(
+      ["web"],
+    );
+  });
+
+  it("retires every b- tag but the builds that still serve", () => {
+    expect(retiredTags(["b-3", "b-2", "b-1", "pr-7", "b-1x"], ["3", "2"])).toEqual(["b-1", "b-1x"]);
+    expect(retiredTags(["b-3"], ["3", ""])).toEqual([]);
   });
 
   it("keeps fields it does not know (live-compatibility.md rule 6)", () => {
@@ -65,6 +75,8 @@ describe("deploy dark, promote, drop", () => {
     const next = promoteCandidates(withCandidate(current, "web", release("2")));
     expect(next).toMatchObject({ extra: 1 });
     expect(dropCandidates(current).deployables.web).toMatchObject({ note: "n" });
+    const withGuard = { ...current, deployables: { ...current.deployables, "room-server-guard": release("7") } };
+    expect(dropCandidates(withGuard)).toMatchObject({ extra: 1, deployables: { "room-server-guard": release("7") } });
   });
 
   it("records the commit the lineage released", () => {
