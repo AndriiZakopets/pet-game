@@ -409,11 +409,12 @@ jobs:
     # deployable is affected, for ready PRs and for drafts labelled `preview` or `do-not-merge`.
     # Deploys only a Hosting channel and a `--no-traffic` revision tagged `pr-<n>`
     # (scripts/release/preview.sh), runs the deploy smoke and Playwright on the channel, and keeps
-    # one comment on the PR with the URLs. Dependabot PRs get none (no OIDC token for them).
-    # preview-cleanup.yml removes it all when the PR closes.
+    # one comment on the PR with the URLs (scripts/release/preview-comment.ts; also the job summary).
+    # Dependabot PRs get none (no OIDC token for them). preview-cleanup.yml removes it all when the
+    # PR closes; `labeled` also fires on closed PRs, hence the open check.
     needs: affected
     if: >-
-      ${{ github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+      ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && github.actor != 'dependabot[bot]'
       && (needs.affected.outputs.web == 'true' || needs.affected.outputs.standard == 'true' || needs.affected.outputs.realtime == 'true')
       && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'preview') || contains(github.event.pull_request.labels.*.name, 'do-not-merge')) }}
     runs-on: ubuntu-latest # Docker, gcloud, browsers
@@ -462,31 +463,17 @@ jobs:
           pnpm --filter @pet-game/web exec playwright install --with-deps chromium
           pnpm --filter @pet-game/web e2e:preview
 
-      - name: Comment the preview URLs
+      - name: Comment the preview URLs (and the job summary)
         if: ${{ !cancelled() && steps.deploy.outcome != 'skipped' }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           WEB_URL: ${{ steps.deploy.outputs.web_url }}
           SERVER_URL: ${{ steps.deploy.outputs.server_url }}
           OUTCOME: ${{ job.status }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -eu
-          marker="<!-- preview -->"
-          if [ -n "$WEB_URL" ]; then
-            body=$(printf '%s\n**Preview** of %s (%s): %s\n\n- Web: %s\n- Room server: %s\n\nExpires 7 days after the last push; removed when the PR closes.' "$marker" "${HEAD::7}" "$OUTCOME" "$RUN_URL" "$WEB_URL" "$SERVER_URL")
-          else
-            body=$(printf '%s\n**Preview** of %s failed before it was deployed: %s' "$marker" "${HEAD::7}" "$RUN_URL")
-          fi
-          api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
-          auth=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
-          id=$(curl -sSf "${auth[@]}" "$api/issues/$PR/comments?per_page=100" |
-            node -e 'const c = JSON.parse(require("fs").readFileSync(0, "utf8")).find((x) => x.body.startsWith(process.argv[1])); console.log(c ? c.id : "")' "$marker")
-          payload=$(node -e 'console.log(JSON.stringify({ body: process.argv[1] }))' "$body")
-          if [ -n "$id" ]; then curl -sSf -X PATCH "${auth[@]}" "$api/issues/comments/$id" -d "$payload" > /dev/null
-          else curl -sSf -X POST "${auth[@]}" "$api/issues/$PR/comments" -d "$payload" > /dev/null; fi
+        run: node scripts/release/preview-comment.ts
 
       - name: Keep the report and traces (3 days)
         if: ${{ failure() }}
