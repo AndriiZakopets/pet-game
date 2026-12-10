@@ -204,15 +204,18 @@ EOF
       gcloud run services update-traffic room-standard --project "$PROJECT" --region "$REGION" \
         --remove-tags "$LINEAGE" --quiet >&2
     else echo "no tag $LINEAGE" >&2; fi
+    # firebase-tools' Hosting commands need a firebase.json (apps/web's) and print errors into --json.
+    web_dir="$(dirname "$0")/../../apps/web"
     channels=$(mktemp)
-    npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" hosting:channel:list --project "$PROJECT" --json > "$channels"
+    (cd "$web_dir" && npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" hosting:channel:list --site "$PROJECT" \
+      --project "$PROJECT" --json > "$channels") || { cat "$channels" >&2; exit 1; }
     if node -e '
       const out = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
       if (out.status !== "success") throw new Error(JSON.stringify(out));
       process.exit(out.result.channels.some((c) => c.name.endsWith("/channels/" + process.argv[2])) ? 0 : 1);
     ' "$channels" "$CHANNEL"; then
-      npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" hosting:channel:delete "$CHANNEL" \
-        --project "$PROJECT" --force >&2
+      (cd "$web_dir" && npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" hosting:channel:delete "$CHANNEL" \
+        --site "$PROJECT" --project "$PROJECT" --force >&2)
     else echo "no channel $CHANNEL" >&2; fi
     rm -f "$channels"
     if listed=$(gcloud storage ls "$MANIFEST_URL" 2>&1); then
