@@ -20,6 +20,10 @@
 #   STANDARD_COMMIT, REALTIME_COMMIT, WEB_COMMIT   per deployable, default <commit>
 #   REALTIME_SIM_VERSIONS                          the realtime build's simVersions (JSON; "" for none);
 #                                                  unset: read off REALTIME_IMAGE (`deploy.sh sim-versions`)
+#
+# An image from before #142 part 3 does not know `--sim-versions`, so reading it fails the release.
+# Re-releasing such an image (rollback scenario D) sets REALTIME_SIM_VERSIONS: to "" (it then
+# receives no room in a game), or to the simVersions its old manifest entry named.
 set -euo pipefail
 
 lineage=${1:?lineage}
