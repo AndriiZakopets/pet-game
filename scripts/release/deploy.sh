@@ -180,7 +180,10 @@ EOF
       old=$(mktemp -d)
       if gcloud storage cp "$carried" "$old/web.tar.gz" --quiet >&2 && tar -xzf "$old/web.tar.gz" -C "$old" &&
         [ -d "$old/dist/assets" ]; then
-        sample=$(cd "$old/dist/assets" && for f in *; do [ -e "$dir/dist/assets/$f" ] || { echo "$f"; break; }; done)
+        sample=$(cd "$old/dist/assets" && for f in *; do
+          [ -e "$f" ] || continue # an empty folder leaves the literal `*`
+          [ -e "$dir/dist/assets/$f" ] || { echo "$f"; break; }
+        done)
         mkdir -p "$dir/dist/assets"
         cp -R "$old/dist/assets/." "$dir/dist/assets/"
         [ -z "$sample" ] || samples="$samples $sample"
