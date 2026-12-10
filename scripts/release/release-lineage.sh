@@ -54,11 +54,12 @@ rollback() {
 }
 trap rollback EXIT
 
-# 1. Deploy dark.
+# 1. Deploy dark. The manifest names the room-server candidates before their processes start: a
+# process reads it at start and drains when the pool's entry names neither its build nor its
+# candidate (`drainDecision`), so a candidate missing from the manifest would drain at once.
 standard_url=""
 if [ -n "$STANDARD_IMAGE" ]; then
-  standard_url=$(deploy standard "$lineage" "$STANDARD_IMAGE" "$STANDARD_BUILD")
-  dark_tag=$STANDARD_BUILD
+  standard_url=$(deploy tag-url "$lineage" "$STANDARD_BUILD")
   manifest candidate "$m" room-server-standard --commit="${STANDARD_COMMIT:-$commit}" --build="$STANDARD_BUILD" \
     --image="$STANDARD_IMAGE" --url="$standard_url"
 fi
@@ -67,14 +68,20 @@ if [ -n "$REALTIME_IMAGE" ]; then
   manifest candidate "$m" room-server-realtime --commit="${REALTIME_COMMIT:-$commit}" --build="$REALTIME_BUILD" \
     --image="$REALTIME_IMAGE" --url="$(deploy realtime-url "$lineage" "$REALTIME_BUILD")"
 fi
+if [ -n "$STANDARD_IMAGE$REALTIME_IMAGE" ]; then
+  pending=true
+  generation=$(deploy manifest-put "$lineage" "$m" "$generation")
+fi
+if [ -n "$STANDARD_IMAGE" ]; then
+  dark_tag=$STANDARD_BUILD
+  deploy standard "$lineage" "$STANDARD_IMAGE" "$STANDARD_BUILD" > /dev/null
+fi
 web_url=""
 if [ -n "$WEB_ARCHIVE" ]; then
   web_url=$(deploy web "$lineage" "$WEB_ARCHIVE" "$WEB_BUILD")
   manifest candidate "$m" web --commit="${WEB_COMMIT:-$commit}" --build="$WEB_BUILD" --archive="$WEB_ARCHIVE" --url="$web_url"
-fi
-if [ -n "$STANDARD_IMAGE$REALTIME_IMAGE$WEB_ARCHIVE" ]; then
-  generation=$(deploy manifest-put "$lineage" "$m" "$generation")
   pending=true
+  generation=$(deploy manifest-put "$lineage" "$m" "$generation")
 fi
 
 # 2. Smoke, 3. canary.

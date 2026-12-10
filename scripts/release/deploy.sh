@@ -11,6 +11,7 @@
 #   deploy.sh untag <lineage> <build>                    remove the tag b-<build> (a dark build that failed its smoke)
 #   deploy.sh web <lineage> <archive gs://…> <build>     deploy the archive to the `release` channel; prints its URL
 #   deploy.sh web-live <lineage>                         clone the `release` channel to live
+#   deploy.sh tag-url <lineage> <build>                  the URL the build's room-standard revision answers on
 #   deploy.sh realtime-url <lineage> <build>             the VM path a realtime build serves at
 #   deploy.sh main-url <lineage>                         room-standard's main URL
 #
@@ -40,6 +41,10 @@ lineage_env() {
 
 project_number() {
   gcloud projects describe "$PROJECT" --format='value(projectNumber)'
+}
+
+tag_url() {
+  echo "https://b-$1---room-standard-$(project_number).$REGION.run.app"
 }
 
 main_url() {
@@ -75,8 +80,7 @@ case "$cmd" in
   standard)
     image=${2:?image}
     build=${3:?build}
-    number=$(project_number)
-    tag_url="https://b-$build---room-standard-$number.$REGION.run.app"
+    tag_url=$(tag_url "$build")
     env_file=$(mktemp)
     # Every revision setting is explicit: OpenTofu ignores the service's template (infra/modules/standard-pool).
     # TRUST_PROXY stays off until staging shows which X-Forwarded-For entry Cloud Run appends (#141).
@@ -150,6 +154,10 @@ EOF
 
   realtime-url)
     echo "https://$RT_HOST/b/${2:?build}"
+    ;;
+
+  tag-url)
+    tag_url "${2:?build}"
     ;;
 
   main-url)
