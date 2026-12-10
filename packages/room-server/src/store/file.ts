@@ -8,7 +8,7 @@
 // precondition is atomic).
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type RoomRecord, type RoomStore, isExpired, isVersion } from "./types.ts";
+import { type RoomRecord, type RoomStore, isExpired, isVersion, withUnknownFields } from "./types.ts";
 
 const FORMAT_VERSION = 2;
 const SUFFIX = ".json";
@@ -69,7 +69,7 @@ export function fileRoomStore(directory: string): RoomStore {
       if (stored === null || !isVersion(stored, expected)) return false;
       temporaries += 1;
       const temporary = join(directory, `${record.code}.${process.pid}.${temporaries}.tmp`);
-      await writeFile(temporary, serialize(record), "utf8");
+      await writeFile(temporary, serialize(withUnknownFields(stored, record)), "utf8");
       await rename(temporary, pathOf(record.code));
       return true;
     },

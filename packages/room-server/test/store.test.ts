@@ -119,6 +119,24 @@ describe.each(adapters)("RoomStore contract: %s", (_name, make) => {
     expect(await store.put({ ...handedOff, status: "inGame" }, handedOff)).toBe(true);
   });
 
+  it("keeps fields a newer build added when this build writes the record back (live-compatibility rule 6)", async () => {
+    const store = await make();
+    const base = record();
+    // What build N+1 wrote: a new top-level field, a new location field, a new member field.
+    const added = { handoff: { toBuild: "3", epoch: 1 } };
+    const newer = {
+      ...base,
+      ...added,
+      location: { ...base.location, instance: "i-9" },
+      members: base.members.map((m) => ({ ...m, color: "teal" })),
+    };
+    expect(await store.create(newer)).toBe(true);
+    expect(await store.get(base.code)).toEqual(newer);
+    // Build N knows none of them; its write keeps them.
+    expect(await store.put({ ...base, lastActivityAt: T0 + 3 }, base)).toBe(true);
+    expect(await store.get(base.code)).toEqual({ ...newer, lastActivityAt: T0 + 3 });
+  });
+
   it("refuses a put for a record that does not exist", async () => {
     const store = await make();
     const r = record();

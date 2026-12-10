@@ -106,6 +106,22 @@ export function roomFromRecord(record: RoomRecord, now: number): Room {
   };
 }
 
+/**
+ * The record to store: `next`, plus whatever fields of `stored` this build does not know, at the top
+ * level, in `location` and in each member (matched by `playerId`). A newer build may add fields
+ * (expand step); an older build writing the record during a drain or a rollback keeps them
+ * (`live-compatibility.md` rule 6). `stored` comes from a loose read, so it may carry such fields.
+ */
+export function withUnknownFields(stored: RoomRecord, next: RoomRecord): RoomRecord {
+  const members = new Map(stored.members.map((m) => [m.playerId, m]));
+  return {
+    ...stored,
+    ...next,
+    location: { ...stored.location, ...next.location },
+    members: next.members.map((m) => ({ ...members.get(m.playerId), ...m })),
+  };
+}
+
 /** Whether the stored record is still the version a writer expects. */
 export function isVersion(record: RoomRecord, expected: RecordVersion): boolean {
   const a = record.location;

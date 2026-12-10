@@ -12,7 +12,7 @@
 // parameter.)
 import { decodeFields, encodeFields, type Json } from "./firestore-value.ts";
 import { roomRecordSchema } from "./record-schema.ts";
-import { RECORD_TTL_MS, type RoomRecord, type RoomStore, isVersion } from "./types.ts";
+import { RECORD_TTL_MS, type RoomRecord, type RoomStore, isVersion, withUnknownFields } from "./types.ts";
 
 export interface FirestoreStoreOptions {
   readonly projectId: string;
@@ -79,7 +79,7 @@ export function firestoreRoomStore(options: FirestoreStoreOptions): RoomStore {
         const response = await call("POST", `${database}:commit`, {
           writes: [
             {
-              update: { name: documentPath(record.code), fields: toFields(record) },
+              update: { name: documentPath(record.code), fields: toFields(withUnknownFields(stored.record, record)) },
               currentDocument: { updateTime: stored.updateTime },
             },
           ],
