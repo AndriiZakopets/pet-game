@@ -3,6 +3,10 @@
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
+  "exports": {
+    "./args": "./src/args.ts",
+    "./run": "./src/run.ts"
+  },
   "scripts": {
     "start": "node src/main.ts",
     "smoke": "node src/smoke-main.ts",

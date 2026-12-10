@@ -2,7 +2,7 @@
 // store, the real probe squares on the `sync-realtime` kit, and bots over each game channel.
 import { createProbeRealtimeGame, probeRealtimeGame } from "@pet-game/probe-definition";
 import { createServer as createNetServer } from "node:net";
-import { probeRealtime } from "@pet-game/probe-manifest";
+import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
 import {
   type GameRuntime,
   type RoomServer,
@@ -98,6 +98,8 @@ async function listenTwice(options: Omit<RoomServerOptions, "publicUrl" | "allow
     allowedOrigins: [],
     trustProxy: false,
     logger: jsonLogger({ build: options.build }, () => {}),
+    // Every bot shares one IP, and each move is a fresh join at the next build.
+    limits: { joinPerIp: [{ capacity: 1_000, perMs: 60_000 }], connectionsPerIp: 1_000 },
     ...options,
   });
   await server.listen(port, "127.0.0.1");
@@ -210,10 +212,61 @@ describe("bots", () => {
     expect(summary.bots.map((b) => b.seat)).toEqual([0, 1]);
     for (const bot of summary.bots) {
       expect(bot.moves).toBe(1);
+      expect(bot.migrates).toBe(2); // the start hand-off, then the move
+      expect(bot.firstSeat).toBe(bot.seat);
       expect(bot.maxResumeGapMs).toBeLessThan(1_000);
       expect(bot.status).toBe("playing");
+      // The last tick seen on r1 is the safe point the game moved at; r2 goes on after it.
+      const [move] = bot.gameMoves;
+      expect(move?.before?.tick).toBeGreaterThan(0);
+      expect(move?.firstTickAfter).toBeGreaterThan(move?.before?.tick ?? Infinity);
     }
     expect((await store.get(summary.room))?.location.build).toBe("r2");
+  }, 30_000);
+
+  it("wait in the lobby and follow their lobby room to the next build", async () => {
+    const store = memoryRoomStore();
+    let manifest: ReleaseManifest | null = null;
+    const read = { read: async () => manifest, pollMs: 3_600_000 };
+    const commit = "0".repeat(40);
+    // As the pipeline does: s2 is first the candidate (deployed dark, not draining), then the build.
+    const standard = (build: string, url: string, candidate?: { build: string; url: string }): ReleaseManifest => ({
+      version: 1,
+      lineage: "ci",
+      deployables: {
+        "room-server-standard": {
+          commit,
+          build,
+          url,
+          ...(candidate === undefined ? {} : { candidate: { commit, ...candidate } }),
+        },
+      },
+    });
+    const s1 = await listenTwice({ build: "s1", pool: "standard", games: [probeEvent], store, manifest: read });
+    const s2 = await listenTwice({ build: "s2", pool: "standard", games: [probeEvent], store, manifest: read });
+    manifest = standard("s1", s1.url, { build: "s2", url: s2.url });
+    await s1.server.pollManifest();
+    await s2.server.pollManifest();
+    const summary = await runBots(
+      { ...DEFAULT_ARGS, url: s1.url, game: probeEvent.id, players: 3, durationMs: 1_000, transport: "websocket" },
+      probeRealtimeGame,
+      {
+        lobby: true,
+        log: (line) => {
+          if (!line.startsWith("playing")) return;
+          manifest = standard("s2", s2.url);
+          void s1.server.pollManifest();
+          void s2.server.pollManifest();
+        },
+      },
+    );
+    expect(summary.problems).toEqual([]);
+    for (const bot of summary.bots) {
+      expect(bot.moves).toBe(1);
+      expect(bot.maxResumeGapMs).toBeLessThan(1_000);
+      expect(bot.gameMoves).toEqual([]);
+    }
+    expect(await store.get(summary.room)).toMatchObject({ status: "lobby", location: { build: "s2" } });
   }, 30_000);
 
   it("prints the room code and invite link before any bot joins", async () => {
