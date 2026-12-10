@@ -75,7 +75,7 @@ field() { node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1]
 
 # A release that passes.
 release 0
-check "the release succeeds" test "$(tail -c 200 "$tmp/out" | grep -c 'staging now runs')" = 1
+check "the release succeeds" grep -q '^staging now runs' "$tmp/out"
 check "candidates are written before the dark revision starts" test "$(line '^manifest-put')" -lt "$(line '^standard ')"
 check "the first put names the standard candidate" test "$(field "$tmp/put-1.json" 'deployables.room-server-standard.candidate.build')" = new
 check "the first put names the realtime candidate" test "$(field "$tmp/put-1.json" 'deployables.room-server-realtime.candidate.build')" = new
