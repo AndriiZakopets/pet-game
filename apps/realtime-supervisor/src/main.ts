@@ -197,6 +197,8 @@ async function health(port: number): Promise<Running["health"]> {
 
 /** When each container last answered `/health` (or was first seen), for `Running.silentMs`. */
 const lastAnswer = new Map<string, number>();
+/** Since when each container has answered `/health` with no rooms, for `Running.emptyMs`. */
+const emptySince = new Map<string, number>();
 
 async function runningContainers(): Promise<Running[]> {
   const filters = JSON.stringify({ label: [`${LABEL}=room-server`] });
@@ -213,11 +215,15 @@ async function runningContainers(): Promise<Running[]> {
     const answer = alive && Number.isInteger(block) ? await health(blockPorts(block).http) : null;
     const now = Date.now();
     if (answer !== null || !lastAnswer.has(name)) lastAnswer.set(name, now);
+    if (answer?.rooms !== 0) emptySince.delete(name);
+    else if (!emptySince.has(name)) emptySince.set(name, now);
     seen.add(name);
-    const r = runningOf(name, c.Labels, alive, answer, now - (lastAnswer.get(name) ?? now));
+    const silentMs = now - (lastAnswer.get(name) ?? now);
+    const r = runningOf(name, c.Labels, alive, answer, silentMs, now - (emptySince.get(name) ?? now));
     if (r !== undefined) running.push(r);
   }
   for (const name of lastAnswer.keys()) if (!seen.has(name)) lastAnswer.delete(name);
+  for (const name of emptySince.keys()) if (!seen.has(name)) emptySince.delete(name);
   return running;
 }
 

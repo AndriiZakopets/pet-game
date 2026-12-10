@@ -105,7 +105,7 @@ Everything in `europe-central2` (Warsaw), except Firebase Hosting's global CDN. 
 - **Image:** Container-Optimized OS or Debian, with a startup script. No konlet.
 - **Supervisor:** a container (Node, with the Docker socket, on the host network) whose sources the startup script writes from instance metadata at every boot. Its decisions are a pure core (`apps/realtime-supervisor/src/core/`). It:
   - runs one room-server container per wanted build of each followed lineage, each in its own port block (4 per VM);
-  - removes a container that is no longer wanted once it reports no rooms, has stopped, or has not answered `/health` for the idle time;
+  - removes a container that is no longer wanted once it reports no rooms, has stopped, or has not answered `/health` for the idle time; *(#142, 2026-12-10: "no rooms" must hold for 30 s. A removal reloads Caddy, and a reload resets every TLS handshake in flight; the drain that empties a container sends its players to the next build at that moment, so a removal in the same round reset six of seven bots' sockets with 1006; release run 48651386140.)*
   - configures Caddy over an admin API on a unix socket the room servers cannot reach; *(#142, 2026-12-10: every route change loads a new configuration, and each proxy route sets `stream_close_delay` (24 h) so players' WebSockets survive it. Caddy's default closed them all with 1001, which dropped every room on the VM at each release or preview change; release run 48636742850.)*
   - stops the VM after 15 idle minutes; a failed round counts as idle.
 
