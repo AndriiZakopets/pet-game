@@ -706,7 +706,7 @@ Each item, if refuted, changes ADR-0007:
 
 ## Spike results (task-20)
 
-Measured on 2026-12-05 (UTC) in a temporary project (`deploy-spike-e881db`, Warsaw) with `prototypes/deploy-spike/`. Raw bot logs and command output are summarised here; the bots log one JSON line per event.
+Measured on 2026-12-05 (UTC) in a temporary project (`deploy-spike-e881db`, Warsaw) with `prototypes/deploy-spike/` (deleted by #141 when the real supervisor replaced it; [last commit that had it](https://github.com/AndriiZakopets/pet-game/tree/7cfb7db0d91bc418af97ffe984ae2b7da8fc2072/prototypes/deploy-spike/)). Raw bot logs and command output are summarised here; the bots log one JSON line per event.
 
 | # | Item | Result |
 |---|---|---|

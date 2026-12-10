@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { metadataToken, parseGsUrl, readGcsObject } from "./google.ts";
+import { instanceStarter, metadataToken, parseGsUrl, readGcsObject } from "./google.ts";
 
 const href = (input: Parameters<typeof fetch>[0]) =>
   typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -33,6 +33,36 @@ describe("metadataToken", () => {
     await expect(token()).rejects.toThrow(/unexpected/);
     answer = Response.json({ access_token: "ok", expires_in: 60 });
     expect(await token()).toBe("ok");
+  });
+});
+
+describe("instanceStarter", () => {
+  const vm = "projects/p-nonprod/zones/europe-central2-a/instances/room-realtime";
+
+  it("posts instances.start with the token", async () => {
+    const calls: string[] = [];
+    const start = instanceStarter(
+      vm,
+      async () => "tok",
+      async (input, init) => {
+        calls.push(`${init?.method} ${href(input)} ${new Headers(init?.headers).get("authorization")}`);
+        return Response.json({ kind: "compute#operation" });
+      },
+    );
+    await start();
+    expect(calls).toEqual([`POST https://compute.googleapis.com/compute/v1/${vm}/start Bearer tok`]);
+  });
+
+  it("fails on an error answer and refuses anything but an instance path", async () => {
+    const start = instanceStarter(
+      vm,
+      async () => "tok",
+      async () => new Response("denied", { status: 403 }),
+    );
+    await expect(start()).rejects.toThrow(/403 denied/);
+    expect(() => instanceStarter("projects/p/zones/z/instances/x/../../other", async () => "t")).toThrow(
+      /instance path/,
+    );
   });
 });
 

@@ -17,7 +17,14 @@ describe("parseConfig", () => {
       store: { kind: "file", path: FILE },
       manifestUrl: null,
       realtimeUrl: DEFAULT_REALTIME_URL,
+      realtimeVm: null,
     });
+  });
+
+  it("reads the realtime VM it starts", () => {
+    const vm = "projects/p-nonprod/zones/europe-central2-a/instances/room-realtime";
+    expect(parseConfig([], { REALTIME_VM: vm }, FILE).realtimeVm).toBe(vm);
+    expect(parseConfig([], { REALTIME_VM: "" }, FILE).realtimeVm).toBeNull();
   });
 
   it("reads the environment", () => {

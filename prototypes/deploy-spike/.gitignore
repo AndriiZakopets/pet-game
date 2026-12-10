@@ -1,6 +1,0 @@
-node_modules/
-.local/
-*.jsonl
-deploy/.spike.env
-deploy/.manifest.json
-results/raw/

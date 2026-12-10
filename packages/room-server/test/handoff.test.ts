@@ -3,6 +3,7 @@
 import type { GameManifest } from "@pet-game/game-contract";
 import { EMPTY_CLOSE_MS } from "@pet-game/room-core";
 import type { ServerMessage } from "@pet-game/room-protocol";
+import { type Server, createServer } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import { type GameRuntime, type RoomStore, memoryRoomStore } from "../src/index.ts";
 import { Client, GAME, type Harness, ORIGIN, createRoom, identity, startServer } from "./harness.ts";
@@ -143,6 +144,52 @@ describe("start hand-off", () => {
     movedGuest.socket.send(Uint8Array.from([9]));
     await waitFor(() => movedGuest.binary.some((b) => b[0] === 1 && b[1] === 9));
   });
+
+  it("starts the realtime VM when a realtime room is created, and a start waits until the pool answers", async () => {
+    // A stand-in for the VM: its port is taken now, and it answers /health only once started.
+    const vm: Server = createServer((request, response) => {
+      response.setHeader("content-type", "application/json");
+      response.end(JSON.stringify(request.url === "/health" ? { pool: "realtime", build: "rt-1" } : {}));
+    });
+    const reserved = createServer();
+    await new Promise<void>((resolve) => reserved.listen(0, "127.0.0.1", resolve));
+    const address = reserved.address();
+    if (address === null || typeof address === "string") throw new Error("no TCP address");
+    const { port } = address;
+    await new Promise((resolve) => reserved.close(resolve));
+    const url = `http://127.0.0.1:${port}`;
+    let wakes = 0;
+    const standard = await startServer({
+      pool: {
+        pool: "standard",
+        games: [GAME, REALTIME_GAME],
+        handOff: {
+          realtimeUrl: url,
+          timeoutMs: 15_000,
+          wake: async () => {
+            wakes++;
+          },
+        },
+      },
+    });
+    harnesses.push(standard);
+
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    expect(wakes).toBe(1);
+    await createRoom(standard, REALTIME_GAME.id);
+    expect(wakes).toBe(1); // throttled
+    await createRoom(standard, GAME.id);
+    expect(wakes).toBe(1); // an event-pool game needs no VM
+
+    const host = await ready(standard);
+    await host.join(code);
+    host.send({ type: "start" });
+    expect(await host.next((m) => m.type === "room" && m.room.status === "starting")).toBeDefined();
+    // The VM "boots" while the start waits.
+    setTimeout(() => vm.listen(port, "127.0.0.1"), 300); // after the first health check failed
+    expect(await host.next(isMigrate)).toEqual({ type: "migrate", url });
+    await new Promise((resolve) => vm.close(resolve));
+  }, 20_000);
 
   it("goes back to Lobby and tells the host when the realtime pool does not answer", async () => {
     const { standard } = await pools({ realtimeUrl: "http://127.0.0.1:9" });

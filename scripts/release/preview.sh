@@ -7,7 +7,8 @@
 #     PR's image when the standard pool is affected, otherwise from staging's digest, with the
 #     lineage `pr-<n>` (its own room records and manifest) and the channel as an allowed origin;
 #   - room-server-realtime: the PR's image in the `previews` repository and `manifests/pr-<n>.json`
-#     when affected, otherwise staging's entry; the nonprod VM runs it (#141, realtime supervisor).
+#     when affected, otherwise staging's build and image; either way the nonprod VM runs it as the
+#     preview's own container at /pr-<n>/b/<build> (apps/realtime-supervisor).
 # Then the deploy smoke runs against the tag URL. Prints `server_url=` and `web_url=` lines (for
 # $GITHUB_OUTPUT) as soon as each is known. PR close: `deploy.sh preview-cleanup pr-<n>` (preview-cleanup.yml).
 #
@@ -70,9 +71,11 @@ if [ "${REALTIME:-false}" = true ]; then
   manifest candidate "$m" room-server-realtime --commit="$commit" --build="$build" --image="$realtime_image" \
     --url="$(deploy realtime-url "$lineage" "$build")"
 elif [ -n "$(from_staging room-server-realtime build)" ]; then
+  # Staging's build, run as the preview's own container (its lineage's records and manifest).
+  realtime_build=$(from_staging room-server-realtime build)
   manifest candidate "$m" room-server-realtime --commit="$(from_staging room-server-realtime commit)" \
-    --build="$(from_staging room-server-realtime build)" --image="$(from_staging room-server-realtime image)" \
-    --url="$(from_staging room-server-realtime url)"
+    --build="$realtime_build" --image="$(from_staging room-server-realtime image)" \
+    --url="$(deploy realtime-url "$lineage" "$realtime_build")"
 fi
 manifest promote "$m" "$commit"
 deploy manifest-put "$lineage" "$m" "$generation" > /dev/null

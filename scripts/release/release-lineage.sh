@@ -64,7 +64,7 @@ if [ -n "$STANDARD_IMAGE" ]; then
     --image="$STANDARD_IMAGE" --url="$standard_url"
 fi
 if [ -n "$REALTIME_IMAGE" ]; then
-  # The VM starts the candidate next to the current build (#141, realtime-pool supervisor).
+  # The VM's supervisor starts the candidate next to the current build (apps/realtime-supervisor).
   manifest candidate "$m" room-server-realtime --commit="${REALTIME_COMMIT:-$commit}" --build="$REALTIME_BUILD" \
     --image="$REALTIME_IMAGE" --url="$(deploy realtime-url "$lineage" "$REALTIME_BUILD")"
 fi

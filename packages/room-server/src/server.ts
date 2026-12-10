@@ -81,6 +81,11 @@ export interface RoomServerOptions {
     readonly realtimeUrl: string;
     /** How long the start waits for the realtime pool's health check (ADR-0007: 90 s on the VM). */
     readonly timeoutMs?: number;
+    /**
+     * Starts the realtime VM (ADR-0007 → Starting the VM): called when a room for a realtime game
+     * is created, and again while a start waits for the pool, at most once per `WAKE_INTERVAL_MS`.
+     */
+    readonly wake?: () => Promise<void>;
   };
   /** Realtime pool: runs the games of rooms that begin here. */
   readonly runtime?: GameRuntime;
@@ -178,6 +183,11 @@ function seatsOf(room: Room): number[] {
 }
 
 /** Checks the realtime pool answers. Its build, or `null` when it does not in time. */
+/** How often the standard pool may ask for the realtime VM to start (a no-op while it runs). */
+export const WAKE_INTERVAL_MS = 30_000;
+/** One health check while a start waits for the realtime pool; it is repeated until the start timeout. */
+const HEALTH_ATTEMPT_MS = 5_000;
+
 async function realtimeBuild(url: string, timeoutMs: number): Promise<string | null> {
   try {
     const response = await fetch(`${url}/health`, { signal: AbortSignal.timeout(timeoutMs) });
@@ -427,7 +437,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       options.handOff === undefined
         ? undefined
         : { realtimeUrl: manifestHandOff?.url ?? options.handOff.realtimeUrl, timeoutMs: options.handOff.timeoutMs };
-    const build = target === undefined ? null : await realtimeBuild(target.realtimeUrl, target.timeoutMs ?? 5_000);
+    const build = target === undefined ? null : await awaitRealtime(target.realtimeUrl, target.timeoutMs ?? 5_000);
     if (rooms.get(code) !== live || live.room.status !== "starting") return;
     let failure: "no-target" | "health" | "write" | null =
       target === undefined ? "no-target" : build === null ? "health" : null;
@@ -553,6 +563,27 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     drainRooms();
   }
 
+  let lastWake = Number.NEGATIVE_INFINITY;
+  /** Asks for the realtime VM to start; throttled, and never fails the caller. */
+  function wakeRealtime(): void {
+    const wake = options.handOff?.wake;
+    if (wake === undefined || now() - lastWake < WAKE_INTERVAL_MS) return;
+    lastWake = now();
+    wake().catch((error: unknown) => logger.log("WARNING", "realtime VM start failed", { error: String(error) }));
+  }
+
+  /** The realtime pool's build, asked until it answers or `timeoutMs` passes (the VM may be booting). */
+  async function awaitRealtime(url: string, timeoutMs: number): Promise<string | null> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const remaining = deadline - Date.now();
+      const build = await realtimeBuild(url, Math.max(1, Math.min(HEALTH_ATTEMPT_MS, remaining)));
+      if (build !== null || Date.now() + 1_000 >= deadline) return build;
+      wakeRealtime();
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+    }
+  }
+
   async function issueRoom(game: GameManifest): Promise<RoomCode | null> {
     for (let attempt = 0; attempt < limits.codeDrawAttempts; attempt++) {
       const code = drawRoomCode(randomBytes(12));
@@ -570,6 +601,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
         handingOff: false,
       });
       logger.log("INFO", "room created", { roomId: code, game: game.id });
+      // Players gather in the lobby while the VM boots (43–46 s, ADR-0007).
+      if (game.hosting.pool === "realtime") wakeRealtime();
       return code;
     }
     return null;
