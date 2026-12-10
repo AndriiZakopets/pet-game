@@ -99,6 +99,19 @@ describe("realtime smoke", () => {
     expect(result.problems[0]).toBe("attempt 1: Error: room create failed: 503");
   });
 
+  it("gives up on an attempt that never returns, so the total holds (a room create that hangs)", async () => {
+    const result = await runRealtimeSmoke({
+      url: "http://standard.example",
+      timeoutMs: 30,
+      attemptMs: 20,
+      graceMs: 10,
+      retryMs: 1,
+      run: () => new Promise<RunSummary>(() => {}),
+    });
+    expect(result).toMatchObject({ ok: false, room: null });
+    expect(result.problems[0]).toBe("attempt 1: Error: the attempt did not finish within 30 ms");
+  });
+
   it("reports the standard pool's start-failed when no realtime pool answers", async () => {
     const server = createRoomServer({
       build: "b7",

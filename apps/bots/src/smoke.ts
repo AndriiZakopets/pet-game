@@ -152,6 +152,8 @@ export interface RealtimeSmokeOptions {
   readonly attemptMs?: number;
   /** The pause before the next attempt. */
   readonly retryMs?: number;
+  /** How long past its start wait an attempt may run (the game, leaving) before it is abandoned. */
+  readonly graceMs?: number;
   /** Progress lines (each attempt's room); `smoke-main.ts` writes them to stderr. */
   readonly log?: (line: string) => void;
   /** The bots' run; tests pass a stub. */
@@ -165,17 +167,30 @@ export interface RealtimeSmokeResult extends SmokeResult {
 export const REALTIME_SMOKE_TIMEOUT_MS = 480_000;
 const REALTIME_ATTEMPT_MS = 120_000;
 
+/** `work`, or a rejection once `ms` pass: a hung attempt (a room create that never answers) ends. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`the attempt did not finish within ${ms} ms`)), ms);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Two bots play probe-realtime for 3 s through the hand-off, over the WebSocket game channel. */
 export async function runRealtimeSmoke({
   url,
   timeoutMs = REALTIME_SMOKE_TIMEOUT_MS,
   attemptMs = REALTIME_ATTEMPT_MS,
   retryMs = 5_000,
+  graceMs = 30_000,
   log = () => {},
-  // The signal bounds the whole attempt (the host's join, the game, leaving), so the total holds:
-  // the start wait alone does not cover a room server that stops answering mid-attempt.
+  // The signal stops the bots once their room exists; the race below also bounds the room create.
   run = (args, startTimeoutMs) =>
-    runBots(args, probeRealtimeGame, { log, startTimeoutMs, signal: AbortSignal.timeout(startTimeoutMs + 30_000) }),
+    runBots(args, probeRealtimeGame, { log, startTimeoutMs, signal: AbortSignal.timeout(startTimeoutMs + graceMs) }),
 }: RealtimeSmokeOptions): Promise<RealtimeSmokeResult> {
   const deadline = Date.now() + timeoutMs;
   const args: BotArgs = {
@@ -192,7 +207,8 @@ export async function runRealtimeSmoke({
   for (;;) {
     attempts += 1;
     try {
-      const summary = await run(args, Math.max(1, Math.min(attemptMs, deadline - Date.now())));
+      const startTimeoutMs = Math.max(1, Math.min(attemptMs, deadline - Date.now()));
+      const summary = await within(run(args, startTimeoutMs), startTimeoutMs + graceMs);
       room = summary.room;
       if (summary.ok) return { ok: true, room, problems: [], attempts };
       for (const problem of summary.problems) problems.push(`attempt ${attempts} (room ${summary.room}): ${problem}`);
