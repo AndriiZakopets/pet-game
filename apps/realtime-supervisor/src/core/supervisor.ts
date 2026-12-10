@@ -104,11 +104,13 @@ export interface Running {
   readonly alive: boolean;
   /** `null`: the container did not answer `/health` (starting, busy, or broken). */
   readonly health: { readonly rooms: number; readonly draining: boolean } | null;
+  /** How long it has not answered `/health`, in ms: 0 when it answered this round. */
+  readonly silentMs: number;
 }
 
 export interface Plan {
   readonly start: readonly { readonly want: Want; readonly block: number }[];
-  /** Container names to remove: not wanted and either reported empty or no longer running. */
+  /** Container names to remove: not wanted and reported empty, stopped, or silent for `hungMs`. */
   readonly remove: readonly string[];
   /** Wanted builds with no free block this round. */
   readonly unplaced: readonly Want[];
@@ -120,9 +122,11 @@ const key = (lineage: string, build: string): string => `${lineage}/${build}`;
  * One round: start what is wanted and not running, in the order of `wants` (the VM's own lineages
  * first, so previews never take staging's block); remove what is not wanted once it holds no rooms.
  * A container that is no longer wanted but still holds rooms keeps running until they end
- * (ADR-0007 → drain: N exits only when it has no rooms).
+ * (ADR-0007 → drain: N exits only when it has no rooms). One that has not answered for `hungMs`
+ * (the shell passes the idle time) is hung: any game on it has long stopped, so it frees its
+ * port block.
  */
-export function plan(wants: readonly Want[], running: readonly Running[]): Plan {
+export function plan(wants: readonly Want[], running: readonly Running[], hungMs = Number.POSITIVE_INFINITY): Plan {
   const wanted = new Set(wants.map((w) => key(w.lineage, w.build)));
   const kept = new Map<string, Running>();
   const remove: string[] = [];
@@ -131,7 +135,7 @@ export function plan(wants: readonly Want[], running: readonly Running[]): Plan 
     const duplicate = kept.has(k) || [...kept.values()].some((other) => other.block === r.block);
     // A running container that missed one health check may still hold games: only its own answer
     // (no rooms) or a stopped process makes it empty. The idle stop still counts it as idle (`busy`).
-    const empty = r.health?.rooms === 0 || !r.alive;
+    const empty = r.health?.rooms === 0 || !r.alive || (r.health === null && r.silentMs >= hungMs);
     if (duplicate || r.block < 0 || r.block >= PORT_BLOCKS || (!wanted.has(k) && empty)) remove.push(r.name);
     else kept.set(k, r);
   }
@@ -266,13 +270,14 @@ export function runningOf(
   labels: Readonly<Record<string, string>>,
   alive: boolean,
   health: Running["health"],
+  silentMs = 0,
 ): Running | undefined {
   if (labels[LABEL] !== "room-server") return undefined;
   const lineage = labels[`${LABEL}.lineage`];
   const build = labels[`${LABEL}.build`];
   const block = Number(labels[`${LABEL}.block`]);
   if (lineage === undefined || build === undefined || !Number.isInteger(block)) return undefined;
-  return { name, lineage, build, block, alive, health };
+  return { name, lineage, build, block, alive, health, silentMs };
 }
 
 // --- Proxy ----------------------------------------------------------------------------------
