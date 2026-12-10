@@ -123,6 +123,8 @@ done
 
 3. Tell the agent the address, so it is committed as the default in `infra/bootstrap/variables.tf` and later applies keep it.
 
+Done on 2026-12-10: the address is the default of `agent_google_account` in `infra/bootstrap/variables.tf`, so a fresh step 6 already creates the grant and step 10.2 then plans no change. To change or remove the account, change that default in a pull request (an empty string removes the grant).
+
 ### 11. Log out of the agent machine
 
 If you ran this on the machine agents use, remove your own Google login from it (ADR-0012: the owner's account is not left logged in there):

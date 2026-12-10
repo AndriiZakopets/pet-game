@@ -187,7 +187,7 @@ run "least_privilege" {
   }
 
   assert {
-    condition     = toset([for m in google_service_account_iam_member.agent_impersonation : m.member]) == toset(["user:snailz839bot@gmail.com"]) && length(google_service_account_iam_member.agent_impersonation) == 2
+    condition     = length(google_service_account_iam_member.agent_impersonation) == 2 && alltrue([for m in google_service_account_iam_member.agent_impersonation : m.member == "user:snailz839bot@gmail.com" && m.role == "roles/iam.serviceAccountTokenCreator"])
     error_message = "By default only the owner's agent account (runbook step 10) may impersonate the two agent-reader accounts."
   }
 
