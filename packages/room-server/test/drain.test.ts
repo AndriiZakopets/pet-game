@@ -398,6 +398,19 @@ describe("moves of rooms in a game", () => {
     expect(realtime.logs.filter((l) => l.includes("room snapshot too large"))).toHaveLength(1);
   });
 
+  it("tries again for the next release once a drain whose snapshot was too large ends", async () => {
+    const { m, one, realtime, player } = await inGame();
+    m.name("room-server-realtime", realtimeRelease("r2", "http://127.0.0.1:9"));
+    await realtime.server.pollManifest();
+    one.safePoint(null);
+    await staysPut(player);
+    m.name("room-server-realtime", realtimeRelease("r1", realtime.url)); // the drain was cancelled
+    await realtime.server.pollManifest();
+    m.name("room-server-realtime", realtimeRelease("r2", "http://127.0.0.1:9")); // the release again
+    await realtime.server.pollManifest();
+    expect(one.counts.froze).toBe(2);
+  });
+
   it("drops the move when the room ends while its game runs to the safe point", async () => {
     const { m, one, realtime, player, store, code } = await inGame();
     m.name("room-server-realtime", realtimeRelease("r2", "http://127.0.0.1:9"));
