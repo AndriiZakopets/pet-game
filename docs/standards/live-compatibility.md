@@ -28,10 +28,10 @@ How and where they run is ADR-0011 (Accepted 2026-12-06), all built in [#28](htt
 | Rule | Check | Runs in |
 |---|---|---|
 | 1: rooms pinned, drain, migrate at a safe point | release simulation (Form A) with bots; deploy-during-game on staging (Form B) | CI `compat` on ready PRs; `release.yml` |
-| 2: protocol N and N-1 | immutable golden fixtures per released version (`fixtures/protocol/v<k>/`); a version bump without new fixtures, or a changed released fixture, fails; live N-1 client and server pairs | CI `checks`; CI `compat` |
+| 2: protocol N and N-1 | immutable golden fixtures per released version (`tests/release/fixtures/protocol/v<k>/`); a version bump without new fixtures, or a changed released fixture, fails (a fixture edited with its hash too: `tests/release/src/fixtures/frozen.ts` against the base); live N-1 client and server pairs | CI `checks` (tests; "Golden fixtures stay frozen against the base"); CI `compat` |
 | 3: negotiation on connect | live N-1: a client on a newer protocol gets `upgrade` or `reject` and shows a localized message | CI `compat` |
 | 4: hashed assets retained | every web release carries the `assets/` of the lineage's two earlier web releases (the last 3 in all) and checks that the channel serves one carried asset of each as that file | `release.yml` |
 | 5: reconnect | release harness assertions: same room, `playerId` and seat; resume gap ≤ 1 s (Form A), ≤ 2 s (Form B) | CI `compat`; `release.yml` |
-| 6: expand/contract | snapshot fixtures (`fixtures/snapshot/v<k>/`) decode and migrate; N restores a snapshot N+1 wrote | CI `checks`; CI `compat` |
+| 6: expand/contract | snapshot fixtures (`tests/release/fixtures/snapshot/v<k>/`) decode and migrate; N restores a snapshot N+1 wrote | CI `checks`; CI `compat` |
 | 7: unfinished features behind flags | — | review-only |
 | 8: gradual, reversible releases | smoke, canary, automatic rollback; weekly rollback drill on staging | `release.yml`; weekly |

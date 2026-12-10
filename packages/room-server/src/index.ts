@@ -16,9 +16,11 @@ export {
   WAKE_INTERVAL_MS,
   createRoomServer,
 } from "./server.ts";
+export { type InvalidMessage, parseClientMessage } from "./protocol-schema.ts";
 export { fileRoomStore } from "./store/file.ts";
 export { type FirestoreStoreOptions, firestoreRoomStore } from "./store/firestore.ts";
 export { memoryRoomStore } from "./store/memory.ts";
+export { roomRecordSchema } from "./store/record-schema.ts";
 export { type StoreConfig, openRoomStore, parseStoreConfig } from "./store/open.ts";
 export {
   MAX_SNAPSHOT_STATE_BYTES,

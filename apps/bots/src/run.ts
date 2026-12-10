@@ -248,6 +248,11 @@ class Bot<S> {
       });
     } else if (message.type === "rtc") {
       this.client?.receiveSignal(message.signal);
+    } else if (message.type === "reject") {
+      // The server speaks no protocol version this build does (ADR-0017 → Versions): the run ends
+      // with that as its problem instead of waiting for a welcome that never comes.
+      this.errors.push(`rejected ${message.reason}`);
+      this.socket?.close(1000);
     } else if (message.type === "error") {
       this.errors.push(`error ${message.reason}`);
     } else if (message.type === "removed") {

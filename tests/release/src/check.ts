@@ -166,7 +166,8 @@ export function checkRelease(run: ReleaseRun): string[] {
 
   // Assertion 5: no room starts on A after the switch. A draining process still answers
   // `POST /api/rooms` (ADR-0007), so a room it creates must move to B on its first join; the joiner
-  // arrived during the drain, got `migrate` and plays in the room.
+  // arrived during the drain, reached the room's pool (a `migrate` from B's standard pool, which a
+  // room in a game always sends, so it proves no drain) and plays in the room.
   const drained = drainedAt(run.logs.a);
   if (drained === null) problems.push("build A never logged that both its processes drain (assertion 5)");
   else if (run.joinerStartedAt < drained) problems.push("the joiner arrived before build A drained (assertion 5)");
@@ -174,13 +175,16 @@ export function checkRelease(run: ReleaseRun): string[] {
     problems.push(
       `room ${run.latecomer.room}, created on build A after it drained, is on ${String(run.latecomer.build)}, not ${BUILD_B.standard} (assertion 5)`,
     );
+  // Its player followed the drain's `migrate` from A to B (the latecomer's room is in its lobby: no hand-off).
+  for (const bot of run.latecomer.bots)
+    if (bot.migrates < 1) problems.push("the latecomer got no migrate from draining build A (assertion 5)");
   for (const line of run.logs.a)
     if (line.message === "room created" && at(line) >= run.switchedAt && line.roomId !== run.latecomer.room)
       problems.push(`build A created room ${String(line.roomId)} after the switch (assertion 5)`);
   if (run.joiner.room !== run.realtime.room)
     problems.push(`the joiner joined ${run.joiner.room}, not ${run.realtime.room} (assertion 5)`);
   for (const bot of run.joiner.bots) {
-    if (bot.migrates < 1) problems.push("the joiner got no migrate to the room's build (assertion 5)");
+    if (bot.migrates < 1) problems.push("the joiner never reached the room's pool (assertion 5)");
     if (bot.seat === null || bot.status !== "playing")
       problems.push(`the joiner is ${bot.status} with seat ${String(bot.seat)} (assertion 5)`);
   }

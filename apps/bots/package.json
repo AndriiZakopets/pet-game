@@ -24,6 +24,7 @@
     "@pet-game/release-manifest": "workspace:*",
     "@pet-game/room-server": "workspace:*",
     "@pet-game/transport-webrtc": "workspace:*",
+    "@pet-game/transport-ws": "workspace:*",
     "@types/node": "catalog:",
     "vitest": "catalog:"
   }

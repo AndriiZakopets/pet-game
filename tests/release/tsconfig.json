@@ -4,9 +4,12 @@
   "compilerOptions": { "outDir": "dist/tsc", "types": ["node"] },
   "references": [
     { "path": "../../apps/bots" },
+    { "path": "../../games/probe/core" },
     { "path": "../../games/probe/definition" },
     { "path": "../../games/probe/manifest" },
     { "path": "../../packages/release-manifest" },
-    { "path": "../../packages/room-server" }
+    { "path": "../../packages/room-protocol" },
+    { "path": "../../packages/room-server" },
+    { "path": "../../packages/sync-realtime/tsconfig.shell.json" }
   ]
 }

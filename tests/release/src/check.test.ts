@@ -230,7 +230,7 @@ describe("checkRelease", () => {
       "joiner: bot 1: error room-full",
       "build A created room NEWNEW after the switch (assertion 5)",
       "the joiner joined OTHERS, not RTRTRT (assertion 5)",
-      "the joiner got no migrate to the room's build (assertion 5)",
+      "the joiner never reached the room's pool (assertion 5)",
       "the joiner is not started with seat null (assertion 5)",
     ]);
   });
@@ -247,6 +247,10 @@ describe("checkRelease", () => {
     expect(checkRelease(stayed)).toEqual([
       "room LATELA, created on build A after it drained, is on a1, not b1 (assertion 5)",
     ]);
+    const unmoved = run({
+      latecomer: { room: "LATELA", problems: [], bots: [lobbyBot({ migrates: 0 })], build: "b1" },
+    });
+    expect(checkRelease(unmoved)).toEqual(["the latecomer got no migrate from draining build A (assertion 5)"]);
   });
 
   it("finds an error-level line about either room from either build (assertion 6)", () => {

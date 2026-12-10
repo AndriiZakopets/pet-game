@@ -1,0 +1,53 @@
+[
+  {
+    "bytes": "Af8EAAADAAIG",
+    "message": {
+      "type": "inputs",
+      "firstTick": 1279,
+      "buttons": [
+        0,
+        2,
+        6
+      ]
+    }
+  },
+  {
+    "bytes": "AgAAAAAASpNA",
+    "message": {
+      "type": "ping",
+      "clientTime": 1234.5
+    }
+  },
+  {
+    "bytes": "AwAAAAAASpNAAAAAAAAFlEA=",
+    "message": {
+      "type": "pong",
+      "clientTime": 1234.5,
+      "serverTick": 1281.25
+    }
+  },
+  {
+    "bytes": "BAAFAAACAAIDBQIGAQEACAACAAABAAD/gA==",
+    "message": {
+      "type": "snapshot",
+      "tick": 1280,
+      "seats": [
+        {
+          "seat": 0,
+          "applied": 2,
+          "relayed": [
+            2,
+            null,
+            6
+          ]
+        },
+        {
+          "seat": 1,
+          "applied": 1,
+          "relayed": []
+        }
+      ],
+      "state": "AgAAAQAA/4A="
+    }
+  }
+]

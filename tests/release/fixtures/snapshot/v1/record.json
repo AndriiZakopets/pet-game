@@ -1,0 +1,90 @@
+{
+  "inGame": {
+    "code": "HU4Q4X",
+    "gameId": "probe-realtime",
+    "status": "inGame",
+    "limits": {
+      "maxPlayers": 8,
+      "seatHoldMs": 30000
+    },
+    "hostId": "6a53d63b-01f6-4d32-9cdf-eadc4f48af30",
+    "members": [
+      {
+        "playerId": "6a53d63b-01f6-4d32-9cdf-eadc4f48af30",
+        "nickname": "bot 1",
+        "tokenHash": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "seat": 0,
+        "lastSeat": null,
+        "joinedAt": 1796900000000,
+        "seatedAt": 1796900000000
+      },
+      {
+        "playerId": "8df0dc90-ba60-4673-b36a-7fb35c4acfa5",
+        "nickname": "bot 2",
+        "tokenHash": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "seat": 1,
+        "lastSeat": null,
+        "joinedAt": 1796900000000,
+        "seatedAt": 1796900000000
+      }
+    ],
+    "location": {
+      "pool": "realtime",
+      "hostUrl": "https://rt.example/ci/b/rb1",
+      "build": "rb1"
+    },
+    "createdAt": 1796900000000,
+    "lastActivityAt": 1796900030000,
+    "closedAt": null,
+    "epoch": 3,
+    "snapshot": {
+      "simVersion": 1,
+      "tick": 1280,
+      "seats": [
+        0,
+        1
+      ],
+      "state": "AgCkTAAAAEABAAAAAAAA/wGkdAAAAEABAAAAAAAA/w==",
+      "hash": 3545414006
+    }
+  },
+  "lobby": {
+    "code": "HU4Q4X",
+    "gameId": "probe-event",
+    "status": "lobby",
+    "limits": {
+      "maxPlayers": 8,
+      "seatHoldMs": 30000
+    },
+    "hostId": "6a53d63b-01f6-4d32-9cdf-eadc4f48af30",
+    "members": [
+      {
+        "playerId": "6a53d63b-01f6-4d32-9cdf-eadc4f48af30",
+        "nickname": "bot 1",
+        "tokenHash": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "seat": 0,
+        "lastSeat": null,
+        "joinedAt": 1796900000000,
+        "seatedAt": 1796900000000
+      },
+      {
+        "playerId": "8df0dc90-ba60-4673-b36a-7fb35c4acfa5",
+        "nickname": "bot 2",
+        "tokenHash": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "seat": 1,
+        "lastSeat": null,
+        "joinedAt": 1796900000000,
+        "seatedAt": 1796900000000
+      }
+    ],
+    "location": {
+      "pool": "standard",
+      "hostUrl": "https://room.example",
+      "build": "b1"
+    },
+    "createdAt": 1796900000000,
+    "lastActivityAt": 1796900030000,
+    "closedAt": null,
+    "epoch": 0
+  }
+}

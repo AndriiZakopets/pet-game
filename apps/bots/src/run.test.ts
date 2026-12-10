@@ -15,6 +15,8 @@ import type { ReleaseManifest } from "@pet-game/release-manifest";
 import { DEFAULT_REALTIME_CONFIG, type RealtimeGame } from "@pet-game/sync-realtime";
 import { startRealtimeRoom } from "@pet-game/sync-realtime/server";
 import { type DatagramTransport, createWebRtcTransport } from "@pet-game/transport-webrtc";
+import { createServer as createHttpServer } from "node:http";
+import { attachWebSocketServer } from "@pet-game/transport-ws";
 import { afterEach, describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
 import { DEFAULT_ARGS } from "./args.ts";
@@ -271,6 +273,32 @@ describe("bots", () => {
     }
     expect(await store.get(summary.room)).toMatchObject({ status: "lobby", location: { build: "s2" } });
   }, 30_000);
+
+  it("end at once with the server's reject when it speaks no protocol version they do", async () => {
+    const http = createHttpServer((request, response) => {
+      response.writeHead(201, { "content-type": "application/json" }).end(JSON.stringify({ code: "ABCDEF" }));
+    });
+    const ws = attachWebSocketServer(http, {
+      path: "/ws",
+      maxFrameBytes: 4_096,
+      decide: () => ({ accept: true }),
+      onConnection: (connection) =>
+        connection.onMessage(() => connection.send(JSON.stringify({ type: "reject", reason: "protocol-unsupported" }))),
+    });
+    await new Promise<void>((done) => http.listen(0, "127.0.0.1", done));
+    const address = http.address();
+    if (address === null || typeof address === "string") throw new Error("not listening");
+    const { port } = address;
+    const started = performance.now();
+    const summary = await runBots(
+      { ...DEFAULT_ARGS, url: `http://127.0.0.1:${port}`, players: 2, transport: "websocket" },
+      probeRealtimeGame,
+    );
+    ws.close();
+    http.close();
+    expect(summary.problems).toContain("bot 1: rejected protocol-unsupported");
+    expect(performance.now() - started).toBeLessThan(5_000); // well before the start timeout
+  });
 
   it("prints the room code and invite link before any bot joins", async () => {
     const url = await stack(false);
