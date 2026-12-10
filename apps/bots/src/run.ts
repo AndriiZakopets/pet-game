@@ -35,6 +35,10 @@ export interface BotSummary {
   /** Frames whose tick was below the previous frame's: the drawn world went back in time. */
   readonly ticksBack: number;
   readonly rttMs: number | null;
+  /** Moves of the room during its game: a release moved it to another build at a safe point. */
+  readonly moves: number;
+  /** The longest time from a move's `migrate` to the first snapshot from the next build. */
+  readonly maxResumeGapMs: number | null;
   readonly errors: readonly string[];
 }
 
@@ -87,6 +91,12 @@ class Bot<S> {
   frames = 0;
   frozenFrames = 0;
   ticksBack = 0;
+  moves = 0;
+  maxResumeGapMs: number | null = null;
+  /** Snapshots of the clients before the last move. */
+  private earlierSnapshots = 0;
+  /** When the last move's `migrate` came, until the next build's first snapshot. */
+  private movedAt: number | null = null;
   private lastTick = -1;
   private socket: WebSocket | null = null;
   private startSent = false;
@@ -148,12 +158,20 @@ class Bot<S> {
         this.send({ type: "start" });
       }
     } else if (message.type === "migrate") {
-      // The server closes this connection itself; the bot follows the room to its new pool.
+      // The server closes this connection itself; the bot follows the room to its new pool. During
+      // the game that is a release's move at a safe point: the game goes on there from that tick.
       this.socket = null;
-      this.client?.stop();
+      if (this.client !== null) {
+        this.moves += 1;
+        this.movedAt = performance.now();
+        this.earlierSnapshots += this.client.snapshotsReceived;
+        this.client.stop();
+      }
       this.client = null;
       this.connect(message.url);
     } else if (message.type === "realtime") {
+      // A new client draws on the next build's clock: its ticks are not compared with the last ones.
+      this.lastTick = -1;
       this.client = new RealtimeClient({
         game: this.game,
         config: message.config,
@@ -178,6 +196,10 @@ class Bot<S> {
   frame(now: number): void {
     const client = this.client;
     if (client === null) return;
+    if (this.movedAt !== null && client.snapshotsReceived > 0) {
+      this.maxResumeGapMs = Math.max(this.maxResumeGapMs ?? 0, now - this.movedAt);
+      this.movedAt = null;
+    }
     if (now - this.lastButtonsAt >= BUTTONS_EVERY_MS) {
       this.lastButtonsAt = now;
       this.buttons = Math.floor(this.rng() * (this.game.inputMask + 1)) & this.game.inputMask;
@@ -205,11 +227,13 @@ class Bot<S> {
       seat: this.seat,
       transport: this.client?.transport ?? null,
       status: this.client?.status ?? "not started",
-      snapshots: this.client?.snapshotsReceived ?? 0,
+      snapshots: this.earlierSnapshots + (this.client?.snapshotsReceived ?? 0),
       frames: this.frames,
       frozenFrames: this.frozenFrames,
       ticksBack: this.ticksBack,
       rttMs: this.client?.rttMs ?? null,
+      moves: this.moves,
+      maxResumeGapMs: this.maxResumeGapMs,
       errors: this.errors,
     };
   }

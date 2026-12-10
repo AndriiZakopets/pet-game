@@ -1,6 +1,7 @@
 // End to end without a browser (ADR-0011 level 5): both room servers in this process sharing a
 // store, the real probe squares on the `sync-realtime` kit, and bots over each game channel.
-import { probeRealtimeGame } from "@pet-game/probe-definition";
+import { createProbeRealtimeGame, probeRealtimeGame } from "@pet-game/probe-definition";
+import { createServer as createNetServer } from "node:net";
 import { probeRealtime } from "@pet-game/probe-manifest";
 import {
   type GameRuntime,
@@ -10,7 +11,8 @@ import {
   jsonLogger,
   memoryRoomStore,
 } from "@pet-game/room-server";
-import { DEFAULT_REALTIME_CONFIG } from "@pet-game/sync-realtime";
+import type { ReleaseManifest } from "@pet-game/release-manifest";
+import { DEFAULT_REALTIME_CONFIG, type RealtimeGame } from "@pet-game/sync-realtime";
 import { startRealtimeRoom } from "@pet-game/sync-realtime/server";
 import { type DatagramTransport, createWebRtcTransport } from "@pet-game/transport-webrtc";
 import { afterEach, describe, expect, it } from "vitest";
@@ -18,28 +20,50 @@ import { PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
 import { DEFAULT_ARGS } from "./args.ts";
 import { runBots } from "./run.ts";
 
-/** The realtime app's runtime, inline: an app does not import another app. */
-const runtime: GameRuntime = {
-  start: (gameId, output) => {
-    if (gameId !== probeRealtime.id) return null;
-    const room = startRealtimeRoom({
-      game: probeRealtimeGame,
-      config: DEFAULT_REALTIME_CONFIG,
-      broadcast: output.broadcast,
-    });
-    return {
-      welcome: {
-        type: "realtime",
-        tickHz: probeRealtimeGame.tickHz,
-        simVersion: probeRealtimeGame.simVersion,
+/** The realtime app's runtime, inline (an app does not import another app), with its safe-point moves. */
+function runtimeOf<S>(game: RealtimeGame<S>): GameRuntime {
+  return {
+    start: (gameId, output, from) => {
+      if (gameId !== probeRealtime.id) return null;
+      const state = from === undefined ? null : game.decodeState(new Uint8Array(Buffer.from(from.state, "base64")));
+      const room = startRealtimeRoom({
+        game,
         config: DEFAULT_REALTIME_CONFIG,
-      },
-      setSeats: (seats) => room.setSeats(seats),
-      receive: (seat, bytes, reply) => room.receive(seat, bytes, reply),
-      stop: () => room.stop(),
-    };
-  },
-};
+        broadcast: output.broadcast,
+        ...(from === undefined || state === null ? {} : { resume: { tick: from.tick, state, seats: from.seats } }),
+      });
+      return {
+        welcome: {
+          type: "realtime",
+          tickHz: game.tickHz,
+          simVersion: game.simVersion,
+          config: DEFAULT_REALTIME_CONFIG,
+        },
+        resumed: state !== null,
+        setSeats: (seats) => room.setSeats(seats),
+        receive: (seat, bytes, reply) => room.receive(seat, bytes, reply),
+        freezeAtSafePoint: async () => {
+          const at = await room.freezeAtSafePoint();
+          const encoded = Buffer.from(game.encodeState(at.state)).toString("base64");
+          return { simVersion: game.simVersion, tick: at.tick, seats: [...at.seats.keys()], state: encoded };
+        },
+        thaw: () => room.thaw(),
+        stop: () => room.stop(),
+      };
+    },
+  };
+}
+
+/** A manifest naming one realtime build, the way a release names staging's. */
+function release(build: string, url: string): ReleaseManifest {
+  return {
+    version: 1,
+    lineage: "ci",
+    deployables: { "room-server-realtime": { commit: "0".repeat(40), build, url } },
+  };
+}
+
+const runtime = runtimeOf(probeRealtimeGame);
 
 const closers: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -60,6 +84,31 @@ async function listen(
   const address = await server.listen(0, "127.0.0.1");
   closers.push(() => server.close());
   return `http://127.0.0.1:${address.port}`;
+}
+
+/** A room server whose own URL is its public URL, so other processes can send members to it. */
+async function listenTwice(options: Omit<RoomServerOptions, "publicUrl" | "allowedOrigins" | "trustProxy" | "logger">) {
+  const port = await freePort();
+  const url = `http://127.0.0.1:${port}`;
+  const server: RoomServer = createRoomServer({
+    publicUrl: url,
+    allowedOrigins: [],
+    trustProxy: false,
+    logger: jsonLogger({ build: options.build }, () => {}),
+    ...options,
+  });
+  await server.listen(port, "127.0.0.1");
+  closers.push(() => server.close());
+  return { url, server };
+}
+
+async function freePort(): Promise<number> {
+  const probe = createNetServer();
+  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
+  const address = probe.address();
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  if (address === null || typeof address === "string") throw new Error("no port");
+  return address.port;
 }
 
 async function stack(webrtc: boolean): Promise<string> {
@@ -106,6 +155,61 @@ describe("bots", () => {
     },
     30_000,
   );
+
+  it("follow their room in a game to the next realtime build at a safe point and keep playing", async () => {
+    // Two realtime builds and a manifest, the way a release moves staging from r1 to r2.
+    const store = memoryRoomStore();
+    const game = createProbeRealtimeGame({ safePointEveryMs: 250 });
+    let manifest: ReleaseManifest | null = null;
+    const read = { read: async () => manifest, pollMs: 3_600_000 };
+    const r1 = await listenTwice({
+      build: "r1",
+      pool: "realtime",
+      games: [probeRealtime],
+      store,
+      createsRooms: false,
+      runtime: runtimeOf(game),
+      manifest: read,
+    });
+    const r2 = await listenTwice({
+      build: "r2",
+      pool: "realtime",
+      games: [probeRealtime],
+      store,
+      createsRooms: false,
+      runtime: runtimeOf(game),
+      manifest: read,
+    });
+    manifest = release("r1", r1.url);
+    const url = await listen({
+      pool: "standard",
+      games: [probeRealtime],
+      store,
+      handOff: { realtimeUrl: r1.url },
+      manifest: read,
+    });
+    await r1.server.pollManifest();
+
+    const run = runBots({ ...DEFAULT_ARGS, url, players: 2, durationMs: 2_500, transport: "websocket" }, game, {
+      log: (line) => {
+        if (!line.startsWith("playing")) return;
+        setTimeout(() => {
+          manifest = release("r2", r2.url);
+          void r1.server.pollManifest();
+          void r2.server.pollManifest();
+        }, 500);
+      },
+    });
+    const summary = await run;
+    expect(summary.problems).toEqual([]);
+    expect(summary.bots.map((b) => b.seat)).toEqual([0, 1]);
+    for (const bot of summary.bots) {
+      expect(bot.moves).toBe(1);
+      expect(bot.maxResumeGapMs).toBeLessThan(1_000);
+      expect(bot.status).toBe("playing");
+    }
+    expect((await store.get(summary.room))?.location.build).toBe("r2");
+  }, 30_000);
 
   it("prints the room code and invite link before any bot joins", async () => {
     const url = await stack(false);

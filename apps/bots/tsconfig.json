@@ -5,6 +5,7 @@
   "references": [
     { "path": "../../games/probe/definition" },
     { "path": "../../games/probe/manifest" },
+    { "path": "../../packages/release-manifest" },
     { "path": "../../packages/room-core" },
     { "path": "../../packages/room-protocol" },
     { "path": "../../packages/room-server" },
