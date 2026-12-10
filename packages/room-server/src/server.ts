@@ -159,7 +159,8 @@ interface LiveRoom {
   moving: boolean;
   /**
    * The drain target this room's game gave no snapshot for (too large): it is not frozen again for
-   * that build. Cleared when its game starts again and when the drain ends, so a later release tries.
+   * that build. Cleared when the drain ends, so a later release tries. (A game never ends and starts
+   * again in one `LiveRoom`: each game start builds a new one, with this `null`.)
    */
   unmovableFor: string | null;
 }
@@ -433,7 +434,6 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
 
   function startGame(live: LiveRoom, from?: RoomSnapshot): void {
     if (live.game !== null || options.runtime === undefined) return;
-    live.unmovableFor = null;
     const output = {
       broadcast: (bytes: Uint8Array) => {
         for (const client of live.connections.values()) sendGame(client, bytes);
