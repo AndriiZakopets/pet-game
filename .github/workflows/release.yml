@@ -273,10 +273,13 @@ jobs:
     # Deploy dark → manifest candidate → smoke → 5-minute canary → promote (manifest, then traffic,
     # then the web channel goes live). With nothing affected it only records the commit, which
     # `promote` and the next `plan` read. A failure drops the candidates (rollback scenario A).
+    # Form B (ADR-0011): bots play on staging's N through the release of a room server and must
+    # reach the new build within 5 minutes of the promote, or the job fails (tests/release/src/form-b.ts).
     needs: [gate, plan, infra, build]
     if: ${{ !cancelled() && needs.gate.result == 'success' && needs.plan.result == 'success' && needs.infra.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Deploy and canary (≈ 10 min), the bots' start on a stopped VM (≤ 4 min) and the drain (≤ 5 min).
+    timeout-minutes: 40
     permissions:
       contents: read
       id-token: write
@@ -292,13 +295,13 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/pnpm-install
         with:
-          filter: "@pet-game/scripts... @pet-game/bots..."
+          filter: "@pet-game/scripts... @pet-game/bots... @pet-game/release-tests..."
       - uses: ./.github/actions/gcp-auth
         with:
           provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service-account: ${{ vars.GCP_DEPLOY_RELEASE_SA }}
-      - name: Release staging
-        run: scripts/release/release-lineage.sh "$LINEAGE" "$GITHUB_SHA"
+      - name: Release staging, bots playing through it (Form B)
+        run: node tests/release/src/form-b.ts -- scripts/release/release-lineage.sh "$LINEAGE" "$GITHUB_SHA"
 
   preview-sweep:
     # Previews of pull requests that are no longer open, which preview-cleanup.yml failed to remove
