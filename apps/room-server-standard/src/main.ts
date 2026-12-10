@@ -2,7 +2,14 @@
 // event-driven game, on Cloud Run in the cloud and on localhost under `pnpm dev`.
 import { fileURLToPath } from "node:url";
 import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
-import { createRoomServer, jsonLogger, manifestSource, metadataToken, openRoomStore } from "@pet-game/room-server";
+import {
+  createRoomServer,
+  instanceStarter,
+  jsonLogger,
+  manifestSource,
+  metadataToken,
+  openRoomStore,
+} from "@pet-game/room-server";
 import { parseConfig } from "./config.ts";
 
 /** Local e2e only: every browser context shares one IP, and the suite creates and joins many rooms. */
@@ -22,7 +29,11 @@ const server = createRoomServer({
   pool: "standard",
   publicUrl: config.publicUrl,
   games: [probeEvent, probeRealtime],
-  handOff: { realtimeUrl: config.realtimeUrl },
+  // In the cloud the realtime pool is an on-demand VM: start it, and wait up to 90 s (ADR-0007).
+  handOff: {
+    realtimeUrl: config.realtimeUrl,
+    ...(config.realtimeVm === null ? {} : { timeoutMs: 90_000, wake: instanceStarter(config.realtimeVm, token) }),
+  },
   store: openRoomStore(config.store, config.lineage, token),
   ...(config.manifestUrl === null ? {} : { manifest: { read: manifestSource(config.manifestUrl, { token }) } }),
   allowedOrigins: config.allowedOrigins,

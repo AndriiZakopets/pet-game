@@ -17,7 +17,7 @@
 #   deploy.sh web <lineage> <archive gs://… or a local file> <build>     deploy the archive to the `release` channel; prints its URL
 #   deploy.sh web-live <lineage>                         clone the `release` channel to live
 #   deploy.sh tag-url <lineage> <build>                  the URL the build's room-standard revision answers on
-#   deploy.sh realtime-url <lineage> <build>             the VM path a realtime build serves at
+#   deploy.sh realtime-url <lineage> <build>             the URL a realtime build serves at on the VM
 #   deploy.sh main-url <lineage>                         room-standard's main URL
 #
 # Optional environment: EXTRA_ORIGINS (comma-separated, added to ALLOWED_ORIGINS: a preview's
@@ -27,6 +27,7 @@
 set -euo pipefail
 
 REGION=${REGION:-europe-central2}
+ZONE=${ZONE:-$REGION-a} # the realtime VM's zone (infra/envs/*/variables.tf)
 FIREBASE_TOOLS_VERSION=${FIREBASE_TOOLS_VERSION:?set FIREBASE_TOOLS_VERSION}
 
 # Per lineage: project, web domain, realtime hostname (ADR-0011 → Hostnames; infra/envs/*).
@@ -54,6 +55,12 @@ lineage_env() {
     pr-*) PREVIEW=true; CHANNEL=$1 ;;
     *) PREVIEW=false; CHANNEL=release ;;
   esac
+}
+
+# A realtime build's path on the VM: per lineage, since staging and a preview may run one build as
+# two containers (apps/realtime-supervisor/src/core.ts → buildPath).
+realtime_path() {
+  echo "/$1/b/$2"
 }
 
 # The Cloud Run tag of a build: `b-<build>` in a lineage, the PR's own `pr-<n>` for a preview.
@@ -118,6 +125,7 @@ ROOM_STORE: "firestore"
 GOOGLE_CLOUD_PROJECT: "$PROJECT"
 MANIFEST_URL: "$MANIFEST_URL"
 REALTIME_URL: "https://$RT_HOST"
+REALTIME_VM: "projects/$PROJECT/zones/$ZONE/instances/room-realtime"
 EOF
     gcloud run deploy room-standard --project "$PROJECT" --region "$REGION" --image "$image" \
       --no-traffic --tag "$tag" \
@@ -183,7 +191,7 @@ EOF
     ;;
 
   realtime-url)
-    echo "https://$RT_HOST/b/${2:?build}"
+    echo "https://$RT_HOST$(realtime_path "$1" "${2:?build}")"
     ;;
 
   tag-url)
@@ -205,6 +213,7 @@ EOF
         --remove-tags "$LINEAGE" --quiet >&2
     else echo "no tag $LINEAGE" >&2; fi
     # firebase-tools' Hosting commands need a firebase.json (apps/web's) and print errors into --json.
+    # `--site "$PROJECT"`: the site id is the project id (infra/modules/web-hosting → site_id).
     web_dir="$(dirname "$0")/../../apps/web"
     channels=$(mktemp)
     (cd "$web_dir" && npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" hosting:channel:list --site "$PROJECT" \

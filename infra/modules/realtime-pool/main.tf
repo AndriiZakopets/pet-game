@@ -1,7 +1,8 @@
 # Realtime pool (ADR-0007 → Realtime pool): one on-demand VM `room-realtime` per project, its own
 # network and firewall (ADR-0013 → Hardening), its service account, and the narrow roles that let
-# the standard pool start it and the VM stop itself. The startup script with the supervisor and
-# Caddy is #141's; until then the VM is created stopped and nothing starts it.
+# the standard pool start it and the VM stop itself. Its startup script (startup.sh) runs the
+# supervisor (apps/realtime-supervisor, shipped in metadata), which runs Caddy and one room-server
+# container per wanted build.
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -63,6 +64,35 @@ variable "starters" {
 variable "idle_stop_minutes" {
   type    = number
   default = 15
+}
+
+variable "previews" {
+  description = "Also run the builds of every manifests/pr-<n>.json in the bucket (nonprod)."
+  type        = bool
+  default     = false
+}
+
+variable "allowed_origins" {
+  description = "Web origins every room server on the VM allows; a lineage's own web URLs are added from its manifest."
+  type        = list(string)
+}
+
+variable "ice_servers" {
+  description = "STUN servers: behind Compute Engine's 1:1 NAT a room server learns its public address from them."
+  type        = list(string)
+  default     = ["stun:stun.l.google.com:19302"]
+}
+
+variable "caddy_image" {
+  description = "The TLS proxy, pinned by digest."
+  type        = string
+  default     = "caddy:2.11.6@sha256:3422ce6de165df66534f9b9ba50efaf457114ec961763cc52f5dbdaac2972d73"
+}
+
+locals {
+  # The supervisor runs on the realtime server's own Node image (Dependabot keeps it current).
+  node_image = regex("(?m)^FROM (node:\\S+@sha256:[0-9a-f]{64})", file("${path.module}/../../../apps/room-server-realtime/Dockerfile"))[0]
+  supervisor = "${path.module}/../../../apps/realtime-supervisor/src"
 }
 
 # --- Network --------------------------------------------------------------------------------
@@ -228,17 +258,26 @@ resource "google_compute_instance" "room_realtime" {
     provisioning_model  = "STANDARD"
   }
 
-  # Read by the startup script and the supervisor (#141; prototypes/deploy-spike/deploy/vm-startup.sh).
+  # Read by the startup script and the supervisor (apps/realtime-supervisor/src/main.ts). A change
+  # applies in place, without a stop; the VM picks it up at its next boot.
   metadata = {
-    enable-oslogin = "TRUE"
-    rt-host        = var.hostname
-    rt-dns-zone    = var.dns_zone_name
-    rt-manifests   = join(",", [for m in var.manifests : "gs://${var.manifest_bucket}/${m}"])
-    rt-idle-min    = tostring(var.idle_stop_minutes)
+    enable-oslogin     = "TRUE"
+    startup-script     = file("${path.module}/startup.sh")
+    rt-host            = var.hostname
+    rt-dns-zone        = var.dns_zone_name
+    rt-manifests       = join(",", [for m in var.manifests : "gs://${var.manifest_bucket}/${m}"])
+    rt-previews        = tostring(var.previews)
+    rt-idle-min        = tostring(var.idle_stop_minutes)
+    rt-allowed-origins = join(",", var.allowed_origins)
+    rt-ice-servers     = join(",", var.ice_servers)
+    rt-caddy-image     = var.caddy_image
+    rt-node-image      = local.node_image
+    rt-supervisor-core = file("${local.supervisor}/core.ts")
+    rt-supervisor-main = file("${local.supervisor}/main.ts")
   }
 
   lifecycle {
-    ignore_changes = [desired_status, metadata["startup-script"], boot_disk[0].initialize_params[0].image]
+    ignore_changes = [desired_status, boot_disk[0].initialize_params[0].image]
   }
 }
 

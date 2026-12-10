@@ -1,0 +1,295 @@
+// The realtime VM supervisor's decisions (ADR-0007 → Realtime pool), pure: which room-server
+// containers run (one per wanted build of each followed lineage), which go (drained and empty),
+// each container's settings and UDP slot, the proxy's routes, and when the idle VM stops.
+// The shell (`main.ts`) reads the manifests, Docker and the containers' health, and applies these.
+//
+// It runs on the VM as plain TypeScript under Node's type stripping, so it imports nothing: the
+// manifest fields it needs are decoded here (`core.test.ts` checks them against
+// `@pet-game/release-manifest`).
+
+/** One build a lineage wants running: its entry's build, or the candidate's. */
+export interface Want {
+  readonly lineage: string;
+  readonly manifestUrl: string;
+  readonly build: string;
+  readonly image: string;
+  /** Origins of the lineage's web shell (its build and candidate), allowed besides the VM's list. */
+  readonly webOrigins: readonly string[];
+}
+
+/** Same rules as `@pet-game/release-manifest`'s BUILD_PATTERN and lineage pattern. */
+export const BUILD_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+export const LINEAGE_PATTERN = /^(?:production|staging|pr-[1-9][0-9]{0,8}|local|ci)$/;
+const IMAGE_PATTERN = /^[a-z0-9.-]+(?::[0-9]+)?\/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$/;
+
+function record(value: unknown): Readonly<Record<string, unknown>> | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a non-array object read field by field, each checked
+  return value as Readonly<Record<string, unknown>>;
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function httpsOrigin(url: string | undefined): string | undefined {
+  if (url === undefined || !URL.canParse(url)) return undefined;
+  const parsed = new URL(url);
+  return parsed.protocol === "https:" ? parsed.origin : undefined;
+}
+
+/** The lineage a manifest object is for: `gs://<bucket>/manifests/<lineage>.json`. */
+export function lineageOfUrl(manifestUrl: string): string | undefined {
+  const match = /^gs:\/\/[a-z0-9._-]+\/manifests\/([a-z0-9-]+)\.json$/.exec(manifestUrl);
+  return match?.[1] !== undefined && LINEAGE_PATTERN.test(match[1]) ? match[1] : undefined;
+}
+
+/**
+ * The realtime builds a manifest wants running, in order: the entry's build, then its candidate.
+ * A manifest that does not match its object name, or a malformed build or image, wants nothing:
+ * the supervisor never starts what it cannot place safely.
+ */
+export function wantsOf(manifestUrl: string, raw: unknown): Want[] {
+  const lineage = lineageOfUrl(manifestUrl);
+  const manifest = record(raw);
+  if (lineage === undefined || manifest === undefined || manifest["version"] !== 1) return [];
+  if (manifest["lineage"] !== lineage) return [];
+  const deployables = record(manifest["deployables"]);
+  const entry = record(deployables?.["room-server-realtime"]);
+  if (entry === undefined) return [];
+  const web = record(deployables?.["web"]);
+  const webOrigins = [httpsOrigin(text(web?.["url"])), httpsOrigin(text(record(web?.["candidate"])?.["url"]))].filter(
+    (o): o is string => o !== undefined,
+  );
+  const wants: Want[] = [];
+  for (const release of [entry, record(entry["candidate"])]) {
+    const build = text(release?.["build"]);
+    const image = text(release?.["image"]);
+    if (build === undefined || image === undefined) continue;
+    if (!BUILD_PATTERN.test(build) || !IMAGE_PATTERN.test(image)) continue;
+    if (wants.some((w) => w.build === build)) continue;
+    wants.push({ lineage, manifestUrl, build, image, webOrigins: [...new Set(webOrigins)] });
+  }
+  return wants;
+}
+
+// --- Slots ------------------------------------------------------------------------------------
+
+/**
+ * The VM runs at most SLOTS room-server containers, each on the host network (WebRTC needs the
+ * host's UDP ports) with its own HTTP port and a quarter of the firewall's 40000–40099/udp.
+ */
+export const SLOTS = 4;
+export const HTTP_PORT_BASE = 8081;
+export const UDP_PORT_BASE = 40_000;
+export const UDP_PORTS_PER_SLOT = 25;
+
+export function slotPorts(slot: number): { readonly http: number; readonly udpBegin: number; readonly udpEnd: number } {
+  const udpBegin = UDP_PORT_BASE + slot * UDP_PORTS_PER_SLOT;
+  return { http: HTTP_PORT_BASE + slot, udpBegin, udpEnd: udpBegin + UDP_PORTS_PER_SLOT - 1 };
+}
+
+/** A room-server container the supervisor started, as Docker and its `/health` report it. */
+export interface Running {
+  readonly name: string;
+  readonly lineage: string;
+  readonly build: string;
+  readonly slot: number;
+  /** `null`: the container did not answer `/health` (starting, or broken). */
+  readonly health: { readonly rooms: number; readonly draining: boolean } | null;
+}
+
+export interface Plan {
+  readonly start: readonly { readonly want: Want; readonly slot: number }[];
+  /** Container names to remove: not wanted and empty (or not answering). */
+  readonly remove: readonly string[];
+  /** Wanted builds with no free slot this round. */
+  readonly unplaced: readonly Want[];
+}
+
+const key = (lineage: string, build: string): string => `${lineage}/${build}`;
+
+/**
+ * One round: start what is wanted and not running, in the order of `wants` (the VM's own lineages
+ * first, so previews never take staging's slot); remove what is not wanted once it holds no rooms.
+ * A container that is no longer wanted but still holds rooms keeps running until they end
+ * (ADR-0007 → drain: N exits only when it has no rooms).
+ */
+export function plan(wants: readonly Want[], running: readonly Running[]): Plan {
+  const wanted = new Set(wants.map((w) => key(w.lineage, w.build)));
+  const kept = new Map<string, Running>();
+  const remove: string[] = [];
+  for (const r of running) {
+    const k = key(r.lineage, r.build);
+    const duplicate = kept.has(k) || [...kept.values()].some((other) => other.slot === r.slot);
+    const empty = r.health === null || r.health.rooms === 0;
+    if (duplicate || r.slot < 0 || r.slot >= SLOTS || (!wanted.has(k) && empty)) remove.push(r.name);
+    else kept.set(k, r);
+  }
+  const used = new Set([...kept.values()].map((r) => r.slot));
+  const start: { want: Want; slot: number }[] = [];
+  const unplaced: Want[] = [];
+  for (const want of wants) {
+    if (kept.has(key(want.lineage, want.build)) || start.some((s) => s.want === want)) continue;
+    let slot = 0;
+    while (used.has(slot)) slot++;
+    if (slot >= SLOTS) {
+      unplaced.push(want);
+      continue;
+    }
+    used.add(slot);
+    start.push({ want, slot });
+  }
+  return { start, remove, unplaced };
+}
+
+// --- Container settings ---------------------------------------------------------------------
+
+export interface VmSettings {
+  /** The VM's public hostname, for example `rt.nonprod.game.snailz3.com`. */
+  readonly host: string;
+  readonly project: string;
+  /** Web origins every room server allows (the environment's site hosts). */
+  readonly allowedOrigins: readonly string[];
+  /** STUN servers: behind Compute Engine's 1:1 NAT the server learns its public address from them. */
+  readonly iceServers: readonly string[];
+}
+
+/** The path a build serves at on the VM; `deploy.sh realtime-url` writes the same into the manifest. */
+export function buildPath(lineage: string, build: string): string {
+  return `/${lineage}/b/${build}`;
+}
+
+export function containerName(lineage: string, build: string): string {
+  return `rs-${lineage}-${build}`;
+}
+
+export const LABEL = "pet-game.realtime";
+
+/** The Docker Engine API body that creates a room-server container (`POST /containers/create`). */
+export function containerSpec(want: Want, slot: number, vm: VmSettings): Record<string, unknown> {
+  const ports = slotPorts(slot);
+  const origins = [...new Set([...vm.allowedOrigins, ...want.webOrigins])];
+  return {
+    Image: want.image,
+    Env: [
+      "HOST=0.0.0.0",
+      `PORT=${ports.http}`,
+      `BUILD=${want.build}`,
+      `LINEAGE=${want.lineage}`,
+      `PUBLIC_URL=https://${vm.host}${buildPath(want.lineage, want.build)}`,
+      `ALLOWED_ORIGINS=${origins.join(",")}`,
+      "ROOM_STORE=firestore",
+      `GOOGLE_CLOUD_PROJECT=${vm.project}`,
+      `MANIFEST_URL=${want.manifestUrl}`,
+      `UDP_PORT_BEGIN=${ports.udpBegin}`,
+      `UDP_PORT_END=${ports.udpEnd}`,
+      `ICE_SERVERS=${vm.iceServers.join(",")}`,
+      // Caddy replaces X-Forwarded-For with the client's address; the server takes the last entry.
+      "TRUST_PROXY=1",
+    ],
+    Labels: {
+      [LABEL]: "room-server",
+      [`${LABEL}.lineage`]: want.lineage,
+      [`${LABEL}.build`]: want.build,
+      [`${LABEL}.slot`]: String(slot),
+    },
+    HostConfig: {
+      NetworkMode: "host",
+      RestartPolicy: { Name: "unless-stopped" },
+      LogConfig: { Type: "gcplogs", Config: {} },
+    },
+  };
+}
+
+/** Reads a container back from its labels; `undefined` for containers the supervisor did not start. */
+export function runningOf(
+  name: string,
+  labels: Readonly<Record<string, string>>,
+  health: Running["health"],
+): Running | undefined {
+  if (labels[LABEL] !== "room-server") return undefined;
+  const lineage = labels[`${LABEL}.lineage`];
+  const build = labels[`${LABEL}.build`];
+  const slot = Number(labels[`${LABEL}.slot`]);
+  if (lineage === undefined || build === undefined || !Number.isInteger(slot)) return undefined;
+  return { name, lineage, build, slot, health };
+}
+
+// --- Proxy ----------------------------------------------------------------------------------
+
+/**
+ * Caddy's whole configuration (`POST /load` on its admin API): TLS for the hostname (Let's
+ * Encrypt, kept on the disk), `/<lineage>/b/<build>/…` to that build's port with the prefix
+ * stripped, `/healthz` for the boot check. Everything else is 404.
+ */
+export function caddyConfig(
+  host: string,
+  routes: readonly { readonly lineage: string; readonly build: string; readonly slot: number }[],
+): unknown {
+  const sorted = routes.toSorted((a, b) => a.slot - b.slot);
+  return {
+    admin: { listen: "localhost:2019" },
+    apps: {
+      http: {
+        servers: {
+          rooms: {
+            listen: [":443", ":80"],
+            routes: [
+              {
+                match: [{ host: [host], path: ["/healthz"] }],
+                handle: [{ handler: "static_response", status_code: 200, body: "ok" }],
+              },
+              ...sorted.map((r) => {
+                const prefix = buildPath(r.lineage, r.build);
+                return {
+                  match: [{ host: [host], path: [prefix, `${prefix}/*`] }],
+                  handle: [
+                    { handler: "rewrite", strip_path_prefix: prefix },
+                    { handler: "reverse_proxy", upstreams: [{ dial: `127.0.0.1:${slotPorts(r.slot).http}` }] },
+                  ],
+                  terminal: true,
+                };
+              }),
+              { match: [{ host: [host] }], handle: [{ handler: "static_response", status_code: 404 }] },
+            ],
+          },
+        },
+      },
+    },
+  };
+}
+
+// --- Idle stop ------------------------------------------------------------------------------
+
+/**
+ * The idle clock: it restarts whenever a container holds a room; the VM stops once it has been
+ * idle for `idleMs` (ADR-0007: 15 minutes). `idleMs` 0 never stops it.
+ */
+export function idleStep(
+  idleSince: number,
+  now: number,
+  hasRooms: boolean,
+  idleMs: number,
+): { idleSince: number; stop: boolean } {
+  if (hasRooms) return { idleSince: now, stop: false };
+  return { idleSince, stop: idleMs > 0 && now - idleSince >= idleMs };
+}
+
+export function busy(running: readonly Running[]): boolean {
+  return running.some((r) => (r.health?.rooms ?? 0) > 0);
+}
+
+/**
+ * The order the supervisor gives slots in: the VM's own lineages in their configured order, then
+ * previews, newest PR first. Each lineage's build comes before its candidate (`wantsOf`).
+ */
+export function orderWants(own: readonly Want[][], previews: readonly Want[][]): Want[] {
+  const prNumber = (ws: readonly Want[]): number => Number(ws[0]?.lineage.slice(3) ?? 0);
+  return [...own.flat(), ...previews.toSorted((a, b) => prNumber(b) - prNumber(a)).flat()];
+}
+
+/** The Cloud DNS change that points the hostname at this boot's address (TTL 60 s). */
+export function aRecord(host: string, ip: string): { name: string; type: "A"; ttl: number; rrdatas: string[] } {
+  return { name: `${host}.`, type: "A", ttl: 60, rrdatas: [ip] };
+}

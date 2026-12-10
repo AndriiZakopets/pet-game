@@ -20,6 +20,8 @@ export interface Config {
   readonly manifestUrl: string | null;
   /** The realtime pool's room server that a starting realtime game is handed off to (ADR-0017). */
   readonly realtimeUrl: string;
+  /** The realtime VM this pool starts (`projects/<p>/zones/<z>/instances/<name>`); `null` locally. */
+  readonly realtimeVm: string | null;
 }
 
 /** The web shell's local origins: Vite's dev server and `vite preview`. */
@@ -32,7 +34,7 @@ export const DEFAULT_REALTIME_URL = "http://localhost:8788";
 /**
  * Flags win over environment variables:
  * `--port=` / `PORT`, `HOST`, `--store=file|memory|firestore|emulator` / `ROOM_STORE` (Firestore: `GOOGLE_CLOUD_PROJECT`, `FIRESTORE_EMULATOR_HOST`), `--store-dir=` / `ROOM_STORE_DIR`,
- * `ALLOWED_ORIGINS` (comma-separated), `REALTIME_URL`, `MANIFEST_URL`, `BUILD`, `LINEAGE`, `PUBLIC_URL`, `TRUST_PROXY=1`. `--relaxed-limits` (a flag
+ * `ALLOWED_ORIGINS` (comma-separated), `REALTIME_URL`, `REALTIME_VM`, `MANIFEST_URL`, `BUILD`, `LINEAGE`, `PUBLIC_URL`, `TRUST_PROXY=1`. `--relaxed-limits` (a flag
  * only, so no deployed environment variable can turn it on) raises the per-IP create, join and connection
  * limits for local e2e runs.
  */
@@ -80,5 +82,6 @@ export function parseConfig(
     store,
     manifestUrl,
     realtimeUrl: env["REALTIME_URL"] ?? DEFAULT_REALTIME_URL,
+    realtimeVm: env["REALTIME_VM"] === undefined || env["REALTIME_VM"] === "" ? null : env["REALTIME_VM"],
   };
 }

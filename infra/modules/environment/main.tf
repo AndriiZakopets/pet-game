@@ -132,6 +132,9 @@ module "realtime_pool" {
   manifests          = [for l in var.lineages : "manifests/${l}.json"]
   image_repositories = local.pull_repositories
   starters           = [module.standard_pool.service_account_member]
+  # The site's hosts; each lineage's own web URL (a preview's channel) comes from its manifest.
+  allowed_origins = ["https://${var.web_domain}", "https://${var.project_id}.web.app", "https://${var.project_id}.firebaseapp.com"]
+  previews        = var.env == "nonprod"
 }
 
 # --- Grants on this environment's resources -----------------------------------------------

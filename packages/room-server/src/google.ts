@@ -36,6 +36,29 @@ export function metadataToken(request: typeof fetch = fetch, now: () => number =
   };
 }
 
+/** `projects/<p>/zones/<z>/instances/<name>`: the realtime VM (ADR-0007 → Starting the VM). */
+export const INSTANCE_PATTERN =
+  /^projects\/[a-z][a-z0-9-]{4,28}[a-z0-9]\/zones\/[a-z]+-[a-z]+[0-9]-[a-z]\/instances\/[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
+
+/**
+ * Starts a Compute Engine instance (`instances.start`; a no-op while it runs). The standard pool's
+ * account may do this on the realtime VM only (infra/modules/realtime-pool → roomRealtimeStarter).
+ */
+export function instanceStarter(
+  instance: string,
+  token: () => Promise<string>,
+  request: typeof fetch = fetch,
+): () => Promise<void> {
+  if (!INSTANCE_PATTERN.test(instance)) throw new Error(`not an instance path: ${instance}`);
+  return async () => {
+    const response = await request(`https://compute.googleapis.com/compute/v1/${instance}/start`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${await token()}` },
+    });
+    if (!response.ok) throw new Error(`starting ${instance}: ${response.status} ${await response.text()}`);
+  };
+}
+
 /** `gs://bucket/path` → bucket and object, or `null` for anything else. */
 export function parseGsUrl(url: string): { readonly bucket: string; readonly object: string } | null {
   const match = /^gs:\/\/([a-z0-9][a-z0-9._-]{1,220})\/(.+)$/.exec(url);

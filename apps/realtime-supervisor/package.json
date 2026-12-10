@@ -1,0 +1,16 @@
+{
+  "name": "@pet-game/realtime-supervisor",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@fast-check/vitest": "catalog:",
+    "@pet-game/release-manifest": "workspace:*",
+    "@types/node": "catalog:",
+    "fast-check": "catalog:",
+    "vitest": "catalog:"
+  }
+}

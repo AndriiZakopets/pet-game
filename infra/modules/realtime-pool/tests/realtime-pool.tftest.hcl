@@ -29,6 +29,7 @@ variables {
   manifests          = ["manifests/staging.json"]
   image_repositories = [{ project = "test", location = "europe-central2", name = "previews" }, { project = "test-prod", location = "europe-central2", name = "releases" }]
   starters           = ["serviceAccount:room-standard@test.iam.gserviceaccount.com"]
+  allowed_origins    = ["https://staging.game.snailz3.com", "https://test.web.app"]
 }
 
 run "vm" {
@@ -52,6 +53,20 @@ run "vm" {
       google_compute_instance.room_realtime.metadata["rt-idle-min"] == "15"
     )
     error_message = "OS Login on; hostname, manifests and the 15-minute idle stop in metadata."
+  }
+
+  assert {
+    condition = (
+      strcontains(google_compute_instance.room_realtime.metadata["startup-script"], "node /supervisor/main.ts") &&
+      strcontains(google_compute_instance.room_realtime.metadata["rt-supervisor-main"], "from \"./core.ts\"") &&
+      strcontains(google_compute_instance.room_realtime.metadata["rt-supervisor-core"], "export function plan(") &&
+      can(regex("^node:26[^@]*@sha256:[0-9a-f]{64}$", google_compute_instance.room_realtime.metadata["rt-node-image"])) &&
+      can(regex("^caddy:[0-9.]+@sha256:[0-9a-f]{64}$", google_compute_instance.room_realtime.metadata["rt-caddy-image"])) &&
+      google_compute_instance.room_realtime.metadata["rt-previews"] == "false" &&
+      google_compute_instance.room_realtime.metadata["rt-allowed-origins"] == "https://staging.game.snailz3.com,https://test.web.app" &&
+      google_compute_instance.room_realtime.metadata["rt-ice-servers"] == "stun:stun.l.google.com:19302"
+    )
+    error_message = "The startup script runs the supervisor from metadata on the realtime image's Node; pinned images; origins and STUN."
   }
 
   assert {
