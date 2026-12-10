@@ -1,6 +1,6 @@
 # ADR-0003: Git workflow — short-lived topic branches, squash merges, Release PR to production
 
-- **Status:** Accepted (2026-12-06). Amended by [ADR-0020](0020-dependency-updates.md) (Accepted 2026-12-07): Dependabot's branches and PR bodies are exempt from the branch-name, PR-template and `Closes #N` rules. Amended by ADR-0021: agents merge topic PRs.
+- **Status:** Accepted (2026-12-06). Amended by [ADR-0020](0020-dependency-updates.md) (Accepted 2026-12-07): Dependabot's branches and PR bodies are exempt from the branch-name, PR-template and `Closes #N` rules. Amended by [ADR-0021](0021-agent-merges-after-review-loop.md) (Accepted 2026-12-07): agents merge topic PRs.
 - **Date:** 2026-12-05 (first draft); 2026-12-06 (final draft)
 - **Research:** [docs/research/007-git-workflow.md](../research/007-git-workflow.md)
 - **Changes:**
@@ -44,7 +44,8 @@ Option C. The owner chose (2026-12-06, see Owner's verdict):
 | Branch | Role | Lifetime | Environment |
 |---|---|---|---|
 | `main` | Integration and release truth. Always releasable. | permanent | **staging** on every merge; **production** at each release tag |
-| topic: `<type>/<slug>` (`feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`, `ci/`, `revert/`; the slug starts with the issue number, `<type>/<N>-<slug>` (ADR-0009), or `task-N-` while tasks are still files, until task-107) | One change. Based on `main`. | hours to a few days | per-PR **preview** |
+| topic: `<type>/<slug>` (`feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`, `ci/`, `revert/`; the slug starts with the issue number, `<type>/<N>-<slug>` (ADR-0009)) | One change. Based on `main`. | hours to a few days | per-PR **preview** |
+| Dependabot: `dependabot/<ecosystem>/...` | One dependency update (ADR-0020). Exempt from the `<type>/<N>-<slug>` name, the PR template and `Closes #N`/`Refs #N`; the title is still a Conventional Commit. *(Amended by ADR-0020, 2026-12-07.)* | until merged or closed | per-PR **preview** |
 | throw-away integration: `try/<slug>` | Tests two or more unmerged topics together. Never merged, never a base for work. | until the test is done | preview via a draft PR labelled `do-not-merge` |
 | `release-please--branches--main` | release-please's Release PR branch (bot-managed) | until the next release | none |
 
@@ -52,9 +53,9 @@ Mapping to git.git: per-PR previews and `try/*` play `seen`; `main` on staging p
 
 ### Flow
 
-1. **Start:** branch from up-to-date `main`; open a PR into `main` early (draft while unfinished). The PR gets a preview.
+1. **Start:** branch from up-to-date `main`; open a PR into `main` early (draft while unfinished). The PR gets a preview once it is ready, or as a draft labelled `preview` or `do-not-merge` (ADR-0011). *(Per ADR-0011 → Branching, 2026-12-06.)*
 2. **Cook:** fixes go to the topic branch; the preview redeploys. To test with another unmerged topic, build `try/<slug>` from `main`, merge both topics into it, push, open a draft PR labelled `do-not-merge`; delete it afterwards.
-3. **Graduate:** rebase onto `main` (`git rebase origin/main`), CI green, owner merges the PR with **squash**. `release.yml` builds the affected deployables once and deploys staging (smoke, canary with bots).
+3. **Graduate:** rebase onto `main` (`git rebase origin/main`), CI green, then the agent merges the PR with **squash** after the independent review loop of ADR-0021 (`docs/standards/ai-agents.md` → Review and merge), unless the PR waits for the owner. *(Amended by ADR-0021, 2026-12-07: agents merge topic PRs; the Release PR stays owner-merged.)* `release.yml` builds the affected deployables once and deploys staging (smoke, canary with bots).
 4. **Release:** release-please keeps the Release PR up to date with the next version and changelog. The owner merges it when staging is good: a tag `vX.Y.Z` and a GitHub Release are created, and the same push-to-`main` run of `release.yml` (gated on release-please's `release_created` output) promotes the staged digests to production, only if staging passed at the tag commit or its parent (stages of `docs/runbooks/release-and-rollback.md`).
 5. **Hotfix:** `fix/<slug>` from `main` → preview → squash merge → staging → owner merges the Release PR at once (patch). It ships what is cooking on `main` too, which rule 7 makes safe; a suspect cooking change is reverted or flagged off first. A broken production is rolled back by digest first (runbook), not by waiting for a fix.
 6. **Abandon:** unmerged → close the PR. Merged, unreleased → revert PR (`git revert <sha>`) or flag off.
@@ -66,7 +67,7 @@ Mapping to git.git: per-PR previews and `try/*` play `seen`; `main` on staging p
 - Topics are small; work longer than a few days hides behind a feature flag (`live-compatibility.md` rule 7).
 - **One PR = one squash commit on `main` = one revert unit.** The PR title is a Conventional Commit (it becomes the commit subject); the PR body becomes its message. Commits inside a topic should still follow Conventional Commits (AGENTS.md) but are not parsed for the changelog.
 - **Multi-step changes** (protocol add → migrate → remove; data expand → contract): each step is released before the next step's PR merges, so two steps never ship in one release.
-- Agents never merge PRs from `try/*`, never push to `main`, and rebase onto `origin/main` before asking for a merge.
+- Agents never merge PRs from `try/*`, never push to `main`, and rebase onto `origin/main` before merging (ADR-0021).
 - `rerere` is recommended in every clone (`git config rerere.enabled true`); it helps repeated rebases. It is not relied on in CI.
 
 ### Protection and required checks (GitHub Free, private)
@@ -147,3 +148,4 @@ If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the sam
 - 2026-12-05, first draft: topic branches graduating through a long-lived `next` on staging to `main` = production; merge commits; `hotfix/*` fast track; `next` rebuilt by script; semver from Conventional Commits.
 - 2026-12-06, final draft (task-7): `next` dropped in favour of previews, throw-away `try/*` branches and staging on `main`; Release PR (release-please) as the production gate; squash merges; versions, tags, changelog and protection on GitHub Free defined. Option A keeps the first draft available to the owner.
 - 2026-12-06, accepted: decision written as the owner's choice; branch slug carries the issue number (ADR-0009, accepted the same day) instead of `task-N-` once task-107 migrates the backlog; the task-5 follow-up moved to task-107.
+- 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): Branches gets the Dependabot row (ADR-0020) and drops the `task-N-` slug (the backlog moved to issues); Flow step 1 says when a PR gets a preview (a pointer to ADR-0011); Flow step 3 and Rules say the agent merges topic PRs after the review loop (ADR-0021).

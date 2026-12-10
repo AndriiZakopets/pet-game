@@ -1,6 +1,6 @@
 # ADR-0006: Technology stack
 
-- **Status:** Accepted (2026-12-05). Amended by [ADR-0017](0017-platform-room-runtime.md): rooms keep a durable room record in a shared store from the start (see Storage). Amended by [ADR-0024](0024-web-router.md): router (React Router 8 in declarative mode; fills "Router chosen in task-12").
+- **Status:** Accepted (2026-12-05). Amended by [ADR-0017](0017-platform-room-runtime.md) (Accepted 2026-12-05): rooms keep a durable room record in a shared store from the start (see Storage). Amended by [ADR-0024](0024-web-router.md) (Accepted 2026-12-08): router (React Router 8 in declarative mode; fills "Router chosen in task-12").
 - **Date:** 2026-12-05
 - **Research:** [docs/research/002-stack.md](../research/002-stack.md); spike in [prototypes/stack-spike/](https://github.com/AndriiZakopets/pet-game/tree/45c737adffdd824b1009a4b44d1a9772504aff8e/prototypes/stack-spike/) (deleted by [#137](https://github.com/AndriiZakopets/pet-game/issues/137); the link points at the last commit that had it)
 
@@ -118,7 +118,7 @@ All options are free and open source. The stack adds **$0/month**.
 
 - **React 19** on Vite 8, as a static SPA.
 - **React Aria Components** for interactive widgets.
-- **Router** chosen in task-12.
+- **Router:** React Router 8 in declarative mode (`BrowserRouter`, `Routes`, `Route`). *(Amended by ADR-0024, 2026-12-08: fills the router left to task-12.)*
 - **The game bundle is lazy-loaded** on the game route.
 
 ### Game client
@@ -175,8 +175,8 @@ All options are free and open source. The stack adds **$0/month**.
 
 ### Storage
 
-- **No database now.** Room state lives in its process, and snapshots are binary blobs moved by the room runtime.
-- **Persistent data goes behind a port**; task-3 picks the service.
+- **A durable room record from the start.** The live room state lives in its process, and snapshots are binary blobs moved by the room runtime; each room also keeps a room record (members, status, last activity, the safe-point snapshot) in a shared store behind the `RoomStore` port, because joins must work across pools and builds. ADR-0007 picks Firestore for it. *(Amended by ADR-0017, 2026-12-05: replaces "no database now".)*
+- **Other persistent data goes behind a port** too; the service is picked when it is needed.
 
 ## Consequences
 
@@ -237,3 +237,8 @@ All options are free and open source. The stack adds **$0/month**.
   - The owner asked why alternatives were rejected. Reasons added to the report ("Why the alternatives were rejected").
   - The owner asked whether the server drops UDP. It does not: the server is WebRTC DataChannel (UDP) first, with WebSocket fallback, per ADR-0005. The wording is clarified.
 - **Accepted (2026-12-05):** with oxfmt as the formatter, as recommended after the explanation.
+
+## Revision log
+
+- 2026-12-05, accepted (see Owner's verdict).
+- 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): Storage states the durable room record behind `RoomStore` (ADR-0017, store per ADR-0007); Platform UI names the router (ADR-0024).

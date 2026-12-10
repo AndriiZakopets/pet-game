@@ -1,6 +1,6 @@
 # ADR-0010: AI development framework — in-house skills, hooks and subagents on top of AGENTS.md
 
-- **Status:** Accepted (2026-12-06). Amended by ADR-0021: review after the PR, then the agent merges. Amended by [ADR-0025](0025-one-agent-runs-a-task-end-to-end.md) (2026-12-10): plan step, the `run-task` and `orchestrate` skills, model roles.
+- **Status:** Accepted (2026-12-06). Amended by [ADR-0021](0021-agent-merges-after-review-loop.md) (Accepted 2026-12-07): review after the PR, then the agent merges. Amended by [ADR-0025](0025-one-agent-runs-a-task-end-to-end.md) (2026-12-10): plan step, the `run-task` and `orchestrate` skills, model roles.
 - **Date:** 2026-12-06
 - **Research:** [docs/research/006-ai-dev-framework.md](../research/006-ai-dev-framework.md)
 - **Changes:** [ADR-0013](0013-observability-security-cost.md) → budget input: C is its own ceiling ($10, up to $15 by an owner decision in a PR), independent of the AI subscription; VAT contingency removed (owner's budget change, 2026-12-06). Every cap, budget, brake and the kill switch at G = C − GitHub spend stay as ADR-0013 sets them. ADR-0013's status line says `Amended by ADR-0010: budget input independent of the AI subscription; VAT contingency removed`.

@@ -174,7 +174,7 @@ Release migration, the start hand-off to the VM, crash recovery (`POST /api/room
 
 - **`release.yml`** builds each affected image once into the prod project's `releases` repository; nonprod pulls from it.
 - **Staging:** it deploys staging from those digests, then runs smoke tests and the canary.
-- **Promotion:** it promotes the same digests to production, updating `production.json` and deploying only the changed entries.
+- **Promotion:** production is promoted only on a release, not after every staging deploy: the push-to-`main` run of `release.yml` that merges a Release PR (release-please's `release_created` output) promotes the digests already on staging to production, updating `production.json` and deploying only the changed entries (ADR-0003 → Flow, step 4). *(Amended by ADR-0003, 2026-12-06: production promotion on release.)*
 - **`web`** is built once into an archive. Each deploy:
   - includes the hashed assets of the last 3 releases (`live-compatibility.md` rule 4: a Firebase release serves only its own files);
   - writes the environment's `config.json`, so the bundle is identical in every environment.
@@ -309,3 +309,8 @@ If an item fails, this ADR is revised before acceptance.
 - **Pending after the spike's first results:** TLS through the owner's domain (item 8); Standard tier, now measured faster as well as cheaper.
 - **2026-12-06:** start the realtime VM when a realtime lobby is created, not when the game starts. Domain: `snailz3.com` (DNS at Cloudflare); the platform lives under `game.snailz3.com`, and environment subdomains are delegated to Cloud DNS.
 - **2026-12-06: accepted.** Standard network tier confirmed ("there everything is unambiguous"). All ten spike items held (research 003 → Spike results).
+
+## Revision log
+
+- 2026-12-06, accepted (see Owner's verdict).
+- 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): Build once, promote → Promotion states that production is promoted on a release (ADR-0003).

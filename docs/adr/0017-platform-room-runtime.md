@@ -1,6 +1,6 @@
 # ADR-0017: Platform room runtime with opt-in sync kits and host pools
 
-- **Status:** Accepted (2026-12-05, revision 2, after the owner's reviews). Amended by [ADR-0007](0007-runtime-and-deploys.md) (Accepted 2026-12-06): the two host pools run one thin entry app each (`apps/room-server-standard`, `apps/room-server-realtime`) over a shared `packages/room-server` instead of the same image, and each game splits into `manifest` and `definition`; the realtime VM is started when a realtime lobby is created, not when the game starts. Amended by ADR-0013: wind-down as a room close cause — [ADR-0013](0013-observability-security-cost.md) (Accepted 2026-12-06) adds a third way a room closes: a cost guard's 30-minute wind-down ends it (Ended, reason `server-limit`).
+- **Status:** Accepted (2026-12-05, revision 2, after the owner's reviews). Amended by [ADR-0007](0007-runtime-and-deploys.md) (Accepted 2026-12-06): the two host pools run one thin entry app each (`apps/room-server-standard`, `apps/room-server-realtime`) over a shared `packages/room-server` instead of the same image, and each game splits into `manifest` and `definition`; the realtime VM is started when a realtime lobby is created, not when the game starts. Amended by [ADR-0013](0013-observability-security-cost.md) (Accepted 2026-12-06): wind-down as a room close cause; it adds a third way a room closes: a cost guard's 30-minute wind-down ends it (Ended, reason `server-limit`).
 - **Date:** 2026-12-05
 - **Research:** [docs/research/013-platform-room-runtime.md](../research/013-platform-room-runtime.md)
 - **Changes:** [ADR-0006](0006-stack.md) → Storage: "no database now" becomes a room record behind a `RoomStore` port (Firestore expected).
@@ -54,7 +54,7 @@ Facts that shape it (research → "Facts"):
 - **`room-core` is a pure room state machine:** Lobby → (Starting) → InGame ⇄ Intermission → Ended → Closed, with a `draining` flag.
   - Events: join, leave, disconnect, resume, kick, ready, settings, host transfer, start, host ready, start failed, game signals, timers, drain, migrate.
   - Effects are returned as data.
-- **Every room is created on the standard pool.** A game on the realtime pool passes through **Starting** when the host presses start: the shell starts the VM, the room hands off to it through `RoomHandoff` (the same port as release migration), and clients reconnect there. The room stays on the VM until it closes, rematches included. If the VM does not come up in time, the room returns to Lobby with an error.
+- **Every room is created on the standard pool.** For a realtime-pool game the shell starts the VM when the room is created, so the boot overlaps the lobby. The room passes through **Starting** when the host presses start: it waits for the VM only if it is not ready yet, then hands off to it through `RoomHandoff` (the same port as release migration), and clients reconnect there. The room stays on the VM until it closes, rematches included. If the VM does not come up in time, the room returns to Lobby with an error. *(Amended by ADR-0007, 2026-12-06: the VM starts when a realtime lobby is created, not when the game starts.)*
 - **Join by code.**
   - 6 characters from a 31-character alphabet with no look-alikes (≈ 29.7 bits). Joins are rate-limited.
   - Codes are not reissued within 24 hours.
@@ -92,7 +92,7 @@ Facts that shape it (research → "Facts"):
   - The record is written on create, on member, status and location changes, and at every safe point (each turn, each level end). Never per action or tick.
   - **Crash recovery:** a client that cannot resume calls `POST /api/rooms/{code}/recover`; the API restores the room from the record's snapshot on a live process in its pool and updates `location`. The game resumes at its last safe point.
   - Hand-offs (release migration and game start) go through the record by default.
-  - A room closes when empty or inactive (by `lastActivityAt`); the record is deleted by a store TTL 24 hours after closing.
+  - A room closes when empty, when inactive (by `lastActivityAt`), or when a cost guard's 30-minute wind-down ends it (Ended, reason `server-limit`, "server limit reached"; ADR-0013); the record is deleted by a store TTL 24 hours after closing. *(Amended by ADR-0013, 2026-12-06: wind-down as a close cause.)*
 
 ### Sync kits (games opt in to one)
 
@@ -127,16 +127,16 @@ The sketch is in the research report, section 4. Phase C turns it into code.
 
 ### Packages and dependencies
 
-- `room-core`, `room-protocol`, `game-contract`, `sync-event`, `sync-realtime`, `transport-ws`, `transport-webrtc`; `apps/room-server` and `apps/web`; `games/<id>/{core,client,definition}`.
-- The platform never imports a game. A game imports the contract and one kit. Only `apps/room-server` imports transports.
+- `room-core`, `room-protocol`, `game-contract`, `sync-event`, `sync-realtime`, `transport-ws`, `transport-webrtc`, the shared server package `packages/room-server`; one thin entry app per pool, `apps/room-server-standard` and `apps/room-server-realtime`, and `apps/web`; `games/<id>/{core,client,manifest,definition}`, where the lobby-facing `manifest` is split from the runtime `definition`.
+- The platform never imports a game. A game imports the contract and one kit. Only the server package and the entry apps import transports; only `apps/room-server-realtime` imports `transport-webrtc`. *(Amended by ADR-0007, 2026-12-06: one entry app per pool over a shared package instead of one `apps/room-server` image; games split into `manifest` and `definition`.)*
 - `transport-webrtc` (the native `node-datachannel`) loads only when the realtime pool is enabled.
 
 ### Infrastructure
 
 | Pool | Runs | Default or opt-in | Cost at 20 room-hours/month (prices partly unverified) |
 |---|---|---|---|
-| **standard** | `apps/room-server` on Cloud Run, WebSocket only, `europe-central2`; API, control channel, every lobby, event-driven games | default for every game | $0 idle; ≈ $0–1.7 |
-| **realtime** | the **same image** on a Compute Engine VM with UDP (WebRTC) and WebSocket, started when a realtime game starts and stopped when idle | opt-in: `hosting.pool: 'realtime'` | ≈ $0.40 idle (disk); ≈ $1.5–4.7 including egress |
+| **standard** | `apps/room-server-standard` on Cloud Run, WebSocket only, `europe-central2`; API, control channel, every lobby, event-driven games | default for every game | $0 idle; ≈ $0–1.7 |
+| **realtime** | `apps/room-server-realtime` (its own image over the same `packages/room-server`, *amended by ADR-0007*) on a Compute Engine VM with UDP (WebRTC) and WebSocket, started when a realtime lobby is created and stopped when idle | opt-in: `hosting.pool: 'realtime'` | ≈ $0.40 idle (disk); ≈ $1.5–4.7 including egress |
 
 All players of a room must reach its process. On Cloud Run the expected setup is one instance per revision, addressed by revision tag through the room record. Task-3 proves it.
 
@@ -146,7 +146,7 @@ All players of a room must reach its process. On Cloud Run the expected setup is
 
 - A new event-driven game costs no infrastructure and no netcode work. It writes `reduce` and `view`.
 - Lifecycle, reconnect, versioning and migration are written once and tested with property-based tests in one pure package.
-- The realtime VM runs only while realtime games are played; lobbies never wait for it.
+- The realtime VM runs only while realtime lobbies and games are open; lobbies never wait for it. *(Amended by ADR-0007.)*
 - A returning player is never a stranger: identity survives drops, long absences and releases.
 - Cloud Run's 60-minute connection cut, network drops and releases all go through one resume path.
 
@@ -155,7 +155,7 @@ All players of a room must reach its process. On Cloud Run the expected setup is
 - Two host pools to deploy, drain and monitor (task-3, task-10).
 - A shared store for room records from the start, because joins must work across pools and builds. About one write a minute per word game and a few per level, inside Firestore's free tier.
 - Crash recovery replays at most the current turn or level.
-- Every realtime game start waits for the VM boot when the VM is stopped (task-3 measures it), and every start includes a hand-off.
+- A realtime game start waits for the VM boot only when the VM is not ready by then (it starts with the lobby, ADR-0007), and every start includes a hand-off.
 - Anyone with access to the browser's storage is that player. Acceptable for anonymous play among friends; accounts later add real sign-in.
 - Per-player views cost one encode per seat per action. That is trivial at a few actions a minute.
 - Cloud Run instance time is billed while sockets are open, so many idle-but-connected rooms cost money. Mitigations: idle timeouts, and the Firestore shell (option 3) if it ever matters.
@@ -194,3 +194,8 @@ All players of a room must reach its process. On Cloud Run the expected setup is
 - **Seat hold (2026-12-05):** short, and an absent player becomes a spectator instead of being thrown out.
 - **Third review (2026-12-05):** room records are added (room as an entity with members, status, last activity and the safe-point snapshot; closing on inactivity), replacing "no crash checkpoints".
 - **Accepted (2026-12-05).**
+
+## Revision log
+
+- 2026-12-05, accepted (revision 2, see Owner's verdict).
+- 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): Room runtime, Packages, Infrastructure and Consequences follow ADR-0007 (one entry app per pool over `packages/room-server`, `manifest`/`definition` split, the VM starts with a realtime lobby); Persistence follows ADR-0013 (a cost guard's wind-down closes a room).
