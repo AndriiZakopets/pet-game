@@ -300,7 +300,9 @@ jobs:
           for env in prod nonprod; do
             echo "::group::infra/envs/$env"
             state="gs://$GCP_PROD_PROJECT_ID-tofu-state/envs/$env/default.tfstate"
-            if ! gcloud storage objects describe "$state" --format='value(name)' > /dev/null 2>&1; then
+            # Only "not found" means never applied; any other error (permissions, auth, the API) fails the job.
+            if ! err=$(gcloud storage objects describe "$state" --format='value(name)' 2>&1 >/dev/null); then
+              if ! printf '%s' "$err" | grep -qiE 'not found|404'; then echo "$err"; exit 1; fi
               echo "::notice::infra/envs/$env has no state yet (never applied): planning against an empty state"
               printf 'terraform {\n  backend "local" {}\n}\n' > "infra/envs/$env/backend_override.tf"
             fi
