@@ -87,7 +87,7 @@ Facts that shape it (research → "Facts"):
 
 The owner wants deploys to work this way (2026-12-05). How the images are split is decided in task-3, which has the runtime context.
 
-- **A deployable is redeployed only if Turborepo marks its app package as affected.** A change to a root file (lockfile, root config, CI config) counts as everything affected, except release-please's own files (`CHANGELOG.md`, `.release-please-manifest.json`, `release-please-config.json`, the root `package.json` version), which mark nothing affected. *(Amended by ADR-0003, 2026-12-06.)*
+- **A deployable is redeployed only if Turborepo marks its app package as affected.** A change to a root file (lockfile, root config, CI config) counts as everything affected, except release-please's own files (`CHANGELOG.md`, `.release-please-manifest.json`, `release-please-config.json`, the root `package.json` version), which mark nothing affected. *(Amended by ADR-0003, 2026-12-06.)* Inputs outside the package graph count for the deployables that read them (`scripts/release/affected.ts` → `OUTSIDE_INPUTS`); *(#142, 2026-12-10)* `apps/realtime-supervisor/` counts for `room-server-realtime`, since only a realtime release with Form B's bots puts a supervisor change through a game.
 - **Each environment keeps a release manifest** (deployable → image digest).
   - Promotion copies only the changed entries.
   - Rollback is per service, to its previous digest.

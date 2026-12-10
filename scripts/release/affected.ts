@@ -14,14 +14,17 @@ const APP_PACKAGES: Readonly<Record<string, Deployable>> = {
 };
 
 /**
- * Inputs a deployable's build reads outside its package graph, which Turborepo's affectedness
- * misses: the web build runs the license notices script (turbo.json → "@pet-game/web#build"),
- * and the images' build context filter applies to both room servers.
+ * Inputs a deployable's build or run reads outside its package graph, which Turborepo's
+ * affectedness misses: the web build runs the license notices script (turbo.json →
+ * "@pet-game/web#build"), the images' build context filter applies to both room servers, and the
+ * realtime VM's supervisor runs the realtime builds (infra applies it; the VM runs it from its next
+ * boot), so only a realtime release with its bots (Form B) puts a supervisor change through a game.
  */
 const OUTSIDE_INPUTS: readonly (readonly [string, readonly Deployable[]])[] = [
   ["scripts/licenses/", ["web"]],
   ["scripts/setup/pnpm.ts", ["web"]],
   [".dockerignore", ["room-server-standard", "room-server-realtime"]],
+  ["apps/realtime-supervisor/", ["room-server-realtime"]],
 ];
 
 export interface AffectedInput {
