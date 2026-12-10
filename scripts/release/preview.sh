@@ -57,8 +57,7 @@ tar -czf "$archive_dir/web.tar.gz" -C apps/web firebase.json dist
 web_url=$(ROOM_SERVER_URL="$server_url" deploy web "$lineage" "$archive_dir/web.tar.gz" "$build")
 web_url=${web_url%/}
 
-EXTRA_ORIGINS=$web_url deploy standard "$lineage" "$standard_image" "$standard_build" > /dev/null
-
+# The manifest names this push's builds before any of them starts.
 m=$(mktemp)
 generation=$(deploy manifest-get "$lineage" "$m")
 manifest init "$lineage" > "$m" # a preview's manifest is rewritten whole on every push
@@ -75,6 +74,10 @@ elif [ -n "$(from_staging room-server-realtime build)" ]; then
 fi
 manifest promote "$m" "$commit"
 deploy manifest-put "$lineage" "$m" "$generation" > /dev/null
+
+# After the manifest: a room server reads it at start and drains when it names another build, so
+# the new revision must find its own build there (the previous push's revision drains, as it should).
+EXTRA_ORIGINS=$web_url deploy standard "$lineage" "$standard_image" "$standard_build" > /dev/null
 
 pnpm --silent --filter @pet-game/bots smoke -- --url="$server_url" --build="$standard_build" >&2
 
