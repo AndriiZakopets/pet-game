@@ -196,15 +196,29 @@ EOF
 
   preview-cleanup)
     [ "$PREVIEW" = true ] || { echo "preview-cleanup is for pr-<n> lineages only" >&2; exit 2; }
-    # Each step tolerates "already gone", so a re-run or a PR that never had a preview passes.
-    if gcloud run services describe room-standard --project "$PROJECT" --region "$REGION" \
-      --format='value(status.traffic[].tag)' | tr ';,' '\n\n' | grep -qx "$LINEAGE"; then
+    # Each step looks first and skips only what is already gone, so a re-run or a PR that never had
+    # a preview passes; any other error (a missing permission) fails the cleanup.
+    tags=$(gcloud run services describe room-standard --project "$PROJECT" --region "$REGION" \
+      --format='value(status.traffic[].tag)')
+    if tr ';,' '\n\n' <<< "$tags" | grep -qx "$LINEAGE"; then
       gcloud run services update-traffic room-standard --project "$PROJECT" --region "$REGION" \
         --remove-tags "$LINEAGE" --quiet >&2
-    fi
-    npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" hosting:channel:delete "$CHANNEL" \
-      --project "$PROJECT" --force >&2 || echo "no channel $CHANNEL" >&2
-    gcloud storage rm "$MANIFEST_URL" --quiet >&2 2>/dev/null || echo "no manifest $MANIFEST_URL" >&2
+    else echo "no tag $LINEAGE" >&2; fi
+    channels=$(mktemp)
+    npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" hosting:channel:list --project "$PROJECT" --json > "$channels"
+    if node -e '
+      const out = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+      if (out.status !== "success") throw new Error(JSON.stringify(out));
+      process.exit(out.result.channels.some((c) => c.name.endsWith("/channels/" + process.argv[2])) ? 0 : 1);
+    ' "$channels" "$CHANNEL"; then
+      npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" hosting:channel:delete "$CHANNEL" \
+        --project "$PROJECT" --force >&2
+    else echo "no channel $CHANNEL" >&2; fi
+    rm -f "$channels"
+    if listed=$(gcloud storage ls "$MANIFEST_URL" 2>&1); then
+      gcloud storage rm "$MANIFEST_URL" --quiet >&2
+    elif grep -q "matched no objects" <<< "$listed"; then echo "no manifest $MANIFEST_URL" >&2
+    else echo "$listed" >&2; exit 1; fi
     ;;
 
   *)
