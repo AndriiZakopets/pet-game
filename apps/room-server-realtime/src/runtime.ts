@@ -13,6 +13,14 @@ import { startRealtimeRoom } from "@pet-game/sync-realtime/server";
 
 export type StartGame = (output: GameOutput, from?: RoomSnapshot) => RunningGame;
 
+/**
+ * The `simVersion` of each game the build runs, by game id: what the release pipeline writes into
+ * the build's manifest entry as `simVersions` (`main.js --sim-versions`; ADR-0017 → Versions).
+ */
+export function simVersionsOf(games: ReadonlyMap<string, { readonly simVersion: number }>): Record<string, number> {
+  return Object.fromEntries([...games].map(([id, game]) => [id, game.simVersion]));
+}
+
 export interface RealtimeGameOptions {
   readonly config: RealtimeConfig;
   /** Told when a room's loop fell behind and skipped ticks. */

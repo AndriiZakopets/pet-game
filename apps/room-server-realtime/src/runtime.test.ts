@@ -1,13 +1,21 @@
 import { createProbeRealtimeGame, probeRealtimeGame } from "@pet-game/probe-definition";
 import { DEFAULT_REALTIME_CONFIG, decodeGameMessage, encodeGameMessage } from "@pet-game/sync-realtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { gameRuntime, realtimeGame } from "./runtime.ts";
+import { gameRuntime, realtimeGame, simVersionsOf } from "./runtime.ts";
 
 beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe("simVersionsOf", () => {
+  it("names each game's simVersion by its id, for the release manifest", () => {
+    expect(simVersionsOf(new Map([["probe-realtime", probeRealtimeGame]]))).toEqual({
+      "probe-realtime": probeRealtimeGame.simVersion,
+    });
+  });
 });
 
 describe("gameRuntime", () => {

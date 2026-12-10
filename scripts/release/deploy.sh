@@ -19,6 +19,7 @@
 #   deploy.sh tag-url <lineage> <build>                  the URL the build's room-standard revision answers on
 #   deploy.sh realtime-url <lineage> <build>             the URL a realtime build serves at on the VM
 #   deploy.sh main-url <lineage>                         room-standard's main URL
+#   deploy.sh sim-versions <lineage> <image@digest>      the simVersions a realtime image's own build names (JSON)
 #
 # Optional environment: EXTRA_ORIGINS (comma-separated, added to ALLOWED_ORIGINS: a preview's
 # channel), ROOM_SERVER_URL (the web's config.json; default the main URL; a preview's tag URL),
@@ -233,6 +234,14 @@ EOF
 
   main-url)
     main_url
+    ;;
+
+  sim-versions)
+    # Read off the image itself (`main.js --sim-versions`, apps/room-server-realtime), never from
+    # the source tree, so a manifest entry names only what its own build runs (ADR-0007 note, #142).
+    image=${2:?image}
+    gcloud auth configure-docker "${image%%/*}" --quiet >&2
+    timeout 300 docker run --rm "$image" node main.js --sim-versions
     ;;
 
   preview-cleanup)

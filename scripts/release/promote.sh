@@ -36,6 +36,8 @@ for d in $changed; do
       REALTIME_IMAGE=$(from_staging "$d" image)
       export REALTIME_BUILD; REALTIME_BUILD=$(from_staging "$d" build)
       export REALTIME_COMMIT; REALTIME_COMMIT=$(from_staging "$d" commit)
+      # Staging read them off this same image; "" (a build from before #142) stays none.
+      export REALTIME_SIM_VERSIONS; REALTIME_SIM_VERSIONS=$(from_staging "$d" simVersions)
       ;;
     web)
       WEB_ARCHIVE=$(from_staging "$d" archive)

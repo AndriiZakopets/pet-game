@@ -7,7 +7,14 @@ import { probeRealtime } from "@pet-game/probe-manifest";
 import { createRoomServer, jsonLogger, manifestSource, metadataToken, openRoomStore } from "@pet-game/room-server";
 import { createWebRtcTransport } from "@pet-game/transport-webrtc";
 import { parseConfig } from "./config.ts";
-import { gameRuntime, realtimeGame } from "./runtime.ts";
+import { gameRuntime, realtimeGame, simVersionsOf } from "./runtime.ts";
+
+// `main.js --sim-versions` prints the games' simVersions and exits: the release pipeline reads them
+// off the build's own image into its manifest entry (scripts/release/deploy.sh sim-versions).
+if (process.argv[2] === "--sim-versions") {
+  console.log(JSON.stringify(simVersionsOf(new Map([[probeRealtime.id, probeRealtimeGame]]))));
+  process.exit(0);
+}
 
 /** Local e2e and bot runs only: every client shares one IP. */
 const RELAXED_LIMITS = {

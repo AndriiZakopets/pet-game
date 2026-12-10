@@ -92,6 +92,36 @@ describe("manifest.ts", () => {
     expect(JSON.parse(m.files["s.json"]).deployables.web.carried).toEqual([web(1)]);
   });
 
+  it("records a realtime build's simVersions on its candidate only, and never carries them to another build", () => {
+    const m = memory();
+    run(["init", "staging"], m.io);
+    m.files["s.json"] = m.out.pop() ?? "";
+    const realtime = (build: string, ...extra: string[]) =>
+      run(["candidate", "s.json", "room-server-realtime", `--commit=${A}`, `--build=${build}`, ...extra], m.io);
+    const simVersions = () => {
+      run(["get", "s.json", "room-server-realtime", "simVersions"], m.io);
+      return m.out.pop();
+    };
+
+    realtime("1"); // a build from before #142: its image names none
+    run(["promote", "s.json", A], m.io);
+    expect(simVersions()).toBe("");
+
+    realtime("2", '--sim-versions={"probe-realtime":1}');
+    expect(simVersions()).toBe(""); // the entry is still build 1's
+    run(["drop-candidates", "s.json"], m.io); // a failed release: build 1 stays as it was
+    expect(simVersions()).toBe("");
+    expect(JSON.parse(m.files["s.json"] ?? "").deployables["room-server-realtime"]).toEqual({ commit: A, build: "1" });
+
+    realtime("3", '--sim-versions={"probe-realtime":1}');
+    run(["promote", "s.json", A], m.io);
+    expect(simVersions()).toBe('{"probe-realtime":1}');
+
+    realtime("4"); // a rollback to an older build: it gets no simVersions from build 3
+    run(["promote", "s.json", A], m.io);
+    expect(simVersions()).toBe("");
+  });
+
   it("lists the tags to retire", () => {
     const m = memory();
     run(["retired-tags", "3,2", "b-3", "b-2", "b-1", "b-0"], m.io);
@@ -112,6 +142,15 @@ describe("manifest.ts", () => {
     [["get", "s.json", "web", "secret"], /usage/],
     [["carried", "s.json"], /usage/],
     [["candidate", "s.json", "web", `--commit=${A}`, "--build=1", "--carried=https://x"], /invalid/],
+    [["candidate", "s.json", "room-server-realtime", `--commit=${A}`, "--build=1", "--sim-versions=[1]"], /invalid/],
+    [
+      ["candidate", "s.json", "room-server-realtime", `--commit=${A}`, "--build=1", '--sim-versions={"g":"1"}'],
+      /invalid/,
+    ],
+    [
+      ["candidate", "s.json", "room-server-realtime", `--commit=${A}`, "--build=1", '--sim-versions={"g":1.5}'],
+      /simVersions/,
+    ],
   ])("refuses %j", (argv, reason) => {
     const m = memory({ "s.json": JSON.stringify({ version: 1, lineage: "staging", deployables: {} }) });
     expect(() => run(argv, m.io)).toThrow(reason);

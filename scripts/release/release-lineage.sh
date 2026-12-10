@@ -18,6 +18,8 @@
 #   BUILD                                          the build id (staging: this run's)
 #   STANDARD_BUILD, REALTIME_BUILD, WEB_BUILD      per deployable, default BUILD (production: staging's)
 #   STANDARD_COMMIT, REALTIME_COMMIT, WEB_COMMIT   per deployable, default <commit>
+#   REALTIME_SIM_VERSIONS                          the realtime build's simVersions (JSON; "" for none);
+#                                                  unset: read off REALTIME_IMAGE (`deploy.sh sim-versions`)
 set -euo pipefail
 
 lineage=${1:?lineage}
@@ -66,8 +68,12 @@ if [ -n "$STANDARD_IMAGE" ]; then
 fi
 if [ -n "$REALTIME_IMAGE" ]; then
   # The VM's supervisor starts the candidate next to the current build (apps/realtime-supervisor).
+  # Its simVersions come only from its own image (production: staging's entry for the same build),
+  # so a draining build moves a room in a game only to a build that can read its snapshot.
+  [ -n "${REALTIME_SIM_VERSIONS+set}" ] || REALTIME_SIM_VERSIONS=$(deploy sim-versions "$lineage" "$REALTIME_IMAGE")
   manifest candidate "$m" room-server-realtime --commit="${REALTIME_COMMIT:-$commit}" --build="$REALTIME_BUILD" \
-    --image="$REALTIME_IMAGE" --url="$(deploy realtime-url "$lineage" "$REALTIME_BUILD")"
+    --image="$REALTIME_IMAGE" --url="$(deploy realtime-url "$lineage" "$REALTIME_BUILD")" \
+    ${REALTIME_SIM_VERSIONS:+--sim-versions="$REALTIME_SIM_VERSIONS"}
 fi
 if [ -n "$STANDARD_IMAGE$REALTIME_IMAGE" ]; then
   generation=$(deploy manifest-put "$lineage" "$m" "$generation")

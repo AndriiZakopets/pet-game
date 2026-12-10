@@ -3,6 +3,8 @@
 # and keeps the manifest "bucket" in a directory), stub pnpm and curl, and the real manifest.ts:
 #   - the room-server candidates are in the bucket's manifest before `deploy standard` starts the
 #     dark revision (a process that starts unnamed drains at once; #184);
+#   - the realtime candidate's simVersions come off its own image, or from REALTIME_SIM_VERSIONS
+#     (a promotion), and "" names none;
 #   - the web release carries the earlier release's archive and records it;
 #   - staging's smoke also plays a realtime game through the dark build (#197);
 #   - promote writes the manifest before traffic and web-live; a failed smoke drops the candidates
@@ -41,6 +43,7 @@ case $cmd in
   tag-url) echo "https://b-$3---room-standard.example" ;;
   realtime-url) echo "https://rt.example/$2/b/$3" ;;
   main-url) echo "https://room-standard.example" ;;
+  sim-versions) echo '{"probe-realtime":3}' ;;
   web) echo "https://p--release.web.app" ;;
   standard | traffic | web-live | untag) ;;
   *) echo "stub deploy.sh: unknown $cmd" >&2; exit 2 ;;
@@ -68,6 +71,7 @@ STUB
 chmod +x "$tmp/bin/deploy.sh" "$tmp/bin/pnpm" "$tmp/bin/curl"
 
 release() { # release <SMOKE_FAILS> [<lineage>]; STANDARD / REALTIME / WEB override the images
+  # (REALTIME_SIM_VERSIONS before the call reaches release-lineage.sh as it is: unset, empty or JSON)
   lineage=${2:-staging}
   rm -f "$tmp"/put-*.json "$tmp/calls"
   cp "$tmp/bucket/$lineage.json" "$tmp/start.json"
@@ -87,6 +91,9 @@ check "the release succeeds" grep -q '^staging now runs' "$tmp/out"
 check "candidates are written before the dark revision starts" test "$(line '^manifest-put')" -lt "$(line '^standard ')"
 check "the first put names the standard candidate" test "$(field "$tmp/put-1.json" 'deployables.room-server-standard.candidate.build')" = new
 check "the first put names the realtime candidate" test "$(field "$tmp/put-1.json" 'deployables.room-server-realtime.candidate.build')" = new
+check "the realtime candidate's simVersions come off its image" grep -q "^sim-versions staging $IMAGE_R\$" "$tmp/calls"
+check "the realtime candidate names them" test "$(field "$tmp/put-1.json" 'deployables.room-server-realtime.candidate.simVersions.probe-realtime')" = 3
+check "the promoted realtime build names them" test "$(field "$tmp/bucket/staging.json" 'deployables.room-server-realtime.simVersions.probe-realtime')" = 3
 check "the web release carries the earlier archive" grep -q "^web staging gs://p-releases/web/new.tar.gz new carried=$OLD_WEB\$" "$tmp/calls"
 check "the web candidate records what it carried" test "$(field "$tmp/put-2.json" 'deployables.web.candidate.carried.0')" = "$OLD_WEB"
 check "staging plays a realtime game through the dark build (#197)" grep -q -- '--url=https://b-new---room-standard.example --game=probe-realtime$' "$tmp/calls"
@@ -94,6 +101,16 @@ check "the realtime smoke runs before the promotion" test "$(line 'game=probe-re
 check "the manifest is promoted before traffic moves" test "$(grep -n '^manifest-put' "$tmp/calls" | tail -1 | cut -d: -f1)" -lt "$(line '^traffic ')"
 check "web goes live after the promotion" test "$(line '^traffic ')" -lt "$(line '^web-live')"
 check "the promoted web build carries the earlier archive" test "$(field "$tmp/bucket/staging.json" 'deployables.web.carried.0')" = "$OLD_WEB"
+
+# A promotion passes staging's simVersions; "" (a build from before #142) names none, and the image is not run.
+cp "$tmp/start.json" "$tmp/bucket/staging.json"
+REALTIME_SIM_VERSIONS='{"probe-realtime":2}' release 0
+check "given simVersions are not read off the image" test "$(grep -c '^sim-versions' "$tmp/calls")" = 0
+check "given simVersions are recorded" test "$(field "$tmp/bucket/staging.json" 'deployables.room-server-realtime.simVersions.probe-realtime')" = 2
+cp "$tmp/start.json" "$tmp/bucket/staging.json"
+REALTIME_SIM_VERSIONS= release 0
+check "empty simVersions name none" test "$(field "$tmp/bucket/staging.json" 'deployables.room-server-realtime.simVersions')" = ""
+check "empty simVersions are not read off the image" test "$(grep -c '^sim-versions' "$tmp/calls")" = 0
 
 # A release whose smoke fails: back to the start, nothing promoted.
 cp "$tmp/start.json" "$tmp/bucket/staging.json"
@@ -119,11 +136,14 @@ STANDARD="" WEB="" release 0
 check "a realtime-only release succeeds" grep -q '^staging now runs' "$tmp/out"
 check "a realtime-only release skips the realtime smoke" test "$(grep -c 'game=probe-realtime' "$tmp/calls")" = 0
 
-# A production release never plays a realtime game (#198).
+# A production release never plays a realtime game (#198), and takes staging's simVersions as
+# promote.sh passes them, without running the image.
 sed 's/"lineage": "staging"/"lineage": "production"/' "$tmp/start.json" > "$tmp/bucket/production.json"
-release 0 production
+REALTIME_SIM_VERSIONS='{"probe-realtime":3}' release 0 production
 check "a production release succeeds" grep -q '^production now runs' "$tmp/out"
 check "a production release skips the realtime smoke" test "$(grep -c 'game=probe-realtime' "$tmp/calls")" = 0
+check "a production release does not read simVersions off the image" test "$(grep -c '^sim-versions' "$tmp/calls")" = 0
+check "a production release records staging's simVersions" test "$(field "$tmp/bucket/production.json" 'deployables.room-server-realtime.simVersions.probe-realtime')" = 3
 
 if [ "$fail" -ne 0 ]; then cat "$tmp/calls" "$tmp/out"; exit 1; fi
 echo "release-lineage: all cases passed"
