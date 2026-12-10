@@ -1,6 +1,6 @@
 # ADR-0022: Agents use the owner's `gh` login; no GitHub MCP server
 
-- **Status:** Accepted (2026-12-07, the owner's decision in chat, #33)
+- **Status:** Accepted (2026-12-07, the owner's decision in chat, #33). Amended by [ADR-0026](0026-topic-branches-linked-to-issues.md) (2026-12-10): gh issue develop creates the topic branch.
 - **Date:** 2026-12-07
 - **Research:** none; [ADR-0012](0012-mcp-automation.md) → Options considered, item 1, lists the identity options.
 - **Changes:**
@@ -23,7 +23,7 @@ From ADR-0012 item 1; all $0.
 
 ## Decision
 
-1. Agents work on GitHub through `gh` on the owner's login, and through `git` for branch writes (hooks still run). No agent token is created.
+1. Agents work on GitHub through `gh` on the owner's login, and through `git` for branch writes (hooks still run), except that `gh issue develop` creates the topic branch at `main`'s head to link it to its issue *(Amended by ADR-0026 (2026-12-10))*. No agent token is created.
 2. The `github` server is removed from `.mcp.json` (decided by agent, 2026-12-07, owner to confirm): it could not connect without the token, and `gh` covers the same work. Re-adding it (with any token) needs a new amendment of ADR-0012.
 3. Everything else in ADR-0012 not listed in Changes stands.
 
@@ -36,3 +36,8 @@ From ADR-0012 item 1; all $0.
 ## Owner's verdict
 
 - **2026-12-07: accepted** (owner's decision in chat, as relayed to the agent): "Agents keep using the owner's existing `gh` login (GitHub CLI OAuth token). No fine-grained `GITHUB_MCP_PAT` will be created. The owner reviews and deletes unrecognised personal access tokens; nothing to track."
+
+## Revision log
+
+- 2026-12-07, accepted (owner, in chat).
+- 2026-12-10, amended by ADR-0026: decision item 1.

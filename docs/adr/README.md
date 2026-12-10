@@ -19,7 +19,7 @@ Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
 | [0009](0009-backlog-tooling.md) | Backlog tooling: GitHub Issues and one Project as the single source of truth | Accepted; amended by 0020, 0022 |
 | [0010](0010-ai-dev-framework.md) | AI development framework: in-house skills, hooks and subagents on top of AGENTS.md | Accepted; amended by 0021, 0025 |
 | [0011](0011-environments-testing.md) | Environments and the testing strategy | Accepted |
-| [0012](0012-mcp-automation.md) | MCP servers and the automation security model | Accepted; amended by 0021, 0022 |
+| [0012](0012-mcp-automation.md) | MCP servers and the automation security model | Accepted; amended by 0021, 0022, 0026 |
 | [0013](0013-observability-security-cost.md) | Observability, abuse protection and cost guards | Accepted; amended by 0011, 0010 |
 | [0014](0014-functional-core-imperative-shell.md) | Functional core, imperative shell, and the testing bar | Accepted |
 | [0015](0015-monorepo.md) | One monorepo | Accepted |
@@ -27,9 +27,10 @@ Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
 | [0017](0017-platform-room-runtime.md) | Platform room runtime with opt-in sync kits and host pools | Accepted; amended by 0007, 0013 |
 | [0020](0020-dependency-updates.md) | Dependency updates with Dependabot, vulnerability scanning with `pnpm audit` | Accepted |
 | [0021](0021-agent-merges-after-review-loop.md) | Agents merge their own PRs after an independent review loop | Accepted; amended by 0022, 0025 |
-| [0022](0022-agents-use-owner-gh-login.md) | Agents use the owner's `gh` login; no GitHub MCP server | Accepted |
+| [0022](0022-agents-use-owner-gh-login.md) | Agents use the owner's `gh` login; no GitHub MCP server | Accepted; amended by 0026 |
 | [0023](0023-license-policy.md) | License policy: all rights reserved, permissive dependencies only | Accepted |
 | [0024](0024-web-router.md) | Router for the platform web shell: React Router in declarative mode | Accepted |
 | [0025](0025-one-agent-runs-a-task-end-to-end.md) | One agent runs a task end to end, with owner checkpoints and an optional orchestrator | Accepted |
+| [0026](0026-topic-branches-linked-to-issues.md) | Topic branches are created linked to their issue | Accepted |
 
 ADR-0018 is reserved for [#62](https://github.com/AndriiZakopets/pet-game/issues/62) and ADR-0019 for [#63](https://github.com/AndriiZakopets/pet-game/issues/63) (see each issue). Other new ADRs take the next number after the highest existing or reserved one.
