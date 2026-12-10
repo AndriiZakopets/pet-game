@@ -17,7 +17,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function start(onSkip?: (ticks: number) => void) {
+function start(onSkip?: (ticks: number) => void, resume?: Parameters<typeof startRealtimeRoom>[0]["resume"]) {
   const sent: GameMessage[] = [];
   const room = startRealtimeRoom({
     game: walkGame,
@@ -28,6 +28,7 @@ function start(onSkip?: (ticks: number) => void) {
     },
     now: () => Date.now(),
     ...(onSkip === undefined ? {} : { onSkip }),
+    ...(resume === undefined ? {} : { resume }),
   });
   return { room, sent };
 }
@@ -90,6 +91,34 @@ describe("startRealtimeRoom", () => {
     vi.advanceTimersByTime(10);
     expect(onSkip).toHaveBeenCalledOnce();
     expect(room.current().tick).toBe(1_001);
+    room.stop();
+  });
+
+  it("freezes at the next safe point and hands back that tick's state", async () => {
+    const { room, sent } = start();
+    room.setSeats([0]);
+    room.receive(0, encodeGameMessage({ type: "inputs", firstTick: 1, buttons: [1, 1, 1] }), () => {});
+    vi.advanceTimersByTime(250); // tick 25; walkGame's safe points are every 100 ticks
+    const frozen = room.freezeAtSafePoint();
+    vi.advanceTimersByTime(1_000);
+    await expect(frozen).resolves.toMatchObject({ tick: 100, state: [13, null, null, null] });
+    expect(room.current().tick).toBe(100); // the loop stopped there
+    expect(sent.at(-1)).toMatchObject({ tick: 100 });
+    // A failed move thaws it: the game goes on from the frozen tick, on a new timeline.
+    room.thaw();
+    vi.advanceTimersByTime(100);
+    expect(room.current().tick).toBe(110);
+    room.stop();
+  });
+
+  it("resumes a moved game at its tick, state and seats", () => {
+    const { room, sent } = start(undefined, { tick: 500, state: [42, null, 7, null], seats: [0, 2] });
+    expect(room.current()).toMatchObject({ tick: 500, state: [42, null, 7, null] });
+    // The seats came with the state: setting them again adds no one and keeps the positions.
+    room.setSeats([0, 2]);
+    vi.advanceTimersByTime(30);
+    expect(room.current()).toMatchObject({ tick: 503, state: [42, null, 7, null] });
+    expect(sent[0]).toMatchObject({ type: "snapshot", tick: 501 });
     room.stop();
   });
 });

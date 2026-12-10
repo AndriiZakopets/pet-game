@@ -14,6 +14,7 @@ import {
   encodeGameMessage,
   msToTicks,
   receiveInputs,
+  resumeServerRoom,
   setSeats,
   snapshotOf,
 } from "@pet-game/sync-realtime";
@@ -35,6 +36,11 @@ export interface RealtimeRoomOptions<S> {
   readonly now?: () => number;
   /** Told when the loop fell behind and skipped ticks. */
   readonly onSkip?: (ticks: number) => void;
+  /**
+   * A game moved here from another process at a safe point (ADR-0017 → Safe points and migration):
+   * the loop goes on from this tick, state and seats instead of the game's initial state.
+   */
+  readonly resume?: { readonly tick: number; readonly state: S; readonly seats: readonly number[] };
 }
 
 export interface RealtimeRoom<S> {
@@ -48,6 +54,13 @@ export interface RealtimeRoom<S> {
   receive(seat: number | null, bytes: Uint8Array, reply: (bytes: Uint8Array) => void): DroppedMessage | null;
   /** The last simulated tick and its state. */
   current(): ServerRoom<S>;
+  /**
+   * Stops the loop at the next tick that is a safe point and resolves with that tick and state
+   * (a release moves the room then). Inputs keep arriving but no tick runs until `thaw` or `stop`.
+   */
+  freezeAtSafePoint(): Promise<ServerRoom<S>>;
+  /** Runs a frozen loop again from its tick (the move failed); ticks before now are not replayed. */
+  thaw(): void;
   stop(): void;
 }
 
@@ -57,12 +70,18 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
   const tickMs = 1_000 / game.tickHz;
   const idleTicks = msToTicks(config.idleAfterMs, game.tickHz);
   const maxAheadTicks = msToTicks(config.maxAheadMs, game.tickHz);
-  const start = now();
-  let room = createServerRoom(game);
+  const resume = options.resume;
+  let room: ServerRoom<S> =
+    resume === undefined ? createServerRoom(game) : resumeServerRoom(resume.tick, resume.state, resume.seats);
+  /** When tick 0 was due: tick k is simulated at `start + k × tickMs`. A resumed room's tick is due now. */
+  let start = now() - room.tick * tickMs;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
+  /** Waiting for the next safe point; set until the loop freezes there. */
+  let freezing: ((frozen: ServerRoom<S>) => void) | null = null;
+  let frozen = false;
 
-  /** The server's tick timeline: tick k is simulated at `start + k × tickMs`. */
+  /** The server's fractional tick now. */
   const serverTick = (t: number) => (t - start) / tickMs;
 
   function runDueTicks(): void {
@@ -74,12 +93,19 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
     while (room.tick < due) {
       room = advance(game, room, idleTicks);
       if (room.tick % config.snapshotEvery === 0) broadcast(encodeGameMessage(snapshotOf(game, room)));
+      if (freezing !== null && game.isSafePoint(room.state, room.tick)) {
+        frozen = true;
+        freezing(room);
+        freezing = null;
+        return;
+      }
     }
   }
 
   function loop(): void {
-    if (stopped) return;
+    if (stopped || frozen) return;
     runDueTicks();
+    if (frozen) return;
     const wait = (room.tick + 1) * tickMs - (now() - start);
     timer = setTimeout(loop, Math.max(0, wait));
   }
@@ -101,6 +127,18 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
       return null;
     },
     current: () => room,
+    freezeAtSafePoint() {
+      if (frozen) return Promise.resolve(room);
+      return new Promise((resolve) => {
+        freezing = resolve;
+      });
+    },
+    thaw() {
+      if (!frozen || stopped) return;
+      frozen = false;
+      start = now() - room.tick * tickMs;
+      loop();
+    },
     stop() {
       stopped = true;
       clearTimeout(timer);

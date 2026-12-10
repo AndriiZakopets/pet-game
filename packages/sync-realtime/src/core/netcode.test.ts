@@ -4,7 +4,7 @@ import { emptyClient, receiveSnapshot, scheduleInputs, simulateTo } from "./clie
 import { EMPTY_CLOCK, addClockSample, bestSample, inputDelayTicks, serverTickAt } from "./clock.ts";
 import { DEFAULT_REALTIME_CONFIG, msToTicks } from "./config.ts";
 import { walkGame as game } from "./fixtures/walk-game.ts";
-import { advance, createServerRoom, receiveInputs, setSeats, snapshotOf } from "./server.ts";
+import { advance, createServerRoom, receiveInputs, resumeServerRoom, setSeats, snapshotOf } from "./server.ts";
 import { decodeGameMessage, encodeGameMessage } from "./wire.ts";
 
 const room0 = setSeats(game, createServerRoom(game), [0, 1]);
@@ -16,6 +16,13 @@ describe("server room", () => {
     expect(later.state).toEqual([null, 100, null, 300]);
     expect([...later.seats.keys()].toSorted((a, b) => a - b)).toEqual([1, 3]);
     expect(setSeats(game, later, [3, 1])).toBe(later);
+  });
+
+  it("resumes a moved room at its tick and state, its players already in it", () => {
+    const moved = resumeServerRoom(700, [5, null, null, 9], [0, 3]);
+    expect(moved.tick).toBe(700);
+    expect(setSeats(game, moved, [3, 0])).toBe(moved); // the seats it came with: nobody added twice
+    expect(advance(game, moved, 10)).toMatchObject({ tick: 701, state: [5, null, null, 9] });
   });
 
   it("keeps inputs for future ticks within reach, masked, never replacing one", () => {
