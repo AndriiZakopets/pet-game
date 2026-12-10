@@ -11,7 +11,7 @@
 // channel (`--no-webrtc`), so the bots read every snapshot. Logs and the report stay in the run
 // directory it prints (`--keep` keeps it after a pass too).
 import { type ChildProcess, execFileSync, execSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -59,6 +59,37 @@ interface Server {
   readonly process: ChildProcess;
 }
 
+/** A room server's JSON log line; `null` for anything else (a crash's stack trace stays in the file only). */
+function logLine(text: string): LogLine | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const fields = new Map<string, unknown>(Object.entries(parsed));
+  const [severity, time, message, build, roomId, tick, hash] = [
+    "severity",
+    "time",
+    "message",
+    "build",
+    "roomId",
+    "tick",
+    "hash",
+  ].map((key) => fields.get(key));
+  if (typeof severity !== "string" || typeof time !== "string" || typeof message !== "string") return null;
+  return {
+    severity,
+    time,
+    message,
+    ...(typeof build === "string" ? { build } : {}),
+    ...(typeof roomId === "string" ? { roomId } : {}),
+    ...(typeof tick === "number" ? { tick } : {}),
+    ...(typeof hash === "number" ? { hash } : {}),
+  };
+}
+
 /** Starts one room server of a build from its checkout; its JSON log lines go to `logs`. */
 async function startServer(
   checkout: string,
@@ -75,17 +106,11 @@ async function startServer(
     env: { ...process.env, PORT: String(port), PUBLIC_URL: url, LINEAGE: "ci", ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  const lines: string[] = [];
   for (const stream of [child.stdout, child.stderr]) {
     createInterface({ input: stream }).on("line", (text) => {
-      lines.push(text);
-      writeFileSync(logFile, `${lines.join("\n")}\n`);
-      try {
-        const parsed: unknown = JSON.parse(text);
-        if (typeof parsed === "object" && parsed !== null && "message" in parsed) logs.push(parsed as LogLine);
-      } catch {
-        // not a log line (a crash's stack trace): kept in the file only
-      }
+      appendFileSync(logFile, `${text}\n`);
+      const line = logLine(text);
+      if (line !== null) logs.push(line);
     });
   }
   const deadline = Date.now() + HEALTH_TIMEOUT_MS;
@@ -310,9 +335,11 @@ async function main(): Promise<number> {
     try {
       git("worktree", "remove", "--force", checkoutA);
     } catch {
-      log(`could not remove the worktree ${checkoutA}; \`git worktree prune\` cleans it up`);
+      // Windows: a file the servers held a moment ago; the directory goes below, then the prune drops the entry
     }
     if (passed && args.get("keep") === undefined) rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+    else rmSync(checkoutA, { recursive: true, force: true, maxRetries: 5 }); // keep the logs and the report only
+    git("worktree", "prune");
   }
 }
 
