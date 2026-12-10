@@ -54,18 +54,22 @@ export interface Entry extends Release {
   readonly candidate?: Release | undefined;
 }
 
+/** Why Form B holds a build: its assertions failed, or it was never judged (Form B did not finish). */
+export type FormBHold = "failed" | "unjudged";
+
 /**
- * Staging only: the last deploy-during-game verdict (Form B, ADR-0011; #142), written by
- * `tests/release/src/form-b.ts` after a release whose bots it judged. `builds`: the room-server
- * builds that release brought. A failed verdict holds production back while staging still runs
- * one of those builds (`promotable`). A release Form B skips (no room server in it, or no earlier
- * build on staging to start bots on) writes none and leaves the last one as it was.
+ * Staging only: the deploy-during-game test's holds (Form B, ADR-0011; #142), written by
+ * `tests/release/src/form-b.ts`. Before a release it judges, Form B holds each room-server build
+ * the release brings as `unjudged`; its verdict then lifts the holds of the builds it passed or
+ * marks them `failed`. A pass lifts only the builds it judged, so a later release of one room
+ * server never lifts another's hold. `promotable` refuses production while a held build is one
+ * staging runs; a new build of that deployable makes the hold inert. A release Form B skips (no
+ * room server in it, or no earlier build on staging to start bots on) writes nothing.
  */
-export interface FormBVerdict {
-  /** The commit staging released in the judged run. */
+export interface FormBHolds {
+  /** The commit of the last release Form B judged or started to. */
   readonly commit: string;
-  readonly ok: boolean;
-  readonly builds: { readonly [D in Deployable]?: string | undefined };
+  readonly held: { readonly [D in Deployable]?: { readonly build: string; readonly why: FormBHold } | undefined };
 }
 
 export interface ReleaseManifest {
@@ -78,7 +82,7 @@ export interface ReleaseManifest {
    */
   readonly commit?: string | undefined;
   readonly deployables: { readonly [D in Deployable]?: Entry | undefined };
-  readonly formB?: FormBVerdict | undefined;
+  readonly formB?: FormBHolds | undefined;
 }
 
 /** Builds that the entry wants running: its build, and its candidate's. */

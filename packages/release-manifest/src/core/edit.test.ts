@@ -151,6 +151,16 @@ describe("carriedArchives", () => {
   );
 });
 
+const verdict = (result: "passed" | "failed" | "unjudged", builds: Record<string, string>, commit = B) => ({
+  commit,
+  result,
+  builds,
+});
+const refused = (...held: string[]) => ({
+  ok: false,
+  reason: `deploy-during-game (Form B) holds ${held.join(", ")}, which staging still runs`,
+});
+
 describe("promotion to production", () => {
   const staging: ReleaseManifest = {
     ...emptyManifest("staging"),
@@ -188,26 +198,52 @@ describe("promotion to production", () => {
     });
   });
 
-  it("refuses while staging runs a build its deploy-during-game test (Form B) failed", () => {
-    const failed = withFormB(staging, { commit: B, ok: false, builds: { "room-server-realtime": "3" } });
-    const refused = {
-      ok: false,
-      reason: `deploy-during-game (Form B) failed at ${B} for room-server-realtime 3, which staging still runs`,
-    };
-    expect(promotable(failed, { commit: B, parent: A })).toEqual(refused);
-    // A dispatch retry or a later commit that released no room server: staging still runs build 3.
-    expect(promotable(markReleased(failed, C), { commit: C, parent: B })).toEqual(refused);
+  it("refuses while staging runs a build Form B failed, also after a later commit that released no room server", () => {
+    const failed = withFormB(staging, verdict("failed", { "room-server-realtime": "3" }));
+    expect(promotable(failed, { commit: B, parent: A })).toEqual(refused("room-server-realtime 3 (failed)"));
+    expect(promotable(markReleased(failed, C), { commit: C, parent: B })).toEqual(
+      refused("room-server-realtime 3 (failed)"),
+    );
   });
 
-  it("goes ahead once a later release passes Form B, or replaced the failed build, or was never judged", () => {
-    const failed = withFormB(staging, { commit: A, ok: false, builds: { "room-server-realtime": "3" } });
-    // A later release passed: its verdict replaces the failed one.
-    const passed = withFormB(failed, { commit: B, ok: true, builds: { "room-server-realtime": "3" } });
+  it("refuses a build Form B started on but never judged (it did not finish)", () => {
+    const unjudged = withFormB(
+      staging,
+      verdict("unjudged", { "room-server-standard": "1", "room-server-realtime": "3" }),
+    );
+    expect(promotable(unjudged, { commit: B, parent: A })).toEqual(
+      refused("room-server-standard 1 (unjudged)", "room-server-realtime 3 (unjudged)"),
+    );
+    // Its final verdict replaces the provisional one.
+    const passed = withFormB(unjudged, verdict("passed", { "room-server-standard": "1", "room-server-realtime": "3" }));
     expect(promotable(passed, { commit: B, parent: A })).toEqual({ ok: true });
-    // Staging runs another realtime build now, whatever Form B said of it.
+  });
+
+  it("keeps a failed build held when a later pass judged only another room server, either way round", () => {
+    // Realtime 3 failed; a standard-only release then passed with standard 8.
+    const realtimeFailed = withFormB(
+      staging,
+      verdict("failed", { "room-server-realtime": "3", "room-server-standard": "1" }, A),
+    );
+    const standardPassed = withFormB(
+      { ...realtimeFailed, deployables: { ...realtimeFailed.deployables, "room-server-standard": release("8") } },
+      verdict("passed", { "room-server-standard": "8" }),
+    );
+    expect(promotable(standardPassed, { commit: B, parent: A })).toEqual(refused("room-server-realtime 3 (failed)"));
+    // Standard 1 failed; a realtime-only release then passed with realtime 3.
+    const standardFailed = withFormB(staging, verdict("failed", { "room-server-standard": "1" }, A));
+    const realtimePassed = withFormB(standardFailed, verdict("passed", { "room-server-realtime": "3" }));
+    expect(promotable(realtimePassed, { commit: B, parent: A })).toEqual(refused("room-server-standard 1 (failed)"));
+  });
+
+  it("goes ahead once a pass judged the held build, a new build replaced it, or nothing was ever held", () => {
+    const failed = withFormB(staging, verdict("failed", { "room-server-realtime": "3" }, A));
+    const passed = withFormB(failed, verdict("passed", { "room-server-realtime": "3" }));
+    expect(passed.formB).toEqual({ commit: B, held: {} });
+    expect(promotable(passed, { commit: B, parent: A })).toEqual({ ok: true });
     const replaced = { ...failed, deployables: { ...failed.deployables, "room-server-realtime": release("5") } };
     expect(promotable(replaced, { commit: B, parent: A })).toEqual({ ok: true });
-    // No verdict: a manifest from before #142, or only releases Form B skipped.
+    // No holds: a manifest from before #142, or only releases Form B skipped.
     expect(promotable(staging, { commit: B, parent: A })).toEqual({ ok: true });
   });
 });

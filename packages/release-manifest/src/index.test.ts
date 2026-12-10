@@ -20,7 +20,7 @@ const MANIFEST: ReleaseManifest = {
     "room-server-standard": { ...release("41"), candidate: release("42") },
     "room-server-realtime": { ...release("41"), simVersions: { "probe-realtime": 1 } },
   },
-  formB: { commit: SHA, ok: false, builds: { "room-server-realtime": "41" } },
+  formB: { commit: SHA, held: { "room-server-realtime": { build: "41", why: "failed" } } },
 };
 
 describe("parseManifest", () => {
@@ -63,7 +63,11 @@ describe("parseManifest", () => {
       /simVersions/,
     ],
     ["a released commit that is not a SHA", JSON.stringify({ ...MANIFEST, commit: "main" }), /commit/],
-    ["a Form B verdict without ok", JSON.stringify({ ...MANIFEST, formB: { commit: SHA, builds: {} } }), /formB/],
+    [
+      "a Form B hold for another reason",
+      JSON.stringify({ ...MANIFEST, formB: { commit: SHA, held: { web: { build: "1", why: "maybe" } } } }),
+      /formB/,
+    ],
     [
       "an image by tag, not by digest",
       JSON.stringify({ ...MANIFEST, deployables: { web: { ...release("1"), image: "x/y:latest" } } }),

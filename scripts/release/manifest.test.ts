@@ -122,7 +122,7 @@ describe("manifest.ts", () => {
     expect(simVersions()).toBe("");
   });
 
-  it("records Form B's verdict, and promotion refuses while staging runs a build it failed", () => {
+  it("records Form B on builds, and promotion refuses while staging runs one it holds", () => {
     const staging = {
       version: 1,
       lineage: "staging",
@@ -130,14 +130,15 @@ describe("manifest.ts", () => {
       deployables: { "room-server-realtime": { commit: B, build: "2" } },
     };
     const m = memory({ "s.json": JSON.stringify(staging) });
+    run(["form-b", "s.json", "unjudged", B, "room-server-realtime=2"], m.io);
+    expect(run(["promotable", "s.json", B, A], m.io)).toBe(1);
+    expect(m.out.pop()).toMatch(/holds room-server-realtime 2 \(unjudged\)/);
     run(["form-b", "s.json", "failed", B, "room-server-realtime=2"], m.io);
     expect(JSON.parse(m.files["s.json"] ?? "").formB).toEqual({
       commit: B,
-      ok: false,
-      builds: { "room-server-realtime": "2" },
+      held: { "room-server-realtime": { build: "2", why: "failed" } },
     });
     expect(run(["promotable", "s.json", B, A], m.io)).toBe(1);
-    expect(m.out.pop()).toMatch(/Form B\) failed/);
     run(["form-b", "s.json", "passed", B, "room-server-realtime=2"], m.io);
     expect(run(["promotable", "s.json", B, A], m.io)).toBe(0);
   });

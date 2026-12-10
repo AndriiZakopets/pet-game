@@ -6,7 +6,8 @@ import {
   DEPLOYABLES,
   type Deployable,
   type Entry,
-  type FormBVerdict,
+  type FormBHold,
+  type FormBHolds,
   MANIFEST_VERSION,
   type Release,
   type ReleaseManifest,
@@ -87,9 +88,34 @@ export function retiredTags(tags: readonly string[], keep: readonly string[]): s
   return tags.filter((tag) => tag.startsWith("b-") && !keep.some((build) => tag === `b-${build}`));
 }
 
-/** Records Form B's verdict on a staging release; it replaces the last one, so a pass clears a failure. */
-export function withFormB(manifest: ReleaseManifest, verdict: FormBVerdict): ReleaseManifest {
-  return { ...manifest, formB: verdict };
+/**
+ * Records Form B on the room-server `builds` of one staging release (`FormBHolds`): `failed` or
+ * `unjudged` holds each of them; `passed` lifts the holds of exactly those builds and no other.
+ */
+export function withFormB(
+  manifest: ReleaseManifest,
+  verdict: {
+    readonly commit: string;
+    readonly result: FormBHold | "passed";
+    readonly builds: { readonly [D in Deployable]?: string | undefined };
+  },
+): ReleaseManifest {
+  const held: Partial<Record<Deployable, { readonly build: string; readonly why: FormBHold }>> = {};
+  for (const deployable of DEPLOYABLES) {
+    const before = manifest.formB?.held[deployable];
+    const build = verdict.builds[deployable];
+    const now =
+      build === undefined
+        ? before
+        : verdict.result !== "passed"
+          ? { build, why: verdict.result }
+          : before?.build === build
+            ? undefined
+            : before;
+    if (now !== undefined) held[deployable] = now;
+  }
+  const holds: FormBHolds = { commit: verdict.commit, held };
+  return { ...manifest, formB: holds };
 }
 
 /** Records that the lineage now runs everything of `commit` (see `ReleaseManifest.commit`). */
@@ -110,9 +136,9 @@ export type Promotable = { readonly ok: true } | { readonly ok: false; readonly 
 /**
  * ADR-0003 → Flow, step 4: production takes staging's builds only when staging passed at the
  * release tag's commit or its parent (the Release PR commit itself changes no deployable) and no
- * candidate is pending, which would mean a staging run is in progress or failed. A failed Form B
- * verdict refuses while staging still runs a build it judged, so a retry or a later commit that
- * releases no room server cannot carry that build to production.
+ * candidate is pending, which would mean a staging run is in progress or failed. A Form B hold
+ * (failed or unjudged) refuses while staging still runs that build, so a retry or a later commit
+ * that releases no room server cannot carry it to production.
  */
 export function promotable(
   staging: ReleaseManifest,
@@ -121,18 +147,14 @@ export function promotable(
   const pending = DEPLOYABLES.filter((d) => staging.deployables[d]?.candidate !== undefined);
   if (pending.length > 0) return { ok: false, reason: `staging has candidates still pending: ${pending.join(", ")}` };
   if (staging.commit === undefined) return { ok: false, reason: "staging has not released a commit yet" };
-  const verdict = staging.formB;
-  const failed =
-    verdict?.ok === false
-      ? DEPLOYABLES.filter(
-          (d) => verdict.builds[d] !== undefined && verdict.builds[d] === staging.deployables[d]?.build,
-        )
+  const held = DEPLOYABLES.flatMap((d) => {
+    const hold = staging.formB?.held[d];
+    return hold !== undefined && hold.build === staging.deployables[d]?.build
+      ? [`${d} ${hold.build} (${hold.why})`]
       : [];
-  if (failed.length > 0)
-    return {
-      ok: false,
-      reason: `deploy-during-game (Form B) failed at ${verdict?.commit ?? "?"} for ${failed.map((d) => `${d} ${staging.deployables[d]?.build ?? ""}`).join(", ")}, which staging still runs`,
-    };
+  });
+  if (held.length > 0)
+    return { ok: false, reason: `deploy-during-game (Form B) holds ${held.join(", ")}, which staging still runs` };
   if (staging.commit !== tag.commit && staging.commit !== tag.parent)
     return {
       ok: false,

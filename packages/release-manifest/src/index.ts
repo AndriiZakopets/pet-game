@@ -33,6 +33,7 @@ const releaseSchema = z.looseObject({
 const entrySchema = releaseSchema.extend({ candidate: releaseSchema.optional() });
 
 const buildSchema = z.string().regex(BUILD_PATTERN);
+const holdSchema = z.looseObject({ build: buildSchema, why: z.enum(["failed", "unjudged"]) });
 
 const manifestSchema = z.looseObject({
   version: z.literal(MANIFEST_VERSION),
@@ -41,11 +42,10 @@ const manifestSchema = z.looseObject({
   formB: z
     .looseObject({
       commit: commitSchema,
-      ok: z.boolean(),
-      builds: z.looseObject({
-        web: buildSchema.optional(),
-        "room-server-standard": buildSchema.optional(),
-        "room-server-realtime": buildSchema.optional(),
+      held: z.looseObject({
+        web: holdSchema.optional(),
+        "room-server-standard": holdSchema.optional(),
+        "room-server-realtime": holdSchema.optional(),
       }),
     })
     .optional(),
