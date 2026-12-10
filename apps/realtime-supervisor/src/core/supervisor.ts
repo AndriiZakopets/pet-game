@@ -289,7 +289,18 @@ export function runningOf(
  * Caddy's whole configuration (`POST /load` on its admin API): TLS for the hostname (Let's
  * Encrypt, kept on the disk), `/<lineage>/b/<build>/…` to that build's port with the prefix
  * stripped, `/healthz` for the boot check. Everything else is 404.
+ *
+ * Every route change loads a new configuration. By default Caddy then closes every proxied
+ * WebSocket with 1001, which dropped every player in every room on the VM whenever a release or a
+ * preview changed the routes (#142, release run 48636742850). `stream_close_delay` keeps those
+ * connections open on the old configuration until their game ends, for up to `STREAM_CLOSE_DELAY`.
  */
+/**
+ * How long a WebSocket stays open after a configuration reload. A container is removed only once
+ * it reports no rooms, and the old configuration stays in memory while a stream holds it.
+ */
+export const STREAM_CLOSE_DELAY = "24h";
+
 export function caddyConfig(host: string, routes: readonly Route[]): unknown {
   const sorted = routes.toSorted((a, b) => a.block - b.block);
   return {
@@ -310,7 +321,11 @@ export function caddyConfig(host: string, routes: readonly Route[]): unknown {
                   match: [{ host: [host], path: [prefix, `${prefix}/*`] }],
                   handle: [
                     { handler: "rewrite", strip_path_prefix: prefix },
-                    { handler: "reverse_proxy", upstreams: [{ dial: `127.0.0.1:${blockPorts(r.block).http}` }] },
+                    {
+                      handler: "reverse_proxy",
+                      upstreams: [{ dial: `127.0.0.1:${blockPorts(r.block).http}` }],
+                      stream_close_delay: STREAM_CLOSE_DELAY,
+                    },
                   ],
                   terminal: true,
                 };
