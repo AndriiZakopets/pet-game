@@ -44,6 +44,7 @@ function runtimeOf<S>(game: RealtimeGame<S>): GameRuntime {
         receive: (seat, bytes, reply) => room.receive(seat, bytes, reply),
         freezeAtSafePoint: async () => {
           const at = await room.freezeAtSafePoint();
+          if (at === null) return null;
           const encoded = Buffer.from(game.encodeState(at.state)).toString("base64");
           return { simVersion: game.simVersion, tick: at.tick, seats: [...at.seats.keys()], state: encoded };
         },
@@ -59,7 +60,9 @@ function release(build: string, url: string): ReleaseManifest {
   return {
     version: 1,
     lineage: "ci",
-    deployables: { "room-server-realtime": { commit: "0".repeat(40), build, url } },
+    deployables: {
+      "room-server-realtime": { commit: "0".repeat(40), build, url, simVersions: { [probeRealtime.id]: 1 } },
+    },
   };
 }
 
@@ -169,6 +172,7 @@ describe("bots", () => {
       store,
       createsRooms: false,
       runtime: runtimeOf(game),
+      inGameMoves: true,
       manifest: read,
     });
     const r2 = await listenTwice({
@@ -178,6 +182,7 @@ describe("bots", () => {
       store,
       createsRooms: false,
       runtime: runtimeOf(game),
+      inGameMoves: true,
       manifest: read,
     });
     manifest = release("r1", r1.url);

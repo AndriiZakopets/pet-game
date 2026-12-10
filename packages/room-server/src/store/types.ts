@@ -24,17 +24,20 @@ export interface MemberRecord {
   readonly seatedAt: number | null;
 }
 
+/** The largest encoded game state a room snapshot carries (Firestore documents hold at most 1 MiB). */
+export const MAX_SNAPSHOT_STATE_BYTES = 256 * 1024;
+
 /**
- * A game in progress at a safe point (ADR-0017 → Room record: the latest safe-point snapshot): what
- * a release's move hands to the next build, which runs the game on from it.
+ * The room snapshot (GLOSSARY → room record): a game in progress at a safe point (ADR-0017 → Room
+ * record: the latest safe-point snapshot), which a release's move hands to the next build.
  */
-export interface GameSnapshot {
+export interface RoomSnapshot {
   /** The game's rules version (GLOSSARY → `simVersion`); another version cannot read `state`. */
   readonly simVersion: number;
   readonly tick: number;
   /** The seats in the game at that tick. */
   readonly seats: readonly number[];
-  /** The game's own encoding of its state, base64. */
+  /** The game's own encoding of its state, base64; at most `MAX_SNAPSHOT_STATE_BYTES` decoded. */
   readonly state: string;
 }
 
@@ -60,10 +63,10 @@ export interface RoomRecord {
   /** Grows with every hand-off; the process that claims a hand-off takes its epoch (ADR-0007). */
   readonly epoch: number;
   /**
-   * The game, when a release moved the room at a safe point; `null` on every other write. Absent in
-   * records of builds before #142 (an expand step, `live-compatibility.md` rule 6).
+   * The room snapshot, when a release moved the room in its game at a safe point; `null` on every
+   * other write. Absent in records of builds before #142 (an expand step, `live-compatibility.md` rule 6).
    */
-  readonly game?: GameSnapshot | null | undefined;
+  readonly snapshot?: RoomSnapshot | null | undefined;
 }
 
 /** What a writer last saw of a record: its epoch and location (ADR-0007 → `RoomHandoff`). */
@@ -88,7 +91,7 @@ export function recordFromRoom(
   location: RoomLocation,
   closedAt: number | null,
   epoch: number,
-  game: GameSnapshot | null = null,
+  snapshot: RoomSnapshot | null = null,
 ): RoomRecord {
   return {
     code: room.code,
@@ -110,7 +113,7 @@ export function recordFromRoom(
     lastActivityAt: room.lastActivityAt,
     closedAt,
     epoch,
-    game,
+    snapshot,
   };
 }
 

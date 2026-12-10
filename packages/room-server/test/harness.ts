@@ -40,7 +40,7 @@ export interface HarnessOptions {
   readonly clock?: { now: number };
   readonly limits?: RoomServerOptions["limits"];
   /** The pool, games and pool-only ports; the standard pool with `GAME` by default. */
-  readonly pool?: Pick<RoomServerOptions, "pool" | "games" | "createsRooms" | "handOff" | "runtime">;
+  readonly pool?: Pick<RoomServerOptions, "pool" | "games" | "createsRooms" | "handOff" | "runtime" | "inGameMoves">;
   /** `test` by default. */
   readonly build?: string;
   /** `http://localhost:0` by default; `true`: the server's own URL, so other processes can send members here. */

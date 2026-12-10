@@ -2,10 +2,11 @@
 // Drain by pull, `RoomHandoff`): processes of two builds share one store and read a manifest the
 // test changes, the way a release moves staging from one build to the next.
 import type { GameManifest } from "@pet-game/game-contract";
-import type { ReleaseManifest } from "@pet-game/release-manifest";
+import { EMPTY_CLOSE_MS } from "@pet-game/room-core";
+import type { Release, ReleaseManifest } from "@pet-game/release-manifest";
 import type { ServerMessage } from "@pet-game/room-protocol";
 import { afterEach, describe, expect, it } from "vitest";
-import { type GameRuntime, type GameSnapshot, type RoomStore, memoryRoomStore } from "../src/index.ts";
+import { type GameRuntime, type RoomSnapshot, type RoomStore, memoryRoomStore } from "../src/index.ts";
 import { hashToken } from "../src/identity.ts";
 import { Client, GAME, type Harness, createRoom, identity, startServer } from "./harness.ts";
 
@@ -34,13 +35,14 @@ const WELCOME = {
 } as const;
 
 /**
- * A realtime runtime whose games freeze at a safe point the test releases (`safePoint`), and resume
- * a snapshot of `simVersion` 1. `starts` records each start's snapshot; `thawed` counts thaws.
+ * A realtime runtime whose games freeze at a safe point the test releases (`safePoint`, or `null`:
+ * no snapshot), and resume a snapshot of `simVersion` 1. A stop settles a pending freeze with
+ * `null`, like the kit. `starts` records each start's snapshot.
  */
 function freezingRuntime() {
-  const { promise: atSafePoint, resolve: safePoint } = Promise.withResolvers<GameSnapshot>();
-  const starts: (GameSnapshot | undefined)[] = [];
-  const counts = { thawed: 0, stopped: 0 };
+  const { promise: atSafePoint, resolve: settle } = Promise.withResolvers<RoomSnapshot | null>();
+  const starts: (RoomSnapshot | undefined)[] = [];
+  const counts = { froze: 0, thawed: 0, stopped: 0 };
   const runtime: GameRuntime = {
     start: (_gameId, _output, from) => {
       starts.push(from);
@@ -48,18 +50,77 @@ function freezingRuntime() {
         welcome: WELCOME,
         setSeats: () => {},
         receive: () => null,
-        freezeAtSafePoint: () => atSafePoint,
+        freezeAtSafePoint: () => {
+          counts.froze += 1;
+          return atSafePoint;
+        },
         thaw: () => {
           counts.thawed += 1;
         },
         resumed: from?.simVersion === 1,
         stop: () => {
           counts.stopped += 1;
+          settle(null);
         },
       };
     },
   };
-  return { runtime, starts, counts, safePoint };
+  return { runtime, starts, counts, safePoint: (snapshot: RoomSnapshot | null) => settle(snapshot) };
+}
+
+const SNAPSHOT: RoomSnapshot = { simVersion: 1, tick: 1_280, seats: [0], state: "AQID" };
+
+/** A realtime release that names the probe's simVersion, so rooms in a game may move to it. */
+const realtimeRelease = (build: string, url: string, simVersion = 1) => ({
+  build,
+  url,
+  simVersions: { [REALTIME_GAME.id]: simVersion },
+});
+
+/**
+ * One member playing a room on realtime build r1 (handed off from the standard pool), with the
+ * stores, manifest and runtime the test then drives. `store` defaults to a memory store.
+ */
+async function inGame(options: { store?: RoomStore; inGameMoves?: boolean } = {}) {
+  const store = options.store ?? memoryRoomStore();
+  const m = manifest({ build: "1", url: "http://unused" }, { build: "r1", url: "http://unused" });
+  const one = freezingRuntime();
+  const realtime = await start(store, "r1", m.option, {
+    pool: {
+      pool: "realtime",
+      games: [REALTIME_GAME],
+      createsRooms: false,
+      runtime: one.runtime,
+      inGameMoves: options.inGameMoves ?? true,
+    },
+    tickMs: 20, // room timers run, so an emptied room closes once the clock passes EMPTY_CLOSE_MS
+  });
+  const standard = await start(store, "1", m.option, {
+    pool: {
+      pool: "standard",
+      games: [GAME, REALTIME_GAME],
+      handOff: { realtimeUrl: "http://127.0.0.1:9", timeoutMs: 1_000 },
+    },
+  });
+  // The hand-off target comes from the manifest, not from the configured URL.
+  m.name("room-server-realtime", realtimeRelease("r1", realtime.url));
+  await standard.server.pollManifest();
+  await realtime.server.pollManifest();
+  const code = await createRoom(standard, REALTIME_GAME.id);
+  const who = identity();
+  const host = await ready(standard);
+  await host.join(code, who);
+  host.send({ type: "start" });
+  expect(await host.next(isMigrate)).toEqual({ type: "migrate", url: realtime.url });
+  const player = await ready(realtime);
+  expect((await player.join(code, who)).message).toMatchObject({ room: { status: "inGame" } });
+  return { store, m, one, realtime, code, who, player };
+}
+
+/** Lets in-flight drain work settle, then checks the member got no `migrate`. */
+async function staysPut(player: Client): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(player.received.some(isMigrate)).toBe(false);
 }
 
 const runtime: GameRuntime = {
@@ -107,7 +168,7 @@ function manifest(standard: { build: string; url: string }, realtime?: { build: 
   };
   return {
     current,
-    name(deployable: "room-server-standard" | "room-server-realtime", release: { build: string; url: string }) {
+    name(deployable: "room-server-standard" | "room-server-realtime", release: Omit<Release, "commit">) {
       if (current.value === null) throw new Error("no manifest");
       current.value = {
         ...current.value,
@@ -243,78 +304,159 @@ describe("drain", () => {
     expect((await store.get(code))?.members.some((member) => member.playerId === joinerWho.playerId)).toBe(false);
   });
 
-  it("moves a room in a game at its next safe point, and the new build runs the game on from it", async () => {
+  it("keeps its last state when the manifest cannot be read, and logs that once", async () => {
     const store = memoryRoomStore();
-    const m = manifest({ build: "1", url: "http://unused" }, { build: "r1", url: "http://unused" });
-    const one = freezingRuntime();
-    const two = freezingRuntime();
-    const realtime = await start(store, "r1", m.option, {
-      pool: { pool: "realtime", games: [REALTIME_GAME], createsRooms: false, runtime: one.runtime },
-    });
-    const next = await start(store, "r2", m.option, {
-      pool: { pool: "realtime", games: [REALTIME_GAME], createsRooms: false, runtime: two.runtime },
-    });
-    const standard = await start(store, "1", m.option, {
-      pool: {
-        pool: "standard",
-        games: [GAME, REALTIME_GAME],
-        handOff: { realtimeUrl: "http://127.0.0.1:9", timeoutMs: 1_000 },
-      },
-    });
-    m.name("room-server-realtime", { build: "r1", url: realtime.url });
-    await standard.server.pollManifest();
-    await realtime.server.pollManifest();
+    const m = manifest({ build: "1", url: "http://unused" });
+    const h = await start(store, "1", m.option);
+    m.current.fail = true;
+    await h.server.pollManifest();
+    await h.server.pollManifest();
+    expect(await health(h)).toMatchObject({ draining: false });
+    expect(h.logs.filter((l) => l.includes("release manifest read failed"))).toHaveLength(1);
+    m.current.fail = false;
+    m.current.value = null; // no manifest for the lineage yet: nothing drains
+    await h.server.pollManifest();
+    expect(await health(h)).toMatchObject({ draining: false });
+  });
+});
 
-    const code = await createRoom(standard, REALTIME_GAME.id);
-    const who = identity();
-    const host = await ready(standard);
-    await host.join(code, who);
-    host.send({ type: "start" });
-    expect(await host.next(isMigrate)).toEqual({ type: "migrate", url: realtime.url });
-    const player = await ready(realtime);
-    expect((await player.join(code, who)).message).toMatchObject({ room: { status: "inGame" } });
+describe("moves of rooms in a game", () => {
+  it("moves a room at its game's next safe point, and the new build runs the game on from it", async () => {
+    const { store, m, one, realtime, code, who, player } = await inGame();
+    const two = freezingRuntime();
+    const next = await start(store, "r2", m.option, {
+      pool: { pool: "realtime", games: [REALTIME_GAME], createsRooms: false, runtime: two.runtime, inGameMoves: true },
+    });
     expect(one.starts).toEqual([undefined]); // the start hand-off begins the game afresh
 
     // The release names r2: r1 drains, but the room waits for its game's next safe point.
-    m.name("room-server-realtime", { build: "r2", url: next.url });
+    m.name("room-server-realtime", realtimeRelease("r2", next.url));
     await realtime.server.pollManifest();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(player.received.some(isMigrate)).toBe(false);
-    const snapshot: GameSnapshot = { simVersion: 1, tick: 1_280, seats: [0], state: "AQID" };
-    one.safePoint(snapshot);
+    await staysPut(player);
+    one.safePoint(SNAPSHOT);
     expect(await player.next(isMigrate)).toEqual({ type: "migrate", url: next.url });
     expect(await store.get(code)).toMatchObject({
       status: "inGame",
       epoch: 3,
       location: { pool: "realtime", build: "r2", hostUrl: next.url },
-      game: snapshot,
+      snapshot: SNAPSHOT,
     });
-    expect(one.counts).toEqual({ thawed: 0, stopped: 1 });
+    expect(one.counts).toEqual({ froze: 1, thawed: 0, stopped: 1 });
     expect(await health(realtime)).toMatchObject({ draining: true, rooms: 0 });
 
     // The player follows; r2 claims the room and runs the game on from the snapshot.
     const moved = await ready(next);
     expect((await moved.join(code, who)).message).toMatchObject({ room: { status: "inGame" } });
     expect(await moved.next((message) => message.type === "realtime")).toEqual(WELCOME);
-    expect(two.starts).toEqual([snapshot]);
+    expect(two.starts).toEqual([SNAPSHOT]);
     expect(next.logs.some((l) => l.includes("game resumed at its safe point"))).toBe(true);
     // The claim keeps the snapshot (a crash restores from it); the next ordinary write clears it.
     moved.send({ type: "leave" });
-    await waitFor(async () => (await store.get(code))?.game === null);
+    await waitFor(async () => (await store.get(code))?.snapshot === null);
   });
 
-  it("begins the game again when the moved snapshot is of another simVersion", async () => {
+  it("keeps the room while in-game moves are off", async () => {
+    const { m, one, realtime, player } = await inGame({ inGameMoves: false });
+    m.name("room-server-realtime", realtimeRelease("r2", "http://127.0.0.1:9"));
+    await realtime.server.pollManifest();
+    await staysPut(player);
+    expect(one.counts.froze).toBe(0);
+    expect(await health(realtime)).toMatchObject({ draining: true, rooms: 1 });
+  });
+
+  it.each([
+    ["names another simVersion", { simVersions: { "probe-realtime": 2 } }],
+    ["names no simVersions (an older pipeline)", {}],
+  ])("keeps the room until its game ends when the target %s (live-compatibility rule 1)", async (_, names) => {
+    const { m, one, realtime, player } = await inGame();
+    m.name("room-server-realtime", { build: "r2", url: "http://127.0.0.1:9", ...names });
+    await realtime.server.pollManifest();
+    await staysPut(player);
+    expect(one.counts.froze).toBe(0);
+  });
+
+  it("runs the game on when the manifest goes back to this build before the safe point", async () => {
+    const { m, one, realtime, player } = await inGame();
+    m.name("room-server-realtime", realtimeRelease("r2", "http://127.0.0.1:9"));
+    await realtime.server.pollManifest();
+    m.name("room-server-realtime", realtimeRelease("r1", realtime.url)); // the release rolled back
+    await realtime.server.pollManifest();
+    one.safePoint(SNAPSHOT);
+    await waitFor(() => one.counts.thawed === 1);
+    await staysPut(player);
+    expect(await health(realtime)).toMatchObject({ draining: false, rooms: 1 });
+  });
+
+  it("keeps the room, and says so once, when its game gives no snapshot (too large)", async () => {
+    const { m, one, realtime, player } = await inGame();
+    m.name("room-server-realtime", realtimeRelease("r2", "http://127.0.0.1:9"));
+    await realtime.server.pollManifest();
+    one.safePoint(null);
+    await staysPut(player);
+    await realtime.server.pollManifest(); // the next poll does not try again
+    expect(one.counts.froze).toBe(1);
+    expect(realtime.logs.filter((l) => l.includes("room snapshot too large"))).toHaveLength(1);
+  });
+
+  it("drops the move when the room ends while its game runs to the safe point", async () => {
+    const { m, one, realtime, player, store, code } = await inGame();
+    m.name("room-server-realtime", realtimeRelease("r2", "http://127.0.0.1:9"));
+    await realtime.server.pollManifest();
+    player.close(); // the last member drops, and the room closes once it has been empty long enough
+    await player.closed;
+    await new Promise((resolve) => setTimeout(resolve, 50)); // the server sees the disconnect first
+    realtime.clock.now += EMPTY_CLOSE_MS;
+    await waitFor(async () => (await store.get(code))?.status === "closed");
+    expect(one.counts.stopped).toBe(1);
+    expect(player.received.some(isMigrate)).toBe(false);
+    expect((await store.get(code))?.location.build).toBe("r1");
+  });
+
+  it("stops a frozen game and sends its members on when another process claimed the room meanwhile", async () => {
+    const { m, one, realtime, player, store, code } = await inGame();
+    m.name("room-server-realtime", realtimeRelease("r2", "http://127.0.0.1:9"));
+    await realtime.server.pollManifest();
+    // A stray second instance claims the record while the game runs to its safe point.
+    const record = await store.get(code);
+    if (record === null) throw new Error("no record");
+    const elsewhere = { pool: "realtime" as const, hostUrl: "http://127.0.0.1:7", build: "r1" };
+    expect(await store.put({ ...record, location: elsewhere, epoch: record.epoch + 1 }, record)).toBe(true);
+    one.safePoint(SNAPSHOT);
+    expect(await player.next(isMigrate)).toEqual({ type: "migrate", url: elsewhere.hostUrl });
+    expect(one.counts.stopped).toBe(1);
+    expect(await store.get(code)).toMatchObject({ location: elsewhere, snapshot: null });
+  });
+
+  it("runs a frozen game on when the move's record write fails", async () => {
+    const inner = memoryRoomStore();
+    const store: RoomStore = {
+      ...inner,
+      put: async (record, expected) => {
+        if (record.location.build === "r2") throw new Error("storage unavailable");
+        return inner.put(record, expected);
+      },
+    };
+    const { m, one, realtime, player } = await inGame({ store });
+    m.name("room-server-realtime", realtimeRelease("r2", "http://127.0.0.1:9"));
+    await realtime.server.pollManifest();
+    one.safePoint(SNAPSHOT);
+    await waitFor(() => one.counts.thawed === 1);
+    await staysPut(player);
+    expect(await health(realtime)).toMatchObject({ rooms: 1 });
+    expect(realtime.logs.some((l) => l.includes("room record write failed"))).toBe(true);
+  });
+
+  it("begins the game again, logged as an error, when a moved snapshot does not decode here", async () => {
     const store = memoryRoomStore();
     const m = manifest({ build: "1", url: "http://unused" }, { build: "r2", url: "http://unused" });
     const two = freezingRuntime();
     const next = await start(store, "r2", m.option, {
-      pool: { pool: "realtime", games: [REALTIME_GAME], createsRooms: false, runtime: two.runtime },
+      pool: { pool: "realtime", games: [REALTIME_GAME], createsRooms: false, runtime: two.runtime, inGameMoves: true },
     });
-    m.name("room-server-realtime", { build: "r2", url: next.url });
     const who = identity();
     const code = "ABCDEF";
-    const snapshot: GameSnapshot = { simVersion: 2, tick: 9, seats: [0], state: "" };
-    // The record as build r1 wrote it at the safe point.
+    const unreadable: RoomSnapshot = { simVersion: 2, tick: 9, seats: [0], state: "" };
+    // The record as another build wrote it at the safe point.
     await store.create({
       code,
       gameId: REALTIME_GAME.id,
@@ -337,27 +479,20 @@ describe("drain", () => {
       lastActivityAt: 0,
       closedAt: null,
       epoch: 1,
-      game: snapshot,
+      snapshot: unreadable,
     });
     const player = await ready(next);
     expect((await player.join(code, who)).message).toMatchObject({ room: { status: "inGame" } });
-    expect(two.starts).toEqual([snapshot]);
-    expect(next.logs.some((l) => l.includes("game snapshot not readable here; the game began again"))).toBe(true);
+    expect(two.starts).toEqual([unreadable]);
+    const line = next.logs.find((l) => l.includes("room snapshot not readable here; the game began again"));
+    expect(line).toContain('"severity":"ERROR"');
   });
 
-  it("runs a frozen game on when the move's record write fails", async () => {
-    const inner = memoryRoomStore();
-    const store: RoomStore = {
-      ...inner,
-      put: async (record, expected) => {
-        if (record.location.build === "r2") throw new Error("storage unavailable");
-        return inner.put(record, expected);
-      },
-    };
+  it("keeps a room whose game cannot freeze where it is while its process drains", async () => {
+    const store = memoryRoomStore();
     const m = manifest({ build: "1", url: "http://unused" }, { build: "r1", url: "http://unused" });
-    const one = freezingRuntime();
     const realtime = await start(store, "r1", m.option, {
-      pool: { pool: "realtime", games: [REALTIME_GAME], createsRooms: false, runtime: one.runtime },
+      pool: { pool: "realtime", games: [REALTIME_GAME], createsRooms: false, runtime, inGameMoves: true },
     });
     const standard = await start(store, "1", m.option, {
       pool: {
@@ -366,8 +501,9 @@ describe("drain", () => {
         handOff: { realtimeUrl: "http://127.0.0.1:9", timeoutMs: 1_000 },
       },
     });
-    m.name("room-server-realtime", { build: "r1", url: realtime.url });
+    m.name("room-server-realtime", realtimeRelease("r1", realtime.url));
     await standard.server.pollManifest();
+    await realtime.server.pollManifest();
     const code = await createRoom(standard, REALTIME_GAME.id);
     const who = identity();
     const host = await ready(standard);
@@ -376,63 +512,10 @@ describe("drain", () => {
     await host.next(isMigrate);
     const player = await ready(realtime);
     await player.join(code, who);
-
-    m.name("room-server-realtime", { build: "r2", url: "http://127.0.0.1:9" });
-    await realtime.server.pollManifest();
-    one.safePoint({ simVersion: 1, tick: 1, seats: [0], state: "" });
-    await waitFor(() => one.counts.thawed === 1);
-    expect(player.received.some(isMigrate)).toBe(false);
-    expect(await health(realtime)).toMatchObject({ rooms: 1 });
-    expect(realtime.logs.some((l) => l.includes("room record write failed"))).toBe(true);
-  });
-
-  it("keeps a room whose game cannot freeze where it is while its process drains", async () => {
-    const store = memoryRoomStore();
-    const m = manifest({ build: "1", url: "http://unused" }, { build: "r1", url: "http://unused" });
-    const realtime = await start(store, "r1", m.option, {
-      pool: { pool: "realtime", games: [REALTIME_GAME], createsRooms: false, runtime },
-    });
-    const standard = await start(store, "1", m.option, {
-      pool: {
-        pool: "standard",
-        games: [GAME, REALTIME_GAME],
-        handOff: { realtimeUrl: "http://127.0.0.1:9", timeoutMs: 1_000 },
-      },
-    });
-    // The hand-off target comes from the manifest, not from the configured URL.
-    m.name("room-server-realtime", { build: "r1", url: realtime.url });
-    await standard.server.pollManifest();
-    await realtime.server.pollManifest();
-
-    const code = await createRoom(standard, REALTIME_GAME.id);
-    const who = identity();
-    const host = await ready(standard);
-    await host.join(code, who);
-    host.send({ type: "start" });
-    expect(await host.next(isMigrate)).toEqual({ type: "migrate", url: realtime.url });
-    const player = await ready(realtime);
-    expect((await player.join(code, who)).message).toMatchObject({ room: { status: "inGame" } });
-
-    m.name("room-server-realtime", { build: "r2", url: "http://127.0.0.1:9" });
+    m.name("room-server-realtime", realtimeRelease("r2", "http://127.0.0.1:9"));
     await realtime.server.pollManifest();
     expect(await health(realtime)).toMatchObject({ draining: true, rooms: 1 });
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(player.received.some(isMigrate)).toBe(false);
-  });
-
-  it("keeps its last state when the manifest cannot be read, and logs that once", async () => {
-    const store = memoryRoomStore();
-    const m = manifest({ build: "1", url: "http://unused" });
-    const h = await start(store, "1", m.option);
-    m.current.fail = true;
-    await h.server.pollManifest();
-    await h.server.pollManifest();
-    expect(await health(h)).toMatchObject({ draining: false });
-    expect(h.logs.filter((l) => l.includes("release manifest read failed"))).toHaveLength(1);
-    m.current.fail = false;
-    m.current.value = null; // no manifest for the lineage yet: nothing drains
-    await h.server.pollManifest();
-    expect(await health(h)).toMatchObject({ draining: false });
+    await staysPut(player);
   });
 });
 

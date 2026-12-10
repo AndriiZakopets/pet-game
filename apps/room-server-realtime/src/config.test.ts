@@ -24,6 +24,7 @@ describe("parseConfig", () => {
         bindAddress: DEFAULT_HOST,
       },
       realtime: DEFAULT_REALTIME_CONFIG,
+      inGameMoves: false,
     });
   });
 
@@ -38,6 +39,7 @@ describe("parseConfig", () => {
         RTC_BIND_ADDRESS: "10.0.0.2",
         NETCODE_INPUT_DELAY_CAP_MS: "80",
         ROOM_STORE: "memory",
+        IN_GAME_MOVES: "1",
       },
       DIR,
     );
@@ -51,6 +53,7 @@ describe("parseConfig", () => {
         bindAddress: "10.0.0.2",
       },
       realtime: { ...DEFAULT_REALTIME_CONFIG, inputDelayCapMs: 80 },
+      inGameMoves: true,
     });
   });
 

@@ -21,8 +21,9 @@ export { type FirestoreStoreOptions, firestoreRoomStore } from "./store/firestor
 export { memoryRoomStore } from "./store/memory.ts";
 export { type StoreConfig, openRoomStore, parseStoreConfig } from "./store/open.ts";
 export {
+  MAX_SNAPSHOT_STATE_BYTES,
   RECORD_TTL_MS,
-  type GameSnapshot,
+  type RoomSnapshot,
   type RecordVersion,
   type RoomLocation,
   type RoomRecord,

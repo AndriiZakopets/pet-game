@@ -1,16 +1,24 @@
 // The realtime pool's game runtime: the room server's `GameRuntime` port, backed by the
 // `sync-realtime` server shell (ADR-0005; ADR-0017 → Sync kits). One loop per room in game.
 import type { ServerMessage } from "@pet-game/room-protocol";
-import type { GameOutput, GameRuntime, GameSnapshot, RunningGame } from "@pet-game/room-server";
+import {
+  type GameOutput,
+  type GameRuntime,
+  MAX_SNAPSHOT_STATE_BYTES,
+  type RoomSnapshot,
+  type RunningGame,
+} from "@pet-game/room-server";
 import type { RealtimeConfig, RealtimeGame } from "@pet-game/sync-realtime";
 import { startRealtimeRoom } from "@pet-game/sync-realtime/server";
 
-export type StartGame = (output: GameOutput, from?: GameSnapshot) => RunningGame;
+export type StartGame = (output: GameOutput, from?: RoomSnapshot) => RunningGame;
 
 export interface RealtimeGameOptions {
   readonly config: RealtimeConfig;
   /** Told when a room's loop fell behind and skipped ticks. */
   readonly onSkip?: (ticks: number) => void;
+  /** A larger encoded state gives no snapshot, so the room stays; `MAX_SNAPSHOT_STATE_BYTES` by default. */
+  readonly maxSnapshotBytes?: number;
 }
 
 /** Runs `game` on the kit; every member who joins hears its tick rate, `simVersion` and tunables. */
@@ -37,11 +45,17 @@ export function realtimeGame<S>(game: RealtimeGame<S>, options: RealtimeGameOpti
       receive: (seat, bytes, reply) => room.receive(seat, bytes, reply),
       freezeAtSafePoint: async () => {
         const at = await room.freezeAtSafePoint();
+        if (at === null) return null;
+        const encoded = game.encodeState(at.state);
+        if (encoded.length > (options.maxSnapshotBytes ?? MAX_SNAPSHOT_STATE_BYTES)) {
+          room.thaw();
+          return null;
+        }
         return {
           simVersion: game.simVersion,
           tick: at.tick,
           seats: [...at.seats.keys()].toSorted((a, b) => a - b),
-          state: Buffer.from(game.encodeState(at.state)).toString("base64"),
+          state: Buffer.from(encoded).toString("base64"),
         };
       },
       thaw: () => room.thaw(),
@@ -51,7 +65,7 @@ export function realtimeGame<S>(game: RealtimeGame<S>, options: RealtimeGameOpti
 }
 
 /** The tick, state and seats of a moved game, when this game's `simVersion` can read its state. */
-function resumeFrom<S>(game: RealtimeGame<S>, from: GameSnapshot) {
+function resumeFrom<S>(game: RealtimeGame<S>, from: RoomSnapshot) {
   if (from.simVersion !== game.simVersion) return undefined;
   const state = game.decodeState(new Uint8Array(Buffer.from(from.state, "base64")));
   return state === null ? undefined : { tick: from.tick, state, seats: from.seats };

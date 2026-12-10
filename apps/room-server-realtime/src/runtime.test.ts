@@ -63,7 +63,7 @@ describe("gameRuntime", () => {
       seats: [0, 2],
     });
     first?.stop();
-    if (snapshot === undefined) throw new Error("no snapshot");
+    if (snapshot === undefined || snapshot === null) throw new Error("no snapshot");
 
     const snapshots: unknown[] = [];
     const second = quick.start(
@@ -86,5 +86,29 @@ describe("gameRuntime", () => {
       expect(again?.resumed).toBe(false);
       again?.stop();
     }
+  });
+
+  it("gives no snapshot when the state is over the cap, and the game runs on", async () => {
+    const capped = gameRuntime(
+      new Map([
+        [
+          "probe-realtime",
+          realtimeGame(createProbeRealtimeGame({ safePointEveryMs: 100 }), {
+            config: DEFAULT_REALTIME_CONFIG,
+            maxSnapshotBytes: 1,
+          }),
+        ],
+      ]),
+    );
+    const broadcast = vi.fn<(bytes: Uint8Array) => void>();
+    const game = capped.start("probe-realtime", { broadcast });
+    game?.setSeats([0]);
+    const frozen = game?.freezeAtSafePoint?.();
+    vi.advanceTimersByTime(200);
+    await expect(frozen).resolves.toBeNull();
+    const calls = broadcast.mock.calls.length;
+    vi.advanceTimersByTime(100);
+    expect(broadcast.mock.calls.length).toBeGreaterThan(calls); // thawed: still ticking
+    game?.stop();
   });
 });

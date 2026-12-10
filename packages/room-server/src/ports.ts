@@ -3,7 +3,7 @@
 // (`transport-webrtc`, loaded only by `apps/room-server-realtime`). The standard pool passes
 // neither. Nothing here knows a game or a kit.
 import type { RtcSignal, ServerMessage } from "@pet-game/room-protocol";
-import type { GameSnapshot } from "./store/types.ts";
+import type { RoomSnapshot } from "./store/types.ts";
 
 /** What a running game sends through the room server. */
 export interface GameOutput {
@@ -24,9 +24,11 @@ export interface RunningGame {
   receive(seat: number | null, bytes: Uint8Array, reply: (bytes: Uint8Array) => void): "too-large" | "invalid" | null;
   /**
    * Stops the game at its next safe point and resolves with its snapshot there (a release moves the
-   * room then, ADR-0017 → Safe points and migration). Absent: the room stays until its game ends.
+   * room then, ADR-0017 → Safe points and migration). `null`: no move, and the game runs on, because
+   * it stopped first or its state is over `MAX_SNAPSHOT_STATE_BYTES`. Absent: the room stays until
+   * its game ends.
    */
-  freezeAtSafePoint?(): Promise<GameSnapshot>;
+  freezeAtSafePoint?(): Promise<RoomSnapshot | null>;
   /** Runs a frozen game on: the move failed. */
   thaw?(): void;
   /** Whether the game runs on from the snapshot `start` was given; `false` when it began afresh. */
@@ -39,7 +41,7 @@ export interface GameRuntime {
    * Starts the game of a room that begins here, or that a release moved here with its snapshot
    * `from`; `null` when this process does not run `gameId`.
    */
-  start(gameId: string, output: GameOutput, from?: GameSnapshot): RunningGame | null;
+  start(gameId: string, output: GameOutput, from?: RoomSnapshot): RunningGame | null;
 }
 
 export interface DatagramHandlers {

@@ -50,7 +50,7 @@ import { type Logger, throttle } from "./log.ts";
 import { createRoomRequestSchema, parseClientMessage } from "./protocol-schema.ts";
 import type { DatagramPeer, DatagramTransport, GameRuntime, RunningGame } from "./ports.ts";
 import {
-  type GameSnapshot,
+  type RoomSnapshot,
   type RoomLocation,
   type RoomRecord,
   type RoomStore,
@@ -97,6 +97,13 @@ export interface RoomServerOptions {
   };
   /** Realtime pool: runs the games of rooms that begin here. */
   readonly runtime?: GameRuntime;
+  /**
+   * A drain moves rooms in a game at their next safe point (ADR-0017 → Safe points and migration),
+   * when the target build names the game's `simVersion` as its own (the manifest's `simVersions`).
+   * Off: they stay until their game ends. Off by default until every build a rollback can reach
+   * resumes room snapshots (#142).
+   */
+  readonly inGameMoves?: boolean;
   /** Realtime pool: the UDP game channel. Absent: the game channel is the WebSocket only. */
   readonly datagrams?: DatagramTransport;
   /**
@@ -150,6 +157,8 @@ interface LiveRoom {
   handingOff: boolean;
   /** Set while a drain's move waits for the game's next safe point. */
   moving: boolean;
+  /** Its game gave no snapshot at a safe point (too large): the room stays until its game ends. */
+  unmovable: boolean;
 }
 
 /** Where a code resolves: a room in this process, a room elsewhere, or nothing. */
@@ -393,6 +402,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       game: null,
       handingOff: false,
       moving: false,
+      unmovable: false,
     };
     rooms.set(restored.room.code, restored);
     const roomId = restored.room.code;
@@ -413,12 +423,12 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     } else {
       logger.log("INFO", "room restored from its record", { roomId });
       // A room a release moved in its game runs on from the safe point the record carries.
-      if (restored.room.status === "inGame") startGame(restored, record.game ?? undefined);
+      if (restored.room.status === "inGame") startGame(restored, record.snapshot ?? undefined);
     }
     return restored;
   }
 
-  function startGame(live: LiveRoom, from?: GameSnapshot): void {
+  function startGame(live: LiveRoom, from?: RoomSnapshot): void {
     if (live.game !== null || options.runtime === undefined) return;
     const output = {
       broadcast: (bytes: Uint8Array) => {
@@ -436,7 +446,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     else if (live.game.resumed === true)
       logger.log("INFO", "game resumed at its safe point", { roomId, tick: from.tick });
     else
-      logger.log("WARNING", "game snapshot not readable here; the game began again", {
+      // A move happens only to a build that names the snapshot's simVersion, so this is a fault.
+      logger.log("ERROR", "room snapshot not readable here; the game began again", {
         roomId,
         simVersion: from.simVersion,
       });
@@ -510,21 +521,42 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
    * the build the manifest names at a safe point. A lobby is one; a room in a game waits for the
    * game's next safe point, where the game freezes and its snapshot goes into the record. The record
    * names that build's URL with the next epoch, the members are told to `migrate`, and the target
-   * claims the room on the first join and runs the game on from the snapshot. A game that cannot
-   * freeze keeps its room here until it ends. `true` when the room left.
+   * claims the room on the first join and runs the game on from the snapshot. A room in a game stays
+   * here until its game ends when in-game moves are off, when the target does not name the game's
+   * `simVersion` as its own (rule 1 of `live-compatibility.md`: it could not read the snapshot), or
+   * when the game cannot freeze or gives no snapshot. `true` when the room left.
    */
   async function moveRoom(live: LiveRoom, to: Release): Promise<boolean> {
     const code = live.room.code;
     if (to.url === undefined || live.handingOff || live.moving || rooms.get(code) !== live) return false;
-    let game: GameSnapshot | null = null;
+    let snapshot: RoomSnapshot | null = null;
     const running = live.game;
     if (live.room.status === "inGame") {
-      if (running?.freezeAtSafePoint === undefined) return false;
+      if (options.inGameMoves !== true || live.unmovable || running?.freezeAtSafePoint === undefined) return false;
+      const simVersion = running.welcome.type === "realtime" ? running.welcome.simVersion : undefined;
+      if (simVersion === undefined || to.simVersions?.[live.room.gameId] !== simVersion) return false;
       live.moving = true;
-      game = await running.freezeAtSafePoint();
+      snapshot = await running.freezeAtSafePoint();
       live.moving = false;
-      // The room ended, or another process took it, while the game ran to its safe point.
-      if (rooms.get(code) !== live || live.handingOff || live.room.status !== "inGame" || live.game !== running) {
+      if (snapshot === null) {
+        if (rooms.get(code) === live && live.game === running) {
+          live.unmovable = true;
+          logger.log("WARNING", "room snapshot too large; the room stays until its game ends", { roomId: code });
+        }
+        return false;
+      }
+      // The room ended or another process took it while the game ran to its safe point, or the
+      // manifest no longer names this target (a rollback): the game runs on here.
+      const target = drainTarget;
+      if (
+        rooms.get(code) !== live ||
+        live.handingOff ||
+        live.room.status !== "inGame" ||
+        live.game !== running ||
+        !draining ||
+        target?.build !== to.build ||
+        target.url !== to.url
+      ) {
         running.thaw?.();
         return false;
       }
@@ -533,7 +565,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     const next: RoomLocation = { pool: options.pool, hostUrl: to.url, build: to.build };
     live.handingOff = true;
     const write = live.writes.then(() =>
-      store.put(recordFromRoom(live.room, next, null, live.epoch + 1, game), { epoch: live.epoch, location }),
+      store.put(recordFromRoom(live.room, next, null, live.epoch + 1, snapshot), { epoch: live.epoch, location }),
     );
     live.writes = write.then(
       () => undefined,
@@ -566,7 +598,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       roomId: code,
       toBuild: to.build,
       epoch: live.epoch + 1,
-      ...(game === null ? {} : { tick: game.tick }),
+      ...(snapshot === null ? {} : { tick: snapshot.tick }),
     });
     return true;
   }
@@ -640,6 +672,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
         game: null,
         handingOff: false,
         moving: false,
+        unmovable: false,
       });
       logger.log("INFO", "room created", { roomId: code, game: game.id });
       // Players gather in the lobby while the VM boots (43–46 s, ADR-0007).

@@ -43,6 +43,7 @@ const server = createRoomServer({
   trustProxy: config.trustProxy,
   logger,
   createsRooms: false,
+  inGameMoves: config.inGameMoves,
   runtime: gameRuntime(
     new Map([[probeRealtime.id, realtimeGame(probeRealtimeGame, { config: config.realtime, onSkip })]]),
   ),
