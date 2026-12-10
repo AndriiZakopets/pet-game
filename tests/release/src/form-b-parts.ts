@@ -2,6 +2,7 @@
 // the realtime room should move, how the parts start, and when a part's bots all reached B.
 import type { RunSummary } from "@pet-game/bots/run";
 import type { Deployable, ReleaseManifest } from "@pet-game/release-manifest";
+import { type StagingRun, checkStaging } from "./check.ts";
 
 export type Part = "realtime" | "lobby";
 
@@ -58,10 +59,10 @@ export async function startParts<T extends StartedPart>(
   start: (part: Part) => T,
   wait: (ms: number) => Promise<void>,
   spacingMs: number,
-): Promise<{ running: Map<Part, T>; playing: Part[]; problems: string[] }> {
+): Promise<{ running: Map<Part, T>; playing: Part[]; notStarted: Map<Part, string> }> {
   const running = new Map<Part, T>();
   const playing: Part[] = [];
-  const problems: string[] = [];
+  const notStarted = new Map<Part, string>();
   for (const part of parts) {
     if (running.size > 0) await wait(spacingMs);
     const started = start(part);
@@ -74,9 +75,9 @@ export async function startParts<T extends StartedPart>(
       ),
     ]);
     if (failure === null) playing.push(part);
-    else problems.push(`the ${part} bots did not start playing on staging's N (infrastructure): ${failure}`);
+    else notStarted.set(part, `the ${part} bots did not start playing on staging's N (infrastructure): ${failure}`);
   }
-  return { running, playing, problems };
+  return { running, playing, notStarted };
 }
 
 /** When every bot of a part had followed a migrate to `target` (ms since the epoch); `null`: not yet. */
@@ -122,7 +123,59 @@ export function stayedOnN(
   bots: readonly { readonly moves: number; readonly url: string | null }[],
   target: string | null,
 ): boolean {
+  // No B URL is B's fault (its manifest entry), not N keeping the room: the move assertions judge it.
+  if (target === null) return false;
   return bots.length > 0 && bots.every((bot) => bot.moves === 0 && bot.url !== target);
+}
+
+/**
+ * Each part's judgement from the run (`report`: both parts' bots, `null` for a part whose bots did
+ * not play on N), the parts that did not start (`notStarted`, from `startParts`), and N's realtime
+ * build's `/health` `inGameMoves` (`null`: not reported or not read).
+ *
+ * A realtime room N kept (`stayedOnN`) is judged by rule 1 instead of the move: the room stays and
+ * plays on, so every bot must still be playing on N, with no error. If N reported in-game moves on,
+ * keeping the room is a failure too; otherwise the move into B is untested (`unjudged`).
+ */
+export function judgeParts(
+  report: StagingRun,
+  parts: readonly Part[],
+  notStarted: ReadonlyMap<Part, string>,
+  nInGameMoves: boolean | null,
+): Map<Part, Judgement> {
+  const judged = new Map<Part, Judgement>();
+  for (const part of parts) {
+    const run = report[part];
+    const why = notStarted.get(part);
+    if (why !== undefined || run === null) {
+      judged.set(part, { notStarted: why ?? `the ${part} bots did not play on N`, failed: [], untested: null });
+      continue;
+    }
+    const stayed = part === "realtime" && report.sameSimVersion && stayedOnN(run.bots, report.targets.realtime);
+    const failed = checkStaging({
+      ...report,
+      realtime: part === "realtime" ? run : null,
+      lobby: part === "lobby" ? run : null,
+      // N kept its room: rule 1 (it stays and plays on) instead of the move.
+      sameSimVersion: stayed ? false : report.sameSimVersion,
+    });
+    if (!stayed) {
+      judged.set(part, { notStarted: null, failed, untested: null });
+      continue;
+    }
+    run.bots.forEach((bot, i) => {
+      if (bot.status !== "playing")
+        failed.push(`realtime bot ${i + 1} ended ${bot.status} on N: the room did not play on (rule 1)`);
+    });
+    if (nInGameMoves === true)
+      failed.push("N had in-game moves and still kept the realtime room in its game (assertion 4)");
+    const untested =
+      nInGameMoves === true
+        ? null
+        : `N kept the realtime room in its game, so the move into B is untested (N's /health inGameMoves: ${nInGameMoves === null ? "not reported" : "false"})`;
+    judged.set(part, { notStarted: null, failed, untested });
+  }
+  return judged;
 }
 
 /**

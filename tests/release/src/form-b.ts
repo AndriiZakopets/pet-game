@@ -15,8 +15,9 @@
 // room-server build (form-b-parts.ts → formBSteps, verdictOf):
 // - `failed`: an assertion failed (check.ts → checkStaging), after the promote: staging runs B;
 // - `unjudged`: the part judged nothing of B. Its bots did not start on N (room creation failed, or
-//   the realtime VM did not come up), or N kept the realtime room in its game (stayedOnN: N without
-//   in-game moves), where rule 1 is still checked and a failure there is `failed`;
+//   the realtime VM did not come up), or N kept the realtime room in its game (judgeParts) while its
+//   /health did not report in-game moves on. Rule 1 is still checked, and a failure there is
+//   `failed`; so is a room N kept with in-game moves on;
 // - `passed`: the hold on that build lifts.
 // Before anything else every build is held as `unjudged` (fail closed: a run that dies keeps them
 // held). The job fails unless every part passed. `promotable` refuses production while a held build
@@ -32,9 +33,8 @@ import { type RunSummary, runBots } from "@pet-game/bots/run";
 import { probeRealtimeGame } from "@pet-game/probe-definition";
 import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
 import { type ReleaseManifest, parseManifest } from "@pet-game/release-manifest";
-import { type BotRun, SIZES, type StagingRun, checkStaging } from "./check.ts";
+import { type BotRun, SIZES, type StagingRun } from "./check.ts";
 import {
-  type Judgement,
   type Part,
   type Verdict,
   arrivedAt,
@@ -42,8 +42,8 @@ import {
   formBSteps,
   partBuilds,
   partsOf,
+  judgeParts,
   startParts,
-  stayedOnN,
   verdictOf,
 } from "./form-b-parts.ts";
 
@@ -131,16 +131,17 @@ function startPart(part: Part, url: string, stop: AbortSignal) {
   return { where, run, playing: playing.promise };
 }
 
-/** Whether N's realtime build moves rooms in a game, from its `/health` (best effort, for the report). */
-async function inGameMovesOf(url: string | undefined): Promise<string> {
-  if (url === undefined) return "no N";
+/** N's realtime build's `/health` `inGameMoves`; `null`: not reported (a build from before #206) or not read. */
+async function inGameMovesOf(url: string | undefined): Promise<boolean | null> {
+  if (url === undefined) return null;
   try {
     const body: unknown = await (await fetch(`${url}/health`, { signal: AbortSignal.timeout(5_000) })).json();
-    return typeof body === "object" && body !== null && "inGameMoves" in body
-      ? String(body.inGameMoves)
-      : "not reported";
+    const value = typeof body === "object" && body !== null && "inGameMoves" in body ? body.inGameMoves : null;
+    log(`N's realtime /health inGameMoves: ${String(value)}`);
+    return typeof value === "boolean" ? value : null;
   } catch (error) {
-    return `unknown (${String(error)})`;
+    log(`N's realtime /health was not read: ${String(error)}`);
+    return null;
   }
 }
 
@@ -201,7 +202,7 @@ async function main(commit: string, command: readonly string[]): Promise<number>
     },
     judge: async () => {
       if (bots === undefined) throw new Error("the bots never started");
-      const { running, playing, problems } = bots;
+      const { running, playing, notStarted } = bots;
       // Where each part's rooms go now: B's entry in the promoted manifest.
       const after = manifestNow(dir, "b.json");
       const realtimeB = after?.deployables["room-server-realtime"];
@@ -224,7 +225,7 @@ async function main(commit: string, command: readonly string[]): Promise<number>
       await sleep(PLAY_AFTER_MS);
       stop.abort();
 
-      // Only the parts that played on N are judged; the others are in `problems` (not started).
+      // Only the parts that played on N are judged; the others are in `notStarted`.
       const results = new Map<Part, BotRun>();
       for (const [part, { run }] of running) {
         if (!playing.includes(part)) {
@@ -245,28 +246,11 @@ async function main(commit: string, command: readonly string[]): Promise<number>
         deadlineMs: DEADLINE_MS,
         maxResumeGapMs: MAX_RESUME_GAP_MS,
       };
-      // Each part on its own: a verdict per room-server build.
-      const judged = new Map<Part, Judgement>();
-      for (const part of parts) {
-        const run = results.get(part) ?? null;
-        if (run === null) {
-          const why = problems.find((p) => p.startsWith(`the ${part} bots`)) ?? `the ${part} bots did not play on N`;
-          judged.set(part, { notStarted: why, failed: [], untested: null });
-          continue;
-        }
-        const stayed = part === "realtime" && report.sameSimVersion && stayedOnN(run.bots, targets.realtime);
-        const own: StagingRun = {
-          ...report,
-          realtime: part === "realtime" ? run : null,
-          lobby: part === "lobby" ? run : null,
-          // N kept its room: check rule 1 (it stays and plays on) instead of the move.
-          sameSimVersion: stayed ? false : report.sameSimVersion,
-        };
-        const untested = stayed
-          ? `N kept the realtime room in its game, so the move into B is untested (N's /health inGameMoves: ${await inGameMovesOf(before?.deployables["room-server-realtime"]?.url)})`
-          : null;
-        judged.set(part, { notStarted: null, failed: checkStaging(own), untested });
-      }
+      // Each part on its own: a verdict per room-server build (form-b-parts.ts → judgeParts).
+      const nInGameMoves = parts.includes("realtime")
+        ? await inGameMovesOf(before?.deployables["room-server-realtime"]?.url)
+        : null;
+      const judged = judgeParts(report, parts, notStarted, nInGameMoves);
       const verdicts = Object.fromEntries([...judged].map(([part, j]) => [part, { ...j, verdict: verdictOf(j) }]));
       console.log(JSON.stringify({ ...report, verdicts }, null, 2));
       for (const [part, j] of judged) {

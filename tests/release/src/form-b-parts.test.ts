@@ -1,13 +1,15 @@
 // Form B's decisions without staging: parts, the realtime move, starting the parts, arrival on B.
-import type { RunSummary } from "@pet-game/bots/run";
+import type { BotSummary, RunSummary } from "@pet-game/bots/run";
 import type { ReleaseManifest } from "@pet-game/release-manifest";
 import { describe, expect, it } from "vitest";
+import type { BotRun, StagingRun } from "./check.ts";
 import {
   type Judgement,
   type Part,
   arrivedAt,
   expectsMove,
   formBSteps,
+  judgeParts,
   partBuilds,
   partsOf,
   startParts,
@@ -85,7 +87,7 @@ describe("startParts", () => {
     expect(started).toEqual(["lobby", "realtime"]);
     expect(waits).toEqual([20_000]);
     expect(result.playing).toEqual(["lobby", "realtime"]);
-    expect(result.problems).toEqual([]);
+    expect(result.notStarted).toEqual(new Map());
   });
 
   it("reports a part whose run fails before it plays, and still starts the next one (the release must run)", async () => {
@@ -99,17 +101,24 @@ describe("startParts", () => {
       0,
     );
     expect(result.playing).toEqual(["realtime"]);
-    expect(result.problems).toEqual([
-      "the lobby bots did not start playing on staging's N (infrastructure): their run failed: room creation: 503",
-    ]);
+    expect(result.notStarted).toEqual(
+      new Map([
+        [
+          "lobby",
+          "the lobby bots did not start playing on staging's N (infrastructure): their run failed: room creation: 503",
+        ],
+      ]),
+    );
     expect([...result.running.keys()]).toEqual(["lobby", "realtime"]);
   });
 
   it("reports a part whose run ends before it plays (the start timed out)", async () => {
     const result = await startParts(["realtime"], () => ({ run: Promise.resolve(SUMMARY), playing: never }), wait, 0);
-    expect(result.problems).toEqual([
-      "the realtime bots did not start playing on staging's N (infrastructure): their run ended",
-    ]);
+    expect(result.notStarted).toEqual(
+      new Map([
+        ["realtime", "the realtime bots did not start playing on staging's N (infrastructure): their run ended"],
+      ]),
+    );
   });
 });
 
@@ -234,6 +243,10 @@ describe("stayedOnN", () => {
     ).toBe(true);
   });
 
+  it("is false when B's entry names no URL: that is B's fault, judged by the move assertions", () => {
+    expect(stayedOnN([{ moves: 0, url: "https://rt/staging/b/n1" }], null)).toBe(false);
+  });
+
   it("is false once any bot moved or reached B, or with no bots", () => {
     expect(
       stayedOnN(
@@ -246,6 +259,123 @@ describe("stayedOnN", () => {
     ).toBe(false);
     expect(stayedOnN([{ moves: 0, url: B }], B)).toBe(false);
     expect(stayedOnN([], B)).toBe(false);
+  });
+});
+
+/** A whole part: each bot with its own identity and seat in the room; bot 1 as `first`. */
+function team(first: BotSummary, rest: BotSummary, size = 7, problems: string[] = []): BotRun {
+  return {
+    room: "ROOMXX",
+    problems,
+    bots: Array.from({ length: size }, (_, i) => {
+      const one = i === 0 ? first : rest;
+      const view = { you: `p${i}`, code: "ROOMXX" };
+      return { ...one, playerId: `p${i}`, firstView: view, lastView: view, firstSeat: i, seat: i };
+    }),
+  };
+}
+
+function only(judged: Map<Part, Judgement>, part: Part): Judgement | undefined {
+  return judged.get(part);
+}
+
+describe("judgeParts", () => {
+  const N_URL = "https://rt/staging/b/n1";
+  const B_URL = "https://rt/staging/b/b2";
+  const LOBBY_B = "https://b-b2---room-standard";
+  const SAFE = { tick: 2_560, hash: 77 };
+  const bot = (overrides: Partial<BotSummary> = {}): BotSummary => ({
+    playerId: "p",
+    firstView: null,
+    lastView: null,
+    firstSeat: 0,
+    seat: 0,
+    migrates: 2,
+    transport: "websocket",
+    status: "playing",
+    snapshots: 1_000,
+    frames: 500,
+    frozenFrames: 0,
+    ticksBack: 0,
+    rttMs: 1,
+    moves: 1,
+    maxResumeGapMs: 150,
+    lastMove: { openMs: 50, welcomeMs: 60, resumedMs: 150 },
+    gameMoves: [{ before: SAFE, firstTickAfter: 2_600 }],
+    url: B_URL,
+    simVersion: 1,
+    errors: [],
+    ...overrides,
+  });
+  // N kept the room: the start hand-off only, still on N.
+  const kept = (overrides: Partial<BotSummary> = {}) =>
+    bot({ migrates: 1, moves: 0, maxResumeGapMs: null, lastMove: null, gameMoves: [], url: N_URL, ...overrides });
+  const report = (realtime: BotRun | null, lobby: BotRun | null = null): StagingRun => ({
+    realtime,
+    lobby,
+    targets: { realtime: B_URL, lobby: LOBBY_B },
+    reachedB: { realtime: realtime?.bots.every((b) => b.url === B_URL) === true ? 3_000 : null, lobby: 2_000 },
+    sameSimVersion: true,
+    deadlineMs: 300_000,
+    maxResumeGapMs: 2_000,
+  });
+
+  it("passes a realtime room that moved to B and resumed", () => {
+    const judged = judgeParts(report(team(bot(), bot())), ["realtime"], new Map(), true);
+    expect(only(judged, "realtime")).toEqual({ notStarted: null, failed: [], untested: null });
+  });
+
+  it("leaves a room N kept untested when N did not report in-game moves on, with healthy bots (rule 1 held)", () => {
+    for (const flag of [false, null]) {
+      const judged = only(judgeParts(report(team(kept(), kept())), ["realtime"], new Map(), flag), "realtime");
+      expect(judged?.failed).toEqual([]);
+      expect(judged?.untested).toMatch(/move into B is untested/);
+      expect(verdictOf(judged ?? PASSED)).toBe("unjudged");
+    }
+  });
+
+  it("fails a room N kept when its bots were dropped or froze (rule 1), whatever N's flag", () => {
+    const dropped = team(kept({ errors: ["control channel closed: 1001"], status: "frozen" }), kept(), 7, [
+      "bot 1: control channel closed: 1001",
+    ]);
+    const judged = only(judgeParts(report(dropped), ["realtime"], new Map(), false), "realtime");
+    expect(judged?.failed).toEqual([
+      "realtime: bot 1: control channel closed: 1001",
+      "realtime bot 1 ended frozen on N: the room did not play on (rule 1)",
+    ]);
+    expect(verdictOf(judged ?? PASSED)).toBe("failed");
+  });
+
+  it("fails a room N kept although N reported in-game moves on", () => {
+    const judged = only(judgeParts(report(team(kept(), kept())), ["realtime"], new Map(), true), "realtime");
+    expect(judged?.failed).toEqual(["N had in-game moves and still kept the realtime room in its game (assertion 4)"]);
+    expect(judged?.untested).toBeNull();
+  });
+
+  it("fails a room that reached B but did not resume there", () => {
+    const stuck = bot({ maxResumeGapMs: null, lastMove: { openMs: 50, welcomeMs: 60, resumedMs: null } });
+    const judged = only(judgeParts(report(team(stuck, bot())), ["realtime"], new Map(), true), "realtime");
+    expect(judged?.failed).toEqual(["realtime bot 1 resumed after null ms, over 2000 ms (assertion 2)"]);
+  });
+
+  it("judges a room B had no URL for by the move, not as kept by N", () => {
+    const noUrl = { ...report(team(kept(), kept())), targets: { realtime: null, lobby: LOBBY_B } };
+    const judged = only(judgeParts(noUrl, ["realtime"], new Map(), false), "realtime");
+    expect(judged?.untested).toBeNull();
+    expect(verdictOf(judged ?? PASSED)).toBe("failed");
+  });
+
+  it("marks a part that did not start on N with startParts' reason, and judges the other on its own", () => {
+    const why = "the realtime bots did not start playing on staging's N (infrastructure): their run ended";
+    const lobbyBot = bot({ url: LOBBY_B, gameMoves: [], status: "not started", migrates: 1 });
+    const lobby = team(lobbyBot, lobbyBot, 4);
+    const judged = judgeParts(report(null, lobby), ["lobby", "realtime"], new Map([["realtime", why]]), null);
+    expect(only(judged, "realtime")).toEqual({ notStarted: why, failed: [], untested: null });
+    expect(only(judged, "lobby")).toEqual({ notStarted: null, failed: [], untested: null });
+    // A part with no run and no reason was not played either.
+    expect(only(judgeParts(report(null), ["realtime"], new Map(), null), "realtime")?.notStarted).toBe(
+      "the realtime bots did not play on N",
+    );
   });
 });
 
