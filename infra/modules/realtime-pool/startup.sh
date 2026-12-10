@@ -5,7 +5,14 @@
 # The supervisor does the rest: the A record, Caddy, the room-server containers, the idle stop.
 # Rooms never survive a VM stop, so every room-server container left from the last boot goes.
 #
-# Metadata read here: rt-node-image, rt-supervisor-core, rt-supervisor-main (infra/modules/realtime-pool).
+# A guard backs up the idle stop: the supervisor touches /var/lib/rt/state/active while a
+# container holds rooms, and the guard powers the VM off (which stops it, like the supervisor's
+# stop) once that file is older than the idle time plus 10 minutes. It covers a supervisor that
+# is down, crash-looping or cannot call the stop API, so the VM's hours stay within budget; a game
+# still running at that moment ends with it.
+#
+# Metadata read here: rt-node-image, rt-idle-min, rt-supervisor-core, rt-supervisor-main
+# (infra/modules/realtime-pool).
 set -euo pipefail
 MDB=http://metadata.google.internal/computeMetadata/v1
 md() { curl -fsS -H 'Metadata-Flavor: Google' "$MDB/instance/attributes/$1"; }
@@ -15,8 +22,21 @@ log() { echo "rt-boot: $*" | tee /dev/console; }
 iptables -w -A INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT
 iptables -w -A INPUT -p udp --dport 40000:40099 -j ACCEPT
 
-mkdir -p /var/lib/rt/supervisor /var/lib/rt/caddy-data /var/lib/rt/caddy-config
-md rt-supervisor-core > /var/lib/rt/supervisor/core.ts
+mkdir -p /var/lib/rt/supervisor/core /var/lib/rt/caddy-data /var/lib/rt/caddy-config /var/lib/rt/caddy-admin /var/lib/rt/state
+chmod 700 /var/lib/rt/caddy-admin
+# The guard starts first, so it runs even if everything below fails.
+idle_min=$(md rt-idle-min 2> /dev/null || echo 15)
+if [ "$idle_min" -gt 0 ]; then
+  touch /var/lib/rt/state/active
+  limit=$(((idle_min + 10) * 60))
+  systemctl stop rt-guard.service > /dev/null 2>&1 || true
+  systemctl reset-failed rt-guard.service > /dev/null 2>&1 || true
+  systemd-run --unit=rt-guard --description='realtime VM idle guard' --property=Restart=always /bin/bash -c \
+    "while sleep 60; do age=\$((\$(date +%s) - \$(stat -c %Y /var/lib/rt/state/active))); if [ \$age -ge $limit ]; then echo \"rt-guard: no rooms reported for \$age s, powering off\" > /dev/console; systemctl poweroff; fi; done" > /dev/null
+  log "guard started (${limit}s)"
+fi
+
+md rt-supervisor-core > /var/lib/rt/supervisor/core/supervisor.ts
 md rt-supervisor-main > /var/lib/rt/supervisor/main.ts
 
 node_image=$(md rt-node-image)
@@ -26,5 +46,6 @@ docker ps -aq --filter label=pet-game.realtime=room-server | xargs -r docker rm 
 docker rm -f rt-supervisor > /dev/null 2>&1 || true
 docker run -d --name rt-supervisor --restart unless-stopped --network host --log-driver gcplogs \
   -v /var/run/docker.sock:/var/run/docker.sock -v /var/lib/rt/supervisor:/supervisor:ro \
+  -v /var/lib/rt/caddy-admin:/caddy-admin -v /var/lib/rt/state:/state \
   "$node_image" node /supervisor/main.ts > /dev/null
 log "supervisor started"

@@ -9,21 +9,25 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   BUILD_PATTERN,
+  CADDY_ADMIN_SOCKET,
+  PORT_BLOCKS,
   type Running,
-  SLOTS,
   type Want,
   aRecord,
+  blockPorts,
   busy,
   caddyConfig,
+  caddyContainerSpec,
+  containerName,
   containerSpec,
   idleStep,
   lineageOfUrl,
   orderWants,
   plan,
+  routesAfter,
   runningOf,
-  slotPorts,
   wantsOf,
-} from "./core.ts";
+} from "./supervisor.ts";
 
 const URL_STAGING = "gs://p-releases/manifests/staging.json";
 const image = (n: string): string =>
@@ -45,12 +49,12 @@ function want(lineage: string, build: string): Want {
   };
 }
 
-function running(lineage: string, build: string, slot: number, rooms: number | null): Running {
+function running(lineage: string, build: string, block: number, rooms: number | null): Running {
   return {
     name: `rs-${lineage}-${build}`,
     lineage,
     build,
-    slot,
+    block,
     health: rooms === null ? null : { rooms, draining: false },
   };
 }
@@ -106,12 +110,12 @@ describe("lineageOfUrl", () => {
 });
 
 describe("plan", () => {
-  it("starts the wanted builds in free slots, in order", () => {
+  it("starts the wanted builds in free blocks, in order", () => {
     const wants = [want("staging", "b1"), want("staging", "b2")];
     expect(plan(wants, [])).toEqual({
       start: [
-        { want: wants[0], slot: 0 },
-        { want: wants[1], slot: 1 },
+        { want: wants[0], block: 0 },
+        { want: wants[1], block: 1 },
       ],
       remove: [],
       unplaced: [],
@@ -127,7 +131,7 @@ describe("plan", () => {
     const wants = [want("staging", "b2")];
     const busyOld = running("staging", "b1", 0, 3);
     expect(plan(wants, [busyOld]).remove).toEqual([]);
-    expect(plan(wants, [busyOld]).start).toEqual([{ want: wants[0], slot: 1 }]);
+    expect(plan(wants, [busyOld]).start).toEqual([{ want: wants[0], block: 1 }]);
     expect(plan(wants, [running("staging", "b1", 0, 0)]).remove).toEqual(["rs-staging-b1"]);
     expect(plan(wants, [running("staging", "b1", 0, null)]).remove).toEqual(["rs-staging-b1"]);
   });
@@ -136,18 +140,18 @@ describe("plan", () => {
     expect(plan([want("staging", "b1")], [running("staging", "b1", 0, null)]).remove).toEqual([]);
   });
 
-  it("reports what has no free slot, the VM's own lineage first", () => {
+  it("reports what has no free block, the VM's own lineage first", () => {
     const wants = orderWants(
       [[want("staging", "s1")]],
       [[want("pr-3", "p3")], [want("pr-9", "p9")], [want("pr-5", "p5")], [want("pr-4", "p4")]],
     );
     expect(wants.map((w) => w.lineage)).toEqual(["staging", "pr-9", "pr-5", "pr-4", "pr-3"]);
     const round = plan(wants, []);
-    expect(round.start.map((s) => s.slot)).toEqual([0, 1, 2, 3]);
+    expect(round.start.map((s) => s.block)).toEqual([0, 1, 2, 3]);
     expect(round.unplaced.map((w) => w.lineage)).toEqual(["pr-3"]);
   });
 
-  it("removes duplicates and containers outside the slots", () => {
+  it("removes duplicates and containers outside the blocks", () => {
     const round = plan(
       [want("staging", "b1")],
       [
@@ -172,27 +176,27 @@ describe("plan", () => {
       ),
       { maxLength: 6 },
     ),
-  ])("never gives one slot twice, never drops a busy container, places what it can", (wantKeys, runs) => {
+  ])("never gives one block twice, never drops a busy container, places what it can", (wantKeys, runs) => {
     const wants = wantKeys.map(([l, b]) => want(l, b));
     // Docker names are unique.
-    const current = runs.map(([l, b, slot, rooms], i) => ({ ...running(l, b, slot, rooms), name: `c${i}` }));
+    const current = runs.map(([l, b, block, rooms], i) => ({ ...running(l, b, block, rooms), name: `c${i}` }));
     const round = plan(wants, current);
     const kept = current.filter((r) => !round.remove.includes(r.name));
-    const slots = [...kept.map((r) => r.slot), ...round.start.map((s) => s.slot)];
-    expect(new Set(slots).size).toBe(slots.length);
-    expect(slots.every((s) => s >= 0 && s < SLOTS)).toBe(true);
+    const blocks = [...kept.map((r) => r.block), ...round.start.map((s) => s.block)];
+    expect(new Set(blocks).size).toBe(blocks.length);
+    expect(blocks.every((s) => s >= 0 && s < PORT_BLOCKS)).toBe(true);
     for (const r of current) {
-      const busyHere = (r.health?.rooms ?? 0) > 0 && r.slot < SLOTS;
+      const busyHere = (r.health?.rooms ?? 0) > 0 && r.block < PORT_BLOCKS;
       const first = current.find((o) => o.lineage === r.lineage && o.build === r.build) === r;
-      const slotFirst = current.find((o) => o.slot === r.slot) === r;
-      if (busyHere && first && slotFirst) expect(round.remove).not.toContain(r.name);
+      const blockFirst = current.find((o) => o.block === r.block) === r;
+      if (busyHere && first && blockFirst) expect(round.remove).not.toContain(r.name);
     }
-    if (round.unplaced.length > 0) expect(slots.length).toBe(SLOTS);
+    if (round.unplaced.length > 0) expect(blocks.length).toBe(PORT_BLOCKS);
   });
 });
 
 describe("containerSpec", () => {
-  it("runs the build on the host network with its slot's ports, path and the lineage's origins", () => {
+  it("runs the build on the host network with its block's ports, path and the lineage's origins", () => {
     const w = { ...want("pr-7", "b1"), webOrigins: ["https://p--pr-7-x.web.app"] };
     const spec = containerSpec(w, 2, {
       host: "rt.nonprod.example.com",
@@ -230,9 +234,9 @@ describe("containerSpec", () => {
   });
 });
 
-describe("slotPorts", () => {
-  it("splits 40000-40099/udp into four slots", () => {
-    expect([0, 1, 2, 3].map(slotPorts)).toEqual([
+describe("blockPorts", () => {
+  it("splits 40000-40099/udp into four blocks", () => {
+    expect([0, 1, 2, 3].map(blockPorts)).toEqual([
       { http: 8081, udpBegin: 40_000, udpEnd: 40_024 },
       { http: 8082, udpBegin: 40_025, udpEnd: 40_049 },
       { http: 8083, udpBegin: 40_050, udpEnd: 40_074 },
@@ -243,11 +247,35 @@ describe("slotPorts", () => {
 
 describe("caddyConfig", () => {
   it("routes each build's path to its port with the prefix stripped", () => {
-    const config = JSON.stringify(caddyConfig("rt.example.com", [{ lineage: "staging", build: "b1", slot: 1 }]));
+    const config = JSON.stringify(caddyConfig("rt.example.com", [{ lineage: "staging", build: "b1", block: 1 }]));
     expect(config).toContain('"path":["/staging/b/b1","/staging/b/b1/*"]');
     expect(config).toContain('"strip_path_prefix":"/staging/b/b1"');
     expect(config).toContain('"dial":"127.0.0.1:8082"');
     expect(config).toContain('"host":["rt.example.com"]');
+  });
+
+  it("keeps the admin API on the unix socket Caddy's container starts with, never on a TCP port", () => {
+    const config = JSON.stringify(caddyConfig("rt.example.com", []));
+    expect(config).toContain(`"admin":{"listen":"unix/${CADDY_ADMIN_SOCKET}"}`);
+    expect(config).not.toContain("2019");
+    const spec = caddyContainerSpec("caddy:2@sha256:" + "0".repeat(64));
+    expect(spec["Env"]).toEqual([`CADDY_ADMIN=unix/${CADDY_ADMIN_SOCKET}`]);
+    expect(spec["Cmd"]).toEqual(["caddy", "run", "--resume"]);
+    expect(JSON.stringify(spec)).toContain('"/var/lib/rt/caddy-admin:/caddy-admin"');
+  });
+});
+
+describe("routesAfter", () => {
+  it("routes the containers that stay and the starts that succeeded, not the failed or removed ones", () => {
+    const wants = [want("staging", "b2"), want("pr-7", "p1")];
+    const current = [running("staging", "b1", 0, 2), running("staging", "old", 1, 0)];
+    const round = plan(wants, current);
+    expect(round.remove).toEqual(["rs-staging-old"]);
+    expect(round.start.map((s) => s.block)).toEqual([1, 2]);
+    expect(routesAfter(current, round, new Set([containerName("staging", "b2")]))).toEqual([
+      { lineage: "staging", build: "b1", block: 0 },
+      { lineage: "staging", build: "b2", block: 1 },
+    ]);
   });
 });
 
@@ -260,6 +288,28 @@ describe("idle stop", () => {
     expect(busy([running("staging", "a", 0, 0), running("staging", "b", 1, null)])).toBe(false);
     expect(busy([running("staging", "a", 0, 2)])).toBe(true);
   });
+
+  it("counts a round that could not list the containers as idle", () => {
+    expect(busy(null)).toBe(false);
+  });
+
+  test.prop([fc.array(fc.option(fc.integer({ min: 0, max: 3 }), { nil: null }), { minLength: 1, maxLength: 400 })])(
+    "stops once no round has seen rooms for the idle time, whether the rounds failed or not",
+    (rounds) => {
+      // One round every 5 s; a round sees rooms (n > 0), none (0), or fails to list containers (null).
+      const idleMs = 60_000;
+      let idleSince = 0;
+      let lastBusy = 0;
+      rounds.forEach((rooms, i) => {
+        const now = (i + 1) * 5_000;
+        const seen = rooms === null ? null : [running("staging", "a", 0, rooms)];
+        if (busy(seen)) lastBusy = now;
+        const step = idleStep(idleSince, now, busy(seen), idleMs);
+        idleSince = step.idleSince;
+        expect(step.stop).toBe(now - lastBusy >= idleMs);
+      });
+    },
+  );
 });
 
 describe("aRecord", () => {

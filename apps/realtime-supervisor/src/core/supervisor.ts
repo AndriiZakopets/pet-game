@@ -1,10 +1,10 @@
 // The realtime VM supervisor's decisions (ADR-0007 → Realtime pool), pure: which room-server
 // containers run (one per wanted build of each followed lineage), which go (drained and empty),
-// each container's settings and UDP slot, the proxy's routes, and when the idle VM stops.
-// The shell (`main.ts`) reads the manifests, Docker and the containers' health, and applies these.
+// each container's settings and port block, the proxy's routes, and when the idle VM stops.
+// The shell (`../main.ts`) reads the manifests, Docker and the containers' health, and applies these.
 //
 // It runs on the VM as plain TypeScript under Node's type stripping, so it imports nothing: the
-// manifest fields it needs are decoded here (`core.test.ts` checks them against
+// manifest fields it needs are decoded here (`supervisor.test.ts` checks them against
 // `@pet-game/release-manifest`).
 
 /** One build a lineage wants running: its entry's build, or the candidate's. */
@@ -73,20 +73,25 @@ export function wantsOf(manifestUrl: string, raw: unknown): Want[] {
   return wants;
 }
 
-// --- Slots ------------------------------------------------------------------------------------
+// --- Port blocks ----------------------------------------------------------------------------
 
 /**
- * The VM runs at most SLOTS room-server containers, each on the host network (WebRTC needs the
- * host's UDP ports) with its own HTTP port and a quarter of the firewall's 40000–40099/udp.
+ * The VM runs at most PORT_BLOCKS room-server containers, each on the host network (WebRTC needs
+ * the host's UDP ports) in its own port block: one HTTP port and a quarter of the firewall's
+ * 40000–40099/udp.
  */
-export const SLOTS = 4;
+export const PORT_BLOCKS = 4;
 export const HTTP_PORT_BASE = 8081;
 export const UDP_PORT_BASE = 40_000;
-export const UDP_PORTS_PER_SLOT = 25;
+export const UDP_PORTS_PER_BLOCK = 25;
 
-export function slotPorts(slot: number): { readonly http: number; readonly udpBegin: number; readonly udpEnd: number } {
-  const udpBegin = UDP_PORT_BASE + slot * UDP_PORTS_PER_SLOT;
-  return { http: HTTP_PORT_BASE + slot, udpBegin, udpEnd: udpBegin + UDP_PORTS_PER_SLOT - 1 };
+export function blockPorts(block: number): {
+  readonly http: number;
+  readonly udpBegin: number;
+  readonly udpEnd: number;
+} {
+  const udpBegin = UDP_PORT_BASE + block * UDP_PORTS_PER_BLOCK;
+  return { http: HTTP_PORT_BASE + block, udpBegin, udpEnd: udpBegin + UDP_PORTS_PER_BLOCK - 1 };
 }
 
 /** A room-server container the supervisor started, as Docker and its `/health` report it. */
@@ -94,16 +99,16 @@ export interface Running {
   readonly name: string;
   readonly lineage: string;
   readonly build: string;
-  readonly slot: number;
+  readonly block: number;
   /** `null`: the container did not answer `/health` (starting, or broken). */
   readonly health: { readonly rooms: number; readonly draining: boolean } | null;
 }
 
 export interface Plan {
-  readonly start: readonly { readonly want: Want; readonly slot: number }[];
+  readonly start: readonly { readonly want: Want; readonly block: number }[];
   /** Container names to remove: not wanted and empty (or not answering). */
   readonly remove: readonly string[];
-  /** Wanted builds with no free slot this round. */
+  /** Wanted builds with no free block this round. */
   readonly unplaced: readonly Want[];
 }
 
@@ -111,7 +116,7 @@ const key = (lineage: string, build: string): string => `${lineage}/${build}`;
 
 /**
  * One round: start what is wanted and not running, in the order of `wants` (the VM's own lineages
- * first, so previews never take staging's slot); remove what is not wanted once it holds no rooms.
+ * first, so previews never take staging's block); remove what is not wanted once it holds no rooms.
  * A container that is no longer wanted but still holds rooms keeps running until they end
  * (ADR-0007 → drain: N exits only when it has no rooms).
  */
@@ -121,26 +126,47 @@ export function plan(wants: readonly Want[], running: readonly Running[]): Plan 
   const remove: string[] = [];
   for (const r of running) {
     const k = key(r.lineage, r.build);
-    const duplicate = kept.has(k) || [...kept.values()].some((other) => other.slot === r.slot);
+    const duplicate = kept.has(k) || [...kept.values()].some((other) => other.block === r.block);
     const empty = r.health === null || r.health.rooms === 0;
-    if (duplicate || r.slot < 0 || r.slot >= SLOTS || (!wanted.has(k) && empty)) remove.push(r.name);
+    if (duplicate || r.block < 0 || r.block >= PORT_BLOCKS || (!wanted.has(k) && empty)) remove.push(r.name);
     else kept.set(k, r);
   }
-  const used = new Set([...kept.values()].map((r) => r.slot));
-  const start: { want: Want; slot: number }[] = [];
+  const used = new Set([...kept.values()].map((r) => r.block));
+  const start: { want: Want; block: number }[] = [];
   const unplaced: Want[] = [];
   for (const want of wants) {
     if (kept.has(key(want.lineage, want.build)) || start.some((s) => s.want === want)) continue;
-    let slot = 0;
-    while (used.has(slot)) slot++;
-    if (slot >= SLOTS) {
+    let block = 0;
+    while (used.has(block)) block++;
+    if (block >= PORT_BLOCKS) {
       unplaced.push(want);
       continue;
     }
-    used.add(slot);
-    start.push({ want, slot });
+    used.add(block);
+    start.push({ want, block });
   }
   return { start, remove, unplaced };
+}
+
+/** A container Caddy routes to: its lineage, build and port block. */
+export interface Route {
+  readonly lineage: string;
+  readonly build: string;
+  readonly block: number;
+}
+
+/**
+ * The routes after a round: the containers that stay, plus the starts that succeeded (`started`
+ * holds their container names). A start that failed gets no route, so Caddy answers 404 for it
+ * rather than sending players to a closed port.
+ */
+export function routesAfter(running: readonly Running[], round: Plan, started: ReadonlySet<string>): Route[] {
+  return [
+    ...running.filter((r) => !round.remove.includes(r.name)),
+    ...round.start
+      .filter(({ want }) => started.has(containerName(want.lineage, want.build)))
+      .map(({ want, block }) => ({ lineage: want.lineage, build: want.build, block })),
+  ].map(({ lineage, build, block }) => ({ lineage, build, block }));
 }
 
 // --- Container settings ---------------------------------------------------------------------
@@ -166,9 +192,37 @@ export function containerName(lineage: string, build: string): string {
 
 export const LABEL = "pet-game.realtime";
 
+/**
+ * Caddy's admin API listens on this unix socket, the same path in Caddy's and the supervisor's
+ * containers (`/var/lib/rt/caddy-admin` on the host). The room servers share the host network but
+ * not this directory, so they cannot change Caddy's routes.
+ */
+export const CADDY_ADMIN_SOCKET = "/caddy-admin/admin.sock";
+
+/** The Docker Engine API body that creates the Caddy container. */
+export function caddyContainerSpec(image: string): Record<string, unknown> {
+  return {
+    Image: image,
+    // No config file: the supervisor loads the configuration through the admin API, and
+    // `--resume` brings back the last loaded one when Caddy restarts on its own.
+    Cmd: ["caddy", "run", "--resume"],
+    Env: [`CADDY_ADMIN=unix/${CADDY_ADMIN_SOCKET}`],
+    HostConfig: {
+      NetworkMode: "host",
+      RestartPolicy: { Name: "unless-stopped" },
+      Binds: [
+        "/var/lib/rt/caddy-data:/data",
+        "/var/lib/rt/caddy-config:/config",
+        `/var/lib/rt/caddy-admin:${CADDY_ADMIN_SOCKET.slice(0, CADDY_ADMIN_SOCKET.lastIndexOf("/"))}`,
+      ],
+      LogConfig: { Type: "gcplogs", Config: {} },
+    },
+  };
+}
+
 /** The Docker Engine API body that creates a room-server container (`POST /containers/create`). */
-export function containerSpec(want: Want, slot: number, vm: VmSettings): Record<string, unknown> {
-  const ports = slotPorts(slot);
+export function containerSpec(want: Want, block: number, vm: VmSettings): Record<string, unknown> {
+  const ports = blockPorts(block);
   const origins = [...new Set([...vm.allowedOrigins, ...want.webOrigins])];
   return {
     Image: want.image,
@@ -192,7 +246,7 @@ export function containerSpec(want: Want, slot: number, vm: VmSettings): Record<
       [LABEL]: "room-server",
       [`${LABEL}.lineage`]: want.lineage,
       [`${LABEL}.build`]: want.build,
-      [`${LABEL}.slot`]: String(slot),
+      [`${LABEL}.block`]: String(block),
     },
     HostConfig: {
       NetworkMode: "host",
@@ -211,9 +265,9 @@ export function runningOf(
   if (labels[LABEL] !== "room-server") return undefined;
   const lineage = labels[`${LABEL}.lineage`];
   const build = labels[`${LABEL}.build`];
-  const slot = Number(labels[`${LABEL}.slot`]);
-  if (lineage === undefined || build === undefined || !Number.isInteger(slot)) return undefined;
-  return { name, lineage, build, slot, health };
+  const block = Number(labels[`${LABEL}.block`]);
+  if (lineage === undefined || build === undefined || !Number.isInteger(block)) return undefined;
+  return { name, lineage, build, block, health };
 }
 
 // --- Proxy ----------------------------------------------------------------------------------
@@ -223,13 +277,10 @@ export function runningOf(
  * Encrypt, kept on the disk), `/<lineage>/b/<build>/…` to that build's port with the prefix
  * stripped, `/healthz` for the boot check. Everything else is 404.
  */
-export function caddyConfig(
-  host: string,
-  routes: readonly { readonly lineage: string; readonly build: string; readonly slot: number }[],
-): unknown {
-  const sorted = routes.toSorted((a, b) => a.slot - b.slot);
+export function caddyConfig(host: string, routes: readonly Route[]): unknown {
+  const sorted = routes.toSorted((a, b) => a.block - b.block);
   return {
-    admin: { listen: "localhost:2019" },
+    admin: { listen: `unix/${CADDY_ADMIN_SOCKET}` },
     apps: {
       http: {
         servers: {
@@ -246,7 +297,7 @@ export function caddyConfig(
                   match: [{ host: [host], path: [prefix, `${prefix}/*`] }],
                   handle: [
                     { handler: "rewrite", strip_path_prefix: prefix },
-                    { handler: "reverse_proxy", upstreams: [{ dial: `127.0.0.1:${slotPorts(r.slot).http}` }] },
+                    { handler: "reverse_proxy", upstreams: [{ dial: `127.0.0.1:${blockPorts(r.block).http}` }] },
                   ],
                   terminal: true,
                 };
@@ -264,7 +315,8 @@ export function caddyConfig(
 
 /**
  * The idle clock: it restarts whenever a container holds a room; the VM stops once it has been
- * idle for `idleMs` (ADR-0007: 15 minutes). `idleMs` 0 never stops it.
+ * idle for `idleMs` (ADR-0007: 15 minutes). `idleMs` 0 never stops it. The shell runs it after
+ * every round, failed or not.
  */
 export function idleStep(
   idleSince: number,
@@ -276,12 +328,16 @@ export function idleStep(
   return { idleSince, stop: idleMs > 0 && now - idleSince >= idleMs };
 }
 
-export function busy(running: readonly Running[]): boolean {
-  return running.some((r) => (r.health?.rooms ?? 0) > 0);
+/**
+ * Whether any container holds a room. `null` (the containers could not be listed) counts as idle:
+ * a supervisor that cannot see its containers must not keep the VM running past the idle time.
+ */
+export function busy(running: readonly Running[] | null): boolean {
+  return running?.some((r) => (r.health?.rooms ?? 0) > 0) ?? false;
 }
 
 /**
- * The order the supervisor gives slots in: the VM's own lineages in their configured order, then
+ * The order the supervisor gives port blocks in: the VM's own lineages in their configured order, then
  * previews, newest PR first. Each lineage's build comes before its candidate (`wantsOf`).
  */
 export function orderWants(own: readonly Want[][], previews: readonly Want[][]): Want[] {

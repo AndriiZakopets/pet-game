@@ -58,7 +58,8 @@ run "vm" {
   assert {
     condition = (
       strcontains(google_compute_instance.room_realtime.metadata["startup-script"], "node /supervisor/main.ts") &&
-      strcontains(google_compute_instance.room_realtime.metadata["rt-supervisor-main"], "from \"./core.ts\"") &&
+      strcontains(google_compute_instance.room_realtime.metadata["startup-script"], "systemd-run --unit=rt-guard") &&
+      strcontains(google_compute_instance.room_realtime.metadata["rt-supervisor-main"], "from \"./core/supervisor.ts\"") &&
       strcontains(google_compute_instance.room_realtime.metadata["rt-supervisor-core"], "export function plan(") &&
       can(regex("^node:26[^@]*@sha256:[0-9a-f]{64}$", google_compute_instance.room_realtime.metadata["rt-node-image"])) &&
       can(regex("^caddy:[0-9.]+@sha256:[0-9a-f]{64}$", google_compute_instance.room_realtime.metadata["rt-caddy-image"])) &&
@@ -66,7 +67,7 @@ run "vm" {
       google_compute_instance.room_realtime.metadata["rt-allowed-origins"] == "https://staging.game.snailz3.com,https://test.web.app" &&
       google_compute_instance.room_realtime.metadata["rt-ice-servers"] == "stun:stun.l.google.com:19302"
     )
-    error_message = "The startup script runs the supervisor from metadata on the realtime image's Node; pinned images; origins and STUN."
+    error_message = "The startup script starts the idle guard and runs the supervisor from metadata on the realtime image's Node; pinned images; origins and STUN."
   }
 
   assert {

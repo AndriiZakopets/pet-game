@@ -272,7 +272,7 @@ resource "google_compute_instance" "room_realtime" {
     rt-ice-servers     = join(",", var.ice_servers)
     rt-caddy-image     = var.caddy_image
     rt-node-image      = local.node_image
-    rt-supervisor-core = file("${local.supervisor}/core.ts")
+    rt-supervisor-core = file("${local.supervisor}/core/supervisor.ts")
     rt-supervisor-main = file("${local.supervisor}/main.ts")
   }
 

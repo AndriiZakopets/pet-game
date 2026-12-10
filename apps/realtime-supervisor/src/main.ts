@@ -1,35 +1,45 @@
-// The realtime VM's supervisor (ADR-0007 → Realtime pool): the imperative shell around `core.ts`.
+// The realtime VM's supervisor (ADR-0007 → Realtime pool): the imperative shell around
+// `core/supervisor.ts`.
 // The VM's startup script (infra/modules/realtime-pool/startup.sh) runs it in a Node container
 // with the Docker socket, on the host network, as plain TypeScript (Node's type stripping). At
 // start it points the hostname's A record at this boot's address and starts Caddy; then every
 // 5 s it reads the manifests the VM follows, starts and removes room-server containers, reloads
-// Caddy's routes when they change, and stops the VM after the idle time.
+// Caddy's routes when they change, and stops the VM after the idle time. The idle decision runs
+// after every round, failed or not; while a container holds rooms it also touches
+// /state/active, which the startup script's guard uses to power the VM off if the supervisor
+// itself stops working.
 //
 // Instance metadata (infra/modules/realtime-pool): rt-host, rt-dns-zone, rt-manifests (gs:// URLs,
 // comma-separated), rt-previews (`true`: also every manifests/pr-<n>.json in the same bucket),
 // rt-idle-min, rt-allowed-origins, rt-ice-servers, rt-caddy-image.
+import { writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
+  CADDY_ADMIN_SOCKET,
   LABEL,
   type Running,
   type Want,
   aRecord,
+  blockPorts,
   busy,
   caddyConfig,
+  caddyContainerSpec,
   containerName,
   containerSpec,
   idleStep,
   orderWants,
   plan,
+  routesAfter,
   runningOf,
-  slotPorts,
   wantsOf,
-} from "./core.ts";
+} from "./core/supervisor.ts";
 
 const ROUND_MS = 5_000;
 const METADATA = "http://metadata.google.internal/computeMetadata/v1";
 const REGISTRY_HOST = /^([a-z0-9-]+-docker\.pkg\.dev)\//;
+/** The guard's heartbeat (`/var/lib/rt/state/active` on the host; infra/modules/realtime-pool/startup.sh). */
+const ACTIVE_FILE = "/state/active";
 
 function log(severity: "INFO" | "WARNING" | "ERROR", message: string, fields: Record<string, unknown> = {}): void {
   console.log(JSON.stringify({ severity, message, component: "realtime-supervisor", ...fields }));
@@ -95,9 +105,10 @@ async function previewManifests(bucket: string): Promise<string[]> {
   return (body.items ?? []).map((item) => `gs://${bucket}/${item.name}`);
 }
 
-// --- Docker Engine API over its socket ---------------------------------------------------------
+// --- Docker Engine API and Caddy's admin API, over unix sockets -------------------------------
 
-function docker(
+function unixRequest(
+  socketPath: string,
   method: string,
   path: string,
   body?: unknown,
@@ -106,10 +117,16 @@ function docker(
   return new Promise((resolve, reject) => {
     const req = request(
       {
-        socketPath: "/var/run/docker.sock",
+        socketPath,
         method,
-        path: `/v1.43${path}`,
-        headers: { ...headers, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+        path,
+        timeout: 60_000,
+        // Caddy checks Host against its loopback origins; Docker ignores it.
+        headers: {
+          host: "localhost",
+          ...headers,
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+        },
       },
       (res) => {
         let text = "";
@@ -119,8 +136,18 @@ function docker(
       },
     );
     req.on("error", reject);
-    req.end(body === undefined ? undefined : JSON.stringify(body));
+    req.on("timeout", () => req.destroy(new Error(`${method} ${path}: timed out`)));
+    req.end(body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body));
   });
+}
+
+function docker(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; text: string }> {
+  return unixRequest("/var/run/docker.sock", method, `/v1.43${path}`, body, headers);
 }
 
 async function pull(image: string): Promise<void> {
@@ -177,8 +204,8 @@ async function runningContainers(): Promise<Running[]> {
   const running: Running[] = [];
   for (const c of list) {
     const name = (c.Names[0] ?? "").replace(/^\//, "");
-    const slot = Number(c.Labels[`${LABEL}.slot`]);
-    const r = runningOf(name, c.Labels, Number.isInteger(slot) ? await health(slotPorts(slot).http) : null);
+    const block = Number(c.Labels[`${LABEL}.block`]);
+    const r = runningOf(name, c.Labels, Number.isInteger(block) ? await health(blockPorts(block).http) : null);
     if (r !== undefined) running.push(r);
   }
   return running;
@@ -187,28 +214,20 @@ async function runningContainers(): Promise<Running[]> {
 // --- Caddy ------------------------------------------------------------------------------------
 
 async function ensureCaddy(image: string): Promise<void> {
+  const spec = caddyContainerSpec(image);
   const inspected = await docker("GET", "/containers/caddy/json");
   if (inspected.status === 200) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Docker Engine API's container inspect
-    const current = JSON.parse(inspected.text) as { Config: { Image: string } };
-    if (current.Config.Image === image) {
+    const current = JSON.parse(inspected.text) as { Config: { Image: string; Cmd: string[] | null } };
+    // A Caddy started with other settings (an older image or command) is replaced.
+    if (current.Config.Image === image && JSON.stringify(current.Config.Cmd) === JSON.stringify(spec["Cmd"])) {
       await docker("POST", "/containers/caddy/start");
       return;
     }
     await remove("caddy");
   }
   await pull(image);
-  await run("caddy", {
-    Image: image,
-    // No config file: the supervisor loads the whole configuration through the admin API.
-    Cmd: ["caddy", "run"],
-    HostConfig: {
-      NetworkMode: "host",
-      RestartPolicy: { Name: "unless-stopped" },
-      Binds: ["/var/lib/rt/caddy-data:/data", "/var/lib/rt/caddy-config:/config"],
-      LogConfig: { Type: "gcplogs", Config: {} },
-    },
-  });
+  await run("caddy", spec);
   log("INFO", "caddy started", { image });
 }
 
@@ -216,15 +235,18 @@ let loadedConfig = "";
 async function loadCaddy(config: unknown): Promise<void> {
   const text = JSON.stringify(config);
   if (text === loadedConfig) return;
-  const response = await fetch("http://localhost:2019/load", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: text,
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!response.ok) throw new Error(`caddy load: ${response.status} ${await response.text()}`);
+  const response = await unixRequest(CADDY_ADMIN_SOCKET, "POST", "/load", text);
+  if (response.status !== 200) throw new Error(`caddy load: ${response.status} ${response.text}`);
   loadedConfig = text;
   log("INFO", "caddy routes loaded");
+}
+
+async function markActive(): Promise<void> {
+  try {
+    await writeFile(ACTIVE_FILE, new Date().toISOString());
+  } catch (error) {
+    log("WARNING", "could not touch the guard's heartbeat", { error: String(error) });
+  }
 }
 
 // --- Main -------------------------------------------------------------------------------------
@@ -250,59 +272,75 @@ async function main(): Promise<void> {
   // The A record first: Caddy's certificate check (http-01) needs it to point here.
   const ip = await metadata("instance/network-interfaces/0/access-configs/0/external-ip");
   const rrsets = `https://dns.googleapis.com/dns/v1/projects/${project}/managedZones/${dnsZone}/rrsets`;
-  let dns = await google(`${rrsets}/${host}./A`, "PATCH", aRecord(host, ip));
-  if (dns.status === 404) dns = await google(rrsets, "POST", aRecord(host, ip));
-  log(dns.ok ? "INFO" : "ERROR", "A record", { host, ip, status: dns.status });
-
-  await ensureCaddy(caddyImage);
+  try {
+    let dns = await google(`${rrsets}/${host}./A`, "PATCH", aRecord(host, ip));
+    if (dns.status === 404) dns = await google(rrsets, "POST", aRecord(host, ip));
+    log(dns.ok ? "INFO" : "ERROR", "A record", { host, ip, status: dns.status });
+  } catch (error) {
+    log("ERROR", "A record", { host, ip, error: String(error) });
+  }
   log("INFO", "supervisor started", { host, followed, previews, idleMinutes: idleMs / 60_000 });
 
   let idleSince = Date.now();
   let lastUnplaced = "";
+  let caddyReady = false;
   for (;;) {
+    let running: Running[] | null = null;
     try {
+      if (!caddyReady) {
+        await ensureCaddy(caddyImage);
+        caddyReady = true;
+      }
       const own = await Promise.all(followed.map(async (url) => wantsOf(url, await readManifest(url))));
       const previewUrls = previews && bucket !== undefined ? await previewManifests(bucket) : [];
       const previewWants = await Promise.all(previewUrls.map(async (url) => wantsOf(url, await readManifest(url))));
       const wants: Want[] = orderWants(own, previewWants);
-      const running = await runningContainers();
+      running = await runningContainers();
       const round = plan(wants, running);
       for (const name of round.remove) {
         await remove(name);
         log("INFO", "removed a drained room server", { container: name });
       }
-      for (const { want, slot } of round.start) {
+      const started = new Set<string>();
+      for (const { want, block } of round.start) {
         const name = containerName(want.lineage, want.build);
         try {
           await remove(name); // a stopped leftover of the same name
           await pull(want.image);
-          await run(name, containerSpec(want, slot, vm));
-          log("INFO", "started a room server", { container: name, slot, image: want.image });
+          await run(name, containerSpec(want, block, vm));
+          started.add(name);
+          log("INFO", "started a room server", { container: name, block, image: want.image });
         } catch (error) {
           log("ERROR", "could not start a room server", { container: name, error: String(error) });
         }
       }
       const unplaced = round.unplaced.map((w) => containerName(w.lineage, w.build)).join(",");
-      if (unplaced !== lastUnplaced && unplaced !== "") log("WARNING", "no free slot", { containers: unplaced });
+      if (unplaced !== lastUnplaced && unplaced !== "") log("WARNING", "no free port block", { containers: unplaced });
       lastUnplaced = unplaced;
-      const routed = [
-        ...running.filter((r) => !round.remove.includes(r.name)),
-        ...round.start.map(({ want, slot }) => ({ lineage: want.lineage, build: want.build, slot })),
-      ];
-      await loadCaddy(caddyConfig(host, routed));
-      const idle = idleStep(idleSince, Date.now(), busy(running), idleMs);
-      idleSince = idle.idleSince;
-      if (idle.stop) {
-        log("INFO", "idle, stopping the VM", { idleMinutes: idleMs / 60_000 });
+      await loadCaddy(caddyConfig(host, routesAfter(running, round, started)));
+    } catch (error) {
+      log("ERROR", "supervisor round failed", { error: String(error) });
+    }
+
+    // The idle decision runs whatever happened above: a round that keeps failing must not keep
+    // the VM running. Rooms are read from the round's container list, or listed again.
+    if (running === null) running = await runningContainers().catch(() => null);
+    const hasRooms = busy(running);
+    if (hasRooms) await markActive();
+    const idle = idleStep(idleSince, Date.now(), hasRooms, idleMs);
+    idleSince = idle.idleSince;
+    if (idle.stop) {
+      log("INFO", "idle, stopping the VM", { idleMinutes: idleMs / 60_000 });
+      try {
         const stopped = await google(
           `https://compute.googleapis.com/compute/v1/projects/${project}/zones/${zone}/instances/${instance}/stop`,
           "POST",
         );
-        if (!stopped.ok) log("ERROR", "could not stop the VM", { status: stopped.status, body: await stopped.text() });
-        else return;
+        if (stopped.ok) return;
+        log("ERROR", "could not stop the VM", { status: stopped.status, body: await stopped.text() });
+      } catch (error) {
+        log("ERROR", "could not stop the VM", { error: String(error) });
       }
-    } catch (error) {
-      log("ERROR", "supervisor round failed", { error: String(error) });
     }
     await sleep(ROUND_MS);
   }

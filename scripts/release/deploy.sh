@@ -58,7 +58,7 @@ lineage_env() {
 }
 
 # A realtime build's path on the VM: per lineage, since staging and a preview may run one build as
-# two containers (apps/realtime-supervisor/src/core.ts → buildPath).
+# two containers (apps/realtime-supervisor/src/core/supervisor.ts → buildPath).
 realtime_path() {
   echo "/$1/b/$2"
 }
