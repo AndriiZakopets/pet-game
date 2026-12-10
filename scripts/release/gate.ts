@@ -52,11 +52,14 @@ function mergedPull(sha: string, pulls: readonly PullFacts[]): PullFacts | undef
 }
 
 /**
- * Whether `sha` is the merge of the Release PR: the only commit on `main` whose `ci.yml` push run
- * the gate reads, so ci.yml runs its jobs on push only for it (#202; ci-scope.ts).
+ * Whether `ci.yml`'s push run of `sha` needs its jobs (#202; ci-scope.ts). Only a topic PR's
+ * squash merge into `main` skips them: that PR's CI passed on the same tree (the merge checklist
+ * rebases first). The Release PR's commit, whose push run the gate reads, and any commit with no
+ * merged PR found (a direct push, or a merge GitHub does not list yet) run in full.
  */
-export function isReleasePrMerge(sha: string, pulls: readonly PullFacts[]): boolean {
-  return mergedPull(sha, pulls)?.headRef === RELEASE_PR_BRANCH;
+export function pushRunNeeded(sha: string, pulls: readonly PullFacts[]): boolean {
+  const pr = mergedPull(sha, pulls);
+  return pr === undefined || pr.headRef === RELEASE_PR_BRANCH;
 }
 
 export function decideGate(sha: string, pulls: readonly PullFacts[], runs: readonly CiRun[]): GateDecision {

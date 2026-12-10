@@ -4,9 +4,11 @@
 # deploy-during-game test, `pnpm test:release`) and `affected` → `preview` (pull requests, while the
 # previews switch is on; cleanup on close: preview-cleanup.yml). A later slice of #28 adds
 # `mutation`; #98–#104 add their checks to `checks`. Releases are release.yml's.
-# A push to main runs the jobs only for the Release PR's commit, whose run the release gate reads;
-# any other commit there is the squash merge of a PR rebased onto main whose CI passed (#202,
-# scripts/release/ci-scope.ts). Weekly and manual runs check everything.
+# A push to main skips the jobs only for a topic PR's squash merge into main: that PR's CI passed,
+# on the same tree when it was rebased onto main first (merge checklist; review-only, nothing
+# enforces it). The Release PR's commit (the release gate reads its run), a direct push, a merge
+# GitHub does not list yet or a failed lookup runs everything (#202, scripts/release/ci-scope.ts).
+# Weekly and manual runs check everything.
 #
 # Previews switch (owner, 2026-12-10, #202: off to save Actions minutes): `'off' == 'on'` at the
 # head of the `if:` of `preview` here, `cleanup` in preview-cleanup.yml and `preview-sweep` in
@@ -82,7 +84,7 @@ jobs:
           node-version-file: .node-version
 
       # The other outputs stay empty when `run` is false, so every job after this one skips.
-      - name: Does this run need its jobs? (a push to main only for the Release PR's commit)
+      - name: Does this run need its jobs? (a push to main skips them for a topic PR's merge)
         id: scope
         env:
           EVENT: ${{ github.event_name }}
