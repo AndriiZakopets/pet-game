@@ -28,6 +28,7 @@ import {
   containerName,
   containerSpec,
   idleStep,
+  nextEmptySince,
   orderWants,
   plan,
   routesAfter,
@@ -198,7 +199,7 @@ async function health(port: number): Promise<Running["health"]> {
 /** When each container last answered `/health` (or was first seen), for `Running.silentMs`. */
 const lastAnswer = new Map<string, number>();
 /** Since when each container has answered `/health` with no rooms, for `Running.emptyMs`. */
-const emptySince = new Map<string, number>();
+let emptySince = new Map<string, number>();
 
 async function runningContainers(): Promise<Running[]> {
   const filters = JSON.stringify({ label: [`${LABEL}=room-server`] });
@@ -206,24 +207,26 @@ async function runningContainers(): Promise<Running[]> {
   if (result.status !== 200) throw new Error(`list containers: ${result.status} ${result.text}`);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Docker Engine API's container list
   const list = JSON.parse(result.text) as { Names: string[]; Labels: Record<string, string>; State: string }[];
-  const running: Running[] = [];
-  const seen = new Set<string>();
+  const answers = new Map<string, Running["health"]>();
   for (const c of list) {
     const name = (c.Names[0] ?? "").replace(/^\//, "");
     const block = Number(c.Labels[`${LABEL}.block`]);
     const alive = c.State === "running";
-    const answer = alive && Number.isInteger(block) ? await health(blockPorts(block).http) : null;
-    const now = Date.now();
-    if (answer !== null || !lastAnswer.has(name)) lastAnswer.set(name, now);
-    if (answer?.rooms !== 0) emptySince.delete(name);
-    else if (!emptySince.has(name)) emptySince.set(name, now);
-    seen.add(name);
+    answers.set(name, alive && Number.isInteger(block) ? await health(blockPorts(block).http) : null);
+  }
+  const now = Date.now();
+  for (const [name, answer] of answers) if (answer !== null || !lastAnswer.has(name)) lastAnswer.set(name, now);
+  for (const name of lastAnswer.keys()) if (!answers.has(name)) lastAnswer.delete(name);
+  emptySince = nextEmptySince(emptySince, answers, now);
+  const running: Running[] = [];
+  for (const c of list) {
+    const name = (c.Names[0] ?? "").replace(/^\//, "");
+    const answer = answers.get(name) ?? null;
     const silentMs = now - (lastAnswer.get(name) ?? now);
-    const r = runningOf(name, c.Labels, alive, answer, silentMs, now - (emptySince.get(name) ?? now));
+    const emptyMs = now - (emptySince.get(name) ?? now);
+    const r = runningOf(name, c.Labels, c.State === "running", answer, silentMs, emptyMs);
     if (r !== undefined) running.push(r);
   }
-  for (const name of lastAnswer.keys()) if (!seen.has(name)) lastAnswer.delete(name);
-  for (const name of emptySince.keys()) if (!seen.has(name)) emptySince.delete(name);
   return running;
 }
 

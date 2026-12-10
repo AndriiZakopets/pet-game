@@ -24,6 +24,7 @@ import {
   containerSpec,
   idleStep,
   lineageOfUrl,
+  nextEmptySince,
   orderWants,
   plan,
   routesAfter,
@@ -122,6 +123,31 @@ describe("lineageOfUrl", () => {
     expect(lineageOfUrl("gs://b/manifests/pr-12.json")).toBe("pr-12");
     expect(lineageOfUrl("gs://b/manifests/production.json")).toBe("production");
     expect(lineageOfUrl("gs://b/manifests/evil.json")).toBeUndefined();
+  });
+});
+
+describe("nextEmptySince", () => {
+  const empty = { rooms: 0, draining: true };
+  it("starts the timer on a 0-room answer and keeps it while the answers stay at 0", () => {
+    const started = nextEmptySince(new Map(), new Map([["rs-a", empty]]), 1_000);
+    expect(started).toEqual(new Map([["rs-a", 1_000]]));
+    expect(nextEmptySince(started, new Map([["rs-a", empty]]), 6_000)).toEqual(new Map([["rs-a", 1_000]]));
+  });
+
+  it("resets it on an answer with rooms and on a missed answer", () => {
+    const prev = new Map([["rs-a", 1_000]]);
+    expect(nextEmptySince(prev, new Map([["rs-a", { rooms: 1, draining: true }]]), 6_000)).toEqual(new Map());
+    expect(nextEmptySince(prev, new Map([["rs-a", null]]), 6_000)).toEqual(new Map());
+    // The next 0-room answer starts it again from then.
+    expect(nextEmptySince(new Map(), new Map([["rs-a", empty]]), 11_000)).toEqual(new Map([["rs-a", 11_000]]));
+  });
+
+  it("drops containers the round did not list", () => {
+    const prev = new Map([
+      ["rs-a", 1_000],
+      ["rs-gone", 1_000],
+    ]);
+    expect(nextEmptySince(prev, new Map([["rs-a", empty]]), 6_000)).toEqual(new Map([["rs-a", 1_000]]));
   });
 });
 

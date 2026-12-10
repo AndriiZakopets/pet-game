@@ -130,6 +130,21 @@ const key = (lineage: string, build: string): string => `${lineage}/${build}`;
 export const EMPTY_REMOVE_MS = 30_000;
 
 /**
+ * Since when each container has answered `/health` with no rooms, after a round's answers (`null`:
+ * no answer): a 0-room answer starts the timer (or keeps it), rooms or a missed answer reset it,
+ * and a container the round did not list is gone and dropped. `Running.emptyMs` is `now` minus it.
+ */
+export function nextEmptySince(
+  prev: ReadonlyMap<string, number>,
+  answers: ReadonlyMap<string, Running["health"]>,
+  now: number,
+): Map<string, number> {
+  const next = new Map<string, number>();
+  for (const [name, answer] of answers) if (answer?.rooms === 0) next.set(name, prev.get(name) ?? now);
+  return next;
+}
+
+/**
  * One round: start what is wanted and not running, in the order of `wants` (the VM's own lineages
  * first, so previews never take staging's block); remove what is not wanted once it has held no
  * rooms for `EMPTY_REMOVE_MS`.
