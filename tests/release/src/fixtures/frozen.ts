@@ -44,13 +44,15 @@ function git(...args: string[]): string {
   return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
-/** `released.json` at a commit; `{}` before the fixtures existed. */
+/** `released.json` at a commit: `{}` only when the commit has none (before the fixtures existed); one that does not parse throws. */
 function releasedAt(commit: string): Record<string, string> {
+  const path = `${commit}:${FIXTURES}/released.json`;
   try {
-    return releasedSchema.parse(JSON.parse(git("show", `${commit}:${FIXTURES}/released.json`)));
+    git("cat-file", "-e", path);
   } catch {
     return {};
   }
+  return releasedSchema.parse(JSON.parse(git("show", path)));
 }
 
 if (import.meta.main) {
