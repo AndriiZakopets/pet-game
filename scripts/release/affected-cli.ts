@@ -37,7 +37,9 @@ if (base !== null) {
   }
 }
 const deployed = DEPLOYABLES.filter((d) => deployedArg.split(" ").includes(d));
-const changedFiles = base === null ? [] : git(["diff", "--name-only", base, "HEAD"]).split("\n").filter(Boolean);
+// --no-renames: a moved file counts at both paths, so the package it left is affected too.
+const changedFiles =
+  base === null ? [] : git(["diff", "--name-only", "--no-renames", base, "HEAD"]).split("\n").filter(Boolean);
 const packageJsonAt = (rev: string) => git(["show", `${rev}:package.json`]);
 const versionOnly =
   base !== null &&
