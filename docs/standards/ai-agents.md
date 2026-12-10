@@ -74,7 +74,7 @@ Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or
 
 ## Branches and pull requests
 
-1. **Topic branch per task**: `<type>/<N>-<slug>` from `origin/main`, `N` the issue number (ADR-0003, ADR-0009), (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `revert`), made with `gh issue develop` so it is linked to the issue; its commits name the issue (`Refs: #N`, added by the `commit-msg` hook). A `Refs #N` PR drops the branch link before it is opened (`open-pr`), because a linked PR closes the issue when it merges (#168).
+1. **Topic branch per task**: `<type>/<N>-<slug>` from `origin/main`, `N` the issue number (ADR-0003, ADR-0009), (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `revert`), made with `gh issue develop` so it is linked to the issue; its commits name the issue (`Refs: #N`, added by the `commit-msg` hook). A `Refs #N` PR drops the branch link before it is opened (`open-pr`), because a linked PR closes the issue when it merges (#168, ADR-0026).
 2. **Never commit, merge or push on `main`; never `--no-verify`; never repoint `core.hooksPath`.**
 3. **Rebase onto `origin/main` before merging**; never merge `main` into a topic.
 4. **The PR title is a Conventional Commit**: with squash merges it becomes the commit on `main` (ADR-0003).
