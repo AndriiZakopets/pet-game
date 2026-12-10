@@ -214,6 +214,9 @@ describe("bots", () => {
       expect(bot.moves).toBe(1);
       expect(bot.migrates).toBe(2); // the start hand-off, then the move
       expect(bot.firstSeat).toBe(bot.seat);
+      // Both builds knew the bot by its own playerId, in the same room.
+      expect(bot.firstView).toEqual({ you: bot.playerId, code: summary.room });
+      expect(bot.lastView).toEqual(bot.firstView);
       expect(bot.maxResumeGapMs).toBeLessThan(1_000);
       expect(bot.status).toBe("playing");
       // The last tick seen on r1 is the safe point the game moved at; r2 goes on after it.

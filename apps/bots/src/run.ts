@@ -37,8 +37,17 @@ export interface SeenTick {
   readonly hash: number;
 }
 
+/** Who the server said the bot is, and in which room: a `room` message's `you` and `room.code`. */
+export interface SeenIdentity {
+  readonly you: string;
+  readonly code: string;
+}
+
 export interface BotSummary {
   readonly playerId: string;
+  /** The identity and room of the first and the last room view the bot got (any build). */
+  readonly firstView: SeenIdentity | null;
+  readonly lastView: SeenIdentity | null;
   /** The seat the bot got first; `seat` is its seat at the end. */
   readonly firstSeat: number | null;
   readonly seat: number | null;
@@ -119,6 +128,8 @@ class Bot<S> {
   moves = 0;
   migrates = 0;
   firstSeat: number | null = null;
+  firstView: SeenIdentity | null = null;
+  lastView: SeenIdentity | null = null;
   maxResumeGapMs: number | null = null;
   readonly gameMoves: { before: SeenTick | null; firstTickAfter: number | null }[] = [];
   /** The last snapshot's tick and state hash, read from the WebSocket's binary frames. */
@@ -190,6 +201,8 @@ class Bot<S> {
       this.room = message.room;
       this.seat = message.room.members.find((m) => m.playerId === message.you)?.seat ?? null;
       this.firstSeat ??= this.seat;
+      this.lastView = { you: message.you, code: message.room.code };
+      this.firstView ??= this.lastView;
       if (this.movedAt !== null && message.room.status === "lobby") this.resumed();
       const everyone = message.room.members.filter((m) => m.connected).length >= this.args.players;
       const host = message.room.hostId === message.you;
@@ -294,6 +307,8 @@ class Bot<S> {
   summary(): BotSummary {
     return {
       playerId: this.playerId,
+      firstView: this.firstView,
+      lastView: this.lastView,
       firstSeat: this.firstSeat,
       seat: this.seat,
       migrates: this.migrates,
