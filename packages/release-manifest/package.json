@@ -1,0 +1,20 @@
+{
+  "name": "@pet-game/release-manifest",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@fast-check/vitest": "catalog:",
+    "fast-check": "catalog:",
+    "vitest": "catalog:"
+  }
+}
