@@ -6,6 +6,8 @@ const B = "b".repeat(40);
 const IMAGE = `europe-central2-docker.pkg.dev/p/releases/room-server-standard@sha256:${"0".repeat(64)}`;
 const URL_2 = "https://b-2---room-standard-1.europe-central2.run.app";
 
+const web = (n: number): string => `gs://p-releases/web/${n}.tar.gz`;
+
 function memory(files: Record<string, string> = {}) {
   const out: string[] = [];
   const io: Io = {
@@ -70,6 +72,26 @@ describe("manifest.ts", () => {
     expect(JSON.parse(m.files["s.json"] ?? "")).toEqual(staging);
   });
 
+  it("carries the earlier web releases' archives and records them on the candidate", () => {
+    const m = memory();
+    run(["init", "staging"], m.io);
+    m.files["s.json"] = m.out.pop() ?? "";
+    run(["carried", "s.json", web(1)], m.io);
+    expect(m.out.pop()).toBe("");
+    run(["candidate", "s.json", "web", `--commit=${A}`, "--build=1", `--archive=${web(1)}`], m.io);
+    run(["promote", "s.json", A], m.io);
+    run(["carried", "s.json", web(2)], m.io);
+    expect(m.out.pop()).toBe(web(1));
+    run(
+      ["candidate", "s.json", "web", `--commit=${B}`, "--build=2", `--archive=${web(2)}`, `--carried=${web(1)}`],
+      m.io,
+    );
+    run(["promote", "s.json", B], m.io);
+    run(["carried", "s.json", web(3)], m.io);
+    expect(m.out.pop()).toBe(`${web(2)} ${web(1)}`);
+    expect(JSON.parse(m.files["s.json"]).deployables.web.carried).toEqual([web(1)]);
+  });
+
   it("lists the tags to retire", () => {
     const m = memory();
     run(["retired-tags", "3,2", "b-3", "b-2", "b-1", "b-0"], m.io);
@@ -88,6 +110,8 @@ describe("manifest.ts", () => {
     [["changed", "s.json"], /usage/],
     [["promotable", "s.json", A], /usage/],
     [["get", "s.json", "web", "secret"], /usage/],
+    [["carried", "s.json"], /usage/],
+    [["candidate", "s.json", "web", `--commit=${A}`, "--build=1", "--carried=https://x"], /invalid/],
   ])("refuses %j", (argv, reason) => {
     const m = memory({ "s.json": JSON.stringify({ version: 1, lineage: "staging", deployables: {} }) });
     expect(() => run(argv, m.io)).toThrow(reason);

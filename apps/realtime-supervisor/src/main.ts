@@ -195,6 +195,9 @@ async function health(port: number): Promise<Running["health"]> {
   }
 }
 
+/** When each container last answered `/health` (or was first seen), for `Running.silentMs`. */
+const lastAnswer = new Map<string, number>();
+
 async function runningContainers(): Promise<Running[]> {
   const filters = JSON.stringify({ label: [`${LABEL}=room-server`] });
   const result = await docker("GET", `/containers/json?all=true&filters=${encodeURIComponent(filters)}`);
@@ -202,14 +205,19 @@ async function runningContainers(): Promise<Running[]> {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Docker Engine API's container list
   const list = JSON.parse(result.text) as { Names: string[]; Labels: Record<string, string>; State: string }[];
   const running: Running[] = [];
+  const seen = new Set<string>();
   for (const c of list) {
     const name = (c.Names[0] ?? "").replace(/^\//, "");
     const block = Number(c.Labels[`${LABEL}.block`]);
     const alive = c.State === "running";
     const answer = alive && Number.isInteger(block) ? await health(blockPorts(block).http) : null;
-    const r = runningOf(name, c.Labels, alive, answer);
+    const now = Date.now();
+    if (answer !== null || !lastAnswer.has(name)) lastAnswer.set(name, now);
+    seen.add(name);
+    const r = runningOf(name, c.Labels, alive, answer, now - (lastAnswer.get(name) ?? now));
     if (r !== undefined) running.push(r);
   }
+  for (const name of lastAnswer.keys()) if (!seen.has(name)) lastAnswer.delete(name);
   return running;
 }
 
@@ -298,7 +306,7 @@ async function main(): Promise<void> {
       const previewWants = await Promise.all(previewUrls.map(async (url) => wantsOf(url, await readManifest(url))));
       const wants: Want[] = orderWants(own, previewWants);
       running = await runningContainers();
-      const round = plan(wants, running);
+      const round = plan(wants, running, idleMs > 0 ? idleMs : Number.POSITIVE_INFINITY);
       for (const name of round.remove) {
         await remove(name);
         log("INFO", "removed a drained room server", { container: name });

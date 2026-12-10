@@ -2,7 +2,8 @@
 # Releases one lineage (staging or production) through the stages of
 # docs/runbooks/release-and-rollback.md, for release.yml's `staging` and `promote` jobs:
 #   1. deploy dark: room-standard as tag b-<build>, the realtime build's VM path, the web archive
-#      on the `release` Hosting channel; all written to the manifest as candidates;
+#      on the `release` Hosting channel with the assets of the lineage's two earlier web releases
+#      (live-compatibility.md rule 4); all written to the manifest as candidates;
 #   2. smoke: scripts in apps/bots against the dark room-standard build; the web channel serves
 #      the build and its config.json;
 #   3. canary (staging only): the smoke again every 20 s for CANARY_SECONDS (5 minutes, ADR-0011);
@@ -22,7 +23,7 @@ set -euo pipefail
 lineage=${1:?lineage}
 commit=${2:?commit}
 here=$(dirname "$0")
-deploy() { "$here/deploy.sh" "$@"; }
+deploy() { "${DEPLOY_SH:-$here/deploy.sh}" "$@"; } # release-lineage.test.sh puts a stub here
 manifest() { node "$here/manifest.ts" "$@"; }
 
 STANDARD_IMAGE=${STANDARD_IMAGE:-}
@@ -78,8 +79,10 @@ if [ -n "$STANDARD_IMAGE" ]; then
 fi
 web_url=""
 if [ -n "$WEB_ARCHIVE" ]; then
-  web_url=$(deploy web "$lineage" "$WEB_ARCHIVE" "$WEB_BUILD")
-  manifest candidate "$m" web --commit="${WEB_COMMIT:-$commit}" --build="$WEB_BUILD" --archive="$WEB_ARCHIVE" --url="$web_url"
+  carried=$(manifest carried "$m" "$WEB_ARCHIVE")
+  web_url=$(CARRIED_ARCHIVES="$carried" deploy web "$lineage" "$WEB_ARCHIVE" "$WEB_BUILD")
+  manifest candidate "$m" web --commit="${WEB_COMMIT:-$commit}" --build="$WEB_BUILD" --archive="$WEB_ARCHIVE" --url="$web_url" \
+    ${carried:+--carried="${carried// /,}"}
   generation=$(deploy manifest-put "$lineage" "$m" "$generation")
   pending=true # only once written: a refused put leaves nothing to roll back
 fi

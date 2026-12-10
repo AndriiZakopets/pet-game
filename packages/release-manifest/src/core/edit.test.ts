@@ -1,6 +1,8 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import {
+  CARRIED_WEB_RELEASES,
+  carriedArchives,
   changedDeployables,
   dropCandidates,
   emptyManifest,
@@ -101,6 +103,49 @@ describe("deploy dark, promote, drop", () => {
         true,
         false,
       ]);
+    },
+  );
+});
+
+const web = (n: number): string => `gs://p-releases/web/${n}.tar.gz`;
+
+describe("carriedArchives", () => {
+  it("carries the live release and what it carried, newest first, at most two: the last 3 releases", () => {
+    expect(CARRIED_WEB_RELEASES).toBe(2);
+    expect(carriedArchives(undefined, web(1))).toEqual([]);
+    expect(carriedArchives({ commit: A, build: "1", archive: web(1) }, web(2))).toEqual([web(1)]);
+    expect(carriedArchives({ commit: A, build: "2", archive: web(2), carried: [web(1)] }, web(3))).toEqual([
+      web(2),
+      web(1),
+    ]);
+    expect(carriedArchives({ commit: A, build: "3", archive: web(3), carried: [web(2), web(1)] }, web(4))).toEqual([
+      web(3),
+      web(2),
+    ]);
+  });
+
+  it("never carries the new release itself or one archive twice", () => {
+    expect(carriedArchives({ commit: A, build: "2", archive: web(2), carried: [web(2), web(1)] }, web(2))).toEqual([
+      web(1),
+    ]);
+    expect(carriedArchives({ commit: A, build: "2", archive: web(2), carried: [web(2), web(2)] }, web(3))).toEqual([
+      web(2),
+    ]);
+  });
+
+  test.prop([fc.array(fc.nat(9), { maxLength: 6 }), fc.option(fc.nat(9), { nil: undefined }), fc.nat(9)])(
+    "is at most two distinct earlier archives",
+    (carried, own, next) => {
+      const entry = {
+        commit: A,
+        build: "x",
+        archive: own === undefined ? undefined : web(own),
+        carried: carried.map(web),
+      };
+      const result = carriedArchives(entry, web(next));
+      expect(result.length).toBeLessThanOrEqual(CARRIED_WEB_RELEASES);
+      expect(new Set(result).size).toBe(result.length);
+      expect(result).not.toContain(web(next));
     },
   );
 });

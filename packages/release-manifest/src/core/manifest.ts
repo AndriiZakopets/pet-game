@@ -35,6 +35,12 @@ export interface Release {
   readonly url?: string | undefined;
   /** The web release archive: `gs://<bucket>/web/<build>.tar.gz`. */
   readonly archive?: string | undefined;
+  /**
+   * Web only: the archives of the earlier releases whose hashed assets this release also serves,
+   * newest first (`live-compatibility.md` rule 4: a tab opened on an older release still loads
+   * its lazy chunks). See `carriedArchives`.
+   */
+  readonly carried?: readonly string[] | undefined;
 }
 
 export interface Entry extends Release {

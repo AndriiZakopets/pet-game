@@ -66,6 +66,21 @@ export function dropCandidates(manifest: ReleaseManifest): ReleaseManifest {
   return { ...rest, deployables: { ...unknown, ...deployables } };
 }
 
+/** How many earlier web releases a web release carries the assets of: with its own, the last 3. */
+export const CARRIED_WEB_RELEASES = 2;
+
+/**
+ * The archives a new web release (`archive`) carries the assets of: the entry's own archive, then
+ * the ones the entry carried, newest first, without `archive` itself and without repeats, at most
+ * `CARRIED_WEB_RELEASES`. A lineage's first web release carries nothing.
+ */
+export function carriedArchives(entry: Entry | undefined, archive: string): string[] {
+  const earlier = [entry?.archive, ...(entry?.carried ?? [])].filter(
+    (a): a is string => a !== undefined && a !== archive,
+  );
+  return [...new Set(earlier)].slice(0, CARRIED_WEB_RELEASES);
+}
+
 /** Cloud Run tags to remove when `keep` serve (stage 6, retire): every other `b-<build>` tag. */
 export function retiredTags(tags: readonly string[], keep: readonly string[]): string[] {
   return tags.filter((tag) => tag.startsWith("b-") && !keep.some((build) => tag === `b-${build}`));

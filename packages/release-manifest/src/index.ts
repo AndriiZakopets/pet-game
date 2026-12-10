@@ -26,6 +26,7 @@ const releaseSchema = z.looseObject({
     .string()
     .regex(/^gs:\/\/[a-z0-9._-]+\/.+$/)
     .optional(),
+  carried: z.array(z.string().regex(/^gs:\/\/[a-z0-9._-]+\/.+$/)).optional(),
 });
 
 const entrySchema = releaseSchema.extend({ candidate: releaseSchema.optional() });

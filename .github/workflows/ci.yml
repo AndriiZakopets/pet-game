@@ -56,8 +56,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Full history with file contents (≈ 8 MB): without credentials a blobless clone cannot
-          # fetch the contents that rename detection and `git show` need (release run 48536895422).
+          # Full history with file contents (≈ 8 MB): the diffs and `turbo --affected` below need
+          # file contents, and a blobless clone cannot fetch them without credentials (release run
+          # 48536895422 failed that way).
           fetch-depth: 0
           persist-credentials: false
 
@@ -213,6 +214,10 @@ jobs:
       - name: Git hook tests (main guard, secret scan, commit message, format and lint)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: sh .githooks/hooks.test.sh
+
+      - name: Release script tests (release-lineage.sh's order of steps)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bash scripts/release/release-lineage.test.sh
 
       - name: Dependency licenses (ADR-0023)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}

@@ -57,8 +57,12 @@ function running(lineage: string, build: string, block: number, rooms: number | 
     block,
     alive,
     health: rooms === null ? null : { rooms, draining: false },
+    silentMs: 0,
   };
 }
+
+/** staging/b1 in block 0, running, not answering for `ms`. */
+const silent = (ms: number): Running => ({ ...running("staging", "b1", 0, null), silentMs: ms });
 
 describe("wantsOf", () => {
   it("wants the realtime entry's build, then its candidate, with the web shell's origins", () => {
@@ -142,6 +146,16 @@ describe("plan", () => {
     expect(plan(wants, [running("staging", "b1", 0, null)]).remove).toEqual([]);
     // It still counts as idle, so it cannot keep the VM running.
     expect(busy([running("staging", "b1", 0, null)])).toBe(false);
+  });
+
+  it("frees the port block of an unwanted container that has been silent for the hung time", () => {
+    const wants = [want("staging", "b2")];
+    expect(plan(wants, [silent(899_999)], 900_000).remove).toEqual([]);
+    expect(plan(wants, [silent(900_000)], 900_000).remove).toEqual(["rs-staging-b1"]);
+    // Without a hung time (idle stop off) it waits for an answer or a stop.
+    expect(plan(wants, [silent(10 ** 9)]).remove).toEqual([]);
+    // A wanted container is never removed for being silent: it may still be starting.
+    expect(plan([want("staging", "b1")], [silent(10 ** 9)], 900_000).remove).toEqual([]);
   });
 
   it("never removes a wanted build that does not answer yet", () => {
