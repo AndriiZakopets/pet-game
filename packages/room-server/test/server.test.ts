@@ -34,7 +34,14 @@ describe("health", () => {
     h = await startServer();
     const response = await fetch(`${h.url}/health`);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: "ok", build: "test", pool: "standard", draining: false, rooms: 0 });
+    expect(await response.json()).toEqual({
+      status: "ok",
+      build: "test",
+      pool: "standard",
+      draining: false,
+      rooms: 0,
+      inGameMoves: false,
+    });
   });
 });
 

@@ -223,7 +223,14 @@ describe("drain", () => {
     m.name("room-server-standard", { build: "1", url: old.url });
     await old.server.pollManifest();
     await next.server.pollManifest();
-    expect(await health(old)).toEqual({ status: "ok", build: "1", pool: "standard", draining: false, rooms: 0 });
+    expect(await health(old)).toEqual({
+      status: "ok",
+      build: "1",
+      pool: "standard",
+      draining: false,
+      rooms: 0,
+      inGameMoves: false,
+    });
     expect(await health(next)).toMatchObject({ build: "2", draining: true });
 
     const code = await createRoom(old);
@@ -241,7 +248,14 @@ describe("drain", () => {
     expect(await host.next(isMigrate)).toEqual({ type: "migrate", url: next.url });
     expect(await guest.next(isMigrate)).toEqual({ type: "migrate", url: next.url });
     expect(await store.get(code)).toMatchObject({ epoch: 1, location: { build: "2", hostUrl: next.url } });
-    expect(await health(old)).toEqual({ status: "ok", build: "1", pool: "standard", draining: true, rooms: 0 });
+    expect(await health(old)).toEqual({
+      status: "ok",
+      build: "1",
+      pool: "standard",
+      draining: true,
+      rooms: 0,
+      inGameMoves: false,
+    });
     expect(old.logs.some((l) => l.includes("draining: the release manifest names another build"))).toBe(true);
 
     // The member reconnects to build 2, which claims the room with the next epoch.
@@ -342,7 +356,7 @@ describe("moves of rooms in a game", () => {
       snapshot: SNAPSHOT,
     });
     expect(one.counts).toEqual({ froze: 1, thawed: 0, stopped: 1 });
-    expect(await health(realtime)).toMatchObject({ draining: true, rooms: 0 });
+    expect(await health(realtime)).toMatchObject({ draining: true, rooms: 0, inGameMoves: true });
 
     // The player follows; r2 claims the room and runs the game on from the snapshot.
     const moved = await ready(next);
