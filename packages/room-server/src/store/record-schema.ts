@@ -36,6 +36,7 @@ export const roomRecordSchema = z.looseObject({
       seats: z.array(count),
       // Base64: 4 characters per 3 bytes.
       state: z.string().max(Math.ceil(MAX_SNAPSHOT_STATE_BYTES / 3) * 4),
+      hash: count.optional(),
     })
     .nullable()
     .optional(),

@@ -77,10 +77,16 @@ describe("gameRuntime", () => {
     expect(snapshots[0]).toMatchObject({ type: "snapshot", tick: probeRealtimeGame.tickHz + 1 });
     second?.stop();
 
-    // Another simVersion, or bytes that are no state: the game begins again.
+    // The snapshot carries the hash of its state, and a resume checks it.
+    const decoded = probeRealtimeGame.decodeState(new Uint8Array(Buffer.from(snapshot.state, "base64")));
+    if (decoded === null) throw new Error("snapshot state does not decode");
+    expect(snapshot.hash).toBe(probeRealtimeGame.hashState(decoded));
+
+    // Another simVersion, bytes that are no state, or a state that is not the one hashed: the game begins again.
     for (const unreadable of [
       { ...snapshot, simVersion: 99 },
       { ...snapshot, state: "/w==" },
+      { ...snapshot, hash: ((snapshot.hash ?? 0) + 1) >>> 0 },
     ]) {
       const again = quick.start("probe-realtime", { broadcast: () => {} }, unreadable);
       expect(again?.resumed).toBe(false);

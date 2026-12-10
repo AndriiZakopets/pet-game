@@ -39,6 +39,11 @@ export interface RoomSnapshot {
   readonly seats: readonly number[];
   /** The game's own encoding of its state, base64; at most `MAX_SNAPSHOT_STATE_BYTES` decoded. */
   readonly state: string;
+  /**
+   * The game's 32-bit hash of that state (`hashState`): the resuming build checks the state it
+   * decoded against it, and the release harness compares both sides' logs (ADR-0011 assertion 3).
+   */
+  readonly hash?: number | undefined;
 }
 
 /** Where the live room runs: the process that holds it. */
