@@ -32,5 +32,6 @@ Agents draft ADRs as `Proposed`. Only the owner moves an ADR to `Accepted`.
 | [0024](0024-web-router.md) | Router for the platform web shell: React Router in declarative mode | Accepted |
 | [0025](0025-one-agent-runs-a-task-end-to-end.md) | One agent runs a task end to end, with owner checkpoints and an optional orchestrator | Accepted |
 | [0026](0026-topic-branches-linked-to-issues.md) | Topic branches are created linked to their issue | Accepted |
+| [0027](0027-release-pipeline-as-built.md) | The release pipeline as built: departures from ADR-0003, 0006, 0007, 0008 and 0011 | Proposed |
 
 ADR-0018 is reserved for [#62](https://github.com/AndriiZakopets/pet-game/issues/62) and ADR-0019 for [#63](https://github.com/AndriiZakopets/pet-game/issues/63) (see each issue). Other new ADRs take the next number after the highest existing or reserved one.
