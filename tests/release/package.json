@@ -1,0 +1,21 @@
+{
+  "name": "@pet-game/release-tests",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "form-a": "node src/form-a.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pet-game/bots": "workspace:*",
+    "@pet-game/probe-definition": "workspace:*",
+    "@pet-game/probe-manifest": "workspace:*",
+    "@pet-game/release-manifest": "workspace:*",
+    "@pet-game/room-server": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}

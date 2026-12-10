@@ -1,9 +1,10 @@
 # CI (ADR-0008): runs on every pull request, every push to main and weekly. It always runs;
 # jobs are skipped with `if:`. Today: `affected` → `checks` → `e2e`, `affected` → `infra` → `plan`
-# (pull requests), `affected` → `images`, and `affected` → `preview` (pull requests; cleanup on
+# (pull requests), `affected` → `images`, `affected` → `compat` (ready pull requests: the
+# deploy-during-game test, `pnpm test:release`) and `affected` → `preview` (pull requests; cleanup on
 # close: preview-cleanup.yml). A later slice of #28 adds `mutation`; #98–#104 add their checks to
 # `checks`. Releases are release.yml's.
-# Locally: `pnpm verify` (code), `pnpm e2e` (browser tests), `sh scripts/checks/all.sh` (docs) and
+# Locally: `pnpm verify` (code), `pnpm e2e` (browser tests), `pnpm test:release` (compat), `sh scripts/checks/all.sh` (docs) and
 # `sh infra/check.sh` (OpenTofu);
 # the secret scan, commit message, format and lint checks run in the git hooks (tests: `.githooks/hooks.test.sh`).
 # The PR title and `do-not-merge` label checks are in pr.yml (they also run on title and label edits).
@@ -53,6 +54,7 @@ jobs:
       web: ${{ steps.e2e.outputs.web }}
       standard: ${{ steps.e2e.outputs.standard }}
       realtime: ${{ steps.e2e.outputs.realtime }}
+      compat: ${{ steps.e2e.outputs.compat }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,7 +97,7 @@ jobs:
           BASE: ${{ steps.diff.outputs.base }}
         run: |
           set -eu
-          if [ -z "$BASE" ]; then e2e=true; images=true; web=true; standard=true; realtime=true
+          if [ -z "$BASE" ]; then e2e=true; images=true; web=true; standard=true; realtime=true; compat=true
           else
             turbo_version=$(sed -n 's/^  turbo: //p' pnpm-workspace.yaml) # the catalog's exact version
             [ -n "$turbo_version" ] || { echo "turbo version not found in pnpm-workspace.yaml"; exit 1; }
@@ -116,12 +118,16 @@ jobs:
             web=$(has @pet-game/web); standard=$(has @pet-game/room-server-standard); realtime=$(has @pet-game/room-server-realtime)
             if ! git diff --quiet "$BASE" HEAD -- scripts/licenses scripts/setup/pnpm.ts; then web=true; fi
             if ! git diff --quiet "$BASE" HEAD -- .dockerignore; then standard=true; realtime=true; fi
+            # The deploy-during-game test: a room server, or anything it runs (room server, sync kit,
+            # room protocol and core, transport, game definitions), or the test itself.
+            compat=false
+            if [ "$standard" = true ] || [ "$realtime" = true ] || [ "$(has @pet-game/release-tests)" = true ]; then compat=true; fi
           fi
           {
             echo "e2e=$e2e"; echo "images=$images"
-            echo "web=$web"; echo "standard=$standard"; echo "realtime=$realtime"
+            echo "web=$web"; echo "standard=$standard"; echo "realtime=$realtime"; echo "compat=$compat"
           } >> "$GITHUB_OUTPUT"
-          echo "web shell, a room server or probe simulation affected: $e2e; room server images: $images; deployables: web=$web standard=$standard realtime=$realtime"
+          echo "web shell, a room server or probe simulation affected: $e2e; room server images: $images; deployables: web=$web standard=$standard realtime=$realtime; deploy-during-game test: $compat"
 
   checks:
     needs: affected
@@ -408,6 +414,51 @@ jobs:
           path: |
             apps/web/playwright-report/
             apps/web/test-results/
+          retention-days: 3
+
+  compat:
+    # ADR-0011 → Deploy-during-game test, Form A (#142): the PR's build (B) takes over a game and a
+    # lobby from the merge base's build (A), both pools of each on the runner, with bots playing.
+    # Ready pull requests whose room servers are affected; drafts skip it (it takes ≈ 2 minutes).
+    # Locally: `pnpm test:release`.
+    needs: affected
+    if: >-
+      ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft
+      && needs.affected.outputs.compat == 'true' && needs.affected.outputs.base != '' }}
+    runs-on: ubuntu-latest # four room servers and twelve bots need more than the 1-core runner
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # build A is checked out from the merge base into a git worktree
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Install pnpm (the version in package.json → packageManager)
+        run: |
+          set -eu
+          version=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
+          npm install --global "pnpm@$version"
+          pnpm --version
+
+      - name: Setup (Node check, frozen install; no browsers)
+        run: pnpm run setup --no-browsers
+
+      - name: Deploy during a game (Form A; build A is the merge base)
+        env:
+          BASE: ${{ needs.affected.outputs.base }}
+          TMPDIR: ${{ runner.temp }} # the run directory with the four servers' logs and the report
+        run: pnpm test:release --base="$BASE"
+
+      - name: Keep the servers' logs and the report (3 days)
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compat-form-a
+          path: ${{ runner.temp }}/form-a-*/
           retention-days: 3
 
   preview:
