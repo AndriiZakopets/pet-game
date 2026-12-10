@@ -286,6 +286,12 @@ export function runningOf(
 // --- Proxy ----------------------------------------------------------------------------------
 
 /**
+ * How long a WebSocket stays open after a configuration reload. A container is removed only once
+ * it reports no rooms, and the old configuration stays in memory while a stream holds it.
+ */
+export const STREAM_CLOSE_DELAY = "24h";
+
+/**
  * Caddy's whole configuration (`POST /load` on its admin API): TLS for the hostname (Let's
  * Encrypt, kept on the disk), `/<lineage>/b/<build>/…` to that build's port with the prefix
  * stripped, `/healthz` for the boot check. Everything else is 404.
@@ -295,12 +301,6 @@ export function runningOf(
  * preview changed the routes (#142, release run 48636742850). `stream_close_delay` keeps those
  * connections open on the old configuration until their game ends, for up to `STREAM_CLOSE_DELAY`.
  */
-/**
- * How long a WebSocket stays open after a configuration reload. A container is removed only once
- * it reports no rooms, and the old configuration stays in memory while a stream holds it.
- */
-export const STREAM_CLOSE_DELAY = "24h";
-
 export function caddyConfig(host: string, routes: readonly Route[]): unknown {
   const sorted = routes.toSorted((a, b) => a.block - b.block);
   return {
