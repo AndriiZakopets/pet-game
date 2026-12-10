@@ -54,6 +54,9 @@
     },
     {
       "path": "scripts"
+    },
+    {
+      "path": "tests/release"
     }
   ]
 }

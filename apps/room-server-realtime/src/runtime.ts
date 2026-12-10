@@ -56,6 +56,7 @@ export function realtimeGame<S>(game: RealtimeGame<S>, options: RealtimeGameOpti
           tick: at.tick,
           seats: [...at.seats.keys()].toSorted((a, b) => a - b),
           state: Buffer.from(encoded).toString("base64"),
+          hash: game.hashState(at.state),
         };
       },
       thaw: () => room.thaw(),
@@ -68,7 +69,8 @@ export function realtimeGame<S>(game: RealtimeGame<S>, options: RealtimeGameOpti
 function resumeFrom<S>(game: RealtimeGame<S>, from: RoomSnapshot) {
   if (from.simVersion !== game.simVersion) return undefined;
   const state = game.decodeState(new Uint8Array(Buffer.from(from.state, "base64")));
-  return state === null ? undefined : { tick: from.tick, state, seats: from.seats };
+  if (state === null || (from.hash !== undefined && game.hashState(state) !== from.hash)) return undefined;
+  return { tick: from.tick, state, seats: from.seats };
 }
 
 export function gameRuntime(games: ReadonlyMap<string, StartGame>): GameRuntime {

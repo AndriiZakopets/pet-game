@@ -6,6 +6,7 @@ packages:
   - packages/*
   - games/*/*
   - scripts
+  - tests/*
 
 # Exact versions. Every dependency here must pass the license check (ADR-0023,
 # `pnpm licenses:check`). Dependabot proposes updates monthly (ADR-0020).

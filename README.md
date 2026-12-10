@@ -52,6 +52,7 @@ pnpm verify      # format, lint, typecheck, tests, dependency licenses: what CI'
 pnpm e2e         # builds the web shell, starts both room servers on one store in .local/e2e-rooms/ and runs the Playwright + axe tests in Chromium: what CI's e2e job runs
 pnpm dev         # the web shell at http://localhost:5173 (redirects to /uk/ or /en/), the standard room server at http://localhost:8787 and the realtime room server at http://localhost:8788
 pnpm bots        # bots create a probe-realtime room on `pnpm dev`'s stack, start it and play for 10 s; prints the room's invite link on stderr and a JSON summary on stdout (flags: --room, --duration (0: until Ctrl+C), --players, --transport=webrtc|websocket, --url, --web, --seed)
+pnpm test:release   # the deploy-during-game test, Form A (≈ 1–2 min): build A (the merge base with origin/main; --base=<commit>) in a git worktree and build B (this checkout), both room servers of each; bots in a game and a lobby on A follow the manifest switch to B, a joiner and a room made on draining A follow too; prints a JSON report, keeps the logs on failure (--keep: always); what CI's compat job runs
 pnpm format      # fix formatting
 pnpm worktrees:prune   # lists the agent worktrees of merged or closed PRs idle for 24 h that can go, and why each other one stays; --apply removes them (docs/standards/ai-agents.md → Task lifecycle 9)
 ```

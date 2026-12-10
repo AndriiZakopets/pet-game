@@ -4,7 +4,7 @@
 // (node-datachannel's polyfill) or the WebSocket. The summary says what each bot saw. With a
 // room code the bots join a room a person made instead, so the person can play or watch them.
 import { type CreateRoomResponse, PROTOCOL_VERSION, type RoomView, type ServerMessage } from "@pet-game/room-protocol";
-import type { RealtimeGame } from "@pet-game/sync-realtime";
+import { type RealtimeGame, decodeGameMessage } from "@pet-game/sync-realtime";
 import { type PeerConnectionLike, RealtimeClient } from "@pet-game/sync-realtime/client";
 import { RTCPeerConnection } from "node-datachannel/polyfill";
 import type { BotArgs } from "./args.ts";
@@ -23,10 +23,36 @@ export interface RunOptions {
   readonly signal?: AbortSignal;
   /** How long bots in their own room wait to play; a room from `--room` waits for its person. */
   readonly startTimeoutMs?: number;
+  /**
+   * The bots stay in the lobby and never start the room: a room of a game that does not start yet
+   * (probe-event), which the release harness keeps on the standard pool through a drain.
+   */
+  readonly lobby?: boolean;
+}
+
+/** One tick of the game as a bot saw it in a netcode snapshot. */
+export interface SeenTick {
+  readonly tick: number;
+  /** The game's `hashState` of the state at that tick. */
+  readonly hash: number;
+}
+
+/** Who the server said the bot is, and in which room: a `room` message's `you` and `room.code`. */
+export interface SeenIdentity {
+  readonly you: string;
+  readonly code: string;
 }
 
 export interface BotSummary {
+  readonly playerId: string;
+  /** The identity and room of the first and the last room view the bot got (any build). */
+  readonly firstView: SeenIdentity | null;
+  readonly lastView: SeenIdentity | null;
+  /** The seat the bot got first; `seat` is its seat at the end. */
+  readonly firstSeat: number | null;
   readonly seat: number | null;
+  /** Every `migrate` the bot followed: the start hand-off, moves, and any redirect to the room. */
+  readonly migrates: number;
   readonly transport: "websocket" | "webrtc" | null;
   readonly status: string;
   readonly snapshots: number;
@@ -37,8 +63,16 @@ export interface BotSummary {
   readonly rttMs: number | null;
   /** Moves of the room during its game: a release moved it to another build at a safe point. */
   readonly moves: number;
-  /** The longest time from a move's `migrate` to the first snapshot from the next build. */
+  /**
+   * The longest time from a move's `migrate` to the room again at the next build: its first snapshot
+   * during a game, its first room view in the lobby.
+   */
   readonly maxResumeGapMs: number | null;
+  /**
+   * Moves during a game (WebSocket transport only, where the bot reads the snapshots): the last tick
+   * it saw before the move, and the first tick after it.
+   */
+  readonly gameMoves: readonly { readonly before: SeenTick | null; readonly firstTickAfter: number | null }[];
   readonly errors: readonly string[];
 }
 
@@ -92,7 +126,16 @@ class Bot<S> {
   frozenFrames = 0;
   ticksBack = 0;
   moves = 0;
+  migrates = 0;
+  firstSeat: number | null = null;
+  firstView: SeenIdentity | null = null;
+  lastView: SeenIdentity | null = null;
   maxResumeGapMs: number | null = null;
+  readonly gameMoves: { before: SeenTick | null; firstTickAfter: number | null }[] = [];
+  /** The last snapshot's tick and state hash, read from the WebSocket's binary frames. */
+  private lastSeen: SeenTick | null = null;
+  /** Set from a move during a game until the next build's first snapshot. */
+  private awaitingTick = false;
   /** Snapshots of the clients before the last move. */
   private earlierSnapshots = 0;
   /** When the last move's `migrate` came, until the next build's first snapshot. */
@@ -102,7 +145,7 @@ class Bot<S> {
   private startSent = false;
   private buttons = 0;
   private lastButtonsAt = 0;
-  private readonly playerId = crypto.randomUUID();
+  readonly playerId = crypto.randomUUID();
   private readonly identityToken = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
 
   private readonly index: number;
@@ -110,13 +153,15 @@ class Bot<S> {
   private readonly args: BotArgs;
   private readonly game: RealtimeGame<S>;
   private readonly rng: () => number;
+  private readonly lobby: boolean;
 
-  constructor(index: number, code: string, args: BotArgs, game: RealtimeGame<S>, rng: () => number) {
+  constructor(index: number, code: string, args: BotArgs, game: RealtimeGame<S>, rng: () => number, lobby: boolean) {
     this.index = index;
     this.code = code;
     this.args = args;
     this.game = game;
     this.rng = rng;
+    this.lobby = lobby;
   }
 
   connect(url: string): void {
@@ -127,8 +172,11 @@ class Bot<S> {
       this.send({ type: "hello", protocol: { min: PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "bots" }),
     );
     socket.addEventListener("message", (event: MessageEvent) => {
-      if (event.data instanceof ArrayBuffer) this.client?.receive(new Uint8Array(event.data));
-      else if (typeof event.data === "string") this.onControl(JSON.parse(event.data));
+      if (event.data instanceof ArrayBuffer) {
+        const bytes = new Uint8Array(event.data);
+        this.see(bytes);
+        this.client?.receive(bytes);
+      } else if (typeof event.data === "string") this.onControl(JSON.parse(event.data));
     });
     socket.addEventListener("close", (event: CloseEvent) => {
       if (this.socket === socket && event.code !== 1000) this.errors.push(`control channel closed: ${event.code}`);
@@ -152,18 +200,33 @@ class Bot<S> {
     } else if (message.type === "room") {
       this.room = message.room;
       this.seat = message.room.members.find((m) => m.playerId === message.you)?.seat ?? null;
+      this.firstSeat ??= this.seat;
+      this.lastView = { you: message.you, code: message.room.code };
+      this.firstView ??= this.lastView;
+      if (this.movedAt !== null && message.room.status === "lobby") this.resumed();
       const everyone = message.room.members.filter((m) => m.connected).length >= this.args.players;
-      if (message.room.hostId === message.you && message.room.status === "lobby" && everyone && !this.startSent) {
+      const host = message.room.hostId === message.you;
+      if (!this.lobby && host && message.room.status === "lobby" && everyone && !this.startSent) {
         this.startSent = true;
         this.send({ type: "start" });
       }
     } else if (message.type === "migrate") {
       // The server closes this connection itself; the bot follows the room to its new pool. During
       // the game that is a release's move at a safe point: the game goes on there from that tick.
+      // In the lobby it is a drain's move too. Before the bot has a room, or while the room starts
+      // (the start hand-off), it is not a move.
       this.socket = null;
-      if (this.client !== null) {
+      this.migrates += 1;
+      const status = this.room?.status;
+      if (status === "lobby" || (status === "inGame" && this.client !== null)) {
         this.moves += 1;
         this.movedAt = performance.now();
+      }
+      if (this.client !== null) {
+        if (status === "inGame") {
+          this.gameMoves.push({ before: this.lastSeen, firstTickAfter: null });
+          this.awaitingTick = true;
+        }
         this.earlierSnapshots += this.client.snapshotsReceived;
         this.client.stop();
       }
@@ -192,14 +255,32 @@ class Bot<S> {
     }
   }
 
+  /** Reads a netcode snapshot's tick and state hash off a binary frame (the WebSocket transport). */
+  private see(bytes: Uint8Array): void {
+    const message = decodeGameMessage(bytes);
+    if (message?.type !== "snapshot") return;
+    const state = this.game.decodeState(message.state);
+    if (state === null) return;
+    this.lastSeen = { tick: message.tick, hash: this.game.hashState(state) };
+    const move = this.gameMoves.at(-1);
+    if (this.awaitingTick && move !== undefined) {
+      move.firstTickAfter = message.tick;
+      this.awaitingTick = false;
+    }
+  }
+
+  /** The room answered again at the next build after a move. */
+  private resumed(): void {
+    if (this.movedAt === null) return;
+    this.maxResumeGapMs = Math.max(this.maxResumeGapMs ?? 0, performance.now() - this.movedAt);
+    this.movedAt = null;
+  }
+
   /** One display frame with the bot's held buttons. */
   frame(now: number): void {
     const client = this.client;
     if (client === null) return;
-    if (this.movedAt !== null && client.snapshotsReceived > 0) {
-      this.maxResumeGapMs = Math.max(this.maxResumeGapMs ?? 0, now - this.movedAt);
-      this.movedAt = null;
-    }
+    if (this.movedAt !== null && client.snapshotsReceived > 0) this.resumed();
     if (now - this.lastButtonsAt >= BUTTONS_EVERY_MS) {
       this.lastButtonsAt = now;
       this.buttons = Math.floor(this.rng() * (this.game.inputMask + 1)) & this.game.inputMask;
@@ -213,6 +294,7 @@ class Bot<S> {
   }
 
   playing(): boolean {
+    if (this.lobby) return this.room?.status === "lobby" && this.socket?.readyState === WebSocket.OPEN;
     return this.client?.status === "playing";
   }
 
@@ -224,7 +306,12 @@ class Bot<S> {
 
   summary(): BotSummary {
     return {
+      playerId: this.playerId,
+      firstView: this.firstView,
+      lastView: this.lastView,
+      firstSeat: this.firstSeat,
       seat: this.seat,
+      migrates: this.migrates,
       transport: this.client?.transport ?? null,
       status: this.client?.status ?? "not started",
       snapshots: this.earlierSnapshots + (this.client?.snapshotsReceived ?? 0),
@@ -234,19 +321,21 @@ class Bot<S> {
       rttMs: this.client?.rttMs ?? null,
       moves: this.moves,
       maxResumeGapMs: this.maxResumeGapMs,
+      gameMoves: this.gameMoves,
       errors: this.errors,
     };
   }
 }
 
-function problemsOf(args: BotArgs, bots: readonly BotSummary[]): string[] {
+function problemsOf(args: BotArgs, bots: readonly BotSummary[], lobby: boolean): string[] {
   const problems: string[] = [];
   bots.forEach((bot, i) => {
     const name = `bot ${i + 1}`;
     if (bot.seat === null) problems.push(`${name} has no seat`);
-    if (bot.snapshots === 0) problems.push(`${name} received no snapshot`);
+    if (!lobby && bot.snapshots === 0) problems.push(`${name} received no snapshot`);
     if (bot.ticksBack > 0) problems.push(`${name} drew ${bot.ticksBack} frames back in time`);
-    if (args.transport === "webrtc" && bot.transport !== "webrtc") problems.push(`${name} has no DataChannel`);
+    if (!lobby && args.transport === "webrtc" && bot.transport !== "webrtc")
+      problems.push(`${name} has no DataChannel`);
     for (const error of bot.errors) problems.push(`${name}: ${error}`);
   });
   return problems;
@@ -271,7 +360,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 export async function runBots<S>(
   args: BotArgs,
   game: RealtimeGame<S>,
-  { log, signal, startTimeoutMs = START_TIMEOUT_MS }: RunOptions = { log: () => {} },
+  { log, signal, startTimeoutMs = START_TIMEOUT_MS, lobby = false }: RunOptions = { log: () => {} },
 ): Promise<RunSummary> {
   const room = args.room ?? (await createRoom(args.url, args.game));
   log(`room ${room}: ${args.web}/join/${room}`);
@@ -279,7 +368,7 @@ export async function runBots<S>(
   const seeds = random(args.seed);
   const bots = Array.from(
     { length: args.players },
-    (_, i) => new Bot(i, room, args, game, random(Math.floor(seeds() * 2 ** 32))),
+    (_, i) => new Bot(i, room, args, game, random(Math.floor(seeds() * 2 ** 32)), lobby),
   );
   // The host first, so it is the host; the others once it is in.
   bots[0]?.connect(args.url);
@@ -294,7 +383,7 @@ export async function runBots<S>(
     // A person's room waits for the person to start it, however long that takes.
     const deadline = args.room === null ? performance.now() + startTimeoutMs : Infinity;
     const ready = () =>
-      bots.every((b) => b.playing() && (args.transport === "websocket" || b.client?.transport === "webrtc"));
+      bots.every((b) => b.playing() && (lobby || args.transport === "websocket" || b.client?.transport === "webrtc"));
     if (args.room !== null) log("waiting for the host to start the room");
     while (!ready() && performance.now() < deadline && bots.every((b) => b.errors.length === 0) && !stopped())
       await sleep(20);
@@ -307,6 +396,6 @@ export async function runBots<S>(
     for (const bot of bots) bot.stop();
   }
   const summaries = bots.map((b) => b.summary());
-  const problems = problemsOf(args, summaries);
+  const problems = problemsOf(args, summaries, lobby);
   return { room, ok: problems.length === 0, problems, bots: summaries };
 }

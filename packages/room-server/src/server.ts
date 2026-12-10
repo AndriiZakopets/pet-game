@@ -157,8 +157,12 @@ interface LiveRoom {
   handingOff: boolean;
   /** Set while a drain's move waits for the game's next safe point. */
   moving: boolean;
-  /** Its game gave no snapshot at a safe point (too large): the room stays until its game ends. */
-  unmovable: boolean;
+  /**
+   * The drain target this room's game gave no snapshot for (too large): it is not frozen again for
+   * that build. Cleared when the drain ends, so a later release tries. (A game never ends and starts
+   * again in one `LiveRoom`: each game start builds a new one, with this `null`.)
+   */
+  unmovableFor: string | null;
 }
 
 /** Where a code resolves: a room in this process, a room elsewhere, or nothing. */
@@ -402,7 +406,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       game: null,
       handingOff: false,
       moving: false,
-      unmovable: false,
+      unmovableFor: null,
     };
     rooms.set(restored.room.code, restored);
     const roomId = restored.room.code;
@@ -444,7 +448,11 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     live.game.setSeats(seatsOf(live.room));
     if (from === undefined) logger.log("INFO", "game started", { roomId, game: live.room.gameId });
     else if (live.game.resumed === true)
-      logger.log("INFO", "game resumed at its safe point", { roomId, tick: from.tick });
+      logger.log("INFO", "game resumed at its safe point", {
+        roomId,
+        tick: from.tick,
+        ...(from.hash === undefined ? {} : { hash: from.hash }),
+      });
     else
       // A move happens only to a build that names the snapshot's simVersion, so this is a fault.
       logger.log("ERROR", "room snapshot not readable here; the game began again", {
@@ -532,7 +540,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     let snapshot: RoomSnapshot | null = null;
     const running = live.game;
     if (live.room.status === "inGame") {
-      if (options.inGameMoves !== true || live.unmovable || running?.freezeAtSafePoint === undefined) return false;
+      if (options.inGameMoves !== true || live.unmovableFor === to.build || running?.freezeAtSafePoint === undefined)
+        return false;
       const simVersion = running.welcome.type === "realtime" ? running.welcome.simVersion : undefined;
       if (simVersion === undefined || to.simVersions?.[live.room.gameId] !== simVersion) return false;
       live.moving = true;
@@ -540,7 +549,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       live.moving = false;
       if (snapshot === null) {
         if (rooms.get(code) === live && live.game === running) {
-          live.unmovable = true;
+          live.unmovableFor = to.build;
           logger.log("WARNING", "room snapshot too large; the room stays until its game ends", { roomId: code });
         }
         return false;
@@ -599,6 +608,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       toBuild: to.build,
       epoch: live.epoch + 1,
       ...(snapshot === null ? {} : { tick: snapshot.tick }),
+      ...(snapshot?.hash === undefined ? {} : { hash: snapshot.hash }),
     });
     return true;
   }
@@ -630,6 +640,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       logger.log("INFO", state.draining ? "draining: the release manifest names another build" : "no longer draining", {
         target: state.target?.build ?? null,
       });
+    if (!state.draining) for (const live of rooms.values()) live.unmovableFor = null;
     draining = state.draining;
     drainTarget = state.target;
     drainRooms();
@@ -672,7 +683,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
         game: null,
         handingOff: false,
         moving: false,
-        unmovable: false,
+        unmovableFor: null,
       });
       logger.log("INFO", "room created", { roomId: code, game: game.id });
       // Players gather in the lobby while the VM boots (43–46 s, ADR-0007).
