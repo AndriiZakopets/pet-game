@@ -278,7 +278,8 @@ jobs:
     needs: [gate, plan, infra, build]
     if: ${{ !cancelled() && needs.gate.result == 'success' && needs.plan.result == 'success' && needs.infra.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
-    # Deploy and canary (≈ 10 min), the bots' start on a stopped VM (≤ 4 min) and the drain (≤ 5 min).
+    # About 28 min at worst: deploy, smokes and canary (≈ 18 min with the realtime smoke waiting up
+    # to 8 min for a stopped VM), Form B's bots starting on N (≤ 4 min), the drain (≤ 5 min) and 10 s more.
     timeout-minutes: 40
     permissions:
       contents: read
