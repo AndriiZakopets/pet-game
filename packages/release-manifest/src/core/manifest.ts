@@ -17,7 +17,7 @@ export const POOL_DEPLOYABLE: Readonly<Record<Pool, Deployable>> = {
 };
 
 /**
- * A build id: it becomes the Cloud Run tag `b-<build>` and the VM path `/b/<build>/`, so lowercase
+ * A build id: it becomes the Cloud Run tag `b-<build>` and the VM path `/<lineage>/b/<build>`, so lowercase
  * letters, digits and inner hyphens, at most 40 characters.
  */
 export const BUILD_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
