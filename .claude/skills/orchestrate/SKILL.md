@@ -31,7 +31,7 @@ Or the next-task command in `backlog/README.md`. Keep open, unblocked, unassigne
 **Every run also takes the open Dependabot PRs** (ADR-0020), whatever the goal, so the owner never has to watch for them:
 
 ```sh
-gh pr list --author app/dependabot --state open --json number,title,headRefOid,mergeStateStatus
+gh pr list --author app/dependabot --state open --limit 100 --json number,title,headRefOid,mergeStateStatus
 ```
 
 There is no issue, no task agent and no `run-task`. Check `gh pr checks <n>` first:
@@ -88,12 +88,14 @@ Run `review-change` steps 1–2 yourself: a new reviewer per round with the roun
 
   Its reply is what the round-(k+1) prompt lists after each finding.
 - After round 3 with a blocker or should-fix open: owner question (step 6).
-- **Dependabot PR:** the reviewer gets "task issue: none, check it against ADR-0020 and green CI". On `VERDICT: fix`, or red CI from step 1, either create an issue for the fix and start a task agent on it (step 2); it takes the update in its own `run-task` PR, which also closes the Dependabot PR with a comment naming it; or, when the update is not worth taking now, close the PR with `@dependabot ignore this major version` (or `minor`) and say why in the summary (ADR-0020 → Decision 6).
+- **Dependabot PR:** the reviewer gets "task issue: none, check it against ADR-0020 and green CI". On `VERDICT: fix`, or red CI from step 1, either create an issue for the fix and start a task agent on it (step 2); it takes the update in its own `run-task` PR and, after that PR merges, closes the Dependabot PR with a comment naming it; or, when the update is not worth taking now, close the PR with `@dependabot ignore this major version` (or `minor`) and say why in the summary (ADR-0020 → Decision 6).
 - `ready` or `owner — …`: step 5.
 
 ## 5. Merge or hold
 
 Run `review-change` step 5 (merge checklist, `gh pr merge <n> --squash --match-head-commit <sha>`) or step 6 (hold for the owner). Ask the task agent to record it with a `Stage:` comment, and to continue with the next PR when the plan splits the task. Once it replies that the task is finished (no further PR), run `pnpm worktrees:prune --apply` from your own worktree (`ai-agents.md` → Task lifecycle 9): it removes the worktrees of tasks and reviews idle for the idle window (24 hours), so this task's go in a later run. While the task continues with another PR, do not run it for that task. When `main` moves under other open PRs, tell their agents to rebase; a rebase with conflicts costs one more review round.
+
+A Dependabot PR has no task agent: merge it yourself as above, with no `Stage:` comment and no reply to wait for, and give it its line in the batch summary. Its review worktrees go with the prune at the end of the batch.
 
 ## 6. The owner
 

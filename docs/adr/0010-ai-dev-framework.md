@@ -213,3 +213,4 @@ Each is copied into the named task's Notes in the PR that accepts this ADR.
 - 2026-12-06, first draft (task-6).
 - 2026-12-06, accepted: Spec Kit trial added to section 1 and Revisit; ADR-0009's changes applied (task issue, issue-structure check instead of task lint, Phase B tasks under the Bootstrap epic); subscription section and Context follow the owner's budget change (AI subscription budgeted separately; the VAT contingency removed); Changes line amends ADR-0013's budget input (review r1).
 - 2026-12-10, amended by ADR-0025 (accepted that day; owner: accepted ADRs are updated in place to state the current rule): section 3 table (plan, verify, CI, review after the PR in every lane, model roles; also brings in ADR-0021's change), section 4 skill rows (`review-change`, `run-task`, `orchestrate`) and subagent model column, section 5 model policy (three roles).
+- 2026-12-10, section 4 `orchestrate` row: every run also takes the open Dependabot PRs (owner, #171).
