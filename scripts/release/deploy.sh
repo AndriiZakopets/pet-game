@@ -14,7 +14,7 @@
 #   deploy.sh traffic <lineage> <build> [<keep build>]   all main-URL traffic to b-<build>; drop b-* tags but these two
 #   deploy.sh untag <lineage> <build>                    remove the tag b-<build> (a dark build that failed its smoke)
 #   deploy.sh preview-cleanup <lineage>                  a closed PR: remove its tag, channel and manifest
-#   deploy.sh web <lineage> <archive gs://…> <build>     deploy the archive to the `release` channel; prints its URL
+#   deploy.sh web <lineage> <archive gs://… or a local file> <build>     deploy the archive to the `release` channel; prints its URL
 #   deploy.sh web-live <lineage>                         clone the `release` channel to live
 #   deploy.sh tag-url <lineage> <build>                  the URL the build's room-standard revision answers on
 #   deploy.sh realtime-url <lineage> <build>             the VM path a realtime build serves at
@@ -157,7 +157,10 @@ EOF
     archive=${2:?archive}
     build=${3:?build}
     dir=$(mktemp -d)
-    gcloud storage cp "$archive" "$dir/web.tar.gz" --quiet >&2
+    case $archive in
+      gs://*) gcloud storage cp "$archive" "$dir/web.tar.gz" --quiet >&2 ;;
+      *) cp "$archive" "$dir/web.tar.gz" ;; # a preview's local build
+    esac
     tar -xzf "$dir/web.tar.gz" -C "$dir"
     # The bundle is the same everywhere; only config.json differs per environment (ADR-0007).
     printf '{"roomServerUrl":"%s"}\n' "${ROOM_SERVER_URL:-$(main_url)}" > "$dir/dist/config.json"

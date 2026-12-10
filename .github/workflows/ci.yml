@@ -451,6 +451,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
           STANDARD: ${{ needs.affected.outputs.standard }}
           REALTIME: ${{ needs.affected.outputs.realtime }}
+        shell: bash # pipefail: a failed deploy fails the step despite the tee
         run: scripts/release/preview.sh "$PR" "$HEAD" | tee -a "$GITHUB_OUTPUT"
 
       - name: Chromium on the preview (headers, CSP, a room)
