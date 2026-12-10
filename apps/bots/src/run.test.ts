@@ -202,8 +202,8 @@ describe("bots", () => {
     const migrated: string[] = [];
     const run = runBots({ ...DEFAULT_ARGS, url, players: 2, durationMs: 2_500, transport: "websocket" }, game, {
       onMigrate: (bot, to) => migrated.push(`${bot} ${to}`),
-      log: (line) => {
-        if (!line.startsWith("playing")) return;
+      log: () => {},
+      onPlaying: () => {
         setTimeout(() => {
           manifest = release("r2", r2.url);
           void r1.server.pollManifest();

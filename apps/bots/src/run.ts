@@ -30,6 +30,8 @@ export interface RunOptions {
   readonly lobby?: boolean;
   /** Told each time a bot (by index) follows a `migrate` to `url`: where the room went (Form B watches it). */
   readonly onMigrate?: (bot: number, url: string) => void;
+  /** Told once when every bot plays (in the lobby: waits there), before the run's playing time. */
+  readonly onPlaying?: () => void;
 }
 
 /** One tick of the game as a bot saw it in a netcode snapshot. */
@@ -388,7 +390,9 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 export async function runBots<S>(
   args: BotArgs,
   game: RealtimeGame<S>,
-  { log, signal, startTimeoutMs = START_TIMEOUT_MS, lobby = false, onMigrate }: RunOptions = { log: () => {} },
+  { log, signal, startTimeoutMs = START_TIMEOUT_MS, lobby = false, onMigrate, onPlaying }: RunOptions = {
+    log: () => {},
+  },
 ): Promise<RunSummary> {
   const room = args.room ?? (await createRoom(args.url, args.game));
   log(`room ${room}: ${args.web}/join/${room}`);
@@ -416,6 +420,7 @@ export async function runBots<S>(
     while (!ready() && performance.now() < deadline && bots.every((b) => b.errors.length === 0) && !stopped())
       await sleep(20);
     if (ready()) {
+      onPlaying?.();
       log(args.durationMs === 0 ? "playing until Ctrl+C" : `playing for ${args.durationMs / 1_000} s`);
       await sleep(args.durationMs === 0 ? Infinity : args.durationMs, signal);
     }
