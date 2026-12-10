@@ -27,8 +27,10 @@ from_tags=$(tr ';,' '\n\n' <<< "$tags" | sed -n 's/^pr-\([1-9][0-9]*\)$/\1/p')
 
 swept=0
 for n in $(printf '%s\n%s\n' "$from_manifests" "$from_tags" | sed '/^$/d' | sort -un); do
-  read -r state closed < <(gh pr view "$n" --repo "$GITHUB_REPOSITORY" --json state,closedAt \
-    --jq '"\(.state) \(.closedAt // "")"')
+  # Into a variable first: a failure inside `read … < <(…)` would end the sweep without a word.
+  pr=$(gh pr view "$n" --repo "$GITHUB_REPOSITORY" --json state,closedAt --jq '"\(.state) \(.closedAt // "")"') ||
+    { echo "could not read PR #$n" >&2; exit 1; }
+  read -r state closed <<< "$pr"
   [ "$state" != OPEN ] || continue
   if [ -n "$closed" ] && [ $(($(date +%s) - $(date -d "$closed" +%s))) -lt "$settle" ]; then
     echo "PR #$n closed at $closed: left to its own cleanup run" >&2

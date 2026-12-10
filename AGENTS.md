@@ -2,7 +2,7 @@
 
 Browser platform of casual online games for friends: game catalog, anonymous sessions, join by code. Games plug into a shared platform core. First game: an original co-op puzzle platformer.
 
-**Stage: Phase B in progress** (`docs/ROADMAP.md`). Monorepo skeleton, CI, the platform web shell, rooms on the standard pool and the probe squares on the realtime pool exist, all local. Next: the rest of Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28), ADR-0006); each refinement session ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)–[#109](https://github.com/AndriiZakopets/pet-game/issues/109)) runs when its area is next. Work moves through task issues on GitHub; research tasks end in a report and a Proposed ADR that the owner accepts or rejects.
+**Stage: Phase B in progress** (`docs/ROADMAP.md`). Monorepo skeleton, CI, the platform web shell, rooms on the standard pool and the probe squares on the realtime pool exist; previews and staging deploy through the pipelines ([#141](https://github.com/AndriiZakopets/pet-game/issues/141)), production through a Release PR. Next: the rest of Phase B ([#28](https://github.com/AndriiZakopets/pet-game/issues/28), ADR-0006); each refinement session ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)–[#109](https://github.com/AndriiZakopets/pet-game/issues/109)) runs when its area is next. Work moves through task issues on GitHub; research tasks end in a report and a Proposed ADR that the owner accepts or rejects.
 
 ## Map
 
