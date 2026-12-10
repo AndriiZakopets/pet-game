@@ -489,8 +489,17 @@ async function main(): Promise<number> {
         signal: stopLive.signal,
       }),
     );
-    await Promise.race([rollbackPlaying.promise, rollbackRun]);
-    const rollbackRoom = await rollbackCode.promise;
+    const rollbackRoom = await Promise.race([
+      Promise.all([rollbackPlaying.promise, rollbackCode.promise]).then(([, code]) => code),
+      rollbackRun.then(
+        () => null,
+        () => null,
+      ), // the run ended before it played
+      sleep(30_000).then(() => null),
+    ]);
+    if (rollbackRoom === null) throw new Error("build B's bots did not start the game to roll back");
+    // Check 1 ends first: its old client must play on B, not be caught in the rollback.
+    const oldClientRun = await oldClient;
     await sleep(2_000);
     const rolledBackAt = Date.now();
     manifestOf(releases.a.standard, releases.a.realtime, base);
@@ -504,17 +513,22 @@ async function main(): Promise<number> {
       signal: stopLive.signal,
     }).catch((error: unknown) => failedRun({ status: "rejected", reason: error }, ""));
     let reachedA: number | null = null;
-    await until(rollbackDeadline, async () => {
+    const toA = async () => {
       if ((await store.get(rollbackRoom))?.location.build === BUILD_A.realtime) reachedA = Date.now() - rolledBackAt;
       return reachedA !== null;
-    });
+    };
+    if (simVersion.a === simVersion.b) await until(rollbackDeadline, toA);
+    else {
+      // A cannot read B's snapshot: the game must stay on B. Give B its poll and a safe point to (wrongly) move.
+      await until(rollbackDeadline, () => draining(rtB.url));
+      await until(Date.now() + 10_000, toA);
+    }
     log(`rolled-back game on build A after ${String(reachedA)} ms`);
     await sleep(PLAY_AFTER_MS);
     stopLive.abort();
-    const [rollback, newClientRun, oldClientRun] = await Promise.all([
+    const [rollback, newClientRun] = await Promise.all([
       rollbackRun.catch((error: unknown) => failedRun({ status: "rejected", reason: error }, rollbackRoom)),
       newClient,
-      oldClient,
     ]);
 
     // N-1 check 4: the start hand-off from each build's standard pool to the other's realtime pool.
@@ -559,6 +573,7 @@ async function main(): Promise<number> {
       rollback: { ...botRun(rollback), reachedA },
       crossPool,
       logs,
+      sameSimVersion: simVersion.a === simVersion.b,
       deadlineMs: DEADLINE_MS,
       maxResumeGapMs: MAX_RESUME_GAP_MS,
     });
