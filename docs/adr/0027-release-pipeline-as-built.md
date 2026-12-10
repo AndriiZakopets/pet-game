@@ -18,11 +18,13 @@
   - [ADR-0006](0006-stack.md) → task-4 follow-ups, "container image with sources and `node_modules` (`pnpm deploy`)": images are esbuild bundles (Decision 3). Its status line gets `Amended by ADR-0027 (date): images are bundles`.
   - [ADR-0003](0003-git-workflow.md) → Flow, step 4: the release is detected by the tag `v<version>` at the pushed commit, not the action's `release_created` output, and release-please runs as its CLI (Decision 4). Its status line gets `Amended by ADR-0027 (date): release detected by the tag at the commit`.
   - [ADR-0008](0008-code-hosting-ci.md) → Pipeline shape, `affected`: full-history checkouts with file contents, no `filter: blob:none` (Decision 8). Its status line gets `Amended by ADR-0027 (date): full checkouts where commits are diffed`.
-  - [ADR-0011](0011-environments-testing.md) → Previews and the test matrix:
-    - the preview runs a smaller Chromium spec, and the full suite stays on the in-runner stack (Decision 7);
-    - every preview can start a realtime game (Decision 7).
+  - [ADR-0011](0011-environments-testing.md):
+    - Previews and the test matrix: the preview runs a smaller Chromium spec, and the full suite stays on the in-runner stack (Decision 7);
+    - Previews: every preview can start a realtime game (Decision 7);
+    - the environments table, row "Realtime pool": the preview's URL is `https://rt.nonprod.game.snailz3.com/pr-<n>/b/<build>` (Decision 6);
+    - Form B, step 5: the joiner during the drain gets `migrate` to the record's URL, not `migrating` (Decision 2).
 
-    Its status line gets `Amended by ADR-0027 (date): the preview's e2e scope and its realtime container`.
+    Its status line gets `Amended by ADR-0027 (date): the preview's e2e scope and its realtime container, VM paths and the drain answer`.
 
 ## Context
 
