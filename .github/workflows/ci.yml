@@ -419,7 +419,7 @@ jobs:
   compat:
     # ADR-0011 → Deploy-during-game test, Form A (#142): the PR's build (B) takes over a game and a
     # lobby from the merge base's build (A), both pools of each on the runner, with bots playing.
-    # Ready pull requests whose room servers are affected; drafts skip it (≈ 1–2 min: about 1 min of it waits for build A's 30 s manifest poll and the play after).
+    # Ready pull requests whose room servers are affected; drafts skip it (≈ 3 min, most of it waiting for the servers' 30 s manifest polls). Form A, then live N-1 on the same builds.
     # Locally: `pnpm test:release`.
     needs: affected
     if: >-
@@ -447,7 +447,7 @@ jobs:
       - name: Setup (Node check, frozen install; no browsers)
         run: pnpm run setup --no-browsers
 
-      - name: Deploy during a game (Form A; build A is the merge base)
+      - name: Deploy during a game (Form A), then live N-1 (build A is the merge base)
         env:
           BASE: ${{ needs.affected.outputs.base }}
           TMPDIR: ${{ runner.temp }} # the run directory with the four servers' logs and the report
