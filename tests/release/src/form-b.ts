@@ -13,10 +13,11 @@
 // A failed release exits with its own code: it dropped its candidates (rollback scenario A) and the
 // bots are not judged. A passed release with a failed assertion (check.ts → checkStaging) exits 1,
 // after the promote: staging runs B. Bots that do not start on N (room creation failed, or the
-// realtime VM did not come up) are an infrastructure problem, judged after the release, which still
-// runs. Form B records on staging's manifest (`formB`; manifest.ts form-b): before anything else it
+// realtime VM did not come up) are an infrastructure problem: the release still runs, the job fails,
+// and with no failed assertion the builds stay `unjudged`, not `failed` (verdictOf). Form B records on staging's manifest (`formB`; manifest.ts form-b): before anything else it
 // holds the release's room-server builds as `unjudged` (fail closed: a run that dies keeps them
-// held), and a finished judgement then marks them `passed` (the hold lifts) or `failed`.
+// held), and a finished judgement then marks them `passed` (the hold lifts), `failed`, or leaves
+// them `unjudged`.
 // `promotable` refuses production while a held build is one staging runs (form-b-parts.ts →
 // formBSteps). A release Form B skips (no room server in it, or none on staging yet) records
 // nothing. The JSON
@@ -41,6 +42,7 @@ import {
   partBuilds,
   partsOf,
   startParts,
+  verdictOf,
 } from "./form-b-parts.ts";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -206,8 +208,13 @@ async function main(commit: string, command: readonly string[]): Promise<number>
       await sleep(PLAY_AFTER_MS);
       stop.abort();
 
+      // Only the parts that played on N are judged; the others are in `problems` (not started).
       const results = new Map<Part, BotRun>();
       for (const [part, { run }] of running) {
+        if (!playing.includes(part)) {
+          await Promise.allSettled([run]);
+          continue;
+        }
         const [result] = await Promise.allSettled([run]);
         if (result !== undefined) results.set(part, botRun(result));
       }
@@ -222,11 +229,15 @@ async function main(commit: string, command: readonly string[]): Promise<number>
         deadlineMs: DEADLINE_MS,
         maxResumeGapMs: MAX_RESUME_GAP_MS,
       };
-      const all = [...problems, ...checkStaging(report)];
-      const ok = all.length === 0;
-      console.log(JSON.stringify({ ...report, ok, problems: all }, null, 2));
-      log(ok ? "passed" : `failed: ${all.length} problems`);
-      return ok;
+      const judgement = { notStarted: problems, failed: checkStaging(report) };
+      const verdict = verdictOf(judgement);
+      console.log(JSON.stringify({ ...report, verdict, ...judgement }, null, 2));
+      log(
+        verdict === "passed"
+          ? "passed"
+          : `${verdict}: ${judgement.failed.length} failed assertions, ${judgement.notStarted.length} parts not started on N`,
+      );
+      return judgement;
     },
   });
 }

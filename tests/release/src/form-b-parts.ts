@@ -92,25 +92,41 @@ export function arrivedAt(
 /** What Form B records on a release's room-server builds (manifest.ts form-b). */
 export type Verdict = "unjudged" | "passed" | "failed";
 
+/** What the judgement found: parts whose bots never played on N, and failed assertions of those that did. */
+export interface Judgement {
+  readonly notStarted: readonly string[];
+  readonly failed: readonly string[];
+}
+
+/**
+ * A failed assertion is `failed`. Bots that never played on N (an infrastructure problem) judged
+ * nothing, so with no failed assertion the builds stay `unjudged`: the `form_b_rerelease` dispatch
+ * may lift that, never a `failed` hold (form-b-rerelease.sh).
+ */
+export function verdictOf(judgement: Judgement): Verdict {
+  if (judgement.failed.length > 0) return "failed";
+  return judgement.notStarted.length > 0 ? "unjudged" : "passed";
+}
+
 /**
  * Form B around one release, failing closed: the release's builds are held as `unjudged` before
  * anything else, so a run that dies later (a timeout, a cancel, a failed manifest read) leaves them
- * held and a retry cannot promote them unjudged; only a finished judgement replaces the hold. A
- * failed release is not judged: its builds never ran, so their hold is inert.
+ * held and a retry cannot promote them unjudged; only a finished judgement replaces the hold
+ * (`verdictOf`). A failed release is not judged: its builds never ran, so their hold is inert.
  */
 export async function formBSteps(steps: {
   readonly record: (verdict: Verdict) => Promise<void>;
   readonly start: () => Promise<void>;
   readonly release: () => Promise<number>;
-  readonly judge: () => Promise<boolean>;
+  readonly judge: () => Promise<Judgement>;
 }): Promise<number> {
   await steps.record("unjudged");
   await steps.start();
   const status = await steps.release();
   if (status !== 0) return status;
-  const ok = await steps.judge();
-  await steps.record(ok ? "passed" : "failed");
-  return ok ? 0 : 1;
+  const verdict = verdictOf(await steps.judge());
+  await steps.record(verdict);
+  return verdict === "passed" ? 0 : 1;
 }
 
 /** The release's room-server builds, `<deployable>=<build>`, for the parts Form B runs. */

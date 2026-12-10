@@ -2,7 +2,17 @@
 import type { RunSummary } from "@pet-game/bots/run";
 import type { ReleaseManifest } from "@pet-game/release-manifest";
 import { describe, expect, it } from "vitest";
-import { type Part, arrivedAt, expectsMove, formBSteps, partBuilds, partsOf, startParts } from "./form-b-parts.ts";
+import {
+  type Judgement,
+  type Part,
+  arrivedAt,
+  expectsMove,
+  formBSteps,
+  partBuilds,
+  partsOf,
+  startParts,
+  verdictOf,
+} from "./form-b-parts.ts";
 
 const SHA = "a".repeat(40);
 const GAME = "probe-realtime";
@@ -123,7 +133,11 @@ describe("arrivedAt", () => {
   });
 });
 
-function steps(release: number, judge: () => Promise<boolean>) {
+const PASSED = { notStarted: [], failed: [] };
+const NOT_STARTED = ["the realtime bots did not start playing on staging's N (infrastructure): their run ended"];
+const ASSERTION = ["realtime: bot 2 resumed after 3100 ms (over 2000 ms)"];
+
+function steps(release: number, judge: () => Promise<Judgement>) {
   const calls: string[] = [];
   const run = formBSteps({
     record: async (verdict) => void calls.push(`record ${verdict}`),
@@ -135,10 +149,10 @@ function steps(release: number, judge: () => Promise<boolean>) {
 }
 
 it("holds the builds as unjudged before anything else, then records the judgement", async () => {
-  const passed = steps(0, async () => true);
+  const passed = steps(0, async () => PASSED);
   await expect(passed.run).resolves.toBe(0);
   expect(passed.calls).toEqual(["record unjudged", "start", "release", "judge", "record passed"]);
-  const failed = steps(0, async () => false);
+  const failed = steps(0, async () => ({ notStarted: [], failed: ASSERTION }));
   await expect(failed.run).resolves.toBe(1);
   expect(failed.calls.at(-1)).toBe("record failed");
 });
@@ -150,9 +164,24 @@ describe("formBSteps", () => {
     });
     await expect(dies.run).rejects.toThrow("manifest-get failed");
     expect(dies.calls).toEqual(["record unjudged", "start", "release", "judge"]);
-    const releaseFailed = steps(3, async () => true);
+    const releaseFailed = steps(3, async () => PASSED);
     await expect(releaseFailed.run).resolves.toBe(3);
     expect(releaseFailed.calls).toEqual(["record unjudged", "start", "release"]);
+  });
+
+  it("records bots that never played on N as unjudged, and still fails the job", async () => {
+    const notStarted = steps(0, async () => ({ notStarted: NOT_STARTED, failed: [] }));
+    await expect(notStarted.run).resolves.toBe(1);
+    expect(notStarted.calls.at(-1)).toBe("record unjudged");
+  });
+});
+
+describe("verdictOf", () => {
+  it("fails on a failed assertion, even when another part never started; holds unjudged when nothing failed but a part never started", () => {
+    expect(verdictOf(PASSED)).toBe("passed");
+    expect(verdictOf({ notStarted: [], failed: ASSERTION })).toBe("failed");
+    expect(verdictOf({ notStarted: NOT_STARTED, failed: [] })).toBe("unjudged");
+    expect(verdictOf({ notStarted: NOT_STARTED, failed: ASSERTION })).toBe("failed");
   });
 });
 
