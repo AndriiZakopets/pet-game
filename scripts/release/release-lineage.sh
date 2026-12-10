@@ -92,11 +92,13 @@ smoke() { pnpm --silent --filter @pet-game/bots smoke -- "$@"; }
 if [ -n "$standard_url" ]; then
   smoke --url="$standard_url" --build="$STANDARD_BUILD"
 fi
-# Staging also plays a realtime game through the standard build it would run (the dark one, or the
-# live one when only other deployables changed), so a realtime pool that never answers fails the
-# release (#197). It wakes the VM; it can take minutes on a cold VM (apps/bots/src/smoke.ts).
-if [ "$lineage" = staging ] && [ -n "$STANDARD_IMAGE$REALTIME_IMAGE" ]; then
-  smoke --url="${standard_url:-$(deploy main-url "$lineage")}" --game=probe-realtime
+# Staging also plays a realtime game through the dark standard build, which hands off to the
+# realtime candidate when the release has one, so a realtime pool that never answers fails the
+# release (#197). It wakes the VM; it can take minutes on a cold VM (apps/bots/src/smoke.ts). A
+# release without a standard build skips it: the live build would hand off to the current realtime
+# build, not the candidate (#200).
+if [ "$lineage" = staging ] && [ -n "$standard_url" ]; then
+  smoke --url="$standard_url" --game=probe-realtime
 fi
 if [ -n "$standard_url" ] && [ "$lineage" = staging ]; then
   smoke --url="$standard_url" --build="$STANDARD_BUILD" --repeat-for="$CANARY_SECONDS"
