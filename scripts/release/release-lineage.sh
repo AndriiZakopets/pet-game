@@ -99,9 +99,7 @@ fi
 # build, not the candidate (#200).
 if [ "$lineage" = staging ] && [ -n "$standard_url" ]; then
   smoke --url="$standard_url" --game=probe-realtime
-fi
-if [ -n "$standard_url" ] && [ "$lineage" = staging ]; then
-  smoke --url="$standard_url" --build="$STANDARD_BUILD" --repeat-for="$CANARY_SECONDS"
+  smoke --url="$standard_url" --build="$STANDARD_BUILD" --repeat-for="$CANARY_SECONDS" # 3. canary
 fi
 if [ -n "$web_url" ]; then
   served=$(curl -sSf "${web_url%/}/build.txt")
