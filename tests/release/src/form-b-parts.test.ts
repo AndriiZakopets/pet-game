@@ -9,6 +9,7 @@ import {
   arrivedAt,
   expectsMove,
   formBSteps,
+  inGameMovesOfHealth,
   judgeParts,
   partBuilds,
   partsOf,
@@ -387,5 +388,18 @@ describe("partBuilds", () => {
     ]);
     expect(partBuilds(["realtime"], { BUILD: "x", REALTIME_BUILD: "y" })).toEqual(["room-server-realtime=y"]);
     expect(() => partBuilds(["lobby"], {})).toThrow(/no build id/);
+  });
+});
+
+describe("inGameMovesOfHealth", () => {
+  it("reads N's flag, and null for a body without it, an empty body or one that is not JSON", () => {
+    expect(inGameMovesOfHealth('{"status":"ok","inGameMoves":true}')).toBe(true);
+    expect(inGameMovesOfHealth('{"status":"ok","inGameMoves":false}')).toBe(false);
+    expect(inGameMovesOfHealth('{"status":"ok"}')).toBeNull();
+    expect(inGameMovesOfHealth('{"inGameMoves":"yes"}')).toBeNull();
+    // Release run 48651386140: N was already removed after the move, "Unexpected end of JSON input".
+    expect(inGameMovesOfHealth("")).toBeNull();
+    expect(inGameMovesOfHealth("<html>502</html>")).toBeNull();
+    expect(inGameMovesOfHealth("null")).toBeNull();
   });
 });

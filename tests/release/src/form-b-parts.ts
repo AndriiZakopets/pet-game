@@ -114,6 +114,21 @@ export function verdictOf(judgement: Judgement): Verdict {
 }
 
 /**
+ * `inGameMoves` from the text of a room server's `/health`: `null` when it is not a boolean there,
+ * including an empty or non-JSON body (a build from before #206, or a server already going away).
+ */
+export function inGameMovesOfHealth(text: string): boolean | null {
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const value = typeof body === "object" && body !== null && "inGameMoves" in body ? body.inGameMoves : null;
+  return typeof value === "boolean" ? value : null;
+}
+
+/**
  * N kept the realtime room in its game: no bot moved and none is on B. That is N's side, never B's
  * (N moves a room whatever B does), usually N running without in-game moves because its VM booted
  * before the supervisor set `IN_GAME_MOVES` (ADR-0007 → Joiners during a drain). The move into B
@@ -156,17 +171,13 @@ export function judgeParts(
       ...report,
       realtime: part === "realtime" ? run : null,
       lobby: part === "lobby" ? run : null,
-      // N kept its room: rule 1 (it stays and plays on) instead of the move.
+      // N kept its room: rule 1 (it stays and plays on) instead of the move, checked there.
       sameSimVersion: stayed ? false : report.sameSimVersion,
     });
     if (!stayed) {
       judged.set(part, { notStarted: null, failed, untested: null });
       continue;
     }
-    run.bots.forEach((bot, i) => {
-      if (bot.status !== "playing")
-        failed.push(`realtime bot ${i + 1} ended ${bot.status} on N: the room did not play on (rule 1)`);
-    });
     if (nInGameMoves === true)
       failed.push("N had in-game moves and still kept the realtime room in its game (assertion 4)");
     const untested =

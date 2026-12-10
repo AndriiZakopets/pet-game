@@ -261,6 +261,17 @@ function checkOnB(name: "realtime" | "lobby", run: StagingRun, group: BotRun): s
   return problems;
 }
 
+/** Rule 1 (`live-compatibility.md`): a realtime room B cannot take stays on N and plays on there. */
+function checkStayed(run: StagingRun, group: BotRun): string[] {
+  if (group.bots.some((b) => b.url === run.targets.realtime))
+    return ["the realtime room moved to a build of another simVersion (live-compatibility.md rule 1)"];
+  return group.bots.flatMap((bot, i) =>
+    bot.status === "playing"
+      ? []
+      : [`realtime bot ${i + 1} ended ${bot.status} on N: the room did not play on (rule 1)`],
+  );
+}
+
 /** Form B's assertions 1–4 (assertions 5 and 6 need the servers' logs: Form A only). */
 export function checkStaging(run: StagingRun): string[] {
   const problems: string[] = [];
@@ -270,8 +281,7 @@ export function checkStaging(run: StagingRun): string[] {
     problems.push(...checkPlayers("realtime", run.realtime, moves, 1 + moves, run.maxResumeGapMs));
     if (run.sameSimVersion)
       problems.push(...checkBotContinuity(run.realtime), ...checkOnB("realtime", run, run.realtime));
-    else if (run.realtime.bots.some((b) => b.url === run.targets.realtime))
-      problems.push("the realtime room moved to a build of another simVersion (live-compatibility.md rule 1)");
+    else problems.push(...checkStayed(run, run.realtime));
   }
   if (run.lobby !== null)
     problems.push(...checkPlayers("lobby", run.lobby, 1, 1, run.maxResumeGapMs), ...checkOnB("lobby", run, run.lobby));
