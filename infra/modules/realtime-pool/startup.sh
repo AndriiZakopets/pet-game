@@ -18,23 +18,25 @@ MDB=http://metadata.google.internal/computeMetadata/v1
 md() { curl -fsS -H 'Metadata-Flavor: Google' "$MDB/instance/attributes/$1"; }
 log() { echo "rt-boot: $*" | tee /dev/console; }
 
+# The guard starts first, so it runs even if anything below fails. It fails closed: a missing
+# heartbeat file counts as idle since the epoch.
+idle_min=$(md rt-idle-min 2> /dev/null || echo 15)
+if [ "$idle_min" -gt 0 ]; then
+  mkdir -p /var/lib/rt/state && touch /var/lib/rt/state/active || true
+  limit=$(((idle_min + 10) * 60))
+  systemctl stop rt-guard.service > /dev/null 2>&1 || true
+  systemctl reset-failed rt-guard.service > /dev/null 2>&1 || true
+  systemd-run --unit=rt-guard --description='realtime VM idle guard' --property=Restart=always /bin/bash -c \
+    "while sleep 60; do age=\$((\$(date +%s) - \$(stat -c %Y /var/lib/rt/state/active 2> /dev/null || echo 0))); if [ \$age -ge $limit ]; then echo \"rt-guard: no rooms reported for \$age s, powering off\" > /dev/console; systemctl poweroff; fi; done" > /dev/null &&
+    log "guard started (${limit}s)" || log "guard did not start; the supervisor's idle stop still applies"
+fi
+
 # COS drops inbound traffic by default; the VPC firewall (rooms-public) narrows it further.
 iptables -w -A INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT
 iptables -w -A INPUT -p udp --dport 40000:40099 -j ACCEPT
 
 mkdir -p /var/lib/rt/supervisor/core /var/lib/rt/caddy-data /var/lib/rt/caddy-config /var/lib/rt/caddy-admin /var/lib/rt/state
 chmod 700 /var/lib/rt/caddy-admin
-# The guard starts first, so it runs even if everything below fails.
-idle_min=$(md rt-idle-min 2> /dev/null || echo 15)
-if [ "$idle_min" -gt 0 ]; then
-  touch /var/lib/rt/state/active
-  limit=$(((idle_min + 10) * 60))
-  systemctl stop rt-guard.service > /dev/null 2>&1 || true
-  systemctl reset-failed rt-guard.service > /dev/null 2>&1 || true
-  systemd-run --unit=rt-guard --description='realtime VM idle guard' --property=Restart=always /bin/bash -c \
-    "while sleep 60; do age=\$((\$(date +%s) - \$(stat -c %Y /var/lib/rt/state/active))); if [ \$age -ge $limit ]; then echo \"rt-guard: no rooms reported for \$age s, powering off\" > /dev/console; systemctl poweroff; fi; done" > /dev/null
-  log "guard started (${limit}s)"
-fi
 
 md rt-supervisor-core > /var/lib/rt/supervisor/core/supervisor.ts
 md rt-supervisor-main > /var/lib/rt/supervisor/main.ts
