@@ -302,8 +302,9 @@ jobs:
 
   preview-sweep:
     # Previews of pull requests that are no longer open, which preview-cleanup.yml failed to remove
-    # or never ran for (scripts/release/preview-sweep.sh). After `staging`, so a merge's own
-    # cleanup run has finished. Never blocks a release: `promote` does not wait for it.
+    # or never ran for (scripts/release/preview-sweep.sh). It skips PRs closed in the last 15
+    # minutes, whose own cleanup run may still be going. Never blocks a release: `promote` does
+    # not wait for it.
     needs: [gate, staging]
     if: ${{ !cancelled() && needs.gate.result == 'success' }}
     runs-on: ubuntu-latest
