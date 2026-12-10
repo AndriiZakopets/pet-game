@@ -25,8 +25,15 @@ export interface ReleaseRun {
   /** The probe-realtime room (7 bots, handed off to the realtime pool) and the probe-event lobby (4 bots). */
   readonly realtime: BotRun;
   readonly lobby: BotRun;
-  /** The eighth player, who joined the realtime room after the switch. */
+  /** The eighth player, who joined the realtime room once build A drained. */
   readonly joiner: BotRun;
+  /** When the joiner started (ms since the epoch). */
+  readonly joinerStartedAt: number;
+  /**
+   * A room created through build A's standard pool once it drained, as a tab still on the old release
+   * would, with one player in its lobby; `build`: the build its record names at the end.
+   */
+  readonly latecomer: BotRun & { readonly build: string | null };
   /** Log lines of build A's processes and of build B's. */
   readonly logs: { readonly a: readonly LogLine[]; readonly b: readonly LogLine[] };
   /** When the manifest switched to build B (ms since the epoch). */
@@ -40,16 +47,49 @@ export interface ReleaseRun {
   readonly maxResumeGapMs: number;
 }
 
+export const SIZES = { realtime: 7, lobby: 4, joiner: 1, latecomer: 1 } as const;
+export const BUILD_B = { standard: "b1", realtime: "rb1" } as const;
+export const BUILD_A = { standard: "a1", realtime: "ra1" } as const;
 const MOVED = "room moved to the manifest's build";
+const DRAINING = "draining: the release manifest names another build";
 const RESUMED = "game resumed at its safe point";
 
 function at(line: LogLine): number {
   return Date.parse(line.time);
 }
 
+/** When both of build A's processes logged that they drain; `null`: one never did. */
+export function drainedAt(logs: readonly LogLine[]): number | null {
+  const times = [BUILD_A.standard, BUILD_A.realtime].map((build) =>
+    logs.find((l) => l.message === DRAINING && l.build === build),
+  );
+  return times.every((l) => l !== undefined) ? Math.max(...times.map((l) => at(l))) : null;
+}
+
+/** Assertion 1's identity part: the group's size, and every room view naming the bot's own playerId and the room. */
+function checkIdentity(name: keyof typeof SIZES, run: BotRun): string[] {
+  const problems: string[] = [];
+  if (run.bots.length !== SIZES[name])
+    problems.push(`${name}: ${run.bots.length} bots, not ${SIZES[name]} (assertion 1)`);
+  run.bots.forEach((bot, i) => {
+    for (const view of [bot.firstView, bot.lastView])
+      if (view?.you !== bot.playerId || view.code !== run.room)
+        problems.push(
+          `${name} bot ${i + 1} was ${JSON.stringify(view)}, not ${JSON.stringify({ you: bot.playerId, code: run.room })} (assertion 1)`,
+        );
+  });
+  return problems;
+}
+
 /** Assertions 1 and 2 for one group of bots that were in the room before the switch. */
-function checkPlayers(name: string, run: BotRun, moves: number, migrates: number, maxGapMs: number): string[] {
-  const problems = run.problems.map((p) => `${name}: ${p}`);
+function checkPlayers(
+  name: "realtime" | "lobby",
+  run: BotRun,
+  moves: number,
+  migrates: number,
+  maxGapMs: number,
+): string[] {
+  const problems = [...run.problems.map((p) => `${name}: ${p}`), ...checkIdentity(name, run)];
   run.bots.forEach((bot, i) => {
     const who = `${name} bot ${i + 1}`;
     if (bot.seat === null || bot.firstSeat !== bot.seat)
@@ -99,13 +139,16 @@ function checkContinuity(run: ReleaseRun): string[] {
 }
 
 export function checkRelease(run: ReleaseRun): string[] {
-  const rooms = [run.realtime.room, run.lobby.room];
+  const rooms = [run.realtime.room, run.lobby.room, run.latecomer.room];
   const realtimeMoves = run.sameSimVersion ? 1 : 0;
   const problems = [
     // The realtime bots followed the start hand-off, then the move.
     ...checkPlayers("realtime", run.realtime, realtimeMoves, 1 + realtimeMoves, run.maxResumeGapMs),
     ...checkPlayers("lobby", run.lobby, 1, 1, run.maxResumeGapMs),
     ...run.joiner.problems.map((p) => `joiner: ${p}`),
+    ...checkIdentity("joiner", run.joiner),
+    ...run.latecomer.problems.map((p) => `latecomer: ${p}`),
+    ...checkIdentity("latecomer", run.latecomer),
   ];
   if (run.sameSimVersion) problems.push(...checkContinuity(run));
 
@@ -121,9 +164,18 @@ export function checkRelease(run: ReleaseRun): string[] {
   if (!run.sameSimVersion && run.reachedB.realtime !== null)
     problems.push("the realtime room moved to a build of another simVersion (live-compatibility.md rule 1)");
 
-  // Assertion 5: no room starts on A after the switch; the joiner got `migrate` and plays in the room.
+  // Assertion 5: no room starts on A after the switch. A draining process still answers
+  // `POST /api/rooms` (ADR-0007), so a room it creates must move to B on its first join; the joiner
+  // arrived during the drain, got `migrate` and plays in the room.
+  const drained = drainedAt(run.logs.a);
+  if (drained === null) problems.push("build A never logged that both its processes drain (assertion 5)");
+  else if (run.joinerStartedAt < drained) problems.push("the joiner arrived before build A drained (assertion 5)");
+  if (run.latecomer.build !== BUILD_B.standard)
+    problems.push(
+      `room ${run.latecomer.room}, created on build A after it drained, is on ${String(run.latecomer.build)}, not ${BUILD_B.standard} (assertion 5)`,
+    );
   for (const line of run.logs.a)
-    if (line.message === "room created" && at(line) >= run.switchedAt)
+    if (line.message === "room created" && at(line) >= run.switchedAt && line.roomId !== run.latecomer.room)
       problems.push(`build A created room ${String(line.roomId)} after the switch (assertion 5)`);
   if (run.joiner.room !== run.realtime.room)
     problems.push(`the joiner joined ${run.joiner.room}, not ${run.realtime.room} (assertion 5)`);
