@@ -8,8 +8,8 @@
 #     lineage `pr-<n>` (its own room records and manifest) and the channel as an allowed origin;
 #   - room-server-realtime: the PR's image in the `previews` repository and `manifests/pr-<n>.json`
 #     when affected, otherwise staging's entry; the nonprod VM runs it (#141, realtime supervisor).
-# Then the deploy smoke runs against the tag URL. Prints `web_url=` and `server_url=` lines (for
-# $GITHUB_OUTPUT). PR close: `deploy.sh preview-cleanup pr-<n>` (preview-cleanup.yml).
+# Then the deploy smoke runs against the tag URL. Prints `server_url=` and `web_url=` lines (for
+# $GITHUB_OUTPUT) as soon as each is known. PR close: `deploy.sh preview-cleanup pr-<n>` (preview-cleanup.yml).
 #
 #   preview.sh <pr number> <commit>       env: STANDARD, REALTIME = true|false (affected)
 set -euo pipefail
@@ -49,6 +49,7 @@ else
   [ -n "$standard_image" ] || { echo "staging has no room-server-standard yet; nothing to preview against" >&2; exit 1; }
 fi
 server_url=$(deploy tag-url "$lineage" "$standard_build")
+echo "server_url=$server_url" # each URL as soon as it is known, for the PR comment of a failed run
 
 # Web first: its channel URL is the origin the room server must allow.
 pnpm --filter @pet-game/web build >&2
@@ -56,6 +57,7 @@ archive_dir=$(mktemp -d)
 tar -czf "$archive_dir/web.tar.gz" -C apps/web firebase.json dist
 web_url=$(ROOM_SERVER_URL="$server_url" deploy web "$lineage" "$archive_dir/web.tar.gz" "$build")
 web_url=${web_url%/}
+echo "web_url=$web_url"
 
 # The manifest names this push's builds before any of them starts.
 m=$(mktemp)
@@ -81,5 +83,3 @@ EXTRA_ORIGINS=$web_url deploy standard "$lineage" "$standard_image" "$standard_b
 
 pnpm --silent --filter @pet-game/bots smoke -- --url="$server_url" --build="$standard_build" >&2
 
-echo "web_url=$web_url"
-echo "server_url=$server_url"
