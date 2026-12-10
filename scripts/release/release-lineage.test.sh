@@ -7,6 +7,7 @@
 #     (a promotion), and "" names none;
 #   - the web release carries the earlier release's archive and records it;
 #   - staging's smoke also plays a realtime game through the dark build (#197);
+#   - form-b-rerelease.sh re-releases staging's room-server images under Form B;
 #   - promote writes the manifest before traffic and web-live; a failed smoke drops the candidates
 #     and untags the dark revision (rollback scenario A).
 # Run: bash scripts/release/release-lineage.test.sh (CI: ci.yml → checks, after setup).
@@ -144,6 +145,38 @@ check "a production release succeeds" grep -q '^production now runs' "$tmp/out"
 check "a production release skips the realtime smoke" test "$(grep -c 'game=probe-realtime' "$tmp/calls")" = 0
 check "a production release does not read simVersions off the image" test "$(grep -c '^sim-versions' "$tmp/calls")" = 0
 check "a production release records staging's simVersions" test "$(field "$tmp/bucket/production.json" 'deployables.room-server-realtime.simVersions.probe-realtime')" = 3
+
+# form-b-rerelease.sh: staging's current room-server images go out again as this run's build,
+# with their own commits and simVersions, under Form B, at staging's commit.
+cat > "$tmp/bin/form-b" <<'STUB'
+#!/usr/bin/env bash
+{ echo "form-b $*"; env | grep -E '^(BUILD|STANDARD_IMAGE|STANDARD_COMMIT|REALTIME_IMAGE|REALTIME_COMMIT|REALTIME_SIM_VERSIONS|WEB_ARCHIVE)=' | sort; } > "$STATE/rerelease"
+STUB
+chmod +x "$tmp/bin/form-b"
+rerelease() { # rerelease [VAR=value…]
+  env STATE=$tmp DEPLOY_SH="$tmp/bin/deploy.sh" FORM_B="$tmp/bin/form-b" GITHUB_SHA=1234567890abcdef GITHUB_RUN_NUMBER=42 \
+    STANDARD_IMAGE= REALTIME_IMAGE= WEB_ARCHIVE= "$@" bash "$here/form-b-rerelease.sh" > "$tmp/out" 2>&1
+}
+S=$(printf 'c%.0s' $(seq 40)); R=$(printf 'd%.0s' $(seq 40))
+cat > "$tmp/bucket/staging.json" <<JSON
+{ "version": 1, "lineage": "staging", "commit": "$(printf 'b%.0s' $(seq 40))",
+  "deployables": {
+    "room-server-standard": { "commit": "$S", "build": "s1", "image": "$IMAGE_S" },
+    "room-server-realtime": { "commit": "$R", "build": "r1", "image": "$IMAGE_R", "simVersions": { "probe-realtime": 4 } } },
+  "formB": { "commit": "$R", "held": { "room-server-realtime": { "build": "r1", "why": "failed" } } } }
+JSON
+rerelease
+check "a re-release runs Form B around release-lineage.sh at staging's commit" \
+  grep -q "^form-b --commit=$(printf 'b%.0s' $(seq 40)) -- .*release-lineage.sh staging $(printf 'b%.0s' $(seq 40))\$" "$tmp/rerelease"
+check "a re-release builds as this run" grep -qx 'BUILD=1234567-r42' "$tmp/rerelease"
+check "a re-release takes the standard image and commit" grep -qx "STANDARD_COMMIT=$S" "$tmp/rerelease"
+check "a re-release takes the realtime image" grep -qx "REALTIME_IMAGE=$IMAGE_R" "$tmp/rerelease"
+check "a re-release takes the realtime entry's simVersions" grep -qx 'REALTIME_SIM_VERSIONS={"probe-realtime":4}' "$tmp/rerelease"
+check "a re-release carries no web release" grep -qx 'WEB_ARCHIVE=' "$tmp/rerelease"
+rm -f "$tmp/rerelease"
+rerelease STANDARD_IMAGE="$IMAGE_S"
+check "a re-release refuses a run that built something" grep -q 'built new deployables' "$tmp/out"
+check "a refused re-release runs no Form B" test ! -e "$tmp/rerelease"
 
 if [ "$fail" -ne 0 ]; then cat "$tmp/calls" "$tmp/out"; exit 1; fi
 echo "release-lineage: all cases passed"

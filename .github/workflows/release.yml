@@ -9,7 +9,9 @@
 #
 # - Production credentials exist only here: the deploy-release identity is bound to this file on
 #   refs/heads/main (infra/bootstrap/wif.tf). Triggers stay `push` to main and `workflow_dispatch`
-#   (never pull_request_target or workflow_run). A dispatch on main retries a failed promotion.
+#   (never pull_request_target or workflow_run). A dispatch on main retries a failed promotion;
+#   with `form_b_rerelease` its staging job re-releases staging's room servers under Form B instead
+#   (scripts/release/form-b-rerelease.sh).
 # - One release at a time, never cancelled (ADR-0003). A run that waits replaces an older waiting
 #   one; the newer run catches up, because `plan` compares with the commit staging last released.
 # - Third-party actions are not allowed (docs/runbooks/github-settings.md): Google Cloud access is
@@ -22,6 +24,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      form_b_rerelease:
+        description: "Re-release staging's room-server images as new builds under Form B, to lift a hold no code change is needed for (runbook → Form B)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -278,8 +285,9 @@ jobs:
     needs: [gate, plan, infra, build]
     if: ${{ !cancelled() && needs.gate.result == 'success' && needs.plan.result == 'success' && needs.infra.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
-    # About 28 min at worst: deploy, smokes and canary (≈ 18 min with the realtime smoke waiting up
-    # to 8 min for a stopped VM), Form B's bots starting on N (≤ 4 min), the drain (≤ 5 min) and 10 s more.
+    # About 32 min at worst: Form B's bots starting on N (≤ 8½ min: each part up to 4 min, 20 s
+    # apart), deploy, smokes and canary (≈ 18 min with the realtime smoke waiting up to 8 min for a
+    # stopped VM), the drain (≤ 5 min) and 10 s more.
     timeout-minutes: 40
     permissions:
       contents: read
@@ -302,7 +310,11 @@ jobs:
           provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service-account: ${{ vars.GCP_DEPLOY_RELEASE_SA }}
       - name: Release staging, bots playing through it (Form B)
-        run: node tests/release/src/form-b.ts -- scripts/release/release-lineage.sh "$LINEAGE" "$GITHUB_SHA"
+        if: ${{ inputs.form_b_rerelease != true }}
+        run: node tests/release/src/form-b.ts --commit="$GITHUB_SHA" -- scripts/release/release-lineage.sh "$LINEAGE" "$GITHUB_SHA"
+      - name: Re-release staging's room servers under Form B (dispatch, form_b_rerelease)
+        if: ${{ inputs.form_b_rerelease == true }}
+        run: scripts/release/form-b-rerelease.sh
 
   preview-sweep:
     # Previews of pull requests that are no longer open, which preview-cleanup.yml failed to remove
