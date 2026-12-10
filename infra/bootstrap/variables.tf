@@ -89,7 +89,8 @@ variable "cpu_quota" {
 }
 
 variable "agent_google_account" {
-  description = "Email of the dedicated agent Google account (ADR-0012) that may impersonate agent-reader. Empty until the owner creates it."
+  description = "Email of the dedicated agent Google account (ADR-0012) that may impersonate agent-reader. Empty means no impersonation grant."
   type        = string
-  default     = ""
+  # The owner's agent account, created and granted in runbook step 10 (2026-12-10).
+  default = "snailz839bot@gmail.com"
 }
