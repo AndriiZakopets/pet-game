@@ -4,7 +4,11 @@
 // so it is gated on the `ci.yml` run of its push to `main`. A commit no PR produced raises the
 // alarm. Pure: check-gate.ts gathers the facts with `gh` and acts on the decision.
 
-/** The branch release-please keeps its Release PR on (ADR-0003 → Branches). */
+/**
+ * The branch release-please keeps its Release PR on (ADR-0003 → Branches). It has no component
+ * suffix only because release-please-config.json sets `separate-pull-requests: false` (17.12.0
+ * would otherwise default to separate PRs for a single package, on `…--components--pet-game`).
+ */
 export const RELEASE_PR_BRANCH = "release-please--branches--main";
 
 export interface PullFacts {

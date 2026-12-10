@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type CiRun, type PullFacts, RELEASE_PR_BRANCH, decideGate } from "./gate.ts";
 
@@ -24,6 +25,16 @@ const run = (over: Partial<CiRun> = {}): CiRun => ({
 });
 
 describe("release gate", () => {
+  it("knows the Release PR by the branch release-please opens it on", () => {
+    // release-please 17.12.0 (build/src/manifest.js, plugins/merge.js): one Release PR for the
+    // whole repository on release-please--branches--main when separate-pull-requests is false.
+    expect(RELEASE_PR_BRANCH).toBe("release-please--branches--main");
+    const config: unknown = JSON.parse(
+      readFileSync(new URL("../../release-please-config.json", import.meta.url), "utf8"),
+    );
+    expect(config).toMatchObject({ "separate-pull-requests": false });
+  });
+
   it("deploys a PR merge whose last CI run passed", () => {
     expect(decideGate(MERGE, [pr()], [run()])).toEqual({
       kind: "deploy",
