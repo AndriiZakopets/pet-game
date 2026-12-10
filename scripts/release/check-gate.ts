@@ -9,42 +9,11 @@
 // issues: write); writes `pr` and `release_pr` to $GITHUB_OUTPUT when set.
 import { appendFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { type CiRun, type PullFacts, decideGate } from "./gate.ts";
+import { type CiRun, decideGate } from "./gate.ts";
+import { api, env, pullsOf } from "./github.ts";
 
 const WAIT_MS = 30_000;
 const DEADLINE_MS = 40 * 60_000;
-
-function env(name: string): string {
-  const value = process.env[name];
-  if (value === undefined || value === "") throw new Error(`${name} is not set`);
-  return value;
-}
-
-const API = process.env["GITHUB_API_URL"] ?? "https://api.github.com";
-
-async function api(path: string, init: { method?: string; body?: unknown } = {}): Promise<unknown> {
-  const response = await fetch(`${API}/${path}`, {
-    method: init.method ?? "GET",
-    headers: {
-      accept: "application/vnd.github+json",
-      authorization: `Bearer ${env("GITHUB_TOKEN")}`,
-      "x-github-api-version": "2022-11-28",
-      ...(init.body === undefined ? {} : { "content-type": "application/json" }),
-    },
-    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-  });
-  if (!response.ok)
-    throw new Error(`GitHub API ${init.method ?? "GET"} ${path}: ${response.status} ${await response.text()}`);
-  return response.json();
-}
-
-interface RawPull {
-  number: number;
-  merged_at: string | null;
-  merge_commit_sha: string | null;
-  base: { ref: string };
-  head: { ref: string; sha: string };
-}
 
 interface RawRun {
   event: string;
@@ -52,19 +21,6 @@ interface RawRun {
   status: string;
   conclusion: string | null;
   created_at: string;
-}
-
-async function pullsOf(repo: string, sha: string): Promise<PullFacts[]> {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the GitHub REST response shape (commits/{sha}/pulls)
-  const raw = (await api(`repos/${repo}/commits/${sha}/pulls`)) as RawPull[];
-  return raw.map((p) => ({
-    number: p.number,
-    mergedAt: p.merged_at,
-    mergeCommitSha: p.merge_commit_sha,
-    baseRef: p.base.ref,
-    headRef: p.head.ref,
-    headSha: p.head.sha,
-  }));
 }
 
 async function ciRuns(repo: string, headSha: string): Promise<CiRun[]> {

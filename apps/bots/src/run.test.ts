@@ -231,8 +231,9 @@ describe("bots", () => {
       expect(bot.url).toBe(r2.url);
       expect(bot.simVersion).toBe(game.simVersion);
     }
-    // Each bot told of both migrates: the start hand-off to r1, then the move to r2.
-    expect(migrated.toSorted()).toEqual([`0 ${r1.url}`, `0 ${r2.url}`, `1 ${r1.url}`, `1 ${r2.url}`]);
+    // Each bot told of both migrates: the start hand-off to r1, then the move to r2. Both sides are
+    // sorted: the ports are random, so r2's URL may sort before r1's (#205).
+    expect(migrated.toSorted()).toEqual([`0 ${r1.url}`, `0 ${r2.url}`, `1 ${r1.url}`, `1 ${r2.url}`].toSorted());
     expect((await store.get(summary.room))?.location.build).toBe("r2");
   }, 30_000);
 

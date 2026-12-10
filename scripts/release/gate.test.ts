@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type CiRun, type PullFacts, RELEASE_PR_BRANCH, decideGate } from "./gate.ts";
+import { type CiRun, type PullFacts, RELEASE_PR_BRANCH, decideGate, pushRunNeeded } from "./gate.ts";
 
 const MERGE = "m".repeat(40);
 const HEAD = "h".repeat(40);
@@ -86,5 +86,24 @@ describe("release gate", () => {
     expect(decideGate(MERGE, [pr({ mergedAt: null })], [run()])).toEqual(alarm);
     expect(decideGate(MERGE, [pr({ mergeCommitSha: HEAD })], [run()])).toEqual(alarm);
     expect(decideGate(MERGE, [pr({ baseRef: "try/x" })], [run()])).toEqual(alarm);
+  });
+
+  // ci.yml's push run (#202): it skips its jobs only for a topic PR's squash merge into main, whose
+  // PR CI already passed; every other commit (the Release PR's, a direct push, a merge GitHub does
+  // not list yet) runs in full.
+  it("skips ci.yml's push run only for a topic PR's merge into main", () => {
+    expect(pushRunNeeded(MERGE, [pr()])).toBe(false);
+    expect(pushRunNeeded(MERGE, [pr({ headRef: RELEASE_PR_BRANCH })])).toBe(true);
+    expect(pushRunNeeded(MERGE, [])).toBe(true);
+    // The open Release PR's branch contains main's commits, so GitHub lists it for them too.
+    expect(
+      pushRunNeeded(MERGE, [pr({ number: 9, headRef: RELEASE_PR_BRANCH, mergedAt: null, mergeCommitSha: null })]),
+    ).toBe(true);
+    expect(
+      pushRunNeeded(MERGE, [pr(), pr({ number: 9, headRef: RELEASE_PR_BRANCH, mergedAt: null, mergeCommitSha: null })]),
+    ).toBe(false);
+    expect(pushRunNeeded(MERGE, [pr({ mergeCommitSha: HEAD })])).toBe(true);
+    expect(pushRunNeeded(MERGE, [pr({ mergedAt: null })])).toBe(true);
+    expect(pushRunNeeded(MERGE, [pr({ baseRef: "try/x" })])).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 // Conventional Commits (ADR-0003, docs/standards/ai-agents.md → Branches and pull requests 4).
-// Used by the `commit-msg` git hook (.githooks/commit-msg) and the CI `pr-title` job
+// Used by the `commit-msg` git hook (.githooks/commit-msg) and the CI `pr` job
 // (.github/workflows/pr.yml): with squash merges the PR title becomes the commit on main.
 // Tests: scripts/commitlint/config.test.ts (also Dependabot's and release-please's titles, ADR-0020).
 export default {

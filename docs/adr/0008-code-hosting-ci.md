@@ -71,7 +71,7 @@ Facts that shape it (research → "Facts"):
   1. `affected`: `turbo query affected` over a full-history checkout with file contents (`fetch-depth: 0`, no `filter: blob:none`), diffed with `--no-renames`. *(Amended by ADR-0027, 2026-12-10: full checkouts.)*
   2. `checks`: lint, typecheck, unit and property tests, `formatjs verify` in one job.
   3. `mutation` (StrykerJS incremental), only when core is affected. Stryker's incremental file is persisted in the Actions cache between runs (ADR-0006 follow-up).
-  4. `e2e` in Chromium only, on every push of a ready PR when `web`, a game client or a room server is affected: the full suite on the in-runner stack, and a smaller spec against the PR's preview. Firefox and WebKit run on staging before production. *(Amended by ADR-0011, 2026-12-06: e2e scope per PR and when previews run.)* *(Amended by ADR-0027, 2026-12-10: the preview's e2e scope.)*
+  4. `e2e` in Chromium only, on every push of a ready PR when `web`, a game client or a room server is affected: the full suite on the in-runner stack, and a smaller spec against the PR's preview. Firefox and WebKit run on staging before production. *(Amended by ADR-0011, 2026-12-06: e2e scope per PR and when previews run.)* *(Amended by ADR-0027, 2026-12-10: the preview's e2e scope.)* *(Amended by the owner, 2026-12-10, [#202](https://github.com/AndriiZakopets/pet-game/issues/202): previews are switched off, so the preview spec does not run; ADR-0011 → Previews.)*
   5. `preview` for affected deployables, on a ready PR or a draft labelled `preview` or `do-not-merge`. *(Amended by ADR-0011, 2026-12-06: e2e scope per PR and when previews run.)*
   - `cancel-in-progress` on each ref.
   - Turborepo cache (`.turbo`) in the Actions cache, inside its 10 GB limit (ADR-0006 follow-up). Vercel Remote Cache is not used: it would add a vendor outside Google Cloud.
@@ -81,7 +81,7 @@ Facts that shape it (research → "Facts"):
   - Staging, then smoke and canary. Production gets the **same digests** only when a Release PR merges (ADR-0003, ADR-0007). Stages from `docs/runbooks/release-and-rollback.md`. *(Amended by ADR-0003, 2026-12-06: promotion on release.)*
 - **Scheduled:** a weekly full mutation run and the rollback drill.
 - **Estimated usage:** about 2,160 minutes in an active month without mitigation. That drops to about 1,700 with `cancel-in-progress` and 1-core runners for light jobs, and to about 1,450 if e2e runs once per PR (research → section 2).
-- **CI scope is never cut to save Actions minutes.** The levers that trim it (e2e once per PR and the others ADR-0011 lists) are optional optimisations, off by default, turned on only for speed or noise. If the allowance runs out, the owner makes the repository public or buys GitHub Pro. *(Amended by ADR-0011, 2026-12-06.)*
+- **CI scope is never cut to save Actions minutes.** The levers that trim it (e2e once per PR and the others ADR-0011 lists) are optional optimisations, off by default, turned on only for speed or noise. If the allowance runs out, the owner makes the repository public or buys GitHub Pro. *(Amended by ADR-0011, 2026-12-06.)* *(Amended by the owner, 2026-12-10, [#202](https://github.com/AndriiZakopets/pet-game/issues/202): per-PR previews are the exception, switched off to save minutes; ADR-0011 → Previews.)*
 
 ### Deploy only what changed
 
@@ -167,3 +167,4 @@ The owner wants deploys to work this way (2026-12-05). How the images are split 
 - 2026-12-05, accepted (see Owner's verdict).
 - 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): release gate, `release.yml` promotion and the root-file rule follow ADR-0003 (squash and Release PR commits, promotion on release, release-please files exempt); the CI-minute rule, the allowance consequence and the 80 % Revisit-if mark follow ADR-0011 (CI never cut for budget), and so do Pipeline shape items 4 and 5 (e2e in Chromium on ready PRs, previews for ready PRs or labelled drafts); the task-3 proposal is marked adopted and Keyless access uses impersonation for every deploy step (ADR-0007, whose amendment had not reached this status line).
 - 2026-12-10, amended by ADR-0027 (Accepted): Pipeline shape items 1 (full checkouts) and 4 (the preview's smaller e2e spec) (#141).
+- 2026-12-10, amended by the owner ([#202](https://github.com/AndriiZakopets/pet-game/issues/202)): the CI-minute rule's exception for per-PR previews (switched off).

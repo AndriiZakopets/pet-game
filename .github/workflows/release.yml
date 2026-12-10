@@ -327,9 +327,9 @@ jobs:
     # Previews of pull requests that are no longer open, which preview-cleanup.yml failed to remove
     # or never ran for (scripts/release/preview-sweep.sh). It skips PRs closed in the last 15
     # minutes, whose own cleanup run may still be going. Never blocks a release: `promote` does
-    # not wait for it.
+    # not wait for it. Off while the previews switch is off (ci.yml's header says how to switch).
     needs: [gate, staging]
-    if: ${{ !cancelled() && needs.gate.result == 'success' }}
+    if: ${{ 'off' == 'on' && !cancelled() && needs.gate.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
