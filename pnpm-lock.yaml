@@ -700,6 +700,9 @@ importers:
       '@pet-game/bots':
         specifier: workspace:*
         version: link:../../apps/bots
+      '@pet-game/probe-core':
+        specifier: workspace:*
+        version: link:../../games/probe/core
       '@pet-game/probe-definition':
         specifier: workspace:*
         version: link:../../games/probe/definition
@@ -709,9 +712,18 @@ importers:
       '@pet-game/release-manifest':
         specifier: workspace:*
         version: link:../../packages/release-manifest
+      '@pet-game/room-protocol':
+        specifier: workspace:*
+        version: link:../../packages/room-protocol
       '@pet-game/room-server':
         specifier: workspace:*
         version: link:../../packages/room-server
+      '@pet-game/sync-realtime':
+        specifier: workspace:*
+        version: link:../../packages/sync-realtime
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

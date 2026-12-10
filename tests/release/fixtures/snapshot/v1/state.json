@@ -1,0 +1,26 @@
+{
+  "simVersion": 1,
+  "tick": 1280,
+  "bytes": "AgCkTAAAAEABAAAAAAAA/wGkdAAAAEABAAAAAAAA/w==",
+  "hash": 3545414006,
+  "state": {
+    "squares": [
+      {
+        "seat": 0,
+        "x": 19620,
+        "y": 81920,
+        "vy": 0,
+        "ground": -1,
+        "jumpHeld": false
+      },
+      {
+        "seat": 1,
+        "x": 29860,
+        "y": 81920,
+        "vy": 0,
+        "ground": -1,
+        "jumpHeld": false
+      }
+    ]
+  }
+}

@@ -5,14 +5,19 @@
   "type": "module",
   "scripts": {
     "form-a": "node src/form-a.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "fixtures": "node src/fixtures/write.ts"
   },
   "dependencies": {
     "@pet-game/bots": "workspace:*",
+    "@pet-game/probe-core": "workspace:*",
     "@pet-game/probe-definition": "workspace:*",
     "@pet-game/probe-manifest": "workspace:*",
     "@pet-game/release-manifest": "workspace:*",
-    "@pet-game/room-server": "workspace:*"
+    "@pet-game/room-protocol": "workspace:*",
+    "@pet-game/room-server": "workspace:*",
+    "@pet-game/sync-realtime": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

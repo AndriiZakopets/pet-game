@@ -9,6 +9,7 @@
     "**/*.toml",
     "**/*.html",
     "prototypes/**",
+    "tests/release/fixtures/**",
     "backlog/**",
     "scripts/backlog-migration/**",
     ".claude/**",
