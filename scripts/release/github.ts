@@ -10,9 +10,16 @@ export function env(name: string): string {
 
 const API = process.env["GITHUB_API_URL"] ?? "https://api.github.com";
 
-export async function api(path: string, init: { method?: string; body?: unknown } = {}): Promise<unknown> {
+/** How long one call may take: a hung call becomes an error the caller handles (ci-scope.ts runs in full). */
+export const API_TIMEOUT_MS = 30_000;
+
+export async function api(
+  path: string,
+  init: { method?: string; body?: unknown; timeoutMs?: number } = {},
+): Promise<unknown> {
   const response = await fetch(`${API}/${path}`, {
     method: init.method ?? "GET",
+    signal: AbortSignal.timeout(init.timeoutMs ?? API_TIMEOUT_MS),
     headers: {
       accept: "application/vnd.github+json",
       authorization: `Bearer ${env("GITHUB_TOKEN")}`,

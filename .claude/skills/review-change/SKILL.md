@@ -67,7 +67,7 @@ Every line must hold:
 - **After a `Refs #N` merge:** `gh issue view N --json state --jq .state`. `CLOSED` means a branch link closed it: `gh issue reopen N --comment "Reopened: <PR> was partial work (Refs)."`.
 - **Head:** the SHA the last `ready` review saw, or one that differs from it only by a conflict-free rebase onto `origin/main`; anything else needs another round. If `main` moved, rebase first (`git fetch origin && git rebase origin/main && git push --force-with-lease`; orchestrated: the task agent rebases), then step 1 again; a rebase with conflicts needs one more round.
 - **Checks:** all green on that head.
-- **Title:** commitlint passes on it. `pr.yml` skips body-only edits (#202), so after one `gh pr checks` shows `pr` as skipping, which can hide an earlier failed title check.
+- **Title:** commitlint passes on it. `pr.yml` skips body-only edits (#202), so after a body-only edit `gh pr checks` shows `pr` as skipping, which can hide an earlier failed title check.
 - **Not draft**, and no case from step 6.
 
 Then merge that exact head:
