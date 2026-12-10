@@ -217,6 +217,14 @@ jobs:
           elif [ -n "$BASE" ]; then TURBO_SCM_BASE="$BASE" pnpm test --affected --concurrency=1
           else pnpm test --concurrency=1; fi
 
+      # A released fixture edited together with its hash passes fixtures.test.ts; only the base
+      # shows it changed (live-compatibility.md rule 2). Without a base (schedule) it is skipped.
+      - name: Golden fixtures stay frozen against the base (live-compatibility.md rule 2)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.affected.outputs.base != '' }}
+        env:
+          BASE: ${{ needs.affected.outputs.base }}
+        run: node tests/release/src/fixtures/frozen.ts --base="$BASE"
+
       - name: Git hook tests (main guard, secret scan, commit message, format and lint)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: sh .githooks/hooks.test.sh
