@@ -2,7 +2,7 @@
 
 Commands for the workflow in [ADR-0003](adr/0003-git-workflow.md) (Accepted 2026-12-06). Background and scenarios: [research 007](research/007-git-workflow.md).
 
-`.github/workflows/ci.yml` runs the PR checks and `.github/workflows/release.yml` releases `main` (staging on every merge, production on a Release PR; [docs/runbooks/release-and-rollback.md](runbooks/release-and-rollback.md) → Pipeline). Steps marked *([#141](https://github.com/AndriiZakopets/pet-game/issues/141))* describe the target and have no automation yet: per-PR previews.
+`.github/workflows/ci.yml` runs the PR checks and `.github/workflows/release.yml` releases `main` (staging on every merge, production on a Release PR; [docs/runbooks/release-and-rollback.md](runbooks/release-and-rollback.md) → Pipeline). Each PR also gets a preview in nonprod (`ci.yml` → `preview`, removed on close by `preview-cleanup.yml`).
 
 ## Once per clone
 
@@ -25,7 +25,7 @@ gh pr create --base main --draft --title "feat(web): show the room code"   # the
 
 Dependabot opens its own monthly update PRs from `dependabot/<ecosystem>/...` branches; they keep their own bodies and need no issue (ADR-0020).
 
-Once the PR is ready (or a draft labelled `preview` or `do-not-merge`), it gets a preview environment *([#28](https://github.com/AndriiZakopets/pet-game/issues/28))*. Mark it ready with `gh pr ready` when done.
+Once the PR is ready (or a draft labelled `preview` or `do-not-merge`), it gets a preview environment when it changes the web shell or a room server: a Hosting channel `pr-<n>` and a `room-standard` revision tagged `pr-<n>`, redeployed on every push, checked by the deploy smoke and `apps/web/e2e-preview/` in Chromium, with the URLs in one PR comment. Dependabot PRs get none. Mark it ready with `gh pr ready` when done.
 
 ## Cook
 

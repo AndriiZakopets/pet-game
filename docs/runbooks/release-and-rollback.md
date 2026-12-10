@@ -102,7 +102,9 @@ Stages 1–4 of one lineage (`release-lineage.sh`, its Google Cloud steps in `sc
 
 A failure in stages 1–3 drops the candidates from the manifest and removes the dark tag (scenario A): nothing reached players. A failed promotion leaves production untouched; once staging is green at the tag commit or its parent, `gh workflow run release.yml --ref main` retries it. If staging has moved past the tag, the release goes out with the next Release PR.
 
-Not in the pipeline yet (#141, later PRs): per-PR previews, the realtime VM's supervisor that runs the candidate next to the current build (until then a realtime release is only its manifest entry), the last 3 releases' web assets in every web deploy (`live-compatibility.md` rule 4), and the smoke starting a game. Deploy-during-game (Form B), the weekly rollback drill and `release.yml` waiting for a running drill come with [#142](https://github.com/AndriiZakopets/pet-game/issues/142); SLI-based automatic rollback needs the metrics of [#143](https://github.com/AndriiZakopets/pet-game/issues/143).
+Per-PR previews (`ci.yml` → `preview`, `scripts/release/preview.sh`) use the lineage `pr-<n>` in nonprod: stage 1 and 2 only, with the tag `pr-<n>` and the Hosting channel `pr-<n>` (never traffic, never the live site); a room server the PR does not change comes from staging's manifest. `preview-cleanup.yml` removes the tag, the channel and `manifests/pr-<n>.json` when the PR closes.
+
+Not in the pipeline yet (#141, later PRs): the realtime VM's supervisor that runs the candidate next to the current build (until then a realtime release is only its manifest entry), the last 3 releases' web assets in every web deploy (`live-compatibility.md` rule 4), and the smoke starting a game. Deploy-during-game (Form B), the weekly rollback drill and `release.yml` waiting for a running drill come with [#142](https://github.com/AndriiZakopets/pet-game/issues/142); SLI-based automatic rollback needs the metrics of [#143](https://github.com/AndriiZakopets/pet-game/issues/143).
 
 ## Practice
 

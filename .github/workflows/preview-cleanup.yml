@@ -1,0 +1,46 @@
+# Removes a pull request's preview when the PR closes, merged or not (ADR-0007 → Per-PR previews,
+# ADR-0011): the room-standard tag `pr-<n>`, the Hosting channel `pr-<n>` and
+# `manifests/pr-<n>.json` in nonprod (scripts/release/deploy.sh → preview-cleanup). The revision
+# scales to zero with its tag gone; preview images expire through the `previews` repository's
+# 7-day cleanup policy; the PR's room records expire through Firestore's TTL. Runs as
+# deploy-preview: a `pull_request` event, like ci.yml's `preview` job.
+name: preview-cleanup
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true # a running preview deploy of a closed PR is pointless
+
+jobs:
+  cleanup:
+    if: ${{ github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest # gcloud
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GCP_NONPROD_PROJECT_ID: ${{ vars.GCP_NONPROD_PROJECT_ID }}
+      GCP_PROD_PROJECT_ID: ${{ vars.GCP_PROD_PROJECT_ID }}
+      FIREBASE_TOOLS_VERSION: "15.39.0" # same pin as release.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: ./.github/actions/gcp-auth
+        with:
+          provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_DEPLOY_PREVIEW_SA }}
+      - name: Remove the preview
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: scripts/release/deploy.sh preview-cleanup "pr-$PR"
