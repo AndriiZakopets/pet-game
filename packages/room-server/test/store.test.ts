@@ -137,6 +137,20 @@ describe.each(adapters)("RoomStore contract: %s", (_name, make) => {
     expect(await store.get(base.code)).toEqual({ ...newer, lastActivityAt: T0 + 3 });
   });
 
+  it("stores a moved game's snapshot, and a record without one (an older build's) reads back as written", async () => {
+    const store = await make();
+    const older = record({ status: "inGame" }); // no `game` field: written before #142
+    expect(await store.create(older)).toBe(true);
+    expect(await store.get(older.code)).toEqual(older);
+    const game = { simVersion: 1, tick: 2_560, seats: [0, 3], state: "AAEC/w==" };
+    const moved = { ...older, location: THERE, epoch: 1, game };
+    expect(await store.put(moved, older)).toBe(true);
+    expect(await store.get(older.code)).toEqual(moved);
+    // The next ordinary write clears it.
+    expect(await store.put({ ...moved, game: null }, moved)).toBe(true);
+    expect(await store.get(older.code)).toMatchObject({ game: null });
+  });
+
   it("refuses a put for a record that does not exist", async () => {
     const store = await make();
     const r = record();

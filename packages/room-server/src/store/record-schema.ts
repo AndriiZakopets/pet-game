@@ -29,4 +29,8 @@ export const roomRecordSchema = z.looseObject({
   lastActivityAt: count,
   closedAt: count.nullable(),
   epoch: count,
+  game: z
+    .looseObject({ simVersion: count, tick: count, seats: z.array(count), state: z.string() })
+    .nullable()
+    .optional(),
 }) satisfies z.ZodType<RoomRecord>;

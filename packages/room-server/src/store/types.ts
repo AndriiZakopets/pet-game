@@ -24,6 +24,20 @@ export interface MemberRecord {
   readonly seatedAt: number | null;
 }
 
+/**
+ * A game in progress at a safe point (ADR-0017 → Room record: the latest safe-point snapshot): what
+ * a release's move hands to the next build, which runs the game on from it.
+ */
+export interface GameSnapshot {
+  /** The game's rules version (GLOSSARY → `simVersion`); another version cannot read `state`. */
+  readonly simVersion: number;
+  readonly tick: number;
+  /** The seats in the game at that tick. */
+  readonly seats: readonly number[];
+  /** The game's own encoding of its state, base64. */
+  readonly state: string;
+}
+
 /** Where the live room runs: the process that holds it. */
 export interface RoomLocation {
   readonly pool: HostPool;
@@ -45,6 +59,11 @@ export interface RoomRecord {
   readonly closedAt: number | null;
   /** Grows with every hand-off; the process that claims a hand-off takes its epoch (ADR-0007). */
   readonly epoch: number;
+  /**
+   * The game, when a release moved the room at a safe point; `null` on every other write. Absent in
+   * records of builds before #142 (an expand step, `live-compatibility.md` rule 6).
+   */
+  readonly game?: GameSnapshot | null | undefined;
 }
 
 /** What a writer last saw of a record: its epoch and location (ADR-0007 → `RoomHandoff`). */
@@ -64,7 +83,13 @@ export interface RoomStore {
   deleteExpired(now: number): Promise<number>;
 }
 
-export function recordFromRoom(room: Room, location: RoomLocation, closedAt: number | null, epoch: number): RoomRecord {
+export function recordFromRoom(
+  room: Room,
+  location: RoomLocation,
+  closedAt: number | null,
+  epoch: number,
+  game: GameSnapshot | null = null,
+): RoomRecord {
   return {
     code: room.code,
     gameId: room.gameId,
@@ -85,6 +110,7 @@ export function recordFromRoom(room: Room, location: RoomLocation, closedAt: num
     lastActivityAt: room.lastActivityAt,
     closedAt,
     epoch,
+    game,
   };
 }
 

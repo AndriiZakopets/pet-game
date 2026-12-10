@@ -22,6 +22,7 @@ export { memoryRoomStore } from "./store/memory.ts";
 export { type StoreConfig, openRoomStore, parseStoreConfig } from "./store/open.ts";
 export {
   RECORD_TTL_MS,
+  type GameSnapshot,
   type RecordVersion,
   type RoomLocation,
   type RoomRecord,

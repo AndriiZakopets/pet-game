@@ -3,6 +3,7 @@
 // (`transport-webrtc`, loaded only by `apps/room-server-realtime`). The standard pool passes
 // neither. Nothing here knows a game or a kit.
 import type { RtcSignal, ServerMessage } from "@pet-game/room-protocol";
+import type { GameSnapshot } from "./store/types.ts";
 
 /** What a running game sends through the room server. */
 export interface GameOutput {
@@ -21,12 +22,24 @@ export interface RunningGame {
    * Returns why the message was dropped (the room server logs it), or `null`.
    */
   receive(seat: number | null, bytes: Uint8Array, reply: (bytes: Uint8Array) => void): "too-large" | "invalid" | null;
+  /**
+   * Stops the game at its next safe point and resolves with its snapshot there (a release moves the
+   * room then, ADR-0017 → Safe points and migration). Absent: the room stays until its game ends.
+   */
+  freezeAtSafePoint?(): Promise<GameSnapshot>;
+  /** Runs a frozen game on: the move failed. */
+  thaw?(): void;
+  /** Whether the game runs on from the snapshot `start` was given; `false` when it began afresh. */
+  readonly resumed?: boolean;
   stop(): void;
 }
 
 export interface GameRuntime {
-  /** Starts the game of a room that begins here; `null` when this process does not run `gameId`. */
-  start(gameId: string, output: GameOutput): RunningGame | null;
+  /**
+   * Starts the game of a room that begins here, or that a release moved here with its snapshot
+   * `from`; `null` when this process does not run `gameId`.
+   */
+  start(gameId: string, output: GameOutput, from?: GameSnapshot): RunningGame | null;
 }
 
 export interface DatagramHandlers {
