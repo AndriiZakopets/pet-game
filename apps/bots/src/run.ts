@@ -73,6 +73,15 @@ export interface BotSummary {
    */
   readonly maxResumeGapMs: number | null;
   /**
+   * Where the last move's time went, in ms from its `migrate`: the next build's socket open, its
+   * `welcome`, and the room again (as in `maxResumeGapMs`). `null`: no move, or not reached yet.
+   */
+  readonly lastMove: {
+    readonly openMs: number | null;
+    readonly welcomeMs: number | null;
+    readonly resumedMs: number | null;
+  } | null;
+  /**
    * Moves during a game (WebSocket transport only, where the bot reads the snapshots): the last tick
    * it saw before the move, and the first tick after it.
    */
@@ -139,6 +148,7 @@ class Bot<S> {
   firstView: SeenIdentity | null = null;
   lastView: SeenIdentity | null = null;
   maxResumeGapMs: number | null = null;
+  lastMove: { openMs: number | null; welcomeMs: number | null; resumedMs: number | null } | null = null;
   url: string | null = null;
   simVersion: number | null = null;
   readonly gameMoves: { before: SeenTick | null; firstTickAfter: number | null }[] = [];
@@ -189,9 +199,10 @@ class Bot<S> {
     const socket = new WebSocket(wsUrl(url));
     socket.binaryType = "arraybuffer";
     this.socket = socket;
-    socket.addEventListener("open", () =>
-      this.send({ type: "hello", protocol: { min: PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "bots" }),
-    );
+    socket.addEventListener("open", () => {
+      this.stepOfMove("openMs");
+      this.send({ type: "hello", protocol: { min: PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "bots" });
+    });
     socket.addEventListener("message", (event: MessageEvent) => {
       if (event.data instanceof ArrayBuffer) {
         const bytes = new Uint8Array(event.data);
@@ -211,6 +222,7 @@ class Bot<S> {
   private onControl(message: unknown): void {
     if (!isServerMessage(message)) return;
     if (message.type === "welcome") {
+      this.stepOfMove("welcomeMs");
       this.send({
         type: "join",
         code: this.code,
@@ -242,6 +254,7 @@ class Bot<S> {
       if (status === "lobby" || (status === "inGame" && this.client !== null)) {
         this.moves += 1;
         this.movedAt = performance.now();
+        this.lastMove = { openMs: null, welcomeMs: null, resumedMs: null };
       }
       if (this.client !== null) {
         if (status === "inGame") {
@@ -300,8 +313,15 @@ class Bot<S> {
   /** The room answered again at the next build after a move. */
   private resumed(): void {
     if (this.movedAt === null) return;
-    this.maxResumeGapMs = Math.max(this.maxResumeGapMs ?? 0, performance.now() - this.movedAt);
+    const gap = performance.now() - this.movedAt;
+    this.maxResumeGapMs = Math.max(this.maxResumeGapMs ?? 0, gap);
+    if (this.lastMove !== null) this.lastMove.resumedMs = gap;
     this.movedAt = null;
+  }
+
+  /** A step of the move in flight, in ms from its `migrate` (the first time it happens). */
+  private stepOfMove(step: "openMs" | "welcomeMs"): void {
+    if (this.movedAt !== null && this.lastMove !== null) this.lastMove[step] ??= performance.now() - this.movedAt;
   }
 
   /** One display frame with the bot's held buttons. */
@@ -349,6 +369,7 @@ class Bot<S> {
       rttMs: this.client?.rttMs ?? null,
       moves: this.moves,
       maxResumeGapMs: this.maxResumeGapMs,
+      lastMove: this.lastMove,
       gameMoves: this.gameMoves,
       url: this.url,
       simVersion: this.simVersion,
