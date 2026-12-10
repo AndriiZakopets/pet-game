@@ -88,7 +88,7 @@ This is the consumable list for task-11. "Now" means plain Markdown and POSIX `s
 | `open-pr` | Rebase on `origin/main`, PR body (docs touched, sweep, skills used, decided-by-agent items, owner questions, monthly cost), `gh pr create` | `engineering.md` → Change management, ADR-0008 | Now |
 | `accept-adr` | Record the owner's verdict: ADR status, ADR index, ROADMAP row, follow-ups copied into tasks, sweep, close the task | ADR README, `engineering.md` rules 2–4 | Now |
 | `run-task` | One task end to end: the steps of section 3, owner checkpoints, stage record for resuming (ADR-0025, 2026-12-10) | `docs/standards/ai-agents.md` → Task lifecycle | Now |
-| `orchestrate` | A goal over several tasks: task agents, reviews, merges, batched owner questions (ADR-0025, 2026-12-10) | `docs/standards/ai-agents.md` → Task lifecycle 8 | Now |
+| `orchestrate` | A goal over several tasks, plus the open Dependabot PRs on every run: task agents, reviews, merges, batched owner questions (ADR-0025, 2026-12-10; #171) | `docs/standards/ai-agents.md` → Task lifecycle 8 | Now |
 | `tdd-core` | Red, green, refactor on the functional core with the real test, property and mutation commands | ADR-0014, ADR-0006 test stack | Phase B |
 
 **Subagents** (`.claude/agents/<name>.md`, Claude Code only; other tools run the same skill inline)
@@ -213,3 +213,4 @@ Each is copied into the named task's Notes in the PR that accepts this ADR.
 - 2026-12-06, first draft (task-6).
 - 2026-12-06, accepted: Spec Kit trial added to section 1 and Revisit; ADR-0009's changes applied (task issue, issue-structure check instead of task lint, Phase B tasks under the Bootstrap epic); subscription section and Context follow the owner's budget change (AI subscription budgeted separately; the VAT contingency removed); Changes line amends ADR-0013's budget input (review r1).
 - 2026-12-10, amended by ADR-0025 (accepted that day; owner: accepted ADRs are updated in place to state the current rule): section 3 table (plan, verify, CI, review after the PR in every lane, model roles; also brings in ADR-0021's change), section 4 skill rows (`review-change`, `run-task`, `orchestrate`) and subagent model column, section 5 model policy (three roles).
+- 2026-12-10, section 4 `orchestrate` row: every run also takes the open Dependabot PRs (owner, #171).

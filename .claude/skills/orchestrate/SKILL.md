@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: Drive several pet-game tasks toward a goal the owner gives, such as working on an epic or "do the next tasks of milestone B". Picks the tasks, starts one task agent per task on run-task (in parallel where they do not conflict), runs the fresh-context review rounds, merges or stops per the rules, and asks the owner only what the owner must decide, in a short Ukrainian batch summary. Never writes the code itself. Use when the owner names a goal bigger than one task or asks you to orchestrate.
+description: Drive several pet-game tasks toward a goal the owner gives, such as working on an epic or "do the next tasks of milestone B". Picks the tasks (and, on every run, the open Dependabot PRs), starts one task agent per task on run-task (in parallel where they do not conflict), runs the fresh-context review rounds, merges or stops per the rules, and asks the owner only what the owner must decide, in a short Ukrainian batch summary. Never writes the code itself. Use when the owner names a goal bigger than one task or asks you to orchestrate.
 ---
 
 # Orchestrate a batch of tasks
@@ -28,9 +28,22 @@ gh issue list --milestone <M> --search "is:open -is:blocked no:assignee -type:Ep
 
 Or the next-task command in `backlog/README.md`. Keep open, unblocked, unassigned tasks; read each issue. Run two tasks in parallel only when they touch different packages and different living docs; tasks that both edit `AGENTS.md`, `docs/ROADMAP.md` or one package run one after the other, or with "keep your edits there minimal" in both briefs. Two or three parallel agents unless the owner said otherwise.
 
+**Every run also takes the open Dependabot PRs** (ADR-0020), whatever the goal, so the owner never has to watch for them:
+
+```sh
+gh pr list --author app/dependabot --state open --limit 100 --json number,title,headRefOid,mergeStateStatus
+```
+
+There is no issue, no task agent and no `run-task`. Check `gh pr checks <n>` first:
+
+- `mergeStateStatus` `BEHIND` or `DIRTY`, or a check red only because `main` moved since: comment `@dependabot rebase` and wait for the new head.
+- Pending: wait for the checks (`gh pr checks <n> --watch --fail-fast` as a background command), then read this list again. A pending head never goes to a reviewer.
+- Green: step 4.
+- Red for a real reason (a major that breaks the code): no review round; the step 4 Dependabot item below.
+
 Report the batch to the owner in two lines and go ahead; the owner can stop or change it at any time.
 
-**Done when:** every task in the goal is in the batch, queued after a named task, or left out with the reason.
+**Done when:** every task in the goal and every open Dependabot PR is in the batch, queued after a named task, or left out with the reason.
 
 ## 2. Brief each task agent
 
@@ -75,11 +88,14 @@ Run `review-change` steps 1–2 yourself: a new reviewer per round with the roun
 
   Its reply is what the round-(k+1) prompt lists after each finding.
 - After round 3 with a blocker or should-fix open: owner question (step 6).
+- **Dependabot PR:** the reviewer gets "task issue: none, check it against ADR-0020 and green CI". On `VERDICT: fix`, or red CI from step 1, either create an issue for the fix and start a task agent on it (step 2); it takes the update in its own `run-task` PR and, after that PR merges, closes the Dependabot PR with a comment naming it; or, when the update is not worth taking now, close the PR with `@dependabot ignore this major version` (or `minor`) and say why in the summary (ADR-0020 → Decision 6).
 - `ready` or `owner — …`: step 5.
 
 ## 5. Merge or hold
 
 Run `review-change` step 5 (merge checklist, `gh pr merge <n> --squash --match-head-commit <sha>`) or step 6 (hold for the owner). Ask the task agent to record it with a `Stage:` comment, and to continue with the next PR when the plan splits the task. Once it replies that the task is finished (no further PR), run `pnpm worktrees:prune --apply` from your own worktree (`ai-agents.md` → Task lifecycle 9): it removes the worktrees of tasks and reviews idle for the idle window (24 hours), so this task's go in a later run. While the task continues with another PR, do not run it for that task. When `main` moves under other open PRs, tell their agents to rebase; a rebase with conflicts costs one more review round.
+
+A Dependabot PR has no task agent: merge it yourself as above, with no `Stage:` comment and no reply to wait for, and give it its line in the batch summary. Its review worktrees go with the prune at the end of the batch.
 
 ## 6. The owner
 
@@ -87,7 +103,7 @@ Ask the owner only for: owner questions, `owner-decision` and `owner-action` ite
 
 Batch summary, in chat, short, in Ukrainian (the repository stays English), when the batch ends or every running task waits for the owner:
 
-1. One line per task: issue, PR, state (merged, waiting for the owner and why, in progress).
+1. One line per task: issue, PR, state (merged, waiting for the owner and why, in progress). Dependabot PRs get one line each too.
 2. Decisions taken without the owner, each to confirm, and each use of the heavy role (`ai-agents.md` → Model and session 2): the question and who asked it.
 3. Owner questions, numbered, each with options and a recommendation.
 
@@ -100,4 +116,4 @@ Relay each answer to the task agent that needs it: it records the answer in the 
 
 ## 8. Finish
 
-**Done when:** every task of the goal is closed by a merged PR or waits for the owner with the reason in its PR, and the final batch summary is sent.
+**Done when:** every task of the goal and every Dependabot PR found in step 1 is merged, or closed with the reason (`@dependabot ignore`, or by the `run-task` PR that took the update), or waits for the owner with the reason in its PR, and the final batch summary is sent.
