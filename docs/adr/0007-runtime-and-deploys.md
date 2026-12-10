@@ -1,6 +1,6 @@
 # ADR-0007: Google Cloud runtime and session-safe deploys
 
-- **Status:** Accepted (2026-12-06, after task-20's spike results and the owner's review). Amended by [ADR-0003](0003-git-workflow.md) (Accepted 2026-12-06): production promotion on release.
+- **Status:** Accepted (2026-12-06, after task-20's spike results and the owner's review). Amended by [ADR-0003](0003-git-workflow.md) (Accepted 2026-12-06): production promotion on release. Amended by [ADR-0027](0027-release-pipeline-as-built.md) (Accepted 2026-12-10): the pipeline as built (room record, drain, images, supervisor, VM paths, previews).
 - **Date:** 2026-12-05
 - **Research:** [docs/research/003-gcp-runtime-and-deploys.md](../research/003-gcp-runtime-and-deploys.md)
 - **Changes:**
@@ -96,20 +96,21 @@ Everything in `europe-central2` (Warsaw), except Firebase Hosting's global CDN. 
 - **One revision per build, tagged `b-<build>`.** The main URL serves the newest promoted revision, so it handles `POST /api/rooms` and code resolution, and new rooms are born there.
   - A revision knows its own URL before it is deployed: `https://b-<build>---room-standard-<project number>.europe-central2.run.app` (verified in task-20; gcloud prints an equivalent legacy form).
 - **Rooms are pinned by URL.** A room's `location.hostUrl` is its revision's tag URL. Every client of the room, joiners included, connects there.
-- **Second instances.** `location.instance` (a random ID per process) guards against the soft instance cap. A process that receives a connection for a room it does not hold:
-  - answers `retry` when another live instance holds the room;
-  - otherwise claims the room through the record (crash recovery).
+- **Second instances: one claim path.** Every restore from the room record (a start hand-off, a drain move, a restart, a stray second instance) writes the restoring process's location with the next `epoch` under an update-time precondition. The other copy's next write fails, and it sends its members to the record's URL. There is no `location.instance` field and no `retry` answer. *(Amended by ADR-0027, 2026-12-10: one claim path, no `location.instance` or `retry`.)*
 
 ### Realtime pool (VM)
 
 - **Machine type: t2d-standard-1** (one full core). One 8-player room at 256 Hz uses about 22% of it (task-20), so it holds about 4 such rooms; a bigger machine only when evening peaks need it.
 - **Never a shared-core machine for rooms.**
 - **Image:** Container-Optimized OS or Debian, with a startup script. No konlet.
-- **Supervisor:** a systemd service that:
-  - runs one container per wanted build;
-  - stops containers that are drained and empty;
-  - stops the VM after 15 idle minutes.
-- **One TLS reverse proxy** on 443 routes `/b/<build>/` to each container. Each container has its own UDP range inside 40000–40099.
+- **Supervisor:** a container (Node, with the Docker socket, on the host network) whose sources the startup script writes from instance metadata at every boot. Its decisions are a pure core (`apps/realtime-supervisor/src/core/`). It:
+  - runs one room-server container per wanted build of each followed lineage, each in its own port block (4 per VM);
+  - removes a container that is no longer wanted once it reports no rooms, has stopped, or has not answered `/health` for the idle time;
+  - configures Caddy over an admin API on a unix socket the room servers cannot reach;
+  - stops the VM after 15 idle minutes; a failed round counts as idle.
+
+  A systemd unit, `rt-guard`, powers the VM off when no rooms have been reported for the idle time plus 10 minutes, the budget backstop for a broken supervisor. *(Amended by ADR-0027, 2026-12-10: a container plus an idle guard, not a systemd service.)*
+- **One TLS reverse proxy** on 443 routes `/<lineage>/b/<build>` to each container, so staging and a preview may run one build as two containers. Each port block has its own UDP range inside 40000–40099. *(Amended by ADR-0027, 2026-12-10: per-lineage paths.)*
 - **Network:** an ephemeral IP ($0 while stopped) and the **Standard network tier**: 200 GiB of free egress a month, and from the owner's PC a 9 ms round trip against 39 ms on Premium (task-20).
 - **TLS: a hostname on the owner's domain** (owner, 2026-12-05).
   - The platform lives under `game.snailz3.com` (DNS at Cloudflare). Each environment project gets one delegated subdomain, for example `prod.game.snailz3.com` and `nonprod.game.snailz3.com` (final names in task-12): NS records in Cloudflare point it at a Cloud DNS zone in that project (about $0.20 a month per zone). The VM's hostname is `rt.<that subdomain>`.
@@ -130,7 +131,7 @@ Everything in `europe-central2` (Warsaw), except Firebase Hosting's global CDN. 
 
 ### Room record store
 
-- **Collection:** Firestore documents `lineages/{lineage}/rooms/{code}`, with the fields of ADR-0017 plus `location.instance`, `epoch` and `expireAt`.
+- **Collection:** Firestore documents `lineages/{lineage}/rooms/{code}`, with the fields of ADR-0017 plus `epoch` and `expireAt`. *(Amended by ADR-0027, 2026-12-10: no `location.instance`.)*
 - **Codes:** a room is created with an `exists = false` precondition, so a code still on record is never reissued.
 - **Closing:** a closed room gets `expireAt = closedAt + 24 h`. A TTL policy on the `rooms` collection group deletes it, typically within the next 24 hours.
 
@@ -151,9 +152,9 @@ Release migration, the start hand-off to the VM, crash recovery (`POST /api/room
 
   It maps each deployable to commit, build and image digest (for `web`, to its release archive). An entry may also name a `candidate`: deployed dark for smoke and canary (a tagged revision, an extra container on a running VM) but given no new rooms until it is promoted to the entry's build.
 - **Manifest writes:** with `--if-generation-match`. History is the object's generations.
-- **Who writes:** only the release identity writes `production` and `staging`; the preview identity writes `pr-*`.
+- **Who writes:** only the release identity writes `production` and `staging`; the preview identity writes `pr-*`. The release identity also removes the manifests of previews whose PR closed more than 15 minutes ago (`release.yml` → `preview-sweep`). *(Amended by ADR-0027, 2026-12-10: the preview sweep.)*
 - **Drain by pull.** Every room-server process reads its lineage's manifest at start and every 30 seconds while it holds rooms. When the build named for its pool is not its own, it drains: no new joiners; rooms migrate to the newest build at their next safe point (ADR-0017).
-- **Joiners during a drain** get `migrating` and resolve again.
+- **Joiners during a drain** get `migrate` to the record's URL. A draining process still answers `POST /api/rooms`, because only its tag URL reaches it once traffic has moved; such a room moves on its first join or the next poll. A drain moves lobby rooms only; rooms in a game stay until they end (moves at safe points: #142). *(Amended by ADR-0027, 2026-12-10: `migrate`, `POST /api/rooms` while draining, lobby-only moves.)*
 - **Retire.**
   - A drained revision scales to zero. CI removes its tag after the drain deadline and keeps the revision for rollback.
   - A drained VM container exits.
@@ -167,16 +168,16 @@ Release migration, the start hand-off to the VM, crash recovery (`POST /api/room
 - **`games/<id>/manifest`:** id, versions, players, settings schema, `hosting.pool`, catalog and i18n keys. No simulation import.
 - **`games/<id>/definition`:** the sync functions and the snapshot codec. It imports `core` and the manifest.
 - **`apps/web`** imports the manifests and the lazy `client` modules.
-- **The two images** use a glibc Node 26 base and are built with `pnpm deploy`.
+- **The two images** are esbuild bundles of one entry each on a glibc Node 26 base, pinned by digest; `pnpm deploy` remains only for the realtime image's `node-datachannel` native module. *(Amended by ADR-0027, 2026-12-10: images are bundles.)*
 - **The start hand-off snapshot** (standard → realtime) follows the N/N-1 rule, because the two servers release separately.
 
 ### Build once, promote
 
 - **`release.yml`** builds each affected image once into the prod project's `releases` repository; nonprod pulls from it.
 - **Staging:** it deploys staging from those digests, then runs smoke tests and the canary.
-- **Promotion:** production is promoted only on a release, not after every staging deploy: the push-to-`main` run of `release.yml` that merges a Release PR (release-please's `release_created` output) promotes the digests already on staging to production, updating `production.json` and deploying only the changed entries (ADR-0003 → Flow, step 4). *(Amended by ADR-0003, 2026-12-06: production promotion on release.)*
+- **Promotion:** production is promoted only on a release, not after every staging deploy: the push-to-`main` run of `release.yml` that merges a Release PR (detected by the tag `v<version>` at the pushed commit) promotes the digests already on staging to production, updating `production.json` and deploying only the changed entries (ADR-0003 → Flow, step 4). *(Amended by ADR-0003, 2026-12-06: production promotion on release.)* *(Amended by ADR-0027, 2026-12-10: release detected by the tag.)*
 - **`web`** is built once into an archive. Each deploy:
-  - includes the hashed assets of the last 3 releases (`live-compatibility.md` rule 4: a Firebase release serves only its own files);
+  - includes the hashed assets of the lineage's two earlier web releases, recorded as the manifest's `carried` archives and checked by fetching one asset of each (`live-compatibility.md` rule 4: a Firebase release serves only its own files); previews carry none; *(Amended by ADR-0027, 2026-12-10: carried archives; previews carry none.)*
   - writes the environment's `config.json`, so the bundle is identical in every environment.
 
 ### Environments and projects
@@ -192,7 +193,7 @@ Only affected deployables are deployed:
 
 - **web:** `firebase hosting:channel:deploy pr-<n> --expires 7d` on the nonprod site.
 - **Standard pool:** `gcloud run deploy room-standard --no-traffic --tag pr-<n>` in nonprod.
-- **Realtime pool:** the image is added to `manifests/pr-<n>.json`. The nonprod VM runs it as one more container when a preview game starts.
+- **Realtime pool:** the image is added to `manifests/pr-<n>.json`. The nonprod VM runs it as one more container when a preview game starts. A preview whose realtime server is unchanged runs staging's realtime build as its own container, so realtime games work in every preview. *(Amended by ADR-0027, 2026-12-10: realtime in every preview.)*
 - **Unaffected deployables** use staging's entries.
 
 On PR close, a job removes the tag, the channel and the PR manifest. Preview images expire through a 7-day cleanup policy. Previews cost $0 idle.
@@ -314,3 +315,4 @@ If an item fails, this ADR is revised before acceptance.
 
 - 2026-12-06, accepted (see Owner's verdict).
 - 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): Build once, promote → Promotion states that production is promoted on a release (ADR-0003).
+- 2026-12-10, amended by ADR-0027 (Accepted): second instances, the room record's fields, the supervisor, the proxy paths, who writes, joiners during a drain, the images, promotion detection, `web`'s carried assets and realtime in previews state the pipeline as built (#141).

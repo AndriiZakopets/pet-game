@@ -1,6 +1,6 @@
 # ADR-0006: Technology stack
 
-- **Status:** Accepted (2026-12-05). Amended by [ADR-0017](0017-platform-room-runtime.md) (Accepted 2026-12-05): rooms keep a durable room record in a shared store from the start (see Storage). Amended by [ADR-0024](0024-web-router.md) (Accepted 2026-12-08): router (React Router 8 in declarative mode; fills "Router chosen in task-12").
+- **Status:** Accepted (2026-12-05). Amended by [ADR-0017](0017-platform-room-runtime.md) (Accepted 2026-12-05): rooms keep a durable room record in a shared store from the start (see Storage). Amended by [ADR-0024](0024-web-router.md) (Accepted 2026-12-08): router (React Router 8 in declarative mode; fills "Router chosen in task-12"). Amended by [ADR-0027](0027-release-pipeline-as-built.md) (Accepted 2026-12-10): images are bundles.
 - **Date:** 2026-12-05
 - **Research:** [docs/research/002-stack.md](../research/002-stack.md); spike in [prototypes/stack-spike/](https://github.com/AndriiZakopets/pet-game/tree/45c737adffdd824b1009a4b44d1a9772504aff8e/prototypes/stack-spike/) (deleted by [#137](https://github.com/AndriiZakopets/pet-game/issues/137); the link points at the last commit that had it)
 
@@ -102,7 +102,7 @@ All options are free and open source. The stack adds **$0/month**.
 ### Runtime
 
 - **Node 26 LTS** for servers, scripts and tests.
-- **The server runs its `.ts` sources directly** through Node type stripping, with no server build step.
+- **The server runs its `.ts` sources directly** through Node type stripping during development and tests. Its deploy images are esbuild bundles of one entry each, because Node does not strip types under `node_modules`; `pnpm deploy` remains only for the realtime image's `node-datachannel` native module. *(Amended by ADR-0027, 2026-12-10: images are bundles.)*
 
 ### Monorepo
 
@@ -242,3 +242,4 @@ All options are free and open source. The stack adds **$0/month**.
 
 - 2026-12-05, accepted (see Owner's verdict).
 - 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): Storage states the durable room record behind `RoomStore` (ADR-0017, store per ADR-0007); Platform UI names the router (ADR-0024).
+- 2026-12-10, amended by ADR-0027 (Accepted): Runtime states that deploy images are esbuild bundles (#141).

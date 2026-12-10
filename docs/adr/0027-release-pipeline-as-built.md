@@ -1,6 +1,6 @@
 # ADR-0027: The release pipeline as built: departures from ADR-0003, 0006, 0007, 0008 and 0011
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-10)
 - **Date:** 2026-12-10
 - **Research:** none. The evidence is #141's pull requests (#180, #181, #183, #184, #186, #187, #188, #189), their review rounds and their release runs.
 - **Changes:**
@@ -17,7 +17,7 @@
     ADR-0007's status line gets `Amended by ADR-0027 (date): the pipeline as built (room record, drain, images, supervisor, VM paths, previews)`.
   - [ADR-0006](0006-stack.md) → task-4 follow-ups, "container image with sources and `node_modules` (`pnpm deploy`)": images are esbuild bundles (Decision 3). Its status line gets `Amended by ADR-0027 (date): images are bundles`.
   - [ADR-0003](0003-git-workflow.md) → Flow, step 4: the release is detected by the tag `v<version>` at the pushed commit, not the action's `release_created` output, and release-please runs as its CLI (Decision 4). Its status line gets `Amended by ADR-0027 (date): release detected by the tag at the commit`.
-  - [ADR-0008](0008-code-hosting-ci.md) → Pipeline shape, `affected`: full-history checkouts with file contents, no `filter: blob:none` (Decision 8). Its status line gets `Amended by ADR-0027 (date): full checkouts where commits are diffed`.
+  - [ADR-0008](0008-code-hosting-ci.md) → Pipeline shape, `affected`: full-history checkouts with file contents, no `filter: blob:none` (Decision 8); item 4, `e2e`: the preview runs a smaller spec (Decision 7). Its status line gets `Amended by ADR-0027 (date): full checkouts where commits are diffed; the preview runs a smaller e2e spec`.
   - [ADR-0011](0011-environments-testing.md):
     - Previews and the test matrix: the preview runs a smaller Chromium spec, and the full suite stays on the in-runner stack (Decision 7);
     - Previews: every preview can start a realtime game (Decision 7);
@@ -124,3 +124,13 @@ All $0 beyond the costs the owner approved on 2026-12-10 (≈ $1.4–1.6/month i
   - previews prove stable enough for the full Chromium suite (Decision 7);
   - Node strips types under `node_modules` (Decision 3);
   - the VM needs more than 4 port blocks (Decision 5).
+
+## Owner's verdict
+
+- **Accepted (2026-12-10),** option 1, the pipeline as built. The owner approved ADR-0027 in chat on 2026-12-10, relayed by the orchestrator and recorded on [#141](https://github.com/AndriiZakopets/pet-game/issues/141) ("the owner approves ADR-0027 and confirms every 'owner to confirm' item"). Every "decided by agent, owner to confirm" choice of #141 and its PRs is confirmed with it.
+
+## Revision log
+
+- 2026-12-10, proposed (#141, PR #190).
+- 2026-12-10, review round 1 of #190: Changes → ADR-0011 names the realtime pool's preview URL and Form B's drain answer.
+- 2026-12-10, accepted (see Owner's verdict). Changes → ADR-0008 also names Pipeline shape item 4, which the docs sweep found still describing the full e2e suite against the preview (Decision 7). The amended ADRs' Decision text, status lines and revision logs are updated in the same PR.

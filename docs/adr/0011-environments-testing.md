@@ -1,6 +1,6 @@
 # ADR-0011: Environments and the testing strategy
 
-- **Status:** Accepted (2026-12-06)
+- **Status:** Accepted (2026-12-06). Amended by [ADR-0027](0027-release-pipeline-as-built.md) (Accepted 2026-12-10): the preview's e2e scope and its realtime container, VM paths and the drain answer.
 - **Date:** 2026-12-06
 - **Research:** [docs/research/008-environments-testing.md](../research/008-environments-testing.md)
 - **Changes:** [ADR-0008](0008-code-hosting-ci.md) → CI-minute rule, and [ADR-0013](0013-observability-security-cost.md) → its task-8 follow-up on CI levers (both at the end of this line); nothing else is overruled. It confirms ADR-0007's projects, lineages and preview mechanism and refines how previews run (only for ready PRs, cleanup, shared realtime capacity). It settles ADR-0008's open "e2e scope per PR" and ADR-0006's WebKit follow-up. On acceptance, the runbook's canary example (30 min) becomes 5 minutes on staging. ADR-0008's CI-minute rule is amended (owner, 2026-12-06): CI scope is not cut to save Actions minutes; if the free allowance runs out, the owner makes the repository public or buys GitHub Pro, and the CI levers below are optional optimisations, not a cost rule; ADR-0008's status line gets `Amended by ADR-0011`. ADR-0013's task-8 follow-up keyed the CI levers to ADR-0008's 80 % mark; here they are optional, off by default and keyed to no usage mark, and ADR-0013's status line gets `Amended by ADR-0011`.
@@ -53,7 +53,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
 | **Data** | file `RoomStore` (default) or the Firestore emulator | Firestore emulator | synthetic; `lineages/pr-<n>/rooms`, 24 h TTL | synthetic; `lineages/staging/rooms` | real, minimal (`security-privacy.md`); never copied to other environments |
 | **Web URL** | `http://localhost:<port>` | `localhost` | `https://<nonprod-site>--pr-<n>-<hash>.web.app` | `https://staging.game.snailz3.com` | `https://game.snailz3.com` |
 | **Standard pool** | `localhost` | `localhost` | tag URL `https://pr-<n>---room-standard-<project number>.europe-central2.run.app` | main `run.app` URL (nonprod) | main `run.app` URL (prod) |
-| **Realtime pool** | `localhost` (WebRTC on loopback, no TLS) | `localhost` | `https://rt.nonprod.game.snailz3.com/b/<build>/` on the shared nonprod VM | `rt.nonprod.game.snailz3.com` | `rt.prod.game.snailz3.com` |
+| **Realtime pool** | `localhost` (WebRTC on loopback, no TLS) | `localhost` | `https://rt.nonprod.game.snailz3.com/pr-<n>/b/<build>` on the shared nonprod VM (ADR-0027) | `rt.nonprod.game.snailz3.com` | `rt.prod.game.snailz3.com` |
 | **Cost** | $0 | Actions minutes | $0 idle; ≈ $0.02 per realtime test window | ≈ $0.5/month idle together with previews (ADR-0007) | ADR-0007's model |
 | **Who deploys** | anyone | the job itself | `ci.yml` as `deploy-preview` | `release.yml` on every merge to `main`, as `deploy-release` | `release.yml`'s promote step at a release tag (ADR-0003's Release PR), as `deploy-release`; only digests that passed staging, PR-merged green commits only |
 
@@ -68,7 +68,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
     - nonprod's capacity configuration lets `pr-*` lineages use at most 3 rooms together, keeping 1 for staging, so previews never block a release;
     - concurrency groups only cancel superseded runs: `preview-pr-<n>` with `cancel-in-progress: true`; `release.yml` has its own group, never shared with previews;
     - the weekly rollback drill (its own scheduled workflow) never cancels or overlaps a release: it first checks `gh run list --workflow release.yml` and, if a run is in progress, queued, waiting or pending, exits and tries again at its next scheduled slot; `release.yml` waits (never cancels) while a drill is running.
-  - A preview starts a realtime game only when the realtime server, `sync-realtime`, `transport-webrtc` or a realtime game's `client`/`definition` is affected.
+  - Every preview can start a realtime game: a preview whose realtime server is unchanged runs staging's realtime build as its own container on the nonprod VM. *(Amended by ADR-0027, 2026-12-10: realtime in every preview.)*
   - On PR close a job deletes the channel, the tag, `manifests/pr-<n>.json` and the `lineages/pr-<n>` documents.
 - **Branching (ADR-0003, final draft, Proposed):** staging holds `main`'s tip and is redeployed by `release.yml` on every squash merge; production is promoted from the staged digests when the release-please Release PR merges and tags `vX.Y.Z`. In this ADR, "a release" on staging means one such `release.yml` run, and the production column means the promote step. Drafts get no preview unless labelled `preview` or `do-not-merge` (ADR-0003's `try/*` PRs), so "the PR gets a preview" in ADR-0003's flow holds once a PR is ready or labelled. If the owner keeps `next` (ADR-0003 option A), it gets its own lineage `next` in nonprod rather than taking over `staging`.
 
@@ -121,7 +121,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
 | Mutation | optional | | | incremental, core affected | | | full `--force` |
 | `compat`: live N-1 + deploy-during-game Form A | `pnpm test:release` | | | room server, sync kit, `room-protocol`, `room-core`, transport or game definition affected | | | |
 | Preview deploy | | | | a deployable affected | | | |
-| e2e Chromium on the preview: flows, axe, keyboard, locale switch, pseudo-locales, browser replay, bot smoke, log artifact | against local | | | `web`, game client or room server affected | | | |
+| e2e Chromium (ADR-0027: the full suite on the in-runner stack; a smaller spec of headers, CSP and two players in a room on the preview): flows, axe, keyboard, locale switch, pseudo-locales, browser replay, bot smoke, log artifact | against local | | | `web`, game client or room server affected | | | |
 | Deploy dark + bot smoke | | | | | ✓ | ✓ (realtime only if the VM is running) | |
 | Deploy-during-game Form B + 5-minute bot canary | | | | | room server in release | | |
 | e2e Firefox + WebKit | optional | | | | `web` or game client in release | | |
@@ -129,7 +129,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
 | Rollback drill | | | | | | | ✓ on staging |
 | Dependency and secret scanning | | | ✓ | ✓ | | | ✓ |
 
-- **e2e scope per PR (ADR-0008 follow-up):** Chromium only, on every push of a ready PR, against its preview. Firefox and WebKit gate production on staging.
+- **e2e scope per PR (ADR-0008 follow-up):** Chromium only, on every push of a ready PR: the full suite on the in-runner stack (`ci.yml` → `e2e`) and a smaller spec against its preview (`apps/web/e2e-preview/`) until previews prove stable. Firefox and WebKit gate production on staging. *(Amended by ADR-0027, 2026-12-10: the preview's e2e scope.)*
 - **WebKit on Linux (ADR-0006 follow-up):** the staging e2e job runs `pnpm exec playwright install --with-deps firefox webkit`, or runs in `mcr.microsoft.com/playwright:v<version>-noble` pinned to the lockfile's version; task-12 picks the faster one.
 - **Production health watching** after promotion without a waiting runner (for example an alert that dispatches the rollback workflow) is task-10's (task-10 closed with ADR-0013; this goes to task-12).
 
@@ -147,7 +147,7 @@ One harness (`tests/release`) in two forms.
   2. Every disconnect is a server-initiated `migrate` (or Cloud Run's connection cut) followed by a successful `resume`. Resume gap ≤ 1 s in Form A, ≤ 2 s in Form B.
   3. No lost state: the probe counter is continuous, and the hand-off state hash matches on both sides.
   4. Both rooms run on B by the drain deadline (Form B: at most 5 minutes).
-  5. No new room starts on A after the switch; the joiner during the drain got `migrating` and joined after resolving again.
+  5. No new room starts on A after the switch; the joiner during the drain got `migrate` to the record's URL and joined there. *(Amended by ADR-0027, 2026-12-10: `migrate`, not `migrating`.)*
   6. No error-level log line with these `roomId`s from either build.
 - **Rollback drill (weekly, staging):** release staging's current digest again with the probe's fault-injection flag on, so the canary's health check fails. Assert the pipeline rolls back (runbook scenario B) and bots on N keep assertions 1–3. It skips while a `release.yml` run is in progress, queued, waiting or pending and retries at its next slot (see Previews), so a release is never cancelled or disturbed by it.
 - **Bots on GitHub runners** sit about 100–130 ms from Warsaw (unverified), so assertions check continuity and correctness, never latency.
@@ -271,3 +271,8 @@ N-1 is what production runs for that deployable (`production.json`); before the 
   6. Staging canary 5 minutes instead of the runbook's example 30 minutes.
 - **Owner change:** CI is not limited by budget. "Flip the levers at 80%" is dropped as a cost rule; if the Actions allowance runs out, the owner makes the repository public or buys GitHub Pro. The levers stay listed as optional optimisations (Cost, Follow-ups, Revisit if; amends ADR-0008, see Changes).
 - **Owner addition:** during development an agent verifies its change in a real environment (local stack or PR preview) wherever automated tests do not cover it (How agents test on a real environment; rule in `docs/standards/ai-agents.md` → "Verifying a change").
+
+## Revision log
+
+- 2026-12-06, accepted (see Owner's verdict).
+- 2026-12-10, amended by ADR-0027 (Accepted): the preview's e2e scope (test matrix, e2e scope per PR), realtime in every preview, the realtime pool's preview URL and the drain answer `migrate` in Form B (#141).
