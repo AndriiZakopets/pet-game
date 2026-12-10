@@ -172,7 +172,10 @@ export async function runRealtimeSmoke({
   attemptMs = REALTIME_ATTEMPT_MS,
   retryMs = 5_000,
   log = () => {},
-  run = (args, startTimeoutMs) => runBots(args, probeRealtimeGame, { log, startTimeoutMs }),
+  // The signal bounds the whole attempt (the host's join, the game, leaving), so the total holds:
+  // the start wait alone does not cover a room server that stops answering mid-attempt.
+  run = (args, startTimeoutMs) =>
+    runBots(args, probeRealtimeGame, { log, startTimeoutMs, signal: AbortSignal.timeout(startTimeoutMs + 30_000) }),
 }: RealtimeSmokeOptions): Promise<RealtimeSmokeResult> {
   const deadline = Date.now() + timeoutMs;
   const args: BotArgs = {
