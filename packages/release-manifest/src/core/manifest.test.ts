@@ -1,6 +1,6 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
-import { BUILD_PATTERN, type ReleaseManifest, handOffTarget, parseManifest, poolState, wantedBuilds } from "./index.ts";
+import { BUILD_PATTERN, type ReleaseManifest, handOffTarget, poolState, wantedBuilds } from "./manifest.ts";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const IMAGE = `europe-central2-docker.pkg.dev/p-prod/releases/room-server-standard@sha256:${"a".repeat(64)}`;
@@ -21,31 +21,6 @@ const MANIFEST: ReleaseManifest = {
     },
   },
 };
-
-describe("parseManifest", () => {
-  it("reads a manifest back from its JSON", () => {
-    expect(parseManifest(JSON.stringify(MANIFEST))).toEqual(MANIFEST);
-  });
-
-  it.each([
-    ["not JSON", "{", /not JSON/],
-    ["another version", JSON.stringify({ ...MANIFEST, version: 2 }), /invalid/],
-    ["an unknown lineage", JSON.stringify({ ...MANIFEST, lineage: "pr-0" }), /lineage/],
-    ["an unknown deployable", JSON.stringify({ ...MANIFEST, deployables: { api: release("1") } }), /invalid/],
-    [
-      "a build that cannot be a tag",
-      JSON.stringify({ ...MANIFEST, deployables: { web: { commit: SHA, build: "Build_1" } } }),
-      /build/,
-    ],
-    [
-      "an image by tag, not by digest",
-      JSON.stringify({ ...MANIFEST, deployables: { web: { ...release("1"), image: "x/y:latest" } } }),
-      /image/,
-    ],
-  ])("refuses %s", (_what, text, reason) => {
-    expect(() => parseManifest(text)).toThrow(reason);
-  });
-});
 
 describe("drain decision", () => {
   it("keeps serving the entry's build and its candidate; every other build drains toward the entry", () => {
