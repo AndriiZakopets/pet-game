@@ -19,6 +19,10 @@ const APP_PACKAGES: Readonly<Record<string, Deployable>> = {
  * "@pet-game/web#build"), the images' build context filter applies to both room servers, and the
  * realtime VM's supervisor runs the realtime builds (infra applies it; the VM runs it from its next
  * boot), so only a realtime release with its bots (Form B) puts a supervisor change through a game.
+ * Two limits until #209: Form B tests the new supervisor only if staging's VM boots for its game
+ * (merge while the VM is stopped), and production's VM runs it from its next boot whatever Form B
+ * found. Each supervisor-only change also promotes a new realtime build of an unchanged image, which
+ * drains production's live rooms to it.
  */
 const OUTSIDE_INPUTS: readonly (readonly [string, readonly Deployable[]])[] = [
   ["scripts/licenses/", ["web"]],
