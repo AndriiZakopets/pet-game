@@ -10,6 +10,7 @@
   "dependencies": {
     "@pet-game/probe-definition": "workspace:*",
     "@pet-game/probe-manifest": "workspace:*",
+    "@pet-game/room-core": "workspace:*",
     "@pet-game/room-protocol": "workspace:*",
     "@pet-game/sync-realtime": "workspace:*",
     "node-datachannel": "catalog:"
