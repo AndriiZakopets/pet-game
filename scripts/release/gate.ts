@@ -46,8 +46,21 @@ function decidingRun(runs: readonly CiRun[], event: string, headSha: string): Ci
     .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 }
 
+/** The pull request whose merge into `main` produced `sha`, if any. */
+function mergedPull(sha: string, pulls: readonly PullFacts[]): PullFacts | undefined {
+  return pulls.find((p) => p.mergedAt !== null && p.mergeCommitSha === sha && p.baseRef === "main");
+}
+
+/**
+ * Whether `sha` is the merge of the Release PR: the only commit on `main` whose `ci.yml` push run
+ * the gate reads, so ci.yml runs its jobs on push only for it (#202; ci-scope.ts).
+ */
+export function isReleasePrMerge(sha: string, pulls: readonly PullFacts[]): boolean {
+  return mergedPull(sha, pulls)?.headRef === RELEASE_PR_BRANCH;
+}
+
 export function decideGate(sha: string, pulls: readonly PullFacts[], runs: readonly CiRun[]): GateDecision {
-  const pr = pulls.find((p) => p.mergedAt !== null && p.mergeCommitSha === sha && p.baseRef === "main");
+  const pr = mergedPull(sha, pulls);
   if (pr === undefined) return { kind: "alarm", reason: `commit ${sha} on main is not the merge of a pull request` };
   const releasePr = pr.headRef === RELEASE_PR_BRANCH;
   const what = releasePr ? `the ci.yml push run of Release PR #${pr.number}'s commit` : `PR #${pr.number}'s ci.yml run`;

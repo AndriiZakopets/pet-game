@@ -1,8 +1,12 @@
 # Pull request checks (#101, ADR-0003): they look at the PR itself, not the code, so they also run
-# when the title or the labels change, which `ci.yml` does not listen to. Both take seconds.
-# - `pr-title`: the title is a Conventional Commit (commitlint.config.js, the same config as the
-#   `commit-msg` git hook). With squash merges the title becomes the commit on main.
-# - `do-not-merge`: fails while the PR carries the `do-not-merge` label.
+# when the title or the labels change, which `ci.yml` does not listen to. One job (#202: each job
+# bills at least a minute), two checks that take seconds:
+# - the title is a Conventional Commit (commitlint.config.js, the same config as the `commit-msg`
+#   git hook). With squash merges the title becomes the commit on main.
+# - the PR does not carry the `do-not-merge` label.
+# An `edited` event that changed only the body skips the job (#202: agents edit bodies often),
+# unless the PR carries `do-not-merge`, so a skipped run never stands in for that failure. Such a
+# run gets its own concurrency group, so it never cancels a run that checks.
 # GitHub Free cannot make checks required (ADR-0008); the merge checklist (`review-change`) waits for green.
 # Actions are pinned by full commit SHA like in ci.yml; Dependabot updates the pins.
 name: pr
@@ -15,44 +19,18 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-${{ github.event.pull_request.number }}
+  group: >-
+    pr-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && !github.event.changes.title
+    && !github.event.changes.base && github.run_id || 'checks' }}
   cancel-in-progress: true
 
 jobs:
-  pr-title:
+  pr:
+    if: >-
+      ${{ github.event.action != 'edited' || github.event.changes.title || github.event.changes.base
+      || contains(github.event.pull_request.labels.*.name, 'do-not-merge') }}
     runs-on: ubuntu-slim
     timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-
-      - name: Install pnpm (the version in package.json → packageManager)
-        run: |
-          set -eu
-          version=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
-          npm install --global "pnpm@$version"
-          pnpm --version
-
-      - name: Install the root's dependencies only (commitlint)
-        run: pnpm install --frozen-lockfile --filter pet-game
-
-      - name: The PR title is a Conventional Commit
-        env:
-          TITLE: ${{ github.event.pull_request.title }} # through the environment, never into the script
-        run: |
-          if ! printf '%s\n' "$TITLE" | pnpm exec commitlint --config commitlint.config.js; then
-            echo "::error title=PR title::The PR title becomes the commit on main, so it must be a Conventional Commit: <type>(<scope>): <summary>. Edit the title; this check runs again."
-            exit 1
-          fi
-
-  do-not-merge:
-    runs-on: ubuntu-slim
-    timeout-minutes: 2
     steps:
       - name: The PR does not carry the do-not-merge label
         env:
@@ -63,3 +41,35 @@ jobs:
             exit 1
           fi
           echo "no do-not-merge label"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ !cancelled() }}
+        with:
+          node-version-file: .node-version
+
+      - name: Install pnpm (the version in package.json → packageManager)
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          version=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
+          npm install --global "pnpm@$version"
+          pnpm --version
+
+      - name: Install the root's dependencies only (commitlint)
+        if: ${{ !cancelled() }}
+        run: pnpm install --frozen-lockfile --filter pet-game
+
+      - name: The PR title is a Conventional Commit
+        if: ${{ !cancelled() }}
+        env:
+          TITLE: ${{ github.event.pull_request.title }} # through the environment, never into the script
+        run: |
+          if ! printf '%s\n' "$TITLE" | pnpm exec commitlint --config commitlint.config.js; then
+            echo "::error title=PR title::The PR title becomes the commit on main, so it must be a Conventional Commit: <type>(<scope>): <summary>. Edit the title; this check runs again."
+            exit 1
+          fi

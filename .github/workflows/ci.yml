@@ -1,9 +1,17 @@
 # CI (ADR-0008): runs on every pull request, every push to main and weekly. It always runs;
 # jobs are skipped with `if:`. Today: `affected` → `checks` → `e2e`, `affected` → `infra` → `plan`
 # (pull requests), `affected` → `images`, `affected` → `compat` (ready pull requests: the
-# deploy-during-game test, `pnpm test:release`) and `affected` → `preview` (pull requests; cleanup on
-# close: preview-cleanup.yml). A later slice of #28 adds `mutation`; #98–#104 add their checks to
-# `checks`. Releases are release.yml's.
+# deploy-during-game test, `pnpm test:release`) and `affected` → `preview` (pull requests, while the
+# previews switch is on; cleanup on close: preview-cleanup.yml). A later slice of #28 adds
+# `mutation`; #98–#104 add their checks to `checks`. Releases are release.yml's.
+# A push to main runs the jobs only for the Release PR's commit, whose run the release gate reads;
+# any other commit there is the squash merge of a PR rebased onto main whose CI passed (#202,
+# scripts/release/ci-scope.ts). Weekly and manual runs check everything.
+#
+# Previews switch (owner, 2026-12-10, #202: off to save Actions minutes): `'off' == 'on'` at the
+# head of the `if:` of `preview` here, `cleanup` in preview-cleanup.yml and `preview-sweep` in
+# release.yml. To switch previews on, write `'on' == 'on'` in all three and add `labeled` back to
+# the pull_request types below; scripts/checks/previews-switch.sh fails while they disagree.
 # Locally: `pnpm verify` (code), `pnpm e2e` (browser tests), `pnpm test:release` (compat), `sh scripts/checks/all.sh` (docs) and
 # `sh infra/check.sh` (OpenTofu);
 # the secret scan, commit message, format and lint checks run in the git hooks (tests: `.githooks/hooks.test.sh`).
@@ -17,8 +25,9 @@ name: ci
 
 on:
   pull_request:
-    # ready_for_review and labeled: a draft that becomes ready or gets the `preview` label gets its preview
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    # ready_for_review: a draft that becomes ready gets `compat` (and its preview). With previews on,
+    # `labeled` joins in: a draft labelled `preview` or `do-not-merge` gets its preview.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   schedule:
@@ -45,7 +54,11 @@ jobs:
   affected:
     runs-on: ubuntu-slim # 1 vCPU, the smallest hosted runner (ADR-0008: light jobs on a 1-core runner)
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # ci-scope.ts: which PR merged a pushed commit
     outputs:
+      run: ${{ steps.scope.outputs.run }}
       base: ${{ steps.diff.outputs.base }}
       lockfile_changed: ${{ steps.diff.outputs.lockfile_changed }}
       infra: ${{ steps.diff.outputs.infra }}
@@ -64,8 +77,23 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      # The other outputs stay empty when `run` is false, so every job after this one skips.
+      - name: Does this run need its jobs? (a push to main only for the Release PR's commit)
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$EVENT" = push ]; then node scripts/release/ci-scope.ts
+          else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+
       - name: Compare with the base
         id: diff
+        if: ${{ steps.scope.outputs.run == 'true' }}
         env:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -87,12 +115,9 @@ jobs:
           echo "infra=$infra" >> "$GITHUB_OUTPUT"
           echo "base: ${base:-none (everything affected)}; lockfile changed: $lockfile; infra changed: $infra"
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-
       - name: Are the web shell or the room servers affected? (Turborepo's package graph, no install)
         id: e2e
+        if: ${{ steps.scope.outputs.run == 'true' }}
         env:
           BASE: ${{ steps.diff.outputs.base }}
         run: |
@@ -131,6 +156,7 @@ jobs:
 
   checks:
     needs: affected
+    if: ${{ needs.affected.outputs.run == 'true' }}
     runs-on: ubuntu-slim
     timeout-minutes: 15
     steps:
@@ -478,10 +504,11 @@ jobs:
     # (scripts/release/preview.sh), runs the deploy smoke and Playwright on the channel, and keeps
     # one comment on the PR with the URLs (scripts/release/preview-comment.ts; also the job summary).
     # Dependabot PRs get none (no OIDC token for them). preview-cleanup.yml removes it all when the
-    # PR closes; `labeled` also fires on closed PRs, hence the open check.
+    # PR closes; `labeled` also fires on closed PRs, hence the open check. Previews switch: the
+    # first term (see the top of this file).
     needs: affected
     if: >-
-      ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && github.actor != 'dependabot[bot]'
+      ${{ 'off' == 'on' && github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && github.actor != 'dependabot[bot]'
       && (needs.affected.outputs.web == 'true' || needs.affected.outputs.standard == 'true' || needs.affected.outputs.realtime == 'true')
       && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'preview') || contains(github.event.pull_request.labels.*.name, 'do-not-merge')) }}
     runs-on: ubuntu-latest # Docker, gcloud, browsers
