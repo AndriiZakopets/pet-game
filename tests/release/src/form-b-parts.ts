@@ -88,3 +88,37 @@ export function arrivedAt(
   const all = [...where.values()];
   return all.length === size && all.every((w) => w.url === target) ? Math.max(...all.map((w) => w.at)) : null;
 }
+
+/** What Form B records on a release's room-server builds (manifest.ts form-b). */
+export type Verdict = "unjudged" | "passed" | "failed";
+
+/**
+ * Form B around one release, failing closed: the release's builds are held as `unjudged` before
+ * anything else, so a run that dies later (a timeout, a cancel, a failed manifest read) leaves them
+ * held and a retry cannot promote them unjudged; only a finished judgement replaces the hold. A
+ * failed release is not judged: its builds never ran, so their hold is inert.
+ */
+export async function formBSteps(steps: {
+  readonly record: (verdict: Verdict) => Promise<void>;
+  readonly start: () => Promise<void>;
+  readonly release: () => Promise<number>;
+  readonly judge: () => Promise<boolean>;
+}): Promise<number> {
+  await steps.record("unjudged");
+  await steps.start();
+  const status = await steps.release();
+  if (status !== 0) return status;
+  const ok = await steps.judge();
+  await steps.record(ok ? "passed" : "failed");
+  return ok ? 0 : 1;
+}
+
+/** The release's room-server builds, `<deployable>=<build>`, for the parts Form B runs. */
+export function partBuilds(parts: readonly Part[], env: Readonly<Record<string, string | undefined>>): string[] {
+  const of = (name: string) => env[name] ?? env["BUILD"] ?? "";
+  const builds: Record<Part, string> = { lobby: of("STANDARD_BUILD"), realtime: of("REALTIME_BUILD") };
+  return parts.map((part) => {
+    if (builds[part] === "") throw new Error(`no build id for ${PART_DEPLOYABLE[part]} (BUILD)`);
+    return `${PART_DEPLOYABLE[part]}=${builds[part]}`;
+  });
+}

@@ -2,7 +2,7 @@
 import type { RunSummary } from "@pet-game/bots/run";
 import type { ReleaseManifest } from "@pet-game/release-manifest";
 import { describe, expect, it } from "vitest";
-import { type Part, arrivedAt, expectsMove, partsOf, startParts } from "./form-b-parts.ts";
+import { type Part, arrivedAt, expectsMove, formBSteps, partBuilds, partsOf, startParts } from "./form-b-parts.ts";
 
 const SHA = "a".repeat(40);
 const GAME = "probe-realtime";
@@ -120,5 +120,49 @@ describe("arrivedAt", () => {
       [1, { url: "https://n", at: 6 }],
     ]);
     expect(arrivedAt(split, 2, B)).toBeNull();
+  });
+});
+
+function steps(release: number, judge: () => Promise<boolean>) {
+  const calls: string[] = [];
+  const run = formBSteps({
+    record: async (verdict) => void calls.push(`record ${verdict}`),
+    start: async () => void calls.push("start"),
+    release: async () => (calls.push("release"), release),
+    judge: async () => (calls.push("judge"), judge()),
+  });
+  return { calls, run };
+}
+
+it("holds the builds as unjudged before anything else, then records the judgement", async () => {
+  const passed = steps(0, async () => true);
+  await expect(passed.run).resolves.toBe(0);
+  expect(passed.calls).toEqual(["record unjudged", "start", "release", "judge", "record passed"]);
+  const failed = steps(0, async () => false);
+  await expect(failed.run).resolves.toBe(1);
+  expect(failed.calls.at(-1)).toBe("record failed");
+});
+
+describe("formBSteps", () => {
+  it("leaves the unjudged hold when the judgement dies, and does not judge a failed release", async () => {
+    const dies = steps(0, async () => {
+      throw new Error("manifest-get failed");
+    });
+    await expect(dies.run).rejects.toThrow("manifest-get failed");
+    expect(dies.calls).toEqual(["record unjudged", "start", "release", "judge"]);
+    const releaseFailed = steps(3, async () => true);
+    await expect(releaseFailed.run).resolves.toBe(3);
+    expect(releaseFailed.calls).toEqual(["record unjudged", "start", "release"]);
+  });
+});
+
+describe("partBuilds", () => {
+  it("names each part's room-server build, from its own variable or BUILD", () => {
+    expect(partBuilds(["lobby", "realtime"], { BUILD: "abc1234-r9" })).toEqual([
+      "room-server-standard=abc1234-r9",
+      "room-server-realtime=abc1234-r9",
+    ]);
+    expect(partBuilds(["realtime"], { BUILD: "x", REALTIME_BUILD: "y" })).toEqual(["room-server-realtime=y"]);
+    expect(() => partBuilds(["lobby"], {})).toThrow(/no build id/);
   });
 });
