@@ -21,7 +21,9 @@
 #   deploy.sh main-url <lineage>                         room-standard's main URL
 #
 # Optional environment: EXTRA_ORIGINS (comma-separated, added to ALLOWED_ORIGINS: a preview's
-# channel), ROOM_SERVER_URL (the web's config.json; default the main URL; a preview's tag URL).
+# channel), ROOM_SERVER_URL (the web's config.json; default the main URL; a preview's tag URL),
+# CARRIED_ARCHIVES (space-separated gs:// web archives whose `assets/` the web release also serves:
+# the last 3 releases, live-compatibility.md rule 4; release-lineage.sh sets it, previews do not).
 #
 # Needs: gcloud (authenticated), node, and firebase-tools through npx at FIREBASE_TOOLS_VERSION.
 set -euo pipefail
@@ -170,6 +172,24 @@ EOF
       *) cp "$archive" "$dir/web.tar.gz" ;; # a preview's local build
     esac
     tar -xzf "$dir/web.tar.gz" -C "$dir"
+    # Earlier releases' hashed assets, so an open tab still loads its lazy chunks. Vite names them
+    # by content hash, so one name always holds the same bytes and copying over is harmless. A
+    # missing archive is reported and skipped: only tabs that old would miss their chunks.
+    samples=""
+    for carried in ${CARRIED_ARCHIVES:-}; do
+      old=$(mktemp -d)
+      if gcloud storage cp "$carried" "$old/web.tar.gz" --quiet >&2 && tar -xzf "$old/web.tar.gz" -C "$old" &&
+        [ -d "$old/dist/assets" ]; then
+        sample=$(cd "$old/dist/assets" && for f in *; do [ -e "$dir/dist/assets/$f" ] || { echo "$f"; break; }; done)
+        mkdir -p "$dir/dist/assets"
+        cp -R "$old/dist/assets/." "$dir/dist/assets/"
+        [ -z "$sample" ] || samples="$samples $sample"
+        echo "carried the assets of $carried" >&2
+      else
+        echo "could not carry the assets of $carried; skipped" >&2
+      fi
+      rm -rf "$old"
+    done
     # The bundle is the same everywhere; only config.json differs per environment (ADR-0007).
     printf '{"roomServerUrl":"%s"}\n' "${ROOM_SERVER_URL:-$(main_url)}" > "$dir/dist/config.json"
     echo "$build" > "$dir/dist/build.txt"
@@ -180,7 +200,17 @@ EOF
       if (out.status !== "success") throw new Error(JSON.stringify(out));
       const site = Object.values(out.result)[0];
       console.log(site.url);
-    ' "$dir/channel.json"
+    ' "$dir/channel.json" > "$dir/url"
+    url=$(cat "$dir/url")
+    # One carried asset per earlier release must come back as that file, not the app shell that
+    # the `**` rewrite answers for a missing path (live-compatibility.md rule 4).
+    for sample in $samples; do
+      type=$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "${url%/}/assets/$sample")
+      case $type in
+        "200 text/html"*| [!2]*) echo "the channel does not serve the carried asset $sample ($type)" >&2; exit 1 ;;
+      esac
+    done
+    echo "$url"
     rm -rf "$dir"
     ;;
 

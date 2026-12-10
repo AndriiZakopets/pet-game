@@ -4,7 +4,8 @@
 // workflows move the files to and from the bucket with `gcloud storage cp --if-generation-match`.
 //
 //   node scripts/release/manifest.ts init <lineage>                    print an empty manifest
-//   node scripts/release/manifest.ts candidate <file> <deployable> --commit=<sha> --build=<id> [--image=<ref@digest>] [--url=<url>] [--archive=<gs://…>]
+//   node scripts/release/manifest.ts candidate <file> <deployable> --commit=<sha> --build=<id> [--image=<ref@digest>] [--url=<url>] [--archive=<gs://…>] [--carried=<gs://…,…>]
+//   node scripts/release/manifest.ts carried <file> <archive>          print the archives a new web release carries the assets of
 //   node scripts/release/manifest.ts promote <file> <commit>           candidates become the builds; the lineage released <commit>
 //   node scripts/release/manifest.ts drop-candidates <file>            rollback scenario A
 //   node scripts/release/manifest.ts changed <production> <staging>    print the deployables a promotion deploys
@@ -18,6 +19,7 @@ import {
   type Deployable,
   type Release,
   type ReleaseManifest,
+  carriedArchives,
   changedDeployables,
   dropCandidates,
   emptyManifest,
@@ -36,7 +38,7 @@ export interface Io {
 }
 
 export const USAGE =
-  "usage: manifest.ts init <lineage> | candidate <file> <deployable> --commit= --build= [--image=] [--url=] [--archive=] | promote <file> <commit> | drop-candidates <file> | changed <production> <staging> | promotable <staging> <tag commit> <parent commit> | get <file> <deployable> <field> | commit <file> | retired-tags <keep,…> <tag>…";
+  "usage: manifest.ts init <lineage> | candidate <file> <deployable> --commit= --build= [--image=] [--url=] [--archive=] [--carried=] | carried <file> <archive> | promote <file> <commit> | drop-candidates <file> | changed <production> <staging> | promotable <staging> <tag commit> <parent commit> | get <file> <deployable> <field> | commit <file> | retired-tags <keep,…> <tag>…";
 
 function usage(): never {
   throw new Error(USAGE);
@@ -57,7 +59,7 @@ function serialize(manifest: ReleaseManifest): string {
 function releaseFrom(flags: readonly string[]): Release {
   const values = new Map<string, string>();
   for (const flag of flags) {
-    const match = /^--(commit|build|image|url|archive)=(.+)$/.exec(flag);
+    const match = /^--(commit|build|image|url|archive|carried)=(.+)$/.exec(flag);
     if (match?.[1] === undefined || match[2] === undefined) throw new Error(`unknown argument ${flag}\n${USAGE}`);
     values.set(match[1], match[2]);
   }
@@ -68,7 +70,18 @@ function releaseFrom(flags: readonly string[]): Release {
     const value = values.get(name);
     return value === undefined ? {} : { [name]: value };
   };
-  return { commit, build, ...optional("image"), ...optional("url"), ...optional("archive") };
+  const carried = values
+    .get("carried")
+    ?.split(",")
+    .filter((a) => a !== "");
+  return {
+    commit,
+    build,
+    ...optional("image"),
+    ...optional("url"),
+    ...optional("archive"),
+    ...(carried === undefined || carried.length === 0 ? {} : { carried }),
+  };
 }
 
 /** Runs one command; returns the exit code. */
@@ -83,6 +96,12 @@ export function run(argv: readonly string[], io: Io): number {
     case "candidate": {
       const [name, ...flags] = rest;
       io.write(file, serialize(withCandidate(load(file), deployable(name), releaseFrom(flags))));
+      return 0;
+    }
+    case "carried": {
+      const [archive] = rest;
+      if (archive === undefined) usage();
+      io.out(carriedArchives(load(file).deployables.web, archive).join(" "));
       return 0;
     }
     case "promote": {
