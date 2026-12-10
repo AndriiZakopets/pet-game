@@ -6,7 +6,13 @@
 // candidate; the manifest switches to B; once both of A's processes drain, an eighth player joins
 // the realtime room and a ninth creates a room through A's standard pool, as a tab still on the old
 // release would; every room must reach B within 60 s, and the bots play 10 s more. `checkRelease` (check.ts) holds
-// the assertions. The report goes to stdout as JSON; the exit code is 1 when anything failed.
+// the assertions.
+//
+// Then live N-1 on the same builds (ADR-0011 → Protocol N-1 compatibility test, layer 2; checks in
+// live.ts): build A's own bots CLI plays 30 s on B (during Form A's last 10 s); the manifest rolls
+// back to A while B's bots play a game on B, which A must resume from B's room snapshot, and B's
+// bots play on A; then each standard pool hands a starting game off to the other build's realtime
+// pool. The report goes to stdout as JSON; the exit code is 1 when anything failed (≈ 3 min).
 //
 // Shell only: processes, files, git and timers. No Docker, Java or cloud credentials; WebSocket game
 // channel (`--no-webrtc`), so the bots read every snapshot. Logs and the report stay in the run
@@ -23,7 +29,9 @@ import { probeRealtimeGame } from "@pet-game/probe-definition";
 import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
 import type { Release, ReleaseManifest } from "@pet-game/release-manifest";
 import { fileRoomStore } from "@pet-game/room-server";
+import { z } from "zod";
 import { BUILD_A, BUILD_B, type BotRun, type LogLine, SIZES, checkRelease, drainedAt } from "./check.ts";
+import { checkLive } from "./live.ts";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const DEADLINE_MS = 60_000;
@@ -152,18 +160,59 @@ async function startOnFreePort(start: (port: number) => Promise<Server>): Promis
   }
 }
 
-/** The probe's `simVersion` in a checkout (its core is the source of truth). */
-function simVersionOf(checkout: string): number {
+/** A version constant exported by a module of a checkout (each build's own source is the truth). */
+function versionIn(checkout: string, module: string, name: string): number {
   const out = execFileSync(
     process.execPath,
-    [
-      "--input-type=module",
-      "-e",
-      'import { SIM_VERSION } from "./games/probe/core/src/squares.ts"; console.log(SIM_VERSION);',
-    ],
+    ["--input-type=module", "-e", `import { ${name} } from "./${module}"; console.log(${name});`],
     { cwd: checkout, encoding: "utf8" },
   );
   return Number(out.trim());
+}
+
+/** The probe's `simVersion` in a checkout. */
+const simVersionOf = (checkout: string) => versionIn(checkout, "games/probe/core/src/squares.ts", "SIM_VERSION");
+/** The control channel's protocol version in a checkout. */
+const protocolOf = (checkout: string) =>
+  versionIn(checkout, "packages/room-protocol/src/messages.ts", "PROTOCOL_VERSION");
+
+const healthSchema = z.looseObject({ draining: z.boolean() });
+
+/** Whether a room server drains now (its `/health`). */
+async function draining(url: string): Promise<boolean> {
+  return healthSchema.parse(await (await fetch(`${url}/health`)).json()).draining;
+}
+
+const summarySchema = z.looseObject({ room: z.string(), problems: z.array(z.string()) });
+
+/**
+ * Build A's own bots CLI (its `apps/bots`, from its worktree) playing a realtime room through `url`
+ * for `seconds`: an old client against the new servers (N-1 check 1).
+ */
+async function oldBots(checkout: string, url: string, seconds: number, logFile: string) {
+  const child = spawn(
+    process.execPath,
+    [
+      join("apps", "bots", "src", "main.ts"),
+      `--url=${url}`,
+      "--players=2",
+      `--duration=${seconds}`,
+      "--transport=websocket",
+      "--seed=11",
+    ],
+    { cwd: checkout, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  let stdout = "";
+  child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString("utf8")));
+  child.stderr.on("data", (chunk: Buffer) => appendFileSync(logFile, chunk));
+  const exitCode = await new Promise<number | null>((done) => child.once("exit", (code) => done(code)));
+  appendFileSync(logFile, stdout);
+  try {
+    const summary = summarySchema.parse(JSON.parse(stdout));
+    return { exitCode, room: summary.room, problems: summary.problems };
+  } catch {
+    return { exitCode, room: "", problems: [`no summary on stdout (see ${logFile})`] };
+  }
 }
 
 /** One build of a pool in the manifest; `simVersions`: the probe-realtime one, realtime pool only. */
@@ -207,6 +256,8 @@ async function main(): Promise<number> {
   const processes: ChildProcess[] = [];
   // Every bot run, so that any exit stops them (a run that is never stopped plays forever).
   const stop = new AbortController();
+  const stopLive = new AbortController();
+  const stopCross = new AbortController();
   const runs: Promise<RunSummary>[] = [];
   let passed = false;
   try {
@@ -385,6 +436,8 @@ async function main(): Promise<number> {
         }
       return targets.every(([which]) => reachedB[which] !== null);
     });
+    // N-1 check 1 runs while Form A's bots play on: build A's bots on B's servers, 30 s.
+    const oldClient = oldBots(checkoutA, stdB.url, 30, join(dir, "a-bots.log"));
     await sleep(PLAY_AFTER_MS);
     stop.abort();
     const [realtime, lobby, joiner, latecomer] = (
@@ -393,8 +446,7 @@ async function main(): Promise<number> {
     if (realtime === undefined || lobby === undefined || joiner === undefined || latecomer === undefined)
       throw new Error("a bot run is missing");
     await sleep(500); // the servers log the bots leaving
-
-    const problems = checkRelease({
+    const formA = checkRelease({
       realtime: botRun(realtime),
       lobby: botRun(lobby),
       joiner: botRun(joiner),
@@ -407,8 +459,122 @@ async function main(): Promise<number> {
       deadlineMs: DEADLINE_MS,
       maxResumeGapMs: MAX_RESUME_GAP_MS,
     });
-    const summary = { base, head, simVersion, reachedB, ok: problems.length === 0, problems };
-    const report = { ...summary, realtime, lobby, joiner, latecomer };
+    log(`Form A: ${formA.length === 0 ? "passed" : `${formA.length} problems`}; N-1 checks next`);
+
+    // N-1 check 3: a game on B when the manifest rolls back to A; A must resume B's room snapshot.
+    const manifestOf = (standard: Release, realtimeRelease: Release, commit: string) =>
+      write({
+        version: 1,
+        lineage: "ci",
+        commit,
+        deployables: { "room-server-standard": standard, "room-server-realtime": realtimeRelease },
+      });
+    const releases = {
+      a: { standard: current["room-server-standard"], realtime: current["room-server-realtime"] },
+      b: {
+        standard: release(head, BUILD_B.standard, stdB.url),
+        realtime: release(head, BUILD_B.realtime, rtB.url, simVersion.b),
+      },
+    };
+    const live = { ...bots, url: stdB.url, game: probeRealtime.id, players: 2 };
+    const rollbackPlaying = Promise.withResolvers<void>();
+    const rollbackCode = Promise.withResolvers<string>();
+    const rollbackRun = started(
+      runBots({ ...live, seed: 12 }, probeRealtimeGame, {
+        log: (line) => {
+          const code = /^room ([A-Z0-9-]+):/.exec(line)?.[1];
+          if (code !== undefined) rollbackCode.resolve(code);
+          if (line.startsWith("playing")) rollbackPlaying.resolve();
+        },
+        signal: stopLive.signal,
+      }),
+    );
+    await Promise.race([rollbackPlaying.promise, rollbackRun]);
+    const rollbackRoom = await rollbackCode.promise;
+    await sleep(2_000);
+    const rolledBackAt = Date.now();
+    manifestOf(releases.a.standard, releases.a.realtime, base);
+    log(`rolled the manifest back to build A (room ${rollbackRoom} plays on B)`);
+    // N-1 check 2 once A serves again: B's bots on A's servers, 10 s.
+    const rollbackDeadline = rolledBackAt + DEADLINE_MS;
+    if (!(await until(rollbackDeadline, async () => !(await draining(stdA.url)))))
+      throw new Error("build A's standard pool still drains after the rollback");
+    const newClient = runBots({ ...live, url: stdA.url, durationMs: PLAY_AFTER_MS, seed: 14 }, probeRealtimeGame, {
+      log: () => {},
+      signal: stopLive.signal,
+    }).catch((error: unknown) => failedRun({ status: "rejected", reason: error }, ""));
+    let reachedA: number | null = null;
+    await until(rollbackDeadline, async () => {
+      if ((await store.get(rollbackRoom))?.location.build === BUILD_A.realtime) reachedA = Date.now() - rolledBackAt;
+      return reachedA !== null;
+    });
+    log(`rolled-back game on build A after ${String(reachedA)} ms`);
+    await sleep(PLAY_AFTER_MS);
+    stopLive.abort();
+    const [rollback, newClientRun, oldClientRun] = await Promise.all([
+      rollbackRun.catch((error: unknown) => failedRun({ status: "rejected", reason: error }, rollbackRoom)),
+      newClient,
+      oldClient,
+    ]);
+
+    // N-1 check 4: the start hand-off from each build's standard pool to the other's realtime pool.
+    const crossPool: (BotRun & { name: string; build: string | null; expected: string })[] = [];
+    for (const [name, from, to, ready] of [
+      [
+        "B standard → A realtime",
+        stdB.url,
+        releases.a.realtime,
+        async () => !(await draining(stdB.url)) && (await draining(stdA.url)),
+      ],
+      [
+        "A standard → B realtime",
+        stdA.url,
+        releases.b.realtime,
+        async () =>
+          !(await draining(stdA.url)) &&
+          (await draining(stdB.url)) &&
+          !(await draining(rtB.url)) &&
+          (await draining(rtA.url)),
+      ],
+    ] as const) {
+      const standard = from === stdB.url ? releases.b.standard : releases.a.standard;
+      manifestOf(standard, to, head);
+      if (!(await until(Date.now() + DEADLINE_MS, ready)))
+        throw new Error(`${name}: the builds did not take the manifest`);
+      const crossRun = await runBots(
+        { ...live, url: from, durationMs: PLAY_AFTER_MS, seed: 15 + crossPool.length },
+        probeRealtimeGame,
+        { log: () => {}, signal: stopCross.signal },
+      ).catch((error: unknown) => failedRun({ status: "rejected", reason: error }, ""));
+      const build = crossRun.room === "" ? null : ((await store.get(crossRun.room))?.location.build ?? null);
+      log(`${name}: room ${crossRun.room} ran on ${String(build)}`);
+      crossPool.push({ name, ...botRun(crossRun), build, expected: to.build });
+    }
+    await sleep(500);
+
+    const n1 = checkLive({
+      oldClient: { exitCode: oldClientRun.exitCode, problems: oldClientRun.problems },
+      newClient: botRun(newClientRun),
+      protocol: { a: protocolOf(checkoutA), b: protocolOf(ROOT) },
+      rollback: { ...botRun(rollback), reachedA },
+      crossPool,
+      logs,
+      deadlineMs: DEADLINE_MS,
+      maxResumeGapMs: MAX_RESUME_GAP_MS,
+    });
+    const problems = [...formA, ...n1];
+    const summary = { base, head, simVersion, reachedB, reachedA, ok: problems.length === 0, problems };
+    const report = {
+      ...summary,
+      realtime,
+      lobby,
+      joiner,
+      latecomer,
+      oldClient: oldClientRun,
+      newClient: newClientRun,
+      rollback,
+      crossPool,
+    };
     writeFileSync(join(dir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
     process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
     log(problems.length === 0 ? "passed" : `failed: ${problems.length} problems; logs and report in ${dir}`);
@@ -417,6 +583,8 @@ async function main(): Promise<number> {
   } finally {
     // Any way out stops the bots first, then the servers, so nothing keeps the process alive.
     stop.abort();
+    stopLive.abort();
+    stopCross.abort();
     await Promise.allSettled(runs);
     await Promise.all(
       processes.map(async (child) => {
