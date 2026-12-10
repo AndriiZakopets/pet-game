@@ -4,6 +4,7 @@
 #   - the room-server candidates are in the bucket's manifest before `deploy standard` starts the
 #     dark revision (a process that starts unnamed drains at once; #184);
 #   - the web release carries the earlier release's archive and records it;
+#   - staging's smoke also plays a realtime game through the dark build (#197);
 #   - promote writes the manifest before traffic and web-live; a failed smoke drops the candidates
 #     and untags the dark revision (rollback scenario A).
 # Run: bash scripts/release/release-lineage.test.sh (CI: ci.yml → checks, after setup).
@@ -81,6 +82,8 @@ check "the first put names the standard candidate" test "$(field "$tmp/put-1.jso
 check "the first put names the realtime candidate" test "$(field "$tmp/put-1.json" 'deployables.room-server-realtime.candidate.build')" = new
 check "the web release carries the earlier archive" grep -q "^web staging gs://p-releases/web/new.tar.gz new carried=$OLD_WEB\$" "$tmp/calls"
 check "the web candidate records what it carried" test "$(field "$tmp/put-2.json" 'deployables.web.candidate.carried.0')" = "$OLD_WEB"
+check "staging plays a realtime game through the dark build (#197)" grep -q -- '--url=https://b-new---room-standard.example --game=probe-realtime$' "$tmp/calls"
+check "the realtime smoke runs before the promotion" test "$(line 'game=probe-realtime')" -lt "$(grep -n '^manifest-put' "$tmp/calls" | tail -1 | cut -d: -f1)"
 check "the manifest is promoted before traffic moves" test "$(grep -n '^manifest-put' "$tmp/calls" | tail -1 | cut -d: -f1)" -lt "$(line '^traffic ')"
 check "web goes live after the promotion" test "$(line '^traffic ')" -lt "$(line '^web-live')"
 check "the promoted web build carries the earlier archive" test "$(field "$tmp/bucket/staging.json" 'deployables.web.carried.0')" = "$OLD_WEB"

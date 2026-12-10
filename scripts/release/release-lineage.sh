@@ -4,8 +4,8 @@
 #   1. deploy dark: room-standard as tag b-<build>, the realtime build's VM path, the web archive
 #      on the `release` Hosting channel with the assets of the lineage's two earlier web releases
 #      (live-compatibility.md rule 4); all written to the manifest as candidates;
-#   2. smoke: scripts in apps/bots against the dark room-standard build; the web channel serves
-#      the build and its config.json;
+#   2. smoke: scripts in apps/bots against the dark room-standard build (in staging also a realtime
+#      game through it, onto the VM); the web channel serves the build and its config.json;
 #   3. canary (staging only): the smoke again every 20 s for CANARY_SECONDS (5 minutes, ADR-0011);
 #   4. promote: the manifest's candidates become its builds (old processes drain), then
 #      room-standard's main-URL traffic and the web channel go live; older tags are retired.
@@ -91,7 +91,15 @@ fi
 smoke() { pnpm --silent --filter @pet-game/bots smoke -- "$@"; }
 if [ -n "$standard_url" ]; then
   smoke --url="$standard_url" --build="$STANDARD_BUILD"
-  [ "$lineage" != staging ] || smoke --url="$standard_url" --build="$STANDARD_BUILD" --repeat-for="$CANARY_SECONDS"
+fi
+# Staging also plays a realtime game through the standard build it would run (the dark one, or the
+# live one when only other deployables changed), so a realtime pool that never answers fails the
+# release (#197). It wakes the VM; it can take minutes on a cold VM (apps/bots/src/smoke.ts).
+if [ "$lineage" = staging ] && [ -n "$STANDARD_IMAGE$REALTIME_IMAGE" ]; then
+  smoke --url="${standard_url:-$(deploy main-url "$lineage")}" --game=probe-realtime
+fi
+if [ -n "$standard_url" ] && [ "$lineage" = staging ]; then
+  smoke --url="$standard_url" --build="$STANDARD_BUILD" --repeat-for="$CANARY_SECONDS"
 fi
 if [ -n "$web_url" ]; then
   served=$(curl -sSf "${web_url%/}/build.txt")
