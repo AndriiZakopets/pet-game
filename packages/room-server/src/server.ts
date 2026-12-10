@@ -955,8 +955,17 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
     if (path === "/health" && request.method === "GET") {
-      // The VM supervisor stops a container that is draining and holds no rooms (ADR-0007).
-      const health = { status: "ok", build: options.build, pool: options.pool, draining, rooms: rooms.size };
+      // The VM supervisor stops a container that is draining and holds no rooms (ADR-0007). Form B
+      // reads `inGameMoves` off the old realtime build: without it a room in a game stays until
+      // its game ends (live-compatibility.md rule 1), so the move into the new build is untested.
+      const health = {
+        status: "ok",
+        build: options.build,
+        pool: options.pool,
+        draining,
+        rooms: rooms.size,
+        inGameMoves: options.inGameMoves === true,
+      };
       return json(response, 200, health, request);
     }
     if (path.startsWith("/api/") && !originAllowed(request))

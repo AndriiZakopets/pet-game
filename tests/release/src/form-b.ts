@@ -11,18 +11,19 @@
 // its pools. The bots play over the WebSocket game channel, so they read every snapshot.
 //
 // A failed release exits with its own code: it dropped its candidates (rollback scenario A) and the
-// bots are not judged. A passed release with a failed assertion (check.ts → checkStaging) exits 1,
-// after the promote: staging runs B. Bots that do not start on N (room creation failed, or the
-// realtime VM did not come up) are an infrastructure problem: the release still runs, the job fails,
-// and with no failed assertion the builds stay `unjudged`, not `failed` (verdictOf). Form B records on staging's manifest (`formB`; manifest.ts form-b): before anything else it
-// holds the release's room-server builds as `unjudged` (fail closed: a run that dies keeps them
-// held), and a finished judgement then marks them `passed` (the hold lifts), `failed`, or leaves
-// them `unjudged`.
-// `promotable` refuses production while a held build is one staging runs (form-b-parts.ts →
-// formBSteps). A release Form B skips (no room server in it, or none on staging yet) records
-// nothing. The JSON
-// report goes to stdout. Shell: gcloud through scripts/release/deploy.sh (DEPLOY_SH: a stub).
-// Decisions without staging: form-b-parts.ts.
+// bots are not judged. Otherwise each part is judged on its own and records a verdict on its own
+// room-server build (form-b-parts.ts → formBSteps, verdictOf):
+// - `failed`: an assertion failed (check.ts → checkStaging), after the promote: staging runs B;
+// - `unjudged`: the part judged nothing of B. Its bots did not start on N (room creation failed, or
+//   the realtime VM did not come up), or N kept the realtime room in its game (judgeParts) while its
+//   /health did not report in-game moves on. Rule 1 is still checked, and a failure there is
+//   `failed`; so is a room N kept with in-game moves on;
+// - `passed`: the hold on that build lifts.
+// Before anything else every build is held as `unjudged` (fail closed: a run that dies keeps them
+// held). The job fails unless every part passed. `promotable` refuses production while a held build
+// is one staging runs. A release Form B skips (no room server in it, or none on staging yet)
+// records nothing. The JSON report goes to stdout. Shell: gcloud through scripts/release/deploy.sh
+// (DEPLOY_SH: a stub). Decisions without staging: form-b-parts.ts.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,7 +33,7 @@ import { type RunSummary, runBots } from "@pet-game/bots/run";
 import { probeRealtimeGame } from "@pet-game/probe-definition";
 import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
 import { type ReleaseManifest, parseManifest } from "@pet-game/release-manifest";
-import { type BotRun, SIZES, type StagingRun, checkStaging } from "./check.ts";
+import { type BotRun, SIZES, type StagingRun } from "./check.ts";
 import {
   type Part,
   type Verdict,
@@ -41,6 +42,7 @@ import {
   formBSteps,
   partBuilds,
   partsOf,
+  judgeParts,
   startParts,
   verdictOf,
 } from "./form-b-parts.ts";
@@ -129,6 +131,20 @@ function startPart(part: Part, url: string, stop: AbortSignal) {
   return { where, run, playing: playing.promise };
 }
 
+/** N's realtime build's `/health` `inGameMoves`; `null`: not reported (a build from before #206) or not read. */
+async function inGameMovesOf(url: string | undefined): Promise<boolean | null> {
+  if (url === undefined) return null;
+  try {
+    const body: unknown = await (await fetch(`${url}/health`, { signal: AbortSignal.timeout(5_000) })).json();
+    const value = typeof body === "object" && body !== null && "inGameMoves" in body ? body.inGameMoves : null;
+    log(`N's realtime /health inGameMoves: ${String(value)}`);
+    return typeof value === "boolean" ? value : null;
+  } catch (error) {
+    log(`N's realtime /health was not read: ${String(error)}`);
+    return null;
+  }
+}
+
 /** Records `verdict` on the release's builds in staging's manifest (with the generation it read: no lost update). */
 function recordVerdict(dir: string, verdict: Verdict, commit: string, builds: readonly string[]): void {
   const file = join(dir, `${verdict}.json`);
@@ -156,13 +172,14 @@ async function main(commit: string, command: readonly string[]): Promise<number>
     log("no room server in this release that staging already runs: no bots, nothing recorded");
     return runRelease(command);
   }
-  const builds = partBuilds(parts, process.env);
+  partBuilds(parts, process.env); // every part has a build id before anything is recorded
   const stop = new AbortController();
   let bots: Awaited<ReturnType<typeof startParts<ReturnType<typeof startPart>>>> | undefined;
   let releasedAt = 0;
 
   return formBSteps({
-    record: async (verdict) => recordVerdict(dir, verdict, commit, builds),
+    parts,
+    record: async (verdict, judgedParts) => recordVerdict(dir, verdict, commit, partBuilds(judgedParts, process.env)),
     start: async () => {
       const mainUrl = deploy("main-url", LINEAGE);
       bots = await startParts(
@@ -185,7 +202,7 @@ async function main(commit: string, command: readonly string[]): Promise<number>
     },
     judge: async () => {
       if (bots === undefined) throw new Error("the bots never started");
-      const { running, playing, problems } = bots;
+      const { running, playing, notStarted } = bots;
       // Where each part's rooms go now: B's entry in the promoted manifest.
       const after = manifestNow(dir, "b.json");
       const realtimeB = after?.deployables["room-server-realtime"];
@@ -208,7 +225,7 @@ async function main(commit: string, command: readonly string[]): Promise<number>
       await sleep(PLAY_AFTER_MS);
       stop.abort();
 
-      // Only the parts that played on N are judged; the others are in `problems` (not started).
+      // Only the parts that played on N are judged; the others are in `notStarted`.
       const results = new Map<Part, BotRun>();
       for (const [part, { run }] of running) {
         if (!playing.includes(part)) {
@@ -229,15 +246,22 @@ async function main(commit: string, command: readonly string[]): Promise<number>
         deadlineMs: DEADLINE_MS,
         maxResumeGapMs: MAX_RESUME_GAP_MS,
       };
-      const judgement = { notStarted: problems, failed: checkStaging(report) };
-      const verdict = verdictOf(judgement);
-      console.log(JSON.stringify({ ...report, verdict, ...judgement }, null, 2));
-      log(
-        verdict === "passed"
-          ? "passed"
-          : `${verdict}: ${judgement.failed.length} failed assertions, ${judgement.notStarted.length} parts not started on N`,
-      );
-      return judgement;
+      // Each part on its own: a verdict per room-server build (form-b-parts.ts → judgeParts).
+      const nInGameMoves = parts.includes("realtime")
+        ? await inGameMovesOf(before?.deployables["room-server-realtime"]?.url)
+        : null;
+      const judged = judgeParts(report, parts, notStarted, nInGameMoves);
+      const verdicts = Object.fromEntries([...judged].map(([part, j]) => [part, { ...j, verdict: verdictOf(j) }]));
+      console.log(JSON.stringify({ ...report, verdicts }, null, 2));
+      for (const [part, j] of judged) {
+        const notes = [
+          ...(j.failed.length > 0 ? [`${j.failed.length} failed assertions`] : []),
+          ...(j.notStarted === null ? [] : ["not started on N"]),
+          ...(j.untested === null ? [] : ["move untested"]),
+        ];
+        log(`${part}: ${verdictOf(j)}${notes.length > 0 ? ` (${notes.join("; ")})` : ""}`);
+      }
+      return judged;
     },
   });
 }

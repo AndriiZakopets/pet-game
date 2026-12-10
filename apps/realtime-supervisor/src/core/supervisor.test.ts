@@ -11,6 +11,7 @@ import {
   BUILD_PATTERN,
   CADDY_ADMIN_SOCKET,
   PORT_BLOCKS,
+  STREAM_CLOSE_DELAY,
   type Running,
   type Want,
   aRecord,
@@ -290,6 +291,11 @@ describe("caddyConfig", () => {
     expect(config).toContain('"strip_path_prefix":"/staging/b/b1"');
     expect(config).toContain('"dial":"127.0.0.1:8082"');
     expect(config).toContain('"host":["rt.example.com"]');
+  });
+
+  it("keeps players' WebSockets open when the routes change (a reload closes them by default)", () => {
+    const config = JSON.stringify(caddyConfig("rt.example.com", [{ lineage: "staging", build: "b1", block: 1 }]));
+    expect(config).toContain(`"stream_close_delay":"${STREAM_CLOSE_DELAY}"`);
   });
 
   it("keeps the admin API on the unix socket Caddy's container starts with, never on a TCP port", () => {

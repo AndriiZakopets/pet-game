@@ -2,6 +2,7 @@
 // the realtime room should move, how the parts start, and when a part's bots all reached B.
 import type { RunSummary } from "@pet-game/bots/run";
 import type { Deployable, ReleaseManifest } from "@pet-game/release-manifest";
+import { type StagingRun, checkStaging } from "./check.ts";
 
 export type Part = "realtime" | "lobby";
 
@@ -58,10 +59,10 @@ export async function startParts<T extends StartedPart>(
   start: (part: Part) => T,
   wait: (ms: number) => Promise<void>,
   spacingMs: number,
-): Promise<{ running: Map<Part, T>; playing: Part[]; problems: string[] }> {
+): Promise<{ running: Map<Part, T>; playing: Part[]; notStarted: Map<Part, string> }> {
   const running = new Map<Part, T>();
   const playing: Part[] = [];
-  const problems: string[] = [];
+  const notStarted = new Map<Part, string>();
   for (const part of parts) {
     if (running.size > 0) await wait(spacingMs);
     const started = start(part);
@@ -74,9 +75,9 @@ export async function startParts<T extends StartedPart>(
       ),
     ]);
     if (failure === null) playing.push(part);
-    else problems.push(`the ${part} bots did not start playing on staging's N (infrastructure): ${failure}`);
+    else notStarted.set(part, `the ${part} bots did not start playing on staging's N (infrastructure): ${failure}`);
   }
-  return { running, playing, problems };
+  return { running, playing, notStarted };
 }
 
 /** When every bot of a part had followed a migrate to `target` (ms since the epoch); `null`: not yet. */
@@ -92,41 +93,120 @@ export function arrivedAt(
 /** What Form B records on a release's room-server builds (manifest.ts form-b). */
 export type Verdict = "unjudged" | "passed" | "failed";
 
-/** What the judgement found: parts whose bots never played on N, and failed assertions of those that did. */
+/**
+ * What the judgement found for one part: its bots never played on N (`notStarted`), its assertions
+ * that failed, or a move into B it could not test (`untested`: N kept its room in a game).
+ */
 export interface Judgement {
-  readonly notStarted: readonly string[];
+  readonly notStarted: string | null;
   readonly failed: readonly string[];
+  readonly untested: string | null;
 }
 
 /**
- * A failed assertion is `failed`. Bots that never played on N (an infrastructure problem) judged
- * nothing, so with no failed assertion the builds stay `unjudged`: the `form_b_rerelease` dispatch
- * may lift that, never a `failed` hold (form-b-rerelease.sh).
+ * A failed assertion is `failed`. A part that judged nothing of B (its bots never played on N, or
+ * N never moved its room) stays `unjudged`: the `form_b_rerelease` dispatch may lift that, never a
+ * `failed` hold (form-b-rerelease.sh).
  */
 export function verdictOf(judgement: Judgement): Verdict {
   if (judgement.failed.length > 0) return "failed";
-  return judgement.notStarted.length > 0 ? "unjudged" : "passed";
+  return judgement.notStarted !== null || judgement.untested !== null ? "unjudged" : "passed";
+}
+
+/**
+ * N kept the realtime room in its game: no bot moved and none is on B. That is N's side, never B's
+ * (N moves a room whatever B does), usually N running without in-game moves because its VM booted
+ * before the supervisor set `IN_GAME_MOVES` (ADR-0007 → Joiners during a drain). The move into B
+ * is then untested; rule 1 (the room stays and plays on) is still checked.
+ */
+export function stayedOnN(
+  bots: readonly { readonly moves: number; readonly url: string | null }[],
+  target: string | null,
+): boolean {
+  // No B URL is B's fault (its manifest entry), not N keeping the room: the move assertions judge it.
+  if (target === null) return false;
+  return bots.length > 0 && bots.every((bot) => bot.moves === 0 && bot.url !== target);
+}
+
+/**
+ * Each part's judgement from the run (`report`: both parts' bots, `null` for a part whose bots did
+ * not play on N), the parts that did not start (`notStarted`, from `startParts`), and N's realtime
+ * build's `/health` `inGameMoves` (`null`: not reported or not read).
+ *
+ * A realtime room N kept (`stayedOnN`) is judged by rule 1 instead of the move: the room stays and
+ * plays on, so every bot must still be playing on N, with no error. If N reported in-game moves on,
+ * keeping the room is a failure too; otherwise the move into B is untested (`unjudged`).
+ */
+export function judgeParts(
+  report: StagingRun,
+  parts: readonly Part[],
+  notStarted: ReadonlyMap<Part, string>,
+  nInGameMoves: boolean | null,
+): Map<Part, Judgement> {
+  const judged = new Map<Part, Judgement>();
+  for (const part of parts) {
+    const run = report[part];
+    const why = notStarted.get(part);
+    if (why !== undefined || run === null) {
+      judged.set(part, { notStarted: why ?? `the ${part} bots did not play on N`, failed: [], untested: null });
+      continue;
+    }
+    const stayed = part === "realtime" && report.sameSimVersion && stayedOnN(run.bots, report.targets.realtime);
+    const failed = checkStaging({
+      ...report,
+      realtime: part === "realtime" ? run : null,
+      lobby: part === "lobby" ? run : null,
+      // N kept its room: rule 1 (it stays and plays on) instead of the move.
+      sameSimVersion: stayed ? false : report.sameSimVersion,
+    });
+    if (!stayed) {
+      judged.set(part, { notStarted: null, failed, untested: null });
+      continue;
+    }
+    run.bots.forEach((bot, i) => {
+      if (bot.status !== "playing")
+        failed.push(`realtime bot ${i + 1} ended ${bot.status} on N: the room did not play on (rule 1)`);
+    });
+    if (nInGameMoves === true)
+      failed.push("N had in-game moves and still kept the realtime room in its game (assertion 4)");
+    const untested =
+      nInGameMoves === true
+        ? null
+        : `N kept the realtime room in its game, so the move into B is untested (N's /health inGameMoves: ${nInGameMoves === null ? "not reported" : "false"})`;
+    judged.set(part, { notStarted: null, failed, untested });
+  }
+  return judged;
 }
 
 /**
  * Form B around one release, failing closed: the release's builds are held as `unjudged` before
  * anything else, so a run that dies later (a timeout, a cancel, a failed manifest read) leaves them
- * held and a retry cannot promote them unjudged; only a finished judgement replaces the hold
- * (`verdictOf`). A failed release is not judged: its builds never ran, so their hold is inert.
+ * held and a retry cannot promote them unjudged; only a finished judgement replaces a hold, part by
+ * part (`verdictOf`): a lobby that passed lifts the standard build's hold whatever the realtime
+ * part found. A failed release is not judged: its builds never ran, so their hold is inert.
  */
 export async function formBSteps(steps: {
-  readonly record: (verdict: Verdict) => Promise<void>;
+  readonly parts: readonly Part[];
+  readonly record: (verdict: Verdict, parts: readonly Part[]) => Promise<void>;
   readonly start: () => Promise<void>;
   readonly release: () => Promise<number>;
-  readonly judge: () => Promise<Judgement>;
+  readonly judge: () => Promise<ReadonlyMap<Part, Judgement>>;
 }): Promise<number> {
-  await steps.record("unjudged");
+  await steps.record("unjudged", steps.parts);
   await steps.start();
   const status = await steps.release();
   if (status !== 0) return status;
-  const verdict = verdictOf(await steps.judge());
-  await steps.record(verdict);
-  return verdict === "passed" ? 0 : 1;
+  const judged = await steps.judge();
+  const verdicts = new Map(steps.parts.map((part) => [part, verdictOfPart(judged.get(part))]));
+  for (const verdict of ["failed", "unjudged", "passed"] as const) {
+    const parts = steps.parts.filter((part) => verdicts.get(part) === verdict);
+    if (parts.length > 0) await steps.record(verdict, parts);
+  }
+  return [...verdicts.values()].every((verdict) => verdict === "passed") ? 0 : 1;
+}
+
+function verdictOfPart(judgement: Judgement | undefined): Verdict {
+  return judgement === undefined ? "unjudged" : verdictOf(judgement);
 }
 
 /** The release's room-server builds, `<deployable>=<build>`, for the parts Form B runs. */

@@ -23,6 +23,7 @@ function bot(overrides: Partial<BotSummary> = {}): BotSummary {
     rttMs: 1,
     moves: 1,
     maxResumeGapMs: 100,
+    lastMove: null,
     gameMoves: [{ before: { tick: 5_120, hash: 77 }, firstTickAfter: 5_121 }],
     url: null,
     simVersion: 1,

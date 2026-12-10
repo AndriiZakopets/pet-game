@@ -20,7 +20,7 @@ import { attachWebSocketServer } from "@pet-game/transport-ws";
 import { afterEach, describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
 import { DEFAULT_ARGS } from "./args.ts";
-import { runBots } from "./run.ts";
+import { type BotSummary, runBots } from "./run.ts";
 
 /** The realtime app's runtime, inline (an app does not import another app), with its safe-point moves. */
 function runtimeOf<S>(game: RealtimeGame<S>): GameRuntime {
@@ -142,6 +142,18 @@ async function stack(webrtc: boolean): Promise<string> {
   return listen({ pool: "standard", games: [probeRealtime], store, handOff: { realtimeUrl } });
 }
 
+/** A move's steps were each seen, in order: the socket opened, the build welcomed, the room answered. */
+function expectMoveSteps(steps: BotSummary["lastMove"], gap: number | null): void {
+  expect(steps).not.toBeNull();
+  const { openMs, welcomeMs, resumedMs } = steps ?? { openMs: null, welcomeMs: null, resumedMs: null };
+  expect(openMs).not.toBeNull();
+  expect(welcomeMs).not.toBeNull();
+  expect(resumedMs).not.toBeNull();
+  expect(openMs ?? Infinity).toBeLessThanOrEqual(welcomeMs ?? -Infinity);
+  expect(welcomeMs ?? Infinity).toBeLessThanOrEqual(resumedMs ?? -Infinity);
+  expect(resumedMs).toBe(gap);
+}
+
 describe("bots", () => {
   it.each(["webrtc", "websocket"] as const)(
     "play the probe squares through the hand-off over %s",
@@ -222,6 +234,7 @@ describe("bots", () => {
       expect(bot.firstView).toEqual({ you: bot.playerId, code: summary.room });
       expect(bot.lastView).toEqual(bot.firstView);
       expect(bot.maxResumeGapMs).toBeLessThan(1_000);
+      expectMoveSteps(bot.lastMove, bot.maxResumeGapMs);
       expect(bot.status).toBe("playing");
       // The last tick seen on r1 is the safe point the game moved at; r2 goes on after it.
       const [move] = bot.gameMoves;
@@ -278,6 +291,7 @@ describe("bots", () => {
       expect(bot.moves).toBe(1);
       expect(bot.maxResumeGapMs).toBeLessThan(1_000);
       expect(bot.gameMoves).toEqual([]);
+      expectMoveSteps(bot.lastMove, bot.maxResumeGapMs);
     }
     expect(await store.get(summary.room)).toMatchObject({ status: "lobby", location: { build: "s2" } });
   }, 30_000);
