@@ -134,7 +134,8 @@ function startPart(part: Part, url: string, stop: AbortSignal) {
 
 /**
  * N's realtime build's `/health` `inGameMoves`; `null`: not reported (a build from before #206) or
- * not read. Read before the release: once N has moved its last room the VM removes it.
+ * not read. Read while N's realtime bots play: before, the VM is usually stopped; after the
+ * release, N has moved its last room and the VM removes it.
  */
 async function inGameMovesOf(url: string | undefined): Promise<boolean | null> {
   if (url === undefined) return null;
@@ -186,8 +187,6 @@ async function main(commit: string, command: readonly string[]): Promise<number>
     parts,
     record: async (verdict, judgedParts) => recordVerdict(dir, verdict, commit, partBuilds(judgedParts, process.env)),
     start: async () => {
-      if (parts.includes("realtime"))
-        nInGameMoves = await inGameMovesOf(before?.deployables["room-server-realtime"]?.url);
       const mainUrl = deploy("main-url", LINEAGE);
       bots = await startParts(
         parts,
@@ -196,6 +195,13 @@ async function main(commit: string, command: readonly string[]): Promise<number>
         PART_SPACING_MS,
       );
       log(`bots playing on N: ${bots.playing.join(", ") || "none"}; releasing`);
+      return bots.playing;
+    },
+    // N's flag while its realtime bots play: the VM is up for their game, and N still runs (once
+    // the release moved N's last room, the VM removes it).
+    beforeRelease: async (playing) => {
+      if (playing.includes("realtime"))
+        nInGameMoves = await inGameMovesOf(before?.deployables["room-server-realtime"]?.url);
     },
     release: async () => {
       const status = await runRelease(command);

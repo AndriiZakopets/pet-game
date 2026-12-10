@@ -195,16 +195,20 @@ export function judgeParts(
  * held and a retry cannot promote them unjudged; only a finished judgement replaces a hold, part by
  * part (`verdictOf`): a lobby that passed lifts the standard build's hold whatever the realtime
  * part found. A failed release is not judged: its builds never ran, so their hold is inert.
+ * `beforeRelease` gets the parts whose bots play on N, after they started and before the release:
+ * the moment N is up (the realtime VM boots for the game) and still runs.
  */
 export async function formBSteps(steps: {
   readonly parts: readonly Part[];
   readonly record: (verdict: Verdict, parts: readonly Part[]) => Promise<void>;
-  readonly start: () => Promise<void>;
+  /** Starts the bots on N; returns the parts whose bots play there. */
+  readonly start: () => Promise<readonly Part[]>;
+  readonly beforeRelease: (playing: readonly Part[]) => Promise<void>;
   readonly release: () => Promise<number>;
   readonly judge: () => Promise<ReadonlyMap<Part, Judgement>>;
 }): Promise<number> {
   await steps.record("unjudged", steps.parts);
-  await steps.start();
+  await steps.beforeRelease(await steps.start());
   const status = await steps.release();
   if (status !== 0) return status;
   const judged = await steps.judge();

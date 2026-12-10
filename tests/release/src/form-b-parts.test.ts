@@ -166,7 +166,8 @@ function steps(
   const run = formBSteps({
     parts,
     record: async (verdict, judged) => void calls.push(`record ${verdict} ${judged.join(",")}`),
-    start: async () => void calls.push("start"),
+    start: async () => (calls.push("start"), parts),
+    beforeRelease: async (playing) => void calls.push(`beforeRelease ${playing.join(",")}`),
     release: async () => (calls.push("release"), release),
     judge: async () => (calls.push("judge"), judge()),
   });
@@ -186,13 +187,29 @@ describe("formBSteps", () => {
     expect(passed.calls).toEqual([
       "record unjudged lobby,realtime",
       "start",
+      "beforeRelease lobby,realtime",
       "release",
       "judge",
       "record passed lobby,realtime",
     ]);
     const mixed = steps(0, async () => each(PASSED, FAILED));
     await expect(mixed.run).resolves.toBe(1);
-    expect(mixed.calls.slice(4)).toEqual(["record failed realtime", "record passed lobby"]);
+    expect(mixed.calls.slice(5)).toEqual(["record failed realtime", "record passed lobby"]);
+  });
+
+  it("reads N between the bots playing on it and the release, with the parts that play", async () => {
+    // N's /health is read there: before the bots, the realtime VM is usually stopped; after the
+    // release, N is gone (release run 48651386140, round 1 of #208).
+    const calls: string[] = [];
+    await formBSteps({
+      parts: ["lobby", "realtime"],
+      record: async () => {},
+      start: async () => (calls.push("start"), ["lobby"]),
+      beforeRelease: async (playing) => void calls.push(`beforeRelease ${playing.join(",")}`),
+      release: async () => (calls.push("release"), 0),
+      judge: async () => new Map(),
+    });
+    expect(calls).toEqual(["start", "beforeRelease lobby", "release"]);
   });
 
   it("leaves the unjudged hold when the judgement dies, and does not judge a failed release", async () => {
@@ -200,23 +217,34 @@ describe("formBSteps", () => {
       throw new Error("manifest-get failed");
     });
     await expect(dies.run).rejects.toThrow("manifest-get failed");
-    expect(dies.calls).toEqual(["record unjudged lobby,realtime", "start", "release", "judge"]);
+    expect(dies.calls).toEqual([
+      "record unjudged lobby,realtime",
+      "start",
+      "beforeRelease lobby,realtime",
+      "release",
+      "judge",
+    ]);
     const releaseFailed = steps(3, async () => each(PASSED, PASSED));
     await expect(releaseFailed.run).resolves.toBe(3);
-    expect(releaseFailed.calls).toEqual(["record unjudged lobby,realtime", "start", "release"]);
+    expect(releaseFailed.calls).toEqual([
+      "record unjudged lobby,realtime",
+      "start",
+      "beforeRelease lobby,realtime",
+      "release",
+    ]);
   });
 
   it("records a part that judged nothing of B as unjudged, lifts the part that passed, and still fails the job", async () => {
     const notStarted = steps(0, async () => each(PASSED, NOT_STARTED));
     await expect(notStarted.run).resolves.toBe(1);
-    expect(notStarted.calls.slice(4)).toEqual(["record unjudged realtime", "record passed lobby"]);
+    expect(notStarted.calls.slice(5)).toEqual(["record unjudged realtime", "record passed lobby"]);
     const untested = steps(0, async () => each(PASSED, UNTESTED));
     await expect(untested.run).resolves.toBe(1);
-    expect(untested.calls.slice(4)).toEqual(["record unjudged realtime", "record passed lobby"]);
+    expect(untested.calls.slice(5)).toEqual(["record unjudged realtime", "record passed lobby"]);
     // A part the judgement does not name was not judged.
     const missing = steps(0, async () => new Map([["lobby", PASSED]]));
     await expect(missing.run).resolves.toBe(1);
-    expect(missing.calls.slice(4)).toEqual(["record unjudged realtime", "record passed lobby"]);
+    expect(missing.calls.slice(5)).toEqual(["record unjudged realtime", "record passed lobby"]);
   });
 });
 
