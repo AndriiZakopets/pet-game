@@ -21,7 +21,7 @@ All $0.
 
 ## Decision
 
-1. Topic branches are created with `gh issue develop N --name <type>/<N>-<slug> --base main` (`work-task`, `docs/git-workflow.md`). This is the one branch write through the GitHub API; every commit and push still goes through `git`, so the hooks run.
+1. Topic branches, hotfix and revert branches included, are created with `gh issue develop N --name <type>/<N>-<slug> --base main --checkout` (`work-task`, `docs/git-workflow.md`). This is the one branch write through the GitHub API; every commit and push still goes through `git`, so the hooks run.
 2. A PR that should leave its issue open (`Refs #N`) drops the branch link before it opens (`open-pr`), because a linked PR closes the issue when it merges; if one still closes it, the agent reopens it (`review-change`, `docs/standards/ai-agents.md` → Review and merge 5).
 3. The `commit-msg` hook adds a `Refs: #N` trailer to each commit on a `<type>/<N>-<slug>` branch, so the commits show on the issue's timeline.
 

@@ -77,10 +77,10 @@ That creates tag `vX.Y.Z` and a GitHub Release; the same push-to-`main` run of `
 Same as a topic, then release at once:
 
 ```sh
-git switch main && git pull --ff-only
-git switch -c fix/rejoin-after-drain
+git fetch origin
+gh issue develop 321 --name fix/321-rejoin-after-drain --base main --checkout   # 321 = the Bug issue
 # ... fix + regression test ...
-git push -u origin HEAD
+git push
 gh pr create --base main --title "fix(room): keep the seat when rejoining after a drain"
 # after review: squash merge, wait for staging, merge the Release PR
 ```
@@ -90,10 +90,10 @@ If production is broken right now, roll back first by digest (`docs/runbooks/rel
 ## Revert a merged or released topic
 
 ```sh
-git switch main && git pull --ff-only
-git switch -c revert/room-code
+git fetch origin
+gh issue develop 322 --name revert/322-room-code --base main --checkout   # 322 = the issue that asks for the revert
 git revert <squash-commit-sha>
-git push -u origin HEAD
+git push
 gh pr create --base main --title "revert: feat(web): show the room code"
 ```
 
