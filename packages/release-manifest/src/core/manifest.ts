@@ -54,6 +54,20 @@ export interface Entry extends Release {
   readonly candidate?: Release | undefined;
 }
 
+/**
+ * Staging only: the last deploy-during-game verdict (Form B, ADR-0011; #142), written by
+ * `tests/release/src/form-b.ts` after a release whose bots it judged. `builds`: the room-server
+ * builds that release brought. A failed verdict holds production back while staging still runs
+ * one of those builds (`promotable`). A release Form B skips (no room server in it, or no earlier
+ * build on staging to start bots on) writes none and leaves the last one as it was.
+ */
+export interface FormBVerdict {
+  /** The commit staging released in the judged run. */
+  readonly commit: string;
+  readonly ok: boolean;
+  readonly builds: { readonly [D in Deployable]?: string | undefined };
+}
+
 export interface ReleaseManifest {
   readonly version: typeof MANIFEST_VERSION;
   readonly lineage: string;
@@ -64,6 +78,7 @@ export interface ReleaseManifest {
    */
   readonly commit?: string | undefined;
   readonly deployables: { readonly [D in Deployable]?: Entry | undefined };
+  readonly formB?: FormBVerdict | undefined;
 }
 
 /** Builds that the entry wants running: its build, and its candidate's. */

@@ -11,6 +11,7 @@ import {
   promoteCandidates,
   retiredTags,
   withCandidate,
+  withFormB,
 } from "./edit.ts";
 import { BUILD_PATTERN, type Release, type ReleaseManifest, poolState } from "./manifest.ts";
 
@@ -185,5 +186,28 @@ describe("promotion to production", () => {
       ok: false,
       reason: "staging has candidates still pending: room-server-standard",
     });
+  });
+
+  it("refuses while staging runs a build its deploy-during-game test (Form B) failed", () => {
+    const failed = withFormB(staging, { commit: B, ok: false, builds: { "room-server-realtime": "3" } });
+    const refused = {
+      ok: false,
+      reason: `deploy-during-game (Form B) failed at ${B} for room-server-realtime 3, which staging still runs`,
+    };
+    expect(promotable(failed, { commit: B, parent: A })).toEqual(refused);
+    // A dispatch retry or a later commit that released no room server: staging still runs build 3.
+    expect(promotable(markReleased(failed, C), { commit: C, parent: B })).toEqual(refused);
+  });
+
+  it("goes ahead once a later release passes Form B, or replaced the failed build, or was never judged", () => {
+    const failed = withFormB(staging, { commit: A, ok: false, builds: { "room-server-realtime": "3" } });
+    // A later release passed: its verdict replaces the failed one.
+    const passed = withFormB(failed, { commit: B, ok: true, builds: { "room-server-realtime": "3" } });
+    expect(promotable(passed, { commit: B, parent: A })).toEqual({ ok: true });
+    // Staging runs another realtime build now, whatever Form B said of it.
+    const replaced = { ...failed, deployables: { ...failed.deployables, "room-server-realtime": release("5") } };
+    expect(promotable(replaced, { commit: B, parent: A })).toEqual({ ok: true });
+    // No verdict: a manifest from before #142, or only releases Form B skipped.
+    expect(promotable(staging, { commit: B, parent: A })).toEqual({ ok: true });
   });
 });

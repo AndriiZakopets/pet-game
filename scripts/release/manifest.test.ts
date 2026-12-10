@@ -122,6 +122,26 @@ describe("manifest.ts", () => {
     expect(simVersions()).toBe("");
   });
 
+  it("records Form B's verdict, and promotion refuses while staging runs a build it failed", () => {
+    const staging = {
+      version: 1,
+      lineage: "staging",
+      commit: B,
+      deployables: { "room-server-realtime": { commit: B, build: "2" } },
+    };
+    const m = memory({ "s.json": JSON.stringify(staging) });
+    run(["form-b", "s.json", "failed", B, "room-server-realtime=2"], m.io);
+    expect(JSON.parse(m.files["s.json"] ?? "").formB).toEqual({
+      commit: B,
+      ok: false,
+      builds: { "room-server-realtime": "2" },
+    });
+    expect(run(["promotable", "s.json", B, A], m.io)).toBe(1);
+    expect(m.out.pop()).toMatch(/Form B\) failed/);
+    run(["form-b", "s.json", "passed", B, "room-server-realtime=2"], m.io);
+    expect(run(["promotable", "s.json", B, A], m.io)).toBe(0);
+  });
+
   it("lists the tags to retire", () => {
     const m = memory();
     run(["retired-tags", "3,2", "b-3", "b-2", "b-1", "b-0"], m.io);
@@ -140,6 +160,9 @@ describe("manifest.ts", () => {
     [["changed", "s.json"], /usage/],
     [["promotable", "s.json", A], /usage/],
     [["get", "s.json", "web", "secret"], /usage/],
+    [["form-b", "s.json", "maybe", A], /usage/],
+    [["form-b", "s.json", "failed", A, "api=1"], /unknown deployable api/],
+    [["form-b", "s.json", "failed", A, "web"], /usage/],
     [["carried", "s.json"], /usage/],
     [["candidate", "s.json", "web", `--commit=${A}`, "--build=1", "--carried=https://x"], /invalid/],
     [["candidate", "s.json", "room-server-realtime", `--commit=${A}`, "--build=1", "--sim-versions=[1]"], /invalid/],

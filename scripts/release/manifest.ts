@@ -11,13 +11,17 @@
 //   node scripts/release/manifest.ts changed <production> <staging>    print the deployables a promotion deploys
 //   node scripts/release/manifest.ts promotable <staging> <tag commit> <parent commit>
 //   node scripts/release/manifest.ts get <file> <deployable> <field>   print one field of an entry ("" when missing; simVersions as JSON)
+//   node scripts/release/manifest.ts commit <file>                     print the commit the lineage last released
+//   node scripts/release/manifest.ts retired-tags <keep builds, comma-separated> <tag>…   print the Cloud Run tags to remove
+//   node scripts/release/manifest.ts form-b <file> <passed|failed> <commit> [<deployable>=<build>…]   record Form B's verdict
 //
 // `--sim-versions` is what the realtime build's own image prints (`deploy.sh sim-versions`), or, when
 // production promotes staging's build, staging's entry for that build: a candidate gets it only from
 // its own build, and `promote` replaces the entry with the candidate, so an older entry or a rollback
 // target never gains one (a build from before #142 never receives a room in a game).
-//   node scripts/release/manifest.ts commit <file>                     print the commit the lineage last released
-//   node scripts/release/manifest.ts retired-tags <keep builds, comma-separated> <tag>…   print the Cloud Run tags to remove
+//
+// `form-b` is what tests/release/src/form-b.ts writes after judging a staging release; a failed
+// verdict makes `promotable` refuse while staging still runs one of the judged builds.
 import { readFileSync, writeFileSync } from "node:fs";
 import {
   DEPLOYABLES,
@@ -34,6 +38,7 @@ import {
   promoteCandidates,
   retiredTags,
   withCandidate,
+  withFormB,
 } from "@pet-game/release-manifest";
 
 export interface Io {
@@ -43,7 +48,7 @@ export interface Io {
 }
 
 export const USAGE =
-  "usage: manifest.ts init <lineage> | candidate <file> <deployable> --commit= --build= [--image=] [--url=] [--archive=] [--carried=] [--sim-versions=] | carried <file> <archive> | promote <file> <commit> | drop-candidates <file> | changed <production> <staging> | promotable <staging> <tag commit> <parent commit> | get <file> <deployable> <field> | commit <file> | retired-tags <keep,…> <tag>…";
+  "usage: manifest.ts init <lineage> | candidate <file> <deployable> --commit= --build= [--image=] [--url=] [--archive=] [--carried=] [--sim-versions=] | carried <file> <archive> | promote <file> <commit> | drop-candidates <file> | changed <production> <staging> | promotable <staging> <tag commit> <parent commit> | get <file> <deployable> <field> | commit <file> | retired-tags <keep,…> <tag>… | form-b <file> <passed|failed> <commit> [<deployable>=<build>…]";
 
 function usage(): never {
   throw new Error(USAGE);
@@ -162,6 +167,18 @@ export function run(argv: readonly string[], io: Io): number {
     case "commit":
       io.out(load(file).commit ?? "");
       return 0;
+    case "form-b": {
+      const [verdict, commit, ...pairs] = rest;
+      if ((verdict !== "passed" && verdict !== "failed") || commit === undefined) usage();
+      const builds: Partial<Record<Deployable, string>> = {};
+      for (const pair of pairs) {
+        const [name, build] = pair.split("=");
+        if (build === undefined) usage();
+        builds[deployable(name)] = build;
+      }
+      io.write(file, serialize(withFormB(load(file), { commit, ok: verdict === "passed", builds })));
+      return 0;
+    }
     case "retired-tags":
       io.out(retiredTags(rest, file.split(",")).join(","));
       return 0;

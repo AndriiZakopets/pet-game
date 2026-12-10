@@ -6,6 +6,7 @@ import {
   DEPLOYABLES,
   type Deployable,
   type Entry,
+  type FormBVerdict,
   MANIFEST_VERSION,
   type Release,
   type ReleaseManifest,
@@ -86,6 +87,11 @@ export function retiredTags(tags: readonly string[], keep: readonly string[]): s
   return tags.filter((tag) => tag.startsWith("b-") && !keep.some((build) => tag === `b-${build}`));
 }
 
+/** Records Form B's verdict on a staging release; it replaces the last one, so a pass clears a failure. */
+export function withFormB(manifest: ReleaseManifest, verdict: FormBVerdict): ReleaseManifest {
+  return { ...manifest, formB: verdict };
+}
+
 /** Records that the lineage now runs everything of `commit` (see `ReleaseManifest.commit`). */
 export function markReleased(manifest: ReleaseManifest, commit: string): ReleaseManifest {
   return { ...manifest, commit };
@@ -104,7 +110,9 @@ export type Promotable = { readonly ok: true } | { readonly ok: false; readonly 
 /**
  * ADR-0003 → Flow, step 4: production takes staging's builds only when staging passed at the
  * release tag's commit or its parent (the Release PR commit itself changes no deployable) and no
- * candidate is pending, which would mean a staging run is in progress or failed.
+ * candidate is pending, which would mean a staging run is in progress or failed. A failed Form B
+ * verdict refuses while staging still runs a build it judged, so a retry or a later commit that
+ * releases no room server cannot carry that build to production.
  */
 export function promotable(
   staging: ReleaseManifest,
@@ -113,6 +121,18 @@ export function promotable(
   const pending = DEPLOYABLES.filter((d) => staging.deployables[d]?.candidate !== undefined);
   if (pending.length > 0) return { ok: false, reason: `staging has candidates still pending: ${pending.join(", ")}` };
   if (staging.commit === undefined) return { ok: false, reason: "staging has not released a commit yet" };
+  const verdict = staging.formB;
+  const failed =
+    verdict?.ok === false
+      ? DEPLOYABLES.filter(
+          (d) => verdict.builds[d] !== undefined && verdict.builds[d] === staging.deployables[d]?.build,
+        )
+      : [];
+  if (failed.length > 0)
+    return {
+      ok: false,
+      reason: `deploy-during-game (Form B) failed at ${verdict?.commit ?? "?"} for ${failed.map((d) => `${d} ${staging.deployables[d]?.build ?? ""}`).join(", ")}, which staging still runs`,
+    };
   if (staging.commit !== tag.commit && staging.commit !== tag.parent)
     return {
       ok: false,

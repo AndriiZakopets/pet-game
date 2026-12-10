@@ -32,10 +32,23 @@ const releaseSchema = z.looseObject({
 
 const entrySchema = releaseSchema.extend({ candidate: releaseSchema.optional() });
 
+const buildSchema = z.string().regex(BUILD_PATTERN);
+
 const manifestSchema = z.looseObject({
   version: z.literal(MANIFEST_VERSION),
   lineage: z.string().regex(/^(production|staging|pr-[1-9][0-9]*|local|ci)$/),
   commit: commitSchema.optional(),
+  formB: z
+    .looseObject({
+      commit: commitSchema,
+      ok: z.boolean(),
+      builds: z.looseObject({
+        web: buildSchema.optional(),
+        "room-server-standard": buildSchema.optional(),
+        "room-server-realtime": buildSchema.optional(),
+      }),
+    })
+    .optional(),
   deployables: z.looseObject({
     web: entrySchema.optional(),
     "room-server-standard": entrySchema.optional(),
