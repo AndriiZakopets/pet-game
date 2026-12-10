@@ -308,6 +308,9 @@ importers:
       '@pet-game/probe-manifest':
         specifier: workspace:*
         version: link:../../games/probe/manifest
+      '@pet-game/room-core':
+        specifier: workspace:*
+        version: link:../../packages/room-core
       '@pet-game/room-protocol':
         specifier: workspace:*
         version: link:../../packages/room-protocol

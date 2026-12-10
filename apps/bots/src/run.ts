@@ -1,7 +1,8 @@
 // Bots that play a realtime game like browsers do (ADR-0011 → `pnpm bots`): create a room on the
 // standard pool, join it over the control channel, start it, follow the hand-off to the realtime
 // pool, and press random buttons through the `sync-realtime` client, over a WebRTC DataChannel
-// (node-datachannel's polyfill) or the WebSocket. The summary says what each bot saw.
+// (node-datachannel's polyfill) or the WebSocket. The summary says what each bot saw. With a
+// room code the bots join a room a person made instead, so the person can play or watch them.
 import { type CreateRoomResponse, PROTOCOL_VERSION, type RoomView, type ServerMessage } from "@pet-game/room-protocol";
 import type { RealtimeGame } from "@pet-game/sync-realtime";
 import { type PeerConnectionLike, RealtimeClient } from "@pet-game/sync-realtime/client";
@@ -12,8 +13,17 @@ import type { BotArgs } from "./args.ts";
 const FRAME_MS = 16;
 /** A bot changes its buttons about this often. */
 const BUTTONS_EVERY_MS = 250;
-/** How long the bots wait for the room to start and every bot to play. */
+/** How long the bots wait for their own room to start and every bot to play. */
 const START_TIMEOUT_MS = 15_000;
+
+export interface RunOptions {
+  /** Progress lines for a person (the room code, the invite link); `main.ts` writes them to stderr. */
+  readonly log: (line: string) => void;
+  /** Stops the run early; the bots leave and the summary covers what they saw. */
+  readonly signal?: AbortSignal;
+  /** How long bots in their own room wait to play; a room from `--room` waits for its person. */
+  readonly startTimeoutMs?: number;
+}
 
 export interface BotSummary {
   readonly seat: number | null;
@@ -220,10 +230,28 @@ function problemsOf(args: BotArgs, bots: readonly BotSummary[]): string[] {
 
 const peerConnection: () => PeerConnectionLike = () => new RTCPeerConnection();
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Waits `ms` (forever when `Infinity`), or less when the signal aborts. */
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted === true) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = Number.isFinite(ms) ? setTimeout(done, ms) : undefined;
+    signal?.addEventListener("abort", done, { once: true });
+  });
+}
 
-export async function runBots<S>(args: BotArgs, game: RealtimeGame<S>): Promise<RunSummary> {
-  const room = await createRoom(args.url, args.game);
+export async function runBots<S>(
+  args: BotArgs,
+  game: RealtimeGame<S>,
+  { log, signal, startTimeoutMs = START_TIMEOUT_MS }: RunOptions = { log: () => {} },
+): Promise<RunSummary> {
+  const room = args.room ?? (await createRoom(args.url, args.game));
+  log(`room ${room}: ${args.web}/join/${room}`);
+  const stopped = () => signal?.aborted === true;
   const seeds = random(args.seed);
   const bots = Array.from(
     { length: args.players },
@@ -231,7 +259,7 @@ export async function runBots<S>(args: BotArgs, game: RealtimeGame<S>): Promise<
   );
   // The host first, so it is the host; the others once it is in.
   bots[0]?.connect(args.url);
-  while (bots[0]?.room === null && bots[0].errors.length === 0) await sleep(10);
+  while (bots[0]?.room === null && bots[0].errors.length === 0 && !stopped()) await sleep(10);
   for (const bot of bots.slice(1)) bot.connect(args.url);
 
   const loop = setInterval(() => {
@@ -239,11 +267,17 @@ export async function runBots<S>(args: BotArgs, game: RealtimeGame<S>): Promise<
     for (const bot of bots) bot.frame(now);
   }, FRAME_MS);
   try {
-    const deadline = performance.now() + START_TIMEOUT_MS;
+    // A person's room waits for the person to start it, however long that takes.
+    const deadline = args.room === null ? performance.now() + startTimeoutMs : Infinity;
     const ready = () =>
       bots.every((b) => b.playing() && (args.transport === "websocket" || b.client?.transport === "webrtc"));
-    while (!ready() && performance.now() < deadline && bots.every((b) => b.errors.length === 0)) await sleep(20);
-    if (ready()) await sleep(args.durationMs);
+    if (args.room !== null) log("waiting for the host to start the room");
+    while (!ready() && performance.now() < deadline && bots.every((b) => b.errors.length === 0) && !stopped())
+      await sleep(20);
+    if (ready()) {
+      log(args.durationMs === 0 ? "playing until Ctrl+C" : `playing for ${args.durationMs / 1_000} s`);
+      await sleep(args.durationMs === 0 ? Infinity : args.durationMs, signal);
+    }
   } finally {
     clearInterval(loop);
     for (const bot of bots) bot.stop();
