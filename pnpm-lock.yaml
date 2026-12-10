@@ -503,6 +503,22 @@ importers:
 
   packages/game-contract: {}
 
+  packages/release-manifest:
+    dependencies:
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@fast-check/vitest':
+        specifier: 'catalog:'
+        version: 0.6.1(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0)))
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.11.0
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0))
+
   packages/room-core:
     devDependencies:
       '@fast-check/vitest':
@@ -539,6 +555,9 @@ importers:
       '@pet-game/game-contract':
         specifier: workspace:*
         version: link:../game-contract
+      '@pet-game/release-manifest':
+        specifier: workspace:*
+        version: link:../release-manifest
       '@pet-game/room-core':
         specifier: workspace:*
         version: link:../room-core

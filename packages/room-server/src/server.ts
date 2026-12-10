@@ -3,7 +3,9 @@
 // room-core; this file performs I/O, validates at the boundary and limits abuse. On the standard
 // pool it hands a starting realtime room off through the room record; on the realtime pool it
 // claims that room, runs its game behind the `GameRuntime` port and carries the game channel
-// (binary WebSocket frames, or a DataChannel behind the `DatagramTransport` port).
+// (binary WebSocket frames, or a DataChannel behind the `DatagramTransport` port). It follows its
+// lineage's release manifest (ADR-0007 → Drain by pull): when the manifest names another build for
+// its pool, it drains, and its lobby rooms move to that build through the room record.
 import { randomBytes as nodeRandomBytes } from "node:crypto";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -39,6 +41,7 @@ import {
   negotiateProtocol,
   toRoomView,
 } from "@pet-game/room-protocol";
+import { type Release, type ReleaseManifest, handOffTarget, poolState } from "@pet-game/release-manifest";
 import { type Connection, attachWebSocketServer } from "@pet-game/transport-ws";
 import { clientIp, createIpHasher, hashToken } from "./identity.ts";
 import { LIMITS, type Limits } from "./limits.ts";
@@ -46,6 +49,9 @@ import { type Logger, throttle } from "./log.ts";
 import { createRoomRequestSchema, parseClientMessage } from "./protocol-schema.ts";
 import type { DatagramPeer, DatagramTransport, GameRuntime, RunningGame } from "./ports.ts";
 import { type RoomLocation, type RoomRecord, type RoomStore, recordFromRoom, roomFromRecord } from "./store/types.ts";
+
+/** ADR-0007: every process reads its lineage's manifest at start and every 30 seconds. */
+export const MANIFEST_POLL_MS = 30_000;
 
 export interface RoomServerOptions {
   /** This deployable's build; rooms are pinned to it. */
@@ -80,10 +86,18 @@ export interface RoomServerOptions {
   readonly runtime?: GameRuntime;
   /** Realtime pool: the UDP game channel. Absent: the game channel is the WebSocket only. */
   readonly datagrams?: DatagramTransport;
+  /**
+   * The lineage's release manifest (ADR-0007): read at start and every `pollMs`. It decides whether
+   * this process drains and, on the standard pool, the realtime build a start is handed off to
+   * (`handOff.realtimeUrl` when the manifest names none). Absent: the process never drains.
+   */
+  readonly manifest?: { readonly read: () => Promise<ReleaseManifest | null>; readonly pollMs?: number };
 }
 
 export interface RoomServer {
   listen(port: number, host?: string): Promise<AddressInfo>;
+  /** Reads the release manifest now and drains if it names another build (also run on a timer). */
+  pollManifest(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -116,8 +130,9 @@ interface LiveRoom {
   /** The game, while it runs in this process. */
   game: RunningGame | null;
   /**
-   * Set while the start hand-off writes the realtime record: no other write may follow it, or the
-   * last write would put the room back on this pool.
+   * Set while a hand-off (the start hand-off, or a drain's move to another build) writes the record
+   * that names the next location: no other write may follow it, or the last write would put the
+   * room back here.
    */
   handingOff: boolean;
 }
@@ -194,6 +209,10 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   const buckets = new Map<string, { readonly rates: readonly Rate[]; readonly buckets: readonly Bucket[] }>();
   const connectionsPerIp = new Map<string, number>();
   let failedLookups: WindowCount | undefined;
+  /** From the release manifest: whether this process drains, where its rooms go, the hand-off target. */
+  let draining = false;
+  let drainTarget: Release | null = null;
+  let manifestHandOff: Release | null = null;
 
   // --- limits -------------------------------------------------------------------------------
 
@@ -232,10 +251,34 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     const closedAt = live.room.status === "closed" ? now() : null;
     const record = recordFromRoom(live.room, location, closedAt, live.epoch);
     live.writes = live.writes
-      .then(() => store.put(record))
+      .then(async () => ((await store.put(record, { epoch: live.epoch, location })) ? undefined : evict(live)))
       .catch((error: unknown) => {
         logger.log("ERROR", "room record write failed", { roomId: live.room.code, error: String(error) });
       });
+  }
+
+  /**
+   * The record moved on without this process (another process claimed the room, ADR-0007 →
+   * `RoomHandoff`): this copy is stale. It stops, and its members follow the record.
+   */
+  async function evict(live: LiveRoom): Promise<void> {
+    const code = live.room.code;
+    if (rooms.get(code) === live) rooms.delete(code);
+    live.handingOff = true; // nothing of this copy is written again
+    live.game?.stop();
+    live.game = null;
+    const record = await store.get(code).catch(() => null);
+    const url = record !== null && record.status !== "closed" ? record.location.hostUrl : null;
+    for (const client of live.connections.values()) {
+      if (url === null) detach(client, "closed");
+      else {
+        client.member = null;
+        send(client, { type: "migrate", url });
+        client.connection.close(1000, "migrate");
+      }
+    }
+    live.connections.clear();
+    logger.log("WARNING", "room record moved on by another process; this copy stopped", { roomId: code });
   }
 
   function broadcast(live: LiveRoom): void {
@@ -297,21 +340,36 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
         const again = rooms.get(code);
         if (again !== undefined) return again;
         if (record === null || record.status === "closed") return null;
-        if (record.location.pool !== options.pool) return { migrate: record.location.hostUrl };
-        return restore(record);
+        if (record.location.pool !== options.pool || record.location.build !== options.build)
+          return { migrate: record.location.hostUrl };
+        return claim(record);
       })().finally(() => restoring.delete(code));
       restoring.set(code, pending);
     }
     return pending;
   }
 
-  function restore(record: RoomRecord): LiveRoom {
+  /**
+   * Takes a room over from its record (ADR-0007 → `RoomHandoff`: one claim path for the start
+   * hand-off, a drain's move, a restart): writes this process's location with the next epoch, on
+   * the condition that the record is still the one read, so any other holder's next write fails.
+   * Another claim got there first: the join follows the record.
+   */
+  async function claim(record: RoomRecord): Promise<Found> {
+    const epoch = record.epoch + 1;
+    if (await store.put({ ...record, location, epoch }, record)) return restore(record, epoch);
+    const again = await store.get(record.code);
+    if (again === null || again.status === "closed") return null;
+    return { migrate: again.location.hostUrl };
+  }
+
+  function restore(record: RoomRecord, epoch: number): LiveRoom {
     const restored: LiveRoom = {
       room: roomFromRecord(record, now()),
       seq: 0,
       connections: new Map(),
       writes: Promise.resolve(),
-      epoch: record.epoch,
+      epoch,
       game: null,
       handingOff: false,
     };
@@ -360,13 +418,15 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
    * first join. If the pool does not answer, the room goes back to Lobby and the host hears why.
    *
    * The realtime record is the last write this process makes for the room: it runs in the room's
-   * write chain and `persist` stops once it is queued. The store's `put` has no expected-epoch
-   * precondition yet, so two processes claiming one room are not excluded by the store; the cloud
-   * store adds it (#140). Locally only one process ever reads a given hand-off record.
+   * write chain and `persist` stops once it is queued. It carries the expected-epoch precondition,
+   * like every write: when another process claimed the room meanwhile, this copy stops (`evict`).
    */
   async function handOff(live: LiveRoom): Promise<void> {
     const code = live.room.code;
-    const target = options.handOff;
+    const target =
+      options.handOff === undefined
+        ? undefined
+        : { realtimeUrl: manifestHandOff?.url ?? options.handOff.realtimeUrl, timeoutMs: options.handOff.timeoutMs };
     const build = target === undefined ? null : await realtimeBuild(target.realtimeUrl, target.timeoutMs ?? 5_000);
     if (rooms.get(code) !== live || live.room.status !== "starting") return;
     let failure: "no-target" | "health" | "write" | null =
@@ -374,10 +434,15 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     if (target !== undefined && build !== null) {
       const to: RoomLocation = { pool: "realtime", hostUrl: target.realtimeUrl, build };
       live.handingOff = true;
-      const write = live.writes.then(() => store.put(recordFromRoom(live.room, to, null, live.epoch + 1)));
-      live.writes = write.catch(() => {});
+      const write = live.writes.then(() =>
+        store.put(recordFromRoom(live.room, to, null, live.epoch + 1), { epoch: live.epoch, location }),
+      );
+      live.writes = write.then(
+        () => undefined,
+        () => undefined,
+      );
       try {
-        await write;
+        if (!(await write)) return await evict(live);
       } catch (error) {
         failure = "write";
         logger.log("ERROR", "room record write failed", { roomId: code, error: String(error) });
@@ -407,6 +472,85 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     }
     live.connections.clear();
     logger.log("INFO", "room handed off", { roomId: code, pool: "realtime", epoch: live.epoch + 1 });
+  }
+
+  /**
+   * A drain's move (ADR-0007 → Drain by pull): a lobby room, a safe point, goes to the build the
+   * manifest names. The record names that build's URL with the next epoch, the members are told to
+   * `migrate`, and the target claims the room on the first join. In-game rooms stay until they end
+   * (the safe-point migration of running games is #142's). `true` when the room left.
+   */
+  async function moveRoom(live: LiveRoom, to: Release): Promise<boolean> {
+    const code = live.room.code;
+    if (to.url === undefined || live.handingOff || live.room.status !== "lobby" || rooms.get(code) !== live)
+      return false;
+    const next: RoomLocation = { pool: options.pool, hostUrl: to.url, build: to.build };
+    live.handingOff = true;
+    const write = live.writes.then(() =>
+      store.put(recordFromRoom(live.room, next, null, live.epoch + 1), { epoch: live.epoch, location }),
+    );
+    live.writes = write.then(
+      () => undefined,
+      () => undefined,
+    );
+    let moved: boolean;
+    try {
+      moved = await write;
+    } catch (error) {
+      logger.log("ERROR", "room record write failed", { roomId: code, error: String(error) });
+      live.handingOff = false;
+      return false;
+    }
+    if (!moved) {
+      await evict(live);
+      return true;
+    }
+    rooms.delete(code);
+    for (const client of live.connections.values()) {
+      client.member = null;
+      send(client, { type: "migrate", url: to.url });
+      client.connection.close(1000, "migrate");
+    }
+    live.connections.clear();
+    if (live.room.status !== "lobby") logger.log("WARNING", "room changed while it moved", { roomId: code });
+    logger.log("INFO", "room moved to the manifest's build", {
+      roomId: code,
+      toBuild: to.build,
+      epoch: live.epoch + 1,
+    });
+    return true;
+  }
+
+  function drainRooms(): void {
+    const to = drainTarget;
+    if (!draining || to === null) return;
+    for (const live of rooms.values()) if (live.room.status === "lobby") void moveRoom(live, to);
+  }
+
+  let manifestFailures = 0;
+  async function pollManifest(): Promise<void> {
+    const source = options.manifest;
+    if (source === undefined) return;
+    let manifest: ReleaseManifest | null;
+    try {
+      manifest = await source.read();
+      manifestFailures = 0;
+    } catch (error) {
+      manifestFailures += 1;
+      // Keep the last state; say so once, then every 10th failure (every 5 minutes at 30 s).
+      if (manifestFailures % 10 === 1) logger.log("WARNING", "release manifest read failed", { error: String(error) });
+      return;
+    }
+    const state =
+      manifest === null ? { draining: false, target: null } : poolState(manifest, options.pool, options.build);
+    manifestHandOff = manifest === null ? null : handOffTarget(manifest, options.build);
+    if (state.draining !== draining)
+      logger.log("INFO", state.draining ? "draining: the release manifest names another build" : "no longer draining", {
+        target: state.target?.build ?? null,
+      });
+    draining = state.draining;
+    drainTarget = state.target;
+    drainRooms();
   }
 
   async function issueRoom(game: GameManifest): Promise<RoomCode | null> {
@@ -459,6 +603,22 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       return send(client, { type: "error", reason: "room-not-found" });
     }
     if ("migrate" in live) return send(client, { type: "migrate", url: live.migrate });
+    // A room leaving this process (a hand-off or a drain's move in flight) takes no joiner: once its
+    // record is written, the joiner follows the record. A draining process takes no new joiners
+    // either: its lobby room moves first, and the joiner follows it.
+    if (live.handingOff) await live.writes;
+    const to = drainTarget;
+    const leaving =
+      live.handingOff ||
+      rooms.get(live.room.code) !== live ||
+      (draining && to?.url !== undefined && live.room.status === "lobby" && (await moveRoom(live, to)));
+    if (client.closed) return;
+    if (leaving) {
+      const record = await store.get(live.room.code);
+      if (record === null || record.status === "closed")
+        return send(client, { type: "error", reason: "room-not-found" });
+      return send(client, { type: "migrate", url: record.location.hostUrl });
+    }
     const { playerId } = message;
     const outcome = reduceRoom(live.room, {
       type: "join",
@@ -677,7 +837,9 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
     if (path === "/health" && request.method === "GET") {
-      return json(response, 200, { status: "ok", build: options.build, pool: options.pool }, request);
+      // The VM supervisor stops a container that is draining and holds no rooms (ADR-0007).
+      const health = { status: "ok", build: options.build, pool: options.pool, draining, rooms: rooms.size };
+      return json(response, 200, health, request);
     }
     if (path.startsWith("/api/") && !originAllowed(request))
       return apiError(response, 403, "forbidden-origin", request);
@@ -742,6 +904,9 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   void sweep();
   const sweeper = setInterval(() => void sweep(), 3_600_000);
   sweeper.unref();
+  void pollManifest();
+  const poller = setInterval(() => void pollManifest(), options.manifest?.pollMs ?? MANIFEST_POLL_MS);
+  poller.unref();
 
   return {
     listen: (port, host) =>
@@ -754,7 +919,9 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
           resolve(address);
         });
       }),
+    pollManifest,
     close: async () => {
+      clearInterval(poller);
       clearInterval(ticker);
       clearInterval(pruner);
       clearInterval(sweeper);

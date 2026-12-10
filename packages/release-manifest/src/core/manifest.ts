@@ -1,0 +1,90 @@
+// The release manifest's shape and the decisions made from it (ADR-0007 → Releases, drain and
+// lineages): which builds a pool keeps running, whether a room-server process drains, where the
+// standard pool hands a starting game off. Pure core (engineering.md → Core paths); parsing and
+// validation live in the shell, `../index.ts`.
+
+export const MANIFEST_VERSION = 1;
+
+export const DEPLOYABLES = ["web", "room-server-standard", "room-server-realtime"] as const;
+export type Deployable = (typeof DEPLOYABLES)[number];
+
+export type Pool = "standard" | "realtime";
+
+/** The deployable that serves each room-server pool. */
+export const POOL_DEPLOYABLE: Readonly<Record<Pool, Deployable>> = {
+  standard: "room-server-standard",
+  realtime: "room-server-realtime",
+};
+
+/**
+ * A build id: it becomes the Cloud Run tag `b-<build>` and the VM path `/b/<build>/`, so lowercase
+ * letters, digits and inner hyphens, at most 40 characters.
+ */
+export const BUILD_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+
+/**
+ * One build of a deployable. Readers keep fields they do not know (`live-compatibility.md` rule 6:
+ * build N reads what N+1 writes), so every object here may carry more.
+ */
+export interface Release {
+  readonly commit: string;
+  readonly build: string;
+  /** Image by digest: `<registry>/<repository>/<image>@sha256:<hex>` (room servers). */
+  readonly image?: string | undefined;
+  /** Where the build serves: the revision's tag URL, the VM path, the web channel. */
+  readonly url?: string | undefined;
+  /** The web release archive: `gs://<bucket>/web/<build>.tar.gz`. */
+  readonly archive?: string | undefined;
+}
+
+export interface Entry extends Release {
+  /** Deployed dark for smoke and canary; gets no new rooms until promoted. */
+  readonly candidate?: Release | undefined;
+}
+
+export interface ReleaseManifest {
+  readonly version: typeof MANIFEST_VERSION;
+  readonly lineage: string;
+  readonly deployables: { readonly [D in Deployable]?: Entry | undefined };
+}
+
+/** Builds that the entry wants running: its build, and its candidate's. */
+export function wantedBuilds(entry: Entry | undefined): string[] {
+  if (entry === undefined) return [];
+  return entry.candidate === undefined || entry.candidate.build === entry.build
+    ? [entry.build]
+    : [entry.build, entry.candidate.build];
+}
+
+export interface PoolState {
+  /** The manifest names another build for this pool: no new rooms here; rooms move at safe points. */
+  readonly draining: boolean;
+  /** Where this pool's rooms go: the entry's build. `null` when the manifest has no entry for the pool. */
+  readonly target: Release | null;
+}
+
+/**
+ * What a room-server process of `pool` running `build` does under `manifest` (ADR-0007 → Drain by
+ * pull). It drains when the entry names neither its build nor, as the candidate, its build. A
+ * lineage whose manifest has no entry for the pool yet drains nothing.
+ */
+export function poolState(manifest: ReleaseManifest, pool: Pool, build: string): PoolState {
+  const entry = manifest.deployables[POOL_DEPLOYABLE[pool]];
+  if (entry === undefined) return { draining: false, target: null };
+  const { candidate: _candidate, ...target } = entry;
+  return { draining: !wantedBuilds(entry).includes(build), target };
+}
+
+/**
+ * Where the standard pool hands a starting realtime game off (ADR-0017 → Room runtime): the
+ * realtime entry's build. A standard candidate hands off to the realtime candidate when there is
+ * one, so smoke and canary run the dark builds together.
+ */
+export function handOffTarget(manifest: ReleaseManifest, standardBuild: string): Release | null {
+  const realtime = manifest.deployables["room-server-realtime"];
+  if (realtime === undefined) return null;
+  const standard = manifest.deployables["room-server-standard"];
+  const { candidate, ...current } = realtime;
+  const isCandidate = standard?.candidate?.build === standardBuild && standard.build !== standardBuild;
+  return isCandidate && candidate !== undefined ? candidate : current;
+}

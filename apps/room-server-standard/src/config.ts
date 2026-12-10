@@ -1,5 +1,6 @@
 // Configuration of the standard pool's room server, from flags and environment variables. Pure:
 // `main.ts` passes `process.argv` and `process.env` in.
+import { type StoreConfig, parseStoreConfig } from "@pet-game/room-server";
 
 export interface Config {
   readonly port: number;
@@ -13,8 +14,10 @@ export interface Config {
   readonly trustProxy: boolean;
   /** Create, join and connection limits raised for local e2e runs, where every browser shares one IP. */
   readonly relaxedLimits: boolean;
-  /** `file`: the file `RoomStore` in the directory `path` (local default); `memory`: nothing kept (tests). */
-  readonly store: { readonly kind: "file"; readonly path: string } | { readonly kind: "memory" };
+  /** `file`: the file `RoomStore` in `path` (local default); `memory`: nothing kept (tests); `firestore`: the cloud. */
+  readonly store: StoreConfig;
+  /** The lineage's release manifest, a `gs://` URL or a file; `null`: the process never drains. */
+  readonly manifestUrl: string | null;
   /** The realtime pool's room server that a starting realtime game is handed off to (ADR-0017). */
   readonly realtimeUrl: string;
 }
@@ -28,8 +31,8 @@ export const DEFAULT_REALTIME_URL = "http://localhost:8788";
 
 /**
  * Flags win over environment variables:
- * `--port=` / `PORT`, `HOST`, `--store=file|memory` / `ROOM_STORE`, `--store-dir=` / `ROOM_STORE_DIR`,
- * `ALLOWED_ORIGINS` (comma-separated), `REALTIME_URL`, `BUILD`, `LINEAGE`, `PUBLIC_URL`, `TRUST_PROXY=1`. `--relaxed-limits` (a flag
+ * `--port=` / `PORT`, `HOST`, `--store=file|memory|firestore|emulator` / `ROOM_STORE` (Firestore: `GOOGLE_CLOUD_PROJECT`, `FIRESTORE_EMULATOR_HOST`), `--store-dir=` / `ROOM_STORE_DIR`,
+ * `ALLOWED_ORIGINS` (comma-separated), `REALTIME_URL`, `MANIFEST_URL`, `BUILD`, `LINEAGE`, `PUBLIC_URL`, `TRUST_PROXY=1`. `--relaxed-limits` (a flag
  * only, so no deployed environment variable can turn it on) raises the per-IP create, join and connection
  * limits for local e2e runs.
  */
@@ -54,12 +57,12 @@ export function parseConfig(
   const port = Number(portText);
   if (!Number.isInteger(port) || port < 0 || port > 65_535) throw new Error(`invalid port ${portText}`);
 
-  const storeKind = flags.get("store") ?? env["ROOM_STORE"] ?? "file";
-  if (storeKind !== "file" && storeKind !== "memory") throw new Error(`invalid store ${storeKind}; use file or memory`);
-  const store =
-    storeKind === "memory"
-      ? ({ kind: "memory" } as const)
-      : ({ kind: "file", path: flags.get("store-dir") ?? env["ROOM_STORE_DIR"] ?? defaultStoreDir } as const);
+  const store = parseStoreConfig(
+    flags.get("store") ?? env["ROOM_STORE"] ?? "file",
+    flags.get("store-dir") ?? env["ROOM_STORE_DIR"] ?? defaultStoreDir,
+    env,
+  );
+  const manifestUrl = env["MANIFEST_URL"] === undefined || env["MANIFEST_URL"] === "" ? null : env["MANIFEST_URL"];
 
   const origins = env["ALLOWED_ORIGINS"]
     ?.split(",")
@@ -75,6 +78,7 @@ export function parseConfig(
     trustProxy: env["TRUST_PROXY"] === "1",
     relaxedLimits,
     store,
+    manifestUrl,
     realtimeUrl: env["REALTIME_URL"] ?? DEFAULT_REALTIME_URL,
   };
 }

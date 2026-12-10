@@ -47,12 +47,19 @@ export interface RoomRecord {
   readonly epoch: number;
 }
 
+/** What a writer last saw of a record: its epoch and location (ADR-0007 → `RoomHandoff`). */
+export type RecordVersion = Pick<RoomRecord, "epoch" | "location">;
+
 export interface RoomStore {
   /** Writes a new record. `false` when a record with that code exists, open or closed, so codes are not reissued within 24 h. */
   create(record: RoomRecord): Promise<boolean>;
   get(code: string): Promise<RoomRecord | null>;
-  /** Replaces the record with the same code. */
-  put(record: RoomRecord): Promise<void>;
+  /**
+   * Replaces the record with the same code only while the stored one still has `expected`'s epoch
+   * and location (the expected-epoch precondition). `false` when another writer moved the room
+   * on (a claim, a hand-off, a migration) or the record is gone: this writer is stale.
+   */
+  put(record: RoomRecord, expected: RecordVersion): Promise<boolean>;
   /** Deletes records closed at least `RECORD_TTL_MS` before `now`; returns how many. */
   deleteExpired(now: number): Promise<number>;
 }
@@ -97,6 +104,29 @@ export function roomFromRecord(record: RoomRecord, now: number): Room {
     lastActivityAt: record.lastActivityAt,
     emptySince: now,
   };
+}
+
+/**
+ * The record to store: `next`, plus whatever fields of `stored` this build does not know, at the top
+ * level, in `location` and in each member (matched by `playerId`). A newer build may add fields
+ * (expand step); an older build writing the record during a drain or a rollback keeps them
+ * (`live-compatibility.md` rule 6). `stored` comes from a loose read, so it may carry such fields.
+ */
+export function withUnknownFields(stored: RoomRecord, next: RoomRecord): RoomRecord {
+  const members = new Map(stored.members.map((m) => [m.playerId, m]));
+  return {
+    ...stored,
+    ...next,
+    location: { ...stored.location, ...next.location },
+    members: next.members.map((m) => ({ ...members.get(m.playerId), ...m })),
+  };
+}
+
+/** Whether the stored record is still the version a writer expects. */
+export function isVersion(record: RoomRecord, expected: RecordVersion): boolean {
+  const a = record.location;
+  const b = expected.location;
+  return record.epoch === expected.epoch && a.pool === b.pool && a.hostUrl === b.hostUrl && a.build === b.build;
 }
 
 export function isExpired(record: RoomRecord, now: number): boolean {

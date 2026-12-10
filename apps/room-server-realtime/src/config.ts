@@ -1,5 +1,6 @@
 // Configuration of the realtime pool's room server, from flags and environment variables. Pure:
 // `main.ts` passes `process.argv` and `process.env` in.
+import { type StoreConfig, parseStoreConfig } from "@pet-game/room-server";
 import { DEFAULT_REALTIME_CONFIG, type RealtimeConfig } from "@pet-game/sync-realtime";
 
 export interface Config {
@@ -14,8 +15,10 @@ export interface Config {
   readonly trustProxy: boolean;
   /** Raised per-IP limits for local e2e and bot runs, where every client shares one IP. */
   readonly relaxedLimits: boolean;
-  /** `file`: the file `RoomStore` the standard pool also uses; `memory`: nothing kept (tests). */
-  readonly store: { readonly kind: "file"; readonly path: string } | { readonly kind: "memory" };
+  /** `file`: the file `RoomStore` in `path` (local default); `memory`: nothing kept (tests); `firestore`: the cloud. */
+  readonly store: StoreConfig;
+  /** The lineage's release manifest, a `gs://` URL or a file; `null`: the process never drains. */
+  readonly manifestUrl: string | null;
   /** The UDP game channel; `null` with `--no-webrtc`, so every client falls back to WebSocket. */
   readonly webrtc: {
     readonly portRangeBegin: number;
@@ -58,8 +61,8 @@ function list(text: string | undefined): string[] {
 }
 
 /**
- * Flags win over environment variables: `--port=` / `PORT`, `HOST`, `--store=file|memory` /
- * `ROOM_STORE`, `--store-dir=` / `ROOM_STORE_DIR`, `ALLOWED_ORIGINS`, `BUILD`, `LINEAGE`,
+ * Flags win over environment variables: `--port=` / `PORT`, `HOST`, `--store=file|memory|firestore|emulator` /
+ * `ROOM_STORE` (Firestore: `GOOGLE_CLOUD_PROJECT`, `FIRESTORE_EMULATOR_HOST`), `--store-dir=` / `ROOM_STORE_DIR`, `ALLOWED_ORIGINS`, `MANIFEST_URL`, `BUILD`, `LINEAGE`,
  * `PUBLIC_URL`, `TRUST_PROXY=1`, `UDP_PORT_BEGIN`, `UDP_PORT_END`, `ICE_SERVERS` (comma-separated
  * STUN URLs), `RTC_BIND_ADDRESS` (default: `HOST` when it is loopback, else every interface), `NETCODE_*`. `--relaxed-limits` and `--no-webrtc` are flags only.
  */
@@ -83,12 +86,12 @@ export function parseConfig(
   }
 
   const port = integer("port", flags.get("port") ?? env["PORT"] ?? String(DEFAULT_PORT), 0, 65_535);
-  const storeKind = flags.get("store") ?? env["ROOM_STORE"] ?? "file";
-  if (storeKind !== "file" && storeKind !== "memory") throw new Error(`invalid store ${storeKind}; use file or memory`);
-  const store =
-    storeKind === "memory"
-      ? ({ kind: "memory" } as const)
-      : ({ kind: "file", path: flags.get("store-dir") ?? env["ROOM_STORE_DIR"] ?? defaultStoreDir } as const);
+  const store = parseStoreConfig(
+    flags.get("store") ?? env["ROOM_STORE"] ?? "file",
+    flags.get("store-dir") ?? env["ROOM_STORE_DIR"] ?? defaultStoreDir,
+    env,
+  );
+  const manifestUrl = env["MANIFEST_URL"] === undefined || env["MANIFEST_URL"] === "" ? null : env["MANIFEST_URL"];
 
   const portRangeBegin = integer("UDP_PORT_BEGIN", env["UDP_PORT_BEGIN"] ?? String(DEFAULT_UDP_PORTS[0]), 1, 65_535);
   const portRangeEnd = integer("UDP_PORT_END", env["UDP_PORT_END"] ?? String(DEFAULT_UDP_PORTS[1]), 1, 65_535);
@@ -122,6 +125,7 @@ export function parseConfig(
     trustProxy: env["TRUST_PROXY"] === "1",
     relaxedLimits,
     store,
+    manifestUrl,
     webrtc: webrtc ? { portRangeBegin, portRangeEnd, iceServers: list(env["ICE_SERVERS"]), bindAddress } : null,
     realtime,
   };

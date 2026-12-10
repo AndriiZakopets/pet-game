@@ -4,7 +4,7 @@
 import { fileURLToPath } from "node:url";
 import { probeRealtimeGame } from "@pet-game/probe-definition";
 import { probeRealtime } from "@pet-game/probe-manifest";
-import { createRoomServer, fileRoomStore, jsonLogger, memoryRoomStore } from "@pet-game/room-server";
+import { createRoomServer, jsonLogger, manifestSource, metadataToken, openRoomStore } from "@pet-game/room-server";
 import { createWebRtcTransport } from "@pet-game/transport-webrtc";
 import { parseConfig } from "./config.ts";
 import { gameRuntime, realtimeGame } from "./runtime.ts";
@@ -17,6 +17,7 @@ const RELAXED_LIMITS = {
 
 const defaultStoreDir = fileURLToPath(new URL("../../../.local/rooms", import.meta.url));
 const config = parseConfig(process.argv.slice(2), process.env, defaultStoreDir);
+const token = metadataToken();
 const logger = jsonLogger({ env: config.lineage, build: config.build, pool: "realtime" });
 
 const onSkip = (ticks: number) => logger.log("WARNING", "room loop fell behind and skipped ticks", { ticks });
@@ -36,7 +37,8 @@ const server = createRoomServer({
   pool: "realtime",
   publicUrl: config.publicUrl,
   games: [probeRealtime],
-  store: config.store.kind === "file" ? fileRoomStore(config.store.path) : memoryRoomStore(),
+  store: openRoomStore(config.store, config.lineage, token),
+  ...(config.manifestUrl === null ? {} : { manifest: { read: manifestSource(config.manifestUrl, { token }) } }),
   allowedOrigins: config.allowedOrigins,
   trustProxy: config.trustProxy,
   logger,

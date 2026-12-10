@@ -1,11 +1,25 @@
 {
   "extends": "../../tsconfig.base.json",
   "include": ["src", "test", "vitest.config.ts"],
-  "compilerOptions": { "outDir": "dist/tsc", "types": ["node"] },
+  "compilerOptions": {
+    "outDir": "dist/tsc",
+    "types": ["node"]
+  },
   "references": [
-    { "path": "../game-contract" },
-    { "path": "../room-core" },
-    { "path": "../room-protocol" },
-    { "path": "../transport-ws" }
+    {
+      "path": "../game-contract"
+    },
+    {
+      "path": "../release-manifest"
+    },
+    {
+      "path": "../room-core"
+    },
+    {
+      "path": "../room-protocol"
+    },
+    {
+      "path": "../transport-ws"
+    }
   ]
 }

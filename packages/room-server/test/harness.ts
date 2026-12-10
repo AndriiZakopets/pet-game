@@ -1,6 +1,7 @@
 // Test harness: a real room server on a free port with an in-memory (or given) store, a fake
 // clock, captured log lines and WebSocket clients that record what they receive.
 import { randomUUID } from "node:crypto";
+import { createServer } from "node:net";
 import type { GameManifest } from "@pet-game/game-contract";
 import { PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
 import { rawBytes, rawText } from "@pet-game/transport-ws";
@@ -40,16 +41,23 @@ export interface HarnessOptions {
   readonly limits?: RoomServerOptions["limits"];
   /** The pool, games and pool-only ports; the standard pool with `GAME` by default. */
   readonly pool?: Pick<RoomServerOptions, "pool" | "games" | "createsRooms" | "handOff" | "runtime">;
+  /** `test` by default. */
+  readonly build?: string;
+  /** `http://localhost:0` by default; `true`: the server's own URL, so other processes can send members here. */
+  readonly publicUrl?: string | true;
+  readonly manifest?: RoomServerOptions["manifest"];
 }
 
 export async function startServer(options: HarnessOptions = {}): Promise<Harness> {
   const logs: string[] = [];
   const clock = options.clock ?? { now: Date.UTC(2026, 11, 8, 12) };
   const store = options.store ?? memoryRoomStore();
+  // The own URL is known only after listen: reserve a port first when the test needs it.
+  const port = options.publicUrl === true ? await freePort() : 0;
   const server = createRoomServer({
-    build: "test",
+    build: options.build ?? "test",
     pool: "standard",
-    publicUrl: "http://localhost:0",
+    publicUrl: options.publicUrl === true ? `http://127.0.0.1:${port}` : (options.publicUrl ?? "http://localhost:0"),
     games: [GAME],
     ...options.pool,
     store,
@@ -63,10 +71,20 @@ export async function startServer(options: HarnessOptions = {}): Promise<Harness
     now: () => clock.now,
     tickMs: options.tickMs ?? 60_000,
     ...(options.limits === undefined ? {} : { limits: options.limits }),
+    ...(options.manifest === undefined ? {} : { manifest: options.manifest }),
   });
-  const address = await server.listen(0, "127.0.0.1");
+  const address = await server.listen(port, "127.0.0.1");
   const url = `http://127.0.0.1:${address.port}`;
   return { url, wsUrl: `ws://127.0.0.1:${address.port}/ws`, logs, clock, server, store, close: () => server.close() };
+}
+
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
+  const address = probe.address();
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  if (address === null || typeof address === "string") throw new Error("no port");
+  return address.port;
 }
 
 export async function createRoom(h: Harness, gameId = GAME.id): Promise<string> {

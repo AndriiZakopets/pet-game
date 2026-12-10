@@ -2,7 +2,7 @@
 // event-driven game, on Cloud Run in the cloud and on localhost under `pnpm dev`.
 import { fileURLToPath } from "node:url";
 import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
-import { createRoomServer, fileRoomStore, jsonLogger, memoryRoomStore } from "@pet-game/room-server";
+import { createRoomServer, jsonLogger, manifestSource, metadataToken, openRoomStore } from "@pet-game/room-server";
 import { parseConfig } from "./config.ts";
 
 /** Local e2e only: every browser context shares one IP, and the suite creates and joins many rooms. */
@@ -14,6 +14,7 @@ const RELAXED_LIMITS = {
 
 const defaultStoreDir = fileURLToPath(new URL("../../../.local/rooms", import.meta.url));
 const config = parseConfig(process.argv.slice(2), process.env, defaultStoreDir);
+const token = metadataToken();
 const logger = jsonLogger({ env: config.lineage, build: config.build, pool: "standard" });
 
 const server = createRoomServer({
@@ -22,7 +23,8 @@ const server = createRoomServer({
   publicUrl: config.publicUrl,
   games: [probeEvent, probeRealtime],
   handOff: { realtimeUrl: config.realtimeUrl },
-  store: config.store.kind === "file" ? fileRoomStore(config.store.path) : memoryRoomStore(),
+  store: openRoomStore(config.store, config.lineage, token),
+  ...(config.manifestUrl === null ? {} : { manifest: { read: manifestSource(config.manifestUrl, { token }) } }),
   allowedOrigins: config.allowedOrigins,
   trustProxy: config.trustProxy,
   logger,
