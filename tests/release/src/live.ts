@@ -3,9 +3,9 @@
 //   1. An A client on B's servers gets `welcome` and plays 30 s.
 //   2. A B client on A's servers plays, or, when B bumped the protocol past what A accepts, ends at
 //      once with A's `reject` (no crash, no hang). The web client's localized message for it is
-//      the web shell's e2e (`live-compatibility.md` rule 3).
+//      tested in `apps/web/src/room/state.test.ts` (`live-compatibility.md` rule 3).
 //   3. A restores a room snapshot written by B (the manifest rolls back to A while B runs a game).
-//      B restoring one written by A is Form A itself.
+//      B restoring one written by A is Form A itself. Across simVersions the game stays on B.
 //   4. The start hand-off works across builds: B standard → A realtime and A standard → B realtime.
 import { negotiateProtocol } from "@pet-game/room-protocol";
 import type { BotRun, LogLine } from "./check.ts";
