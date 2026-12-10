@@ -7,7 +7,8 @@
 #     (a promotion), and "" names none;
 #   - the web release carries the earlier release's archive and records it;
 #   - staging's smoke also plays a realtime game through the dark build (#197);
-#   - form-b-rerelease.sh re-releases staging's room-server images under Form B;
+#   - form-b-rerelease.sh re-releases staging's room-server images under Form B to lift an unjudged
+#     hold, and refuses a failed one;
 #   - promote writes the manifest before traffic and web-live; a failed smoke drops the candidates
 #     and untags the dark revision (rollback scenario A).
 # Run: bash scripts/release/release-lineage.test.sh (CI: ci.yml → checks, after setup).
@@ -158,13 +159,17 @@ rerelease() { # rerelease [VAR=value…]
     STANDARD_IMAGE= REALTIME_IMAGE= WEB_ARCHIVE= "$@" bash "$here/form-b-rerelease.sh" > "$tmp/out" 2>&1
 }
 S=$(printf 'c%.0s' $(seq 40)); R=$(printf 'd%.0s' $(seq 40))
-cat > "$tmp/bucket/staging.json" <<JSON
+held_staging() { # held_staging <held JSON>: staging runs s1 and r1, with these Form B holds
+  cat > "$tmp/bucket/staging.json" <<JSON
 { "version": 1, "lineage": "staging", "commit": "$(printf 'b%.0s' $(seq 40))",
   "deployables": {
     "room-server-standard": { "commit": "$S", "build": "s1", "image": "$IMAGE_S" },
     "room-server-realtime": { "commit": "$R", "build": "r1", "image": "$IMAGE_R", "simVersions": { "probe-realtime": 4 } } },
-  "formB": { "commit": "$R", "held": { "room-server-realtime": { "build": "r1", "why": "failed" } } } }
+  "formB": { "commit": "$R", "held": $1 } }
 JSON
+}
+# An unjudged hold (bots that could not start on N) is what the re-release lifts.
+held_staging '{ "room-server-realtime": { "build": "r1", "why": "unjudged" } }'
 rerelease
 check "a re-release runs Form B around release-lineage.sh at staging's commit" \
   grep -q "^form-b --commit=$(printf 'b%.0s' $(seq 40)) -- .*release-lineage.sh staging $(printf 'b%.0s' $(seq 40))\$" "$tmp/rerelease"
@@ -177,6 +182,17 @@ rm -f "$tmp/rerelease"
 rerelease STANDARD_IMAGE="$IMAGE_S"
 check "a re-release refuses a run that built something" grep -q 'built new deployables' "$tmp/out"
 check "a refused re-release runs no Form B" test ! -e "$tmp/rerelease"
+# A failed hold on a build staging runs is lifted only by a fix forward or rolling staging back:
+# re-releasing the same image would test only a move from it to itself.
+held_staging '{ "room-server-standard": { "build": "s1", "why": "unjudged" }, "room-server-realtime": { "build": "r1", "why": "failed" } }'
+rerelease
+check "a re-release refuses while staging runs a build Form B failed" grep -q 'staging runs a build Form B failed' "$tmp/out"
+check "a re-release refused for a failed hold runs no Form B" test ! -e "$tmp/rerelease"
+# A failed hold on a build staging replaced is inert, and nothing else held: nothing to lift.
+held_staging '{ "room-server-realtime": { "build": "r0", "why": "failed" } }'
+rerelease
+check "a re-release refuses when staging runs no held build" grep -q 'nothing to lift' "$tmp/out"
+check "a re-release with nothing to lift runs no Form B" test ! -e "$tmp/rerelease"
 
 if [ "$fail" -ne 0 ]; then cat "$tmp/calls" "$tmp/out"; exit 1; fi
 echo "release-lineage: all cases passed"

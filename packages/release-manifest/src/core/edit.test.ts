@@ -1,6 +1,7 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import {
+  activeHolds,
   CARRIED_WEB_RELEASES,
   carriedArchives,
   changedDeployables,
@@ -245,5 +246,19 @@ describe("promotion to production", () => {
     expect(promotable(replaced, { commit: B, parent: A })).toEqual({ ok: true });
     // No holds: a manifest from before #142, or only releases Form B skipped.
     expect(promotable(staging, { commit: B, parent: A })).toEqual({ ok: true });
+  });
+
+  it("lists the holds on builds staging runs, with why, for the re-release to tell failed from unjudged", () => {
+    const held = withFormB(
+      withFormB(staging, verdict("failed", { "room-server-realtime": "3" }, A)),
+      verdict("unjudged", { "room-server-standard": "1" }),
+    );
+    expect(activeHolds(held)).toEqual([
+      { deployable: "room-server-standard", build: "1", why: "unjudged" },
+      { deployable: "room-server-realtime", build: "3", why: "failed" },
+    ]);
+    const replaced = { ...held, deployables: { ...held.deployables, "room-server-realtime": release("5") } };
+    expect(activeHolds(replaced)).toEqual([{ deployable: "room-server-standard", build: "1", why: "unjudged" }]);
+    expect(activeHolds(staging)).toEqual([]);
   });
 });

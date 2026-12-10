@@ -13,6 +13,7 @@
 //   node scripts/release/manifest.ts get <file> <deployable> <field>   print one field of an entry ("" when missing; simVersions as JSON)
 //   node scripts/release/manifest.ts commit <file>                     print the commit the lineage last released
 //   node scripts/release/manifest.ts retired-tags <keep builds, comma-separated> <tag>…   print the Cloud Run tags to remove
+//   node scripts/release/manifest.ts held <file>                       print `<deployable> <build> <failed|unjudged>` per Form B hold on a build the lineage runs
 //   node scripts/release/manifest.ts form-b <file> <passed|failed|unjudged> <commit> [<deployable>=<build>…]   record Form B on those builds
 //
 // `--sim-versions` is what the realtime build's own image prints (`deploy.sh sim-versions`), or, when
@@ -27,6 +28,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import {
   DEPLOYABLES,
   type Deployable,
+  activeHolds,
   type Release,
   type ReleaseManifest,
   carriedArchives,
@@ -49,7 +51,7 @@ export interface Io {
 }
 
 export const USAGE =
-  "usage: manifest.ts init <lineage> | candidate <file> <deployable> --commit= --build= [--image=] [--url=] [--archive=] [--carried=] [--sim-versions=] | carried <file> <archive> | promote <file> <commit> | drop-candidates <file> | changed <production> <staging> | promotable <staging> <tag commit> <parent commit> | get <file> <deployable> <field> | commit <file> | retired-tags <keep,…> <tag>… | form-b <file> <passed|failed|unjudged> <commit> [<deployable>=<build>…]";
+  "usage: manifest.ts init <lineage> | candidate <file> <deployable> --commit= --build= [--image=] [--url=] [--archive=] [--carried=] [--sim-versions=] | carried <file> <archive> | promote <file> <commit> | drop-candidates <file> | changed <production> <staging> | promotable <staging> <tag commit> <parent commit> | get <file> <deployable> <field> | commit <file> | held <file> | retired-tags <keep,…> <tag>… | form-b <file> <passed|failed|unjudged> <commit> [<deployable>=<build>…]";
 
 function usage(): never {
   throw new Error(USAGE);
@@ -167,6 +169,9 @@ export function run(argv: readonly string[], io: Io): number {
     }
     case "commit":
       io.out(load(file).commit ?? "");
+      return 0;
+    case "held":
+      for (const h of activeHolds(load(file))) io.out(`${h.deployable} ${h.build} ${h.why}`);
       return 0;
     case "form-b": {
       const [verdict, commit, ...pairs] = rest;

@@ -143,6 +143,28 @@ describe("manifest.ts", () => {
     expect(run(["promotable", "s.json", B, A], m.io)).toBe(0);
   });
 
+  it("lists the Form B holds on builds staging runs, not on builds it replaced", () => {
+    const staging = {
+      version: 1,
+      lineage: "staging",
+      commit: B,
+      deployables: {
+        "room-server-standard": { commit: B, build: "8" },
+        "room-server-realtime": { commit: B, build: "3" },
+      },
+      formB: {
+        commit: B,
+        held: {
+          "room-server-standard": { build: "7", why: "failed" },
+          "room-server-realtime": { build: "3", why: "unjudged" },
+        },
+      },
+    };
+    const m = memory({ "s.json": JSON.stringify(staging) });
+    expect(run(["held", "s.json"], m.io)).toBe(0);
+    expect(m.out).toEqual(["room-server-realtime 3 unjudged"]);
+  });
+
   it("lists the tags to retire", () => {
     const m = memory();
     run(["retired-tags", "3,2", "b-3", "b-2", "b-1", "b-0"], m.io);

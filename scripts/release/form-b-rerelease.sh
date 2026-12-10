@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# release.yml → staging, on a dispatch with `form_b_rerelease`: lifts a Form B hold that no code
-# change should be needed for, such as bots that could not start on staging's N (an infrastructure
-# failure). Staging's current room-server images are released again as new builds of this run,
-# rollback scenario D's re-release, with Form B judging the move from the current builds to them.
-# The new builds pass or fail on their own; the held builds no longer run, so their hold is inert.
-# Nothing is rebuilt: a run that built new deployables releases them normally first.
+# release.yml → staging, on a dispatch with `form_b_rerelease`: lifts an `unjudged` Form B hold,
+# one left by a run that judged nothing (bots that could not start on staging's N, or a run that
+# died). Staging's current room-server images are released again as new builds of this run
+# (rollback scenario D's re-release), with Form B judging the move to them. That move is from an
+# image to itself, so it shows only that Form B can run again, not that the held build is safe; it
+# therefore refuses while any build staging runs is held `failed`, and refuses when nothing is held.
+# A `failed` hold is lifted only by a fix-forward release that passes Form B, or by rolling staging
+# back (scenario B). It also refuses a run that built something. Dispatch it only when no other
+# release run is running or waiting. The new builds keep staging's recorded commit, so a release
+# tag on a later commit cannot promote them (#203).
 #
 #   form-b-rerelease.sh
 #
@@ -23,6 +27,12 @@ fi
 m=$(mktemp)
 [ "$(deploy manifest-get staging "$m")" != 0 ] || { echo "staging has no release manifest" >&2; exit 1; }
 commit=$(manifest commit "$m")
+held=$(manifest held "$m")
+if printf '%s\n' "$held" | grep -q ' failed$'; then
+  printf 'staging runs a build Form B failed; fix forward or roll staging back (scenario B):\n%s\n' "$held" >&2
+  exit 1
+fi
+[ -n "$held" ] || { echo "staging runs no build Form B holds: nothing to lift" >&2; exit 1; }
 [ -n "$commit" ] || { echo "staging has not released a commit yet" >&2; exit 1; }
 
 BUILD=${BUILD:-${GITHUB_SHA::7}-r${GITHUB_RUN_NUMBER:?}}

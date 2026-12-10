@@ -131,6 +131,18 @@ export function changedDeployables(target: ReleaseManifest, source: ReleaseManif
   });
 }
 
+/** The Form B holds on builds `staging` still runs; a hold on a build it replaced is inert. */
+export function activeHolds(
+  staging: ReleaseManifest,
+): { readonly deployable: Deployable; readonly build: string; readonly why: FormBHold }[] {
+  return DEPLOYABLES.flatMap((deployable) => {
+    const hold = staging.formB?.held[deployable];
+    return hold !== undefined && hold.build === staging.deployables[deployable]?.build
+      ? [{ deployable, build: hold.build, why: hold.why }]
+      : [];
+  });
+}
+
 export type Promotable = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 
 /**
@@ -147,12 +159,7 @@ export function promotable(
   const pending = DEPLOYABLES.filter((d) => staging.deployables[d]?.candidate !== undefined);
   if (pending.length > 0) return { ok: false, reason: `staging has candidates still pending: ${pending.join(", ")}` };
   if (staging.commit === undefined) return { ok: false, reason: "staging has not released a commit yet" };
-  const held = DEPLOYABLES.flatMap((d) => {
-    const hold = staging.formB?.held[d];
-    return hold !== undefined && hold.build === staging.deployables[d]?.build
-      ? [`${d} ${hold.build} (${hold.why})`]
-      : [];
-  });
+  const held = activeHolds(staging).map((h) => `${h.deployable} ${h.build} (${h.why})`);
   if (held.length > 0)
     return { ok: false, reason: `deploy-during-game (Form B) holds ${held.join(", ")}, which staging still runs` };
   if (staging.commit !== tag.commit && staging.commit !== tag.parent)
