@@ -28,8 +28,42 @@ export interface LiveRun {
     readonly expected: string;
   })[];
   readonly logs: { readonly a: readonly LogLine[]; readonly b: readonly LogLine[] };
+  /** Whether both builds name the probe's simVersion as the same: only then may a game move between them. */
+  readonly sameSimVersion: boolean;
   readonly deadlineMs: number;
   readonly maxResumeGapMs: number;
+}
+
+/** Check 3 when both builds share the game's simVersion: A resumed the game where B froze it. */
+function checkRollback(run: LiveRun, moved: LogLine | undefined): string[] {
+  const problems: string[] = [];
+  const { rollback } = run;
+  if (rollback.reachedA === null || rollback.reachedA > run.deadlineMs)
+    problems.push(
+      `the rolled-back game ran on build A ${rollback.reachedA === null ? "never" : `after ${rollback.reachedA} ms`}, not within ${run.deadlineMs} ms (N-1 check 3)`,
+    );
+  const resumed = run.logs.a.find((l) => l.message === RESUMED && l.roomId === rollback.room);
+  // B logs the state hash it froze; A logs it when it carries the hash itself (any base after #142 part 2).
+  const sameHash = resumed?.hash === undefined || resumed.hash === moved?.hash;
+  if (moved?.tick === undefined || resumed?.tick !== moved.tick || !sameHash)
+    problems.push(
+      `build A resumed ${rollback.room} at ${JSON.stringify({ tick: resumed?.tick, hash: resumed?.hash })}, not where build B froze it, ${JSON.stringify({ tick: moved?.tick, hash: moved?.hash })} (N-1 check 3)`,
+    );
+  rollback.bots.forEach((bot, i) => {
+    const who = `rollback bot ${i + 1}`;
+    if (bot.moves !== 1 || bot.migrates !== 2)
+      problems.push(`${who} moved ${bot.moves} times with ${bot.migrates} migrates, not 1 and 2 (N-1 check 3)`);
+    if (bot.maxResumeGapMs === null || bot.maxResumeGapMs > run.maxResumeGapMs)
+      problems.push(
+        `${who} resumed after ${String(bot.maxResumeGapMs)} ms, over ${run.maxResumeGapMs} ms (N-1 check 3)`,
+      );
+    const [move] = bot.gameMoves;
+    if (move?.before?.tick !== moved?.tick || (moved?.hash !== undefined && move?.before?.hash !== moved.hash))
+      problems.push(
+        `${who} last saw ${JSON.stringify(move?.before ?? null)} on build B, not the safe point (N-1 check 3)`,
+      );
+  });
+  return problems;
 }
 
 /** Every problem layer 2 found; none: N-1 and N work together both ways. */
@@ -52,35 +86,24 @@ export function checkLive(run: LiveRun): string[] {
       `build B (protocol ${b}) on build A (protocol ${a}) did not end with a reject: ${run.newClient.problems.join("; ") || "it played"} (N-1 check 2)`,
     );
 
-  // 3. A restores B's snapshot: the bots moved once, at the tick B froze and A resumed.
+  // 3. A restores B's snapshot: the bots moved once, at the tick B froze and A resumed. When the
+  // builds' simVersions differ, A cannot read it: the game stays on B until it ends (rule 1).
   const rollback = run.rollback;
   problems.push(...rollback.problems.map((p) => `rollback: ${p} (N-1 check 3)`));
-  if (rollback.reachedA === null || rollback.reachedA > run.deadlineMs)
-    problems.push(
-      `the rolled-back game ran on build A ${rollback.reachedA === null ? "never" : `after ${rollback.reachedA} ms`}, not within ${run.deadlineMs} ms (N-1 check 3)`,
-    );
   const moved = run.logs.b.find((l) => l.message === MOVED && l.roomId === rollback.room);
-  const resumed = run.logs.a.find((l) => l.message === RESUMED && l.roomId === rollback.room);
-  // B logs the state hash it froze; A logs it when it carries the hash itself (any base after #142 part 2).
-  const sameHash = resumed?.hash === undefined || resumed.hash === moved?.hash;
-  if (moved?.tick === undefined || resumed?.tick !== moved.tick || !sameHash)
-    problems.push(
-      `build A resumed ${rollback.room} at ${JSON.stringify({ tick: resumed?.tick, hash: resumed?.hash })}, not where build B froze it, ${JSON.stringify({ tick: moved?.tick, hash: moved?.hash })} (N-1 check 3)`,
-    );
-  rollback.bots.forEach((bot, i) => {
-    const who = `rollback bot ${i + 1}`;
-    if (bot.moves !== 1 || bot.migrates !== 2)
-      problems.push(`${who} moved ${bot.moves} times with ${bot.migrates} migrates, not 1 and 2 (N-1 check 3)`);
-    if (bot.maxResumeGapMs === null || bot.maxResumeGapMs > run.maxResumeGapMs)
+  if (run.sameSimVersion) problems.push(...checkRollback(run, moved));
+  else {
+    if (rollback.reachedA !== null || moved !== undefined)
       problems.push(
-        `${who} resumed after ${String(bot.maxResumeGapMs)} ms, over ${run.maxResumeGapMs} ms (N-1 check 3)`,
+        `the rolled-back game moved to build A of another simVersion (live-compatibility.md rule 1; N-1 check 3)`,
       );
-    const [move] = bot.gameMoves;
-    if (move?.before?.tick !== moved?.tick || (moved?.hash !== undefined && move?.before?.hash !== moved.hash))
-      problems.push(
-        `${who} last saw ${JSON.stringify(move?.before ?? null)} on build B, not the safe point (N-1 check 3)`,
-      );
-  });
+    rollback.bots.forEach((bot, i) => {
+      if (bot.moves !== 0 || bot.migrates !== 1)
+        problems.push(
+          `rollback bot ${i + 1} moved ${bot.moves} times with ${bot.migrates} migrates, not 0 and 1 (N-1 check 3)`,
+        );
+    });
+  }
 
   // 4. The start hand-off across builds.
   for (const room of run.crossPool) {

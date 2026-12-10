@@ -51,6 +51,7 @@ function run(overrides: Partial<LiveRun> = {}): LiveRun {
         line({ message: "room moved to the manifest's build", roomId: "ROLLBK", build: "rb1", tick: 5_120, hash: 77 }),
       ],
     },
+    sameSimVersion: true,
     deadlineMs: 60_000,
     maxResumeGapMs: 1_000,
     ...overrides,
@@ -109,6 +110,21 @@ describe("checkLive", () => {
       "rollback bot 1 moved 0 times with 1 migrates, not 1 and 2 (N-1 check 3)",
       "rollback bot 1 resumed after null ms, over 1000 ms (N-1 check 3)",
       "rollback bot 1 last saw null on build B, not the safe point (N-1 check 3)",
+    ]);
+  });
+
+  it("keeps the game on build B when build A has another simVersion (rule 1, check 3)", () => {
+    const stays = {
+      room: "ROLLBK",
+      problems: [],
+      bots: [bot({ moves: 0, migrates: 1, gameMoves: [] })],
+      reachedA: null,
+    };
+    expect(checkLive(run({ sameSimVersion: false, rollback: stays, logs: { a: [], b: [] } }))).toEqual([]);
+    expect(checkLive(run({ sameSimVersion: false }))).toEqual([
+      "the rolled-back game moved to build A of another simVersion (live-compatibility.md rule 1; N-1 check 3)",
+      "rollback bot 1 moved 1 times with 2 migrates, not 0 and 1 (N-1 check 3)",
+      "rollback bot 2 moved 1 times with 2 migrates, not 0 and 1 (N-1 check 3)",
     ]);
   });
 
