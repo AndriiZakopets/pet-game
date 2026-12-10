@@ -121,4 +121,12 @@ describe("startRealtimeRoom", () => {
     expect(sent[0]).toMatchObject({ type: "snapshot", tick: 501 });
     room.stop();
   });
+
+  it("settles a pending freeze with null when the room stops first", async () => {
+    const { room } = start();
+    const frozen = room.freezeAtSafePoint();
+    room.stop();
+    await expect(frozen).resolves.toBeNull();
+    await expect(room.freezeAtSafePoint()).resolves.toBeNull();
+  });
 });

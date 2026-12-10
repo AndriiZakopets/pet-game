@@ -57,8 +57,9 @@ export interface RealtimeRoom<S> {
   /**
    * Stops the loop at the next tick that is a safe point and resolves with that tick and state
    * (a release moves the room then). Inputs keep arriving but no tick runs until `thaw` or `stop`.
+   * Resolves with `null` when the room stops first.
    */
-  freezeAtSafePoint(): Promise<ServerRoom<S>>;
+  freezeAtSafePoint(): Promise<ServerRoom<S> | null>;
   /** Runs a frozen loop again from its tick (the move failed); ticks before now are not replayed. */
   thaw(): void;
   stop(): void;
@@ -78,7 +79,7 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
   /** Waiting for the next safe point; set until the loop freezes there. */
-  let freezing: ((frozen: ServerRoom<S>) => void) | null = null;
+  let freezing: ((frozen: ServerRoom<S> | null) => void) | null = null;
   let frozen = false;
 
   /** The server's fractional tick now. */
@@ -128,6 +129,7 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
     },
     current: () => room,
     freezeAtSafePoint() {
+      if (stopped) return Promise.resolve(null);
       if (frozen) return Promise.resolve(room);
       return new Promise((resolve) => {
         freezing = resolve;
@@ -141,6 +143,8 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
     },
     stop() {
       stopped = true;
+      freezing?.(null);
+      freezing = null;
       clearTimeout(timer);
     },
   };
