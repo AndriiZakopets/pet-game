@@ -956,7 +956,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
     if (path === "/health" && request.method === "GET") {
       // The VM supervisor stops a container that is draining and holds no rooms (ADR-0007). Form B
-      // reads `inGameMoves` off the old build: without it a room in a game stays (#142).
+      // reads `inGameMoves` off the old realtime build: without it a room in a game stays until
+      // its game ends (live-compatibility.md rule 1), so the move into the new build is untested.
       const health = {
         status: "ok",
         build: options.build,
