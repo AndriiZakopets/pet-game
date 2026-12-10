@@ -11,6 +11,7 @@ import {
   partBuilds,
   partsOf,
   startParts,
+  stayedOnN,
   verdictOf,
 } from "./form-b-parts.ts";
 
@@ -133,14 +134,28 @@ describe("arrivedAt", () => {
   });
 });
 
-const PASSED = { notStarted: [], failed: [] };
-const NOT_STARTED = ["the realtime bots did not start playing on staging's N (infrastructure): their run ended"];
-const ASSERTION = ["realtime: bot 2 resumed after 3100 ms (over 2000 ms)"];
+const PASSED: Judgement = { notStarted: null, failed: [], untested: null };
+const NOT_STARTED: Judgement = {
+  notStarted: "the realtime bots did not start playing on staging's N (infrastructure): their run ended",
+  failed: [],
+  untested: null,
+};
+const FAILED: Judgement = {
+  notStarted: null,
+  failed: ["realtime bot 2 resumed after 3100 ms, over 2000 ms"],
+  untested: null,
+};
+const UNTESTED: Judgement = { notStarted: null, failed: [], untested: "N kept the realtime room in its game" };
 
-function steps(release: number, judge: () => Promise<Judgement>) {
+function steps(
+  release: number,
+  judge: () => Promise<ReadonlyMap<Part, Judgement>>,
+  parts: readonly Part[] = ["lobby", "realtime"],
+) {
   const calls: string[] = [];
   const run = formBSteps({
-    record: async (verdict) => void calls.push(`record ${verdict}`),
+    parts,
+    record: async (verdict, judged) => void calls.push(`record ${verdict} ${judged.join(",")}`),
     start: async () => void calls.push("start"),
     release: async () => (calls.push("release"), release),
     judge: async () => (calls.push("judge"), judge()),
@@ -148,40 +163,89 @@ function steps(release: number, judge: () => Promise<Judgement>) {
   return { calls, run };
 }
 
-it("holds the builds as unjudged before anything else, then records the judgement", async () => {
-  const passed = steps(0, async () => PASSED);
-  await expect(passed.run).resolves.toBe(0);
-  expect(passed.calls).toEqual(["record unjudged", "start", "release", "judge", "record passed"]);
-  const failed = steps(0, async () => ({ notStarted: [], failed: ASSERTION }));
-  await expect(failed.run).resolves.toBe(1);
-  expect(failed.calls.at(-1)).toBe("record failed");
-});
+const each = (lobby: Judgement, realtime: Judgement) =>
+  new Map<Part, Judgement>([
+    ["lobby", lobby],
+    ["realtime", realtime],
+  ]);
 
 describe("formBSteps", () => {
+  it("holds every build as unjudged before anything else, then records each part's verdict on its own build", async () => {
+    const passed = steps(0, async () => each(PASSED, PASSED));
+    await expect(passed.run).resolves.toBe(0);
+    expect(passed.calls).toEqual([
+      "record unjudged lobby,realtime",
+      "start",
+      "release",
+      "judge",
+      "record passed lobby,realtime",
+    ]);
+    const mixed = steps(0, async () => each(PASSED, FAILED));
+    await expect(mixed.run).resolves.toBe(1);
+    expect(mixed.calls.slice(4)).toEqual(["record failed realtime", "record passed lobby"]);
+  });
+
   it("leaves the unjudged hold when the judgement dies, and does not judge a failed release", async () => {
     const dies = steps(0, async () => {
       throw new Error("manifest-get failed");
     });
     await expect(dies.run).rejects.toThrow("manifest-get failed");
-    expect(dies.calls).toEqual(["record unjudged", "start", "release", "judge"]);
-    const releaseFailed = steps(3, async () => PASSED);
+    expect(dies.calls).toEqual(["record unjudged lobby,realtime", "start", "release", "judge"]);
+    const releaseFailed = steps(3, async () => each(PASSED, PASSED));
     await expect(releaseFailed.run).resolves.toBe(3);
-    expect(releaseFailed.calls).toEqual(["record unjudged", "start", "release"]);
+    expect(releaseFailed.calls).toEqual(["record unjudged lobby,realtime", "start", "release"]);
   });
 
-  it("records bots that never played on N as unjudged, and still fails the job", async () => {
-    const notStarted = steps(0, async () => ({ notStarted: NOT_STARTED, failed: [] }));
+  it("records a part that judged nothing of B as unjudged, lifts the part that passed, and still fails the job", async () => {
+    const notStarted = steps(0, async () => each(PASSED, NOT_STARTED));
     await expect(notStarted.run).resolves.toBe(1);
-    expect(notStarted.calls.at(-1)).toBe("record unjudged");
+    expect(notStarted.calls.slice(4)).toEqual(["record unjudged realtime", "record passed lobby"]);
+    const untested = steps(0, async () => each(PASSED, UNTESTED));
+    await expect(untested.run).resolves.toBe(1);
+    expect(untested.calls.slice(4)).toEqual(["record unjudged realtime", "record passed lobby"]);
+    // A part the judgement does not name was not judged.
+    const missing = steps(0, async () => new Map([["lobby", PASSED]]));
+    await expect(missing.run).resolves.toBe(1);
+    expect(missing.calls.slice(4)).toEqual(["record unjudged realtime", "record passed lobby"]);
   });
 });
 
 describe("verdictOf", () => {
-  it("fails on a failed assertion, even when another part never started; holds unjudged when nothing failed but a part never started", () => {
+  it("fails on a failed assertion whatever else; holds unjudged when it judged nothing of B", () => {
     expect(verdictOf(PASSED)).toBe("passed");
-    expect(verdictOf({ notStarted: [], failed: ASSERTION })).toBe("failed");
-    expect(verdictOf({ notStarted: NOT_STARTED, failed: [] })).toBe("unjudged");
-    expect(verdictOf({ notStarted: NOT_STARTED, failed: ASSERTION })).toBe("failed");
+    expect(verdictOf(FAILED)).toBe("failed");
+    expect(verdictOf(NOT_STARTED)).toBe("unjudged");
+    expect(verdictOf(UNTESTED)).toBe("unjudged");
+    expect(verdictOf({ ...UNTESTED, failed: FAILED.failed })).toBe("failed");
+  });
+});
+
+describe("stayedOnN", () => {
+  const B = "https://rt/staging/b/b2";
+  it("is true when no bot moved and none is on B: N kept the room in its game", () => {
+    expect(
+      stayedOnN(
+        [
+          { moves: 0, url: "https://rt/staging/b/n1" },
+          { moves: 0, url: "https://rt/staging/b/n1" },
+        ],
+        B,
+      ),
+    ).toBe(true);
+  });
+
+  it("is false once any bot moved or reached B, or with no bots", () => {
+    expect(
+      stayedOnN(
+        [
+          { moves: 1, url: B },
+          { moves: 0, url: "https://rt/staging/b/n1" },
+        ],
+        B,
+      ),
+    ).toBe(false);
+    expect(stayedOnN([{ moves: 0, url: B }], B)).toBe(false);
+    expect(stayedOnN([], B)).toBe(false);
   });
 });
 

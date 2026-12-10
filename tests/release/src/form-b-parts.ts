@@ -92,41 +92,68 @@ export function arrivedAt(
 /** What Form B records on a release's room-server builds (manifest.ts form-b). */
 export type Verdict = "unjudged" | "passed" | "failed";
 
-/** What the judgement found: parts whose bots never played on N, and failed assertions of those that did. */
+/**
+ * What the judgement found for one part: its bots never played on N (`notStarted`), its assertions
+ * that failed, or a move into B it could not test (`untested`: N kept its room in a game).
+ */
 export interface Judgement {
-  readonly notStarted: readonly string[];
+  readonly notStarted: string | null;
   readonly failed: readonly string[];
+  readonly untested: string | null;
 }
 
 /**
- * A failed assertion is `failed`. Bots that never played on N (an infrastructure problem) judged
- * nothing, so with no failed assertion the builds stay `unjudged`: the `form_b_rerelease` dispatch
- * may lift that, never a `failed` hold (form-b-rerelease.sh).
+ * A failed assertion is `failed`. A part that judged nothing of B (its bots never played on N, or
+ * N never moved its room) stays `unjudged`: the `form_b_rerelease` dispatch may lift that, never a
+ * `failed` hold (form-b-rerelease.sh).
  */
 export function verdictOf(judgement: Judgement): Verdict {
   if (judgement.failed.length > 0) return "failed";
-  return judgement.notStarted.length > 0 ? "unjudged" : "passed";
+  return judgement.notStarted !== null || judgement.untested !== null ? "unjudged" : "passed";
+}
+
+/**
+ * N kept the realtime room in its game: no bot moved and none is on B. That is N's side, never B's
+ * (N moves a room whatever B does), usually N running without in-game moves because its VM booted
+ * before the supervisor set `IN_GAME_MOVES` (ADR-0007 → Joiners during a drain). The move into B
+ * is then untested; rule 1 (the room stays and plays on) is still checked.
+ */
+export function stayedOnN(
+  bots: readonly { readonly moves: number; readonly url: string | null }[],
+  target: string | null,
+): boolean {
+  return bots.length > 0 && bots.every((bot) => bot.moves === 0 && bot.url !== target);
 }
 
 /**
  * Form B around one release, failing closed: the release's builds are held as `unjudged` before
  * anything else, so a run that dies later (a timeout, a cancel, a failed manifest read) leaves them
- * held and a retry cannot promote them unjudged; only a finished judgement replaces the hold
- * (`verdictOf`). A failed release is not judged: its builds never ran, so their hold is inert.
+ * held and a retry cannot promote them unjudged; only a finished judgement replaces a hold, part by
+ * part (`verdictOf`): a lobby that passed lifts the standard build's hold whatever the realtime
+ * part found. A failed release is not judged: its builds never ran, so their hold is inert.
  */
 export async function formBSteps(steps: {
-  readonly record: (verdict: Verdict) => Promise<void>;
+  readonly parts: readonly Part[];
+  readonly record: (verdict: Verdict, parts: readonly Part[]) => Promise<void>;
   readonly start: () => Promise<void>;
   readonly release: () => Promise<number>;
-  readonly judge: () => Promise<Judgement>;
+  readonly judge: () => Promise<ReadonlyMap<Part, Judgement>>;
 }): Promise<number> {
-  await steps.record("unjudged");
+  await steps.record("unjudged", steps.parts);
   await steps.start();
   const status = await steps.release();
   if (status !== 0) return status;
-  const verdict = verdictOf(await steps.judge());
-  await steps.record(verdict);
-  return verdict === "passed" ? 0 : 1;
+  const judged = await steps.judge();
+  const verdicts = new Map(steps.parts.map((part) => [part, verdictOfPart(judged.get(part))]));
+  for (const verdict of ["failed", "unjudged", "passed"] as const) {
+    const parts = steps.parts.filter((part) => verdicts.get(part) === verdict);
+    if (parts.length > 0) await steps.record(verdict, parts);
+  }
+  return [...verdicts.values()].every((verdict) => verdict === "passed") ? 0 : 1;
+}
+
+function verdictOfPart(judgement: Judgement | undefined): Verdict {
+  return judgement === undefined ? "unjudged" : verdictOf(judgement);
 }
 
 /** The release's room-server builds, `<deployable>=<build>`, for the parts Form B runs. */

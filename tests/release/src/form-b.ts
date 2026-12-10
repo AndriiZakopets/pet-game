@@ -11,18 +11,18 @@
 // its pools. The bots play over the WebSocket game channel, so they read every snapshot.
 //
 // A failed release exits with its own code: it dropped its candidates (rollback scenario A) and the
-// bots are not judged. A passed release with a failed assertion (check.ts → checkStaging) exits 1,
-// after the promote: staging runs B. Bots that do not start on N (room creation failed, or the
-// realtime VM did not come up) are an infrastructure problem: the release still runs, the job fails,
-// and with no failed assertion the builds stay `unjudged`, not `failed` (verdictOf). Form B records on staging's manifest (`formB`; manifest.ts form-b): before anything else it
-// holds the release's room-server builds as `unjudged` (fail closed: a run that dies keeps them
-// held), and a finished judgement then marks them `passed` (the hold lifts), `failed`, or leaves
-// them `unjudged`.
-// `promotable` refuses production while a held build is one staging runs (form-b-parts.ts →
-// formBSteps). A release Form B skips (no room server in it, or none on staging yet) records
-// nothing. The JSON
-// report goes to stdout. Shell: gcloud through scripts/release/deploy.sh (DEPLOY_SH: a stub).
-// Decisions without staging: form-b-parts.ts.
+// bots are not judged. Otherwise each part is judged on its own and records a verdict on its own
+// room-server build (form-b-parts.ts → formBSteps, verdictOf):
+// - `failed`: an assertion failed (check.ts → checkStaging), after the promote: staging runs B;
+// - `unjudged`: the part judged nothing of B. Its bots did not start on N (room creation failed, or
+//   the realtime VM did not come up), or N kept the realtime room in its game (stayedOnN: N without
+//   in-game moves), where rule 1 is still checked and a failure there is `failed`;
+// - `passed`: the hold on that build lifts.
+// Before anything else every build is held as `unjudged` (fail closed: a run that dies keeps them
+// held). The job fails unless every part passed. `promotable` refuses production while a held build
+// is one staging runs. A release Form B skips (no room server in it, or none on staging yet)
+// records nothing. The JSON report goes to stdout. Shell: gcloud through scripts/release/deploy.sh
+// (DEPLOY_SH: a stub). Decisions without staging: form-b-parts.ts.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,6 +34,7 @@ import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
 import { type ReleaseManifest, parseManifest } from "@pet-game/release-manifest";
 import { type BotRun, SIZES, type StagingRun, checkStaging } from "./check.ts";
 import {
+  type Judgement,
   type Part,
   type Verdict,
   arrivedAt,
@@ -42,6 +43,7 @@ import {
   partBuilds,
   partsOf,
   startParts,
+  stayedOnN,
   verdictOf,
 } from "./form-b-parts.ts";
 
@@ -129,6 +131,19 @@ function startPart(part: Part, url: string, stop: AbortSignal) {
   return { where, run, playing: playing.promise };
 }
 
+/** Whether N's realtime build moves rooms in a game, from its `/health` (best effort, for the report). */
+async function inGameMovesOf(url: string | undefined): Promise<string> {
+  if (url === undefined) return "no N";
+  try {
+    const body: unknown = await (await fetch(`${url}/health`, { signal: AbortSignal.timeout(5_000) })).json();
+    return typeof body === "object" && body !== null && "inGameMoves" in body
+      ? String(body.inGameMoves)
+      : "not reported";
+  } catch (error) {
+    return `unknown (${String(error)})`;
+  }
+}
+
 /** Records `verdict` on the release's builds in staging's manifest (with the generation it read: no lost update). */
 function recordVerdict(dir: string, verdict: Verdict, commit: string, builds: readonly string[]): void {
   const file = join(dir, `${verdict}.json`);
@@ -156,13 +171,14 @@ async function main(commit: string, command: readonly string[]): Promise<number>
     log("no room server in this release that staging already runs: no bots, nothing recorded");
     return runRelease(command);
   }
-  const builds = partBuilds(parts, process.env);
+  partBuilds(parts, process.env); // every part has a build id before anything is recorded
   const stop = new AbortController();
   let bots: Awaited<ReturnType<typeof startParts<ReturnType<typeof startPart>>>> | undefined;
   let releasedAt = 0;
 
   return formBSteps({
-    record: async (verdict) => recordVerdict(dir, verdict, commit, builds),
+    parts,
+    record: async (verdict, judgedParts) => recordVerdict(dir, verdict, commit, partBuilds(judgedParts, process.env)),
     start: async () => {
       const mainUrl = deploy("main-url", LINEAGE);
       bots = await startParts(
@@ -229,15 +245,39 @@ async function main(commit: string, command: readonly string[]): Promise<number>
         deadlineMs: DEADLINE_MS,
         maxResumeGapMs: MAX_RESUME_GAP_MS,
       };
-      const judgement = { notStarted: problems, failed: checkStaging(report) };
-      const verdict = verdictOf(judgement);
-      console.log(JSON.stringify({ ...report, verdict, ...judgement }, null, 2));
-      log(
-        verdict === "passed"
-          ? "passed"
-          : `${verdict}: ${judgement.failed.length} failed assertions, ${judgement.notStarted.length} parts not started on N`,
-      );
-      return judgement;
+      // Each part on its own: a verdict per room-server build.
+      const judged = new Map<Part, Judgement>();
+      for (const part of parts) {
+        const run = results.get(part) ?? null;
+        if (run === null) {
+          const why = problems.find((p) => p.startsWith(`the ${part} bots`)) ?? `the ${part} bots did not play on N`;
+          judged.set(part, { notStarted: why, failed: [], untested: null });
+          continue;
+        }
+        const stayed = part === "realtime" && report.sameSimVersion && stayedOnN(run.bots, targets.realtime);
+        const own: StagingRun = {
+          ...report,
+          realtime: part === "realtime" ? run : null,
+          lobby: part === "lobby" ? run : null,
+          // N kept its room: check rule 1 (it stays and plays on) instead of the move.
+          sameSimVersion: stayed ? false : report.sameSimVersion,
+        };
+        const untested = stayed
+          ? `N kept the realtime room in its game, so the move into B is untested (N's /health inGameMoves: ${await inGameMovesOf(before?.deployables["room-server-realtime"]?.url)})`
+          : null;
+        judged.set(part, { notStarted: null, failed: checkStaging(own), untested });
+      }
+      const verdicts = Object.fromEntries([...judged].map(([part, j]) => [part, { ...j, verdict: verdictOf(j) }]));
+      console.log(JSON.stringify({ ...report, verdicts }, null, 2));
+      for (const [part, j] of judged) {
+        const notes = [
+          ...(j.failed.length > 0 ? [`${j.failed.length} failed assertions`] : []),
+          ...(j.notStarted === null ? [] : ["not started on N"]),
+          ...(j.untested === null ? [] : ["move untested"]),
+        ];
+        log(`${part}: ${verdictOf(j)}${notes.length > 0 ? ` (${notes.join("; ")})` : ""}`);
+      }
+      return judged;
     },
   });
 }
