@@ -2,9 +2,18 @@
 // smoke): against one standard-pool build, reached by its own URL (a Cloud Run tag URL while it is
 // dark), it checks `/health` names the expected build, creates a probe-event room and joins it with
 // two players over the control channel; the room record goes through the lineage's store. release.yml
-// runs it once as the smoke and repeatedly as the 5-minute staging canary. Starting a game joins the
-// smoke once the standard pool runs event games and the realtime VM runs builds side by side (#141).
+// runs it once as the smoke and repeatedly as the 5-minute staging canary.
+//
+// The realtime smoke (`runRealtimeSmoke`, staging only) plays a probe-realtime game with the bots
+// (run.ts) through the start hand-off, so a realtime pool that never answers fails the release
+// (#197). It starts a new room until the game plays or its time is up: a stopped VM boots in about
+// 45 s, and the first start in an environment also waits out the NXDOMAIN its resolvers cached
+// before the VM wrote its `rt.` A record (the zone's negative TTL is 300 s).
+import { probeRealtimeGame } from "@pet-game/probe-definition";
+import { probeRealtime } from "@pet-game/probe-manifest";
 import { PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
+import { type BotArgs, DEFAULT_ARGS } from "./args.ts";
+import { type RunSummary, runBots } from "./run.ts";
 
 export interface SmokeOptions {
   /** The standard pool's build under test, e.g. `https://b-<build>---room-standard-<n>.<region>.run.app`. */
@@ -132,4 +141,83 @@ export async function runSmoke({ url, build, timeoutMs = 15_000 }: SmokeOptions)
     for (const p of players) p.close();
   }
   return { ok: problems.length === 0, room: code, problems };
+}
+
+export interface RealtimeSmokeOptions {
+  /** The standard pool's build under test, which hands the room off to the realtime pool. */
+  readonly url: string;
+  /** All attempts together: covers a cold boot plus a cached NXDOMAIN (300 s). */
+  readonly timeoutMs?: number;
+  /** How long one attempt waits for the game: longer than the standard pool's 90 s hand-off wait. */
+  readonly attemptMs?: number;
+  /** The pause before the next attempt. */
+  readonly retryMs?: number;
+  /** How long past its start wait an attempt may run (the game, leaving) before it is abandoned. */
+  readonly graceMs?: number;
+  /** Progress lines (each attempt's room); `smoke-main.ts` writes them to stderr. */
+  readonly log?: (line: string) => void;
+  /** The bots' run; tests pass a stub. */
+  readonly run?: (args: BotArgs, startTimeoutMs: number) => Promise<RunSummary>;
+}
+
+export interface RealtimeSmokeResult extends SmokeResult {
+  readonly attempts: number;
+}
+
+export const REALTIME_SMOKE_TIMEOUT_MS = 480_000;
+const REALTIME_ATTEMPT_MS = 120_000;
+
+/** `work`, or a rejection once `ms` pass: a hung attempt (a room create that never answers) ends. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`the attempt did not finish within ${ms} ms`)), ms);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Two bots play probe-realtime for 3 s through the hand-off, over the WebSocket game channel. */
+export async function runRealtimeSmoke({
+  url,
+  timeoutMs = REALTIME_SMOKE_TIMEOUT_MS,
+  attemptMs = REALTIME_ATTEMPT_MS,
+  retryMs = 5_000,
+  graceMs = 30_000,
+  log = () => {},
+  // The signal stops the bots once their room exists; the race below also bounds the room create.
+  run = (args, startTimeoutMs) =>
+    runBots(args, probeRealtimeGame, { log, startTimeoutMs, signal: AbortSignal.timeout(startTimeoutMs + graceMs) }),
+}: RealtimeSmokeOptions): Promise<RealtimeSmokeResult> {
+  const deadline = Date.now() + timeoutMs;
+  const args: BotArgs = {
+    ...DEFAULT_ARGS,
+    url,
+    game: probeRealtime.id,
+    players: 2,
+    durationMs: 3_000,
+    transport: "websocket",
+  };
+  const problems: string[] = [];
+  let attempts = 0;
+  let room: string | null = null;
+  for (;;) {
+    attempts += 1;
+    try {
+      const startTimeoutMs = Math.max(1, Math.min(attemptMs, deadline - Date.now()));
+      const summary = await within(run(args, startTimeoutMs), startTimeoutMs + graceMs);
+      room = summary.room;
+      if (summary.ok) return { ok: true, room, problems: [], attempts };
+      for (const problem of summary.problems) problems.push(`attempt ${attempts} (room ${summary.room}): ${problem}`);
+    } catch (error) {
+      problems.push(`attempt ${attempts}: ${String(error)}`);
+    }
+    if (Date.now() + retryMs >= deadline) break;
+    log(`realtime smoke attempt ${attempts} failed; starting another room`);
+    await new Promise((resolve) => setTimeout(resolve, retryMs));
+  }
+  return { ok: false, room, problems, attempts };
 }

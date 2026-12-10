@@ -4,6 +4,7 @@
 #   - the room-server candidates are in the bucket's manifest before `deploy standard` starts the
 #     dark revision (a process that starts unnamed drains at once; #184);
 #   - the web release carries the earlier release's archive and records it;
+#   - staging's smoke also plays a realtime game through the dark build (#197);
 #   - promote writes the manifest before traffic and web-live; a failed smoke drops the candidates
 #     and untags the dark revision (rollback scenario A).
 # Run: bash scripts/release/release-lineage.test.sh (CI: ci.yml → checks, after setup).
@@ -47,8 +48,13 @@ esac
 STUB
 cat > "$tmp/bin/pnpm" <<'STUB'
 #!/usr/bin/env bash
+# SMOKE_FAILS: 1 fails every smoke, realtime only the realtime one.
 echo "smoke $*" >> "$STATE/calls"
-[ "${SMOKE_FAILS:-}" != 1 ]
+case ${SMOKE_FAILS:-} in
+  1) exit 1 ;;
+  realtime) case "$*" in *--game=probe-realtime*) exit 1 ;; esac ;;
+esac
+exit 0
 STUB
 cat > "$tmp/bin/curl" <<'STUB'
 #!/usr/bin/env bash
@@ -61,13 +67,15 @@ esac
 STUB
 chmod +x "$tmp/bin/deploy.sh" "$tmp/bin/pnpm" "$tmp/bin/curl"
 
-release() { # release <SMOKE_FAILS>
+release() { # release <SMOKE_FAILS> [<lineage>]; STANDARD / REALTIME / WEB override the images
+  lineage=${2:-staging}
   rm -f "$tmp"/put-*.json "$tmp/calls"
-  cp "$tmp/bucket/staging.json" "$tmp/start.json"
+  cp "$tmp/bucket/$lineage.json" "$tmp/start.json"
   STATE=$tmp SMOKE_FAILS=$1 DEPLOY_SH="$tmp/bin/deploy.sh" PATH="$tmp/bin:$PATH" \
-    STANDARD_IMAGE="$IMAGE_S" REALTIME_IMAGE="$IMAGE_R" WEB_ARCHIVE=gs://p-releases/web/new.tar.gz \
+    STANDARD_IMAGE="${STANDARD-$IMAGE_S}" REALTIME_IMAGE="${REALTIME-$IMAGE_R}" \
+    WEB_ARCHIVE="${WEB-gs://p-releases/web/new.tar.gz}" \
     BUILD=new WEB_BUILD=new CANARY_SECONDS=0 \
-    bash "$here/release-lineage.sh" staging "$(printf 'b%.0s' $(seq 40))" > "$tmp/out" 2>&1
+    bash "$here/release-lineage.sh" "$lineage" "$(printf 'b%.0s' $(seq 40))" > "$tmp/out" 2>&1
 }
 line() { grep -n -m1 "$1" "$tmp/calls" | cut -d: -f1; } # first call matching, as a line number
 field() { node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
@@ -81,6 +89,8 @@ check "the first put names the standard candidate" test "$(field "$tmp/put-1.jso
 check "the first put names the realtime candidate" test "$(field "$tmp/put-1.json" 'deployables.room-server-realtime.candidate.build')" = new
 check "the web release carries the earlier archive" grep -q "^web staging gs://p-releases/web/new.tar.gz new carried=$OLD_WEB\$" "$tmp/calls"
 check "the web candidate records what it carried" test "$(field "$tmp/put-2.json" 'deployables.web.candidate.carried.0')" = "$OLD_WEB"
+check "staging plays a realtime game through the dark build (#197)" grep -q -- '--url=https://b-new---room-standard.example --game=probe-realtime$' "$tmp/calls"
+check "the realtime smoke runs before the promotion" test "$(line 'game=probe-realtime')" -lt "$(grep -n '^manifest-put' "$tmp/calls" | tail -1 | cut -d: -f1)"
 check "the manifest is promoted before traffic moves" test "$(grep -n '^manifest-put' "$tmp/calls" | tail -1 | cut -d: -f1)" -lt "$(line '^traffic ')"
 check "web goes live after the promotion" test "$(line '^traffic ')" -lt "$(line '^web-live')"
 check "the promoted web build carries the earlier archive" test "$(field "$tmp/bucket/staging.json" 'deployables.web.carried.0')" = "$OLD_WEB"
@@ -93,6 +103,27 @@ check "a failed smoke untags the dark revision" grep -q '^untag staging new$' "$
 check "a failed smoke drops the candidates" test "$(field "$tmp/bucket/staging.json" 'deployables.room-server-standard.candidate')" = ""
 check "a failed smoke keeps the old build" test "$(field "$tmp/bucket/staging.json" 'deployables.room-server-standard.build')" = old
 check "a failed smoke never moves traffic" test "$(grep -c '^traffic ' "$tmp/calls")" = 0
+
+# A release whose realtime smoke alone fails: scenario A as well.
+cp "$tmp/start.json" "$tmp/bucket/staging.json"
+release realtime
+check "a failed realtime smoke fails the release" test "$(grep -c 'rollback scenario A' "$tmp/out")" = 1
+check "a failed realtime smoke untags the dark revision" grep -q '^untag staging new$' "$tmp/calls"
+check "a failed realtime smoke drops the candidates" test "$(field "$tmp/bucket/staging.json" 'deployables.room-server-realtime.candidate')" = ""
+check "a failed realtime smoke never moves traffic" test "$(grep -c '^traffic ' "$tmp/calls")" = 0
+
+# A staging release of the realtime server alone: no dark standard build to hand off to its
+# candidate, so no realtime smoke (it would test the current build; #200).
+cp "$tmp/start.json" "$tmp/bucket/staging.json"
+STANDARD="" WEB="" release 0
+check "a realtime-only release succeeds" grep -q '^staging now runs' "$tmp/out"
+check "a realtime-only release skips the realtime smoke" test "$(grep -c 'game=probe-realtime' "$tmp/calls")" = 0
+
+# A production release never plays a realtime game (#198).
+sed 's/"lineage": "staging"/"lineage": "production"/' "$tmp/start.json" > "$tmp/bucket/production.json"
+release 0 production
+check "a production release succeeds" grep -q '^production now runs' "$tmp/out"
+check "a production release skips the realtime smoke" test "$(grep -c 'game=probe-realtime' "$tmp/calls")" = 0
 
 if [ "$fail" -ne 0 ]; then cat "$tmp/calls" "$tmp/out"; exit 1; fi
 echo "release-lineage: all cases passed"
