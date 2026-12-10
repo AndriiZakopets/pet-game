@@ -419,7 +419,7 @@ jobs:
   compat:
     # ADR-0011 → Deploy-during-game test, Form A (#142): the PR's build (B) takes over a game and a
     # lobby from the merge base's build (A), both pools of each on the runner, with bots playing.
-    # Ready pull requests whose room servers are affected; drafts skip it (it takes ≈ 2 minutes).
+    # Ready pull requests whose room servers are affected; drafts skip it (≈ 1–2 min: about 1 min of it waits for build A's 30 s manifest poll and the play after).
     # Locally: `pnpm test:release`.
     needs: affected
     if: >-
