@@ -4,7 +4,8 @@
 #
 #   gate ──┬─ release-please ─────────────────────────────┐
 #          ├─ plan (what changed since staging's commit)  │
-#          └─ infra (tofu apply: prod, then nonprod) ─ build ─ staging ─ promote (tag at this commit)
+#          └─ infra (tofu apply: prod, then nonprod) ─ build ─ staging ─┬─ promote (tag at this commit)
+#                                                                      └─ preview-sweep
 #
 # - Production credentials exist only here: the deploy-release identity is bound to this file on
 #   refs/heads/main (infra/bootstrap/wif.tf). Triggers stay `push` to main and `workflow_dispatch`
@@ -298,6 +299,34 @@ jobs:
           service-account: ${{ vars.GCP_DEPLOY_RELEASE_SA }}
       - name: Release staging
         run: scripts/release/release-lineage.sh "$LINEAGE" "$GITHUB_SHA"
+
+  preview-sweep:
+    # Previews of pull requests that are no longer open, which preview-cleanup.yml failed to remove
+    # or never ran for (scripts/release/preview-sweep.sh). After `staging`, so a merge's own
+    # cleanup run has finished. Never blocks a release: `promote` does not wait for it.
+    needs: [gate, staging]
+    if: ${{ !cancelled() && needs.gate.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: ./.github/actions/gcp-auth
+        with:
+          provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_DEPLOY_RELEASE_SA }}
+      - name: Remove previews of closed pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release/preview-sweep.sh
 
   promote:
     # Production takes staging's builds, by the same digests and archives, when this commit carries
