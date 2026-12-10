@@ -76,7 +76,7 @@ Mapping to git.git: per-PR previews and `try/*` play `seen`; `main` on staging p
 |---|---|
 | No commits, local merges, pushes, force-pushes or deletion on `main` | `.githooks/` (ADR-0008); unchanged, because no new long-lived branch is added |
 | Only PR-merged, green commits deploy | `release.yml` release gate (ADR-0008, narrowed, see Changes). A squash commit counts as the commit a PR merge produced (`GET /repos/{owner}/{repo}/commits/{sha}/pulls`). The Release PR gets no PR CI run (default token), so the gate checks the `ci.yml` run on the push to `main` for it. |
-| PR checks pass before merge | Advisory: the `ci.yml` jobs `affected`, `checks`, `mutation`, `e2e`, `preview`, plus `pr-title` (Conventional Commit title) and `do-not-merge` (fails while the label is set; both in `pr.yml` since [#101](https://github.com/AndriiZakopets/pet-game/issues/101), so they rerun on title and label edits). Skipped jobs pass. |
+| PR checks pass before merge | Advisory: the `ci.yml` jobs `affected`, `checks`, `mutation`, `e2e`, `preview`, plus the `pr` job of `pr.yml`: a Conventional Commit title, and no `do-not-merge` label (since [#101](https://github.com/AndriiZakopets/pet-game/issues/101), so it reruns on title and label edits; one job and no run on body-only edits since [#202](https://github.com/AndriiZakopets/pet-game/issues/202)). `preview` is off while the previews switch is ([#202](https://github.com/AndriiZakopets/pet-game/issues/202)). Skipped jobs pass. |
 | Linear history | Squash-only merge setting |
 
 If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the same rules become a ruleset on `main`: require a pull request, required status checks above, require linear history, block force pushes and deletion.
@@ -150,3 +150,4 @@ If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the sam
 - 2026-12-06, accepted: decision written as the owner's choice; branch slug carries the issue number (ADR-0009, accepted the same day) instead of `task-N-` once task-107 migrates the backlog; the task-5 follow-up moved to task-107.
 - 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): Branches gets the Dependabot row (ADR-0020) and drops the `task-N-` slug (the backlog moved to issues); Flow step 1 says when a PR gets a preview (a pointer to ADR-0011); Flow step 3 and Rules say the agent merges topic PRs after the review loop (ADR-0021).
 - 2026-12-10, amended by ADR-0027 (Accepted): Flow step 4 detects the release by its tag (#141).
+- 2026-12-10, [#202](https://github.com/AndriiZakopets/pet-game/issues/202): the PR-checks row names `pr.yml`'s single `pr` job (it was `pr-title` and `do-not-merge`) and the previews switch.

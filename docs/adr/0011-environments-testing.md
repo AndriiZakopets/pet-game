@@ -59,7 +59,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
 
 - **Projects and lineages:** ADR-0007's two projects and its lineage names are confirmed; `local` and `ci` are added and never touch the cloud. Project IDs are the owner's choice in task-12's bootstrap.
 - **Hostnames (owner, 2026-12-06; created in task-12):** `game.snailz3.com` and `staging.game.snailz3.com` are Cloudflare records (the owner adds them once) pointing at Firebase Hosting; `prod.game.snailz3.com` and `nonprod.game.snailz3.com` are delegated Cloud DNS zones holding only `rt.` (the VM's A record). APIs stay on `run.app`.
-- **Previews:**
+- **Previews:** *(Amended by the owner, 2026-12-10, [#202](https://github.com/AndriiZakopets/pet-game/issues/202): per-PR previews are switched off to save Actions minutes, about 10 a PR. The mechanism below stays in the code behind one switch, the head of the `preview` job's `if:` in `ci.yml` (its header says how to flip it; `scripts/checks/previews-switch.sh` keeps `preview-cleanup.yml` and `release.yml` → `preview-sweep` in step), and comes back unchanged when it is turned on. Meanwhile agents verify on the local stack, and the first real environment a change reaches is staging.)*
   - Only affected deployables are deployed (ADR-0007); unaffected ones use staging's entries.
   - The Cloud Run tag `pr-<n>` moves on every push. Reconnects recover through the room record; previews give no drain guarantee.
   - The `preview` job posts the URLs in one PR comment, updated on each push, and in the job summary.
@@ -200,7 +200,7 @@ N-1 is what production runs for that deployable (`production.json`); before the 
 - **Google Cloud:** ≈ $0–1/month on top of ADR-0007's numbers, all in resources ADR-0007 already plans: the nonprod VM for about 50 realtime test windows a month (≈ $0.8 worst case) and the weekly drill. No new resource.
 - **GitHub Actions:**
   - A busy month (ADR-0008's assumptions) is ≈ $10.9 of the $12 allowance (≈ 91%); a quiet one about half.
-  - **CI is not limited by budget (owner, 2026-12-06).** Every check starts on and stays on. If the allowance runs out, the owner makes the repository public (free minutes on standard runners) or buys GitHub Pro (ADR-0008's options); CI scope is never cut to save minutes. Usage is watched by ADR-0013's monthly look, with GitHub's email at 90 %.
+  - **CI is not limited by budget (owner, 2026-12-06).** Every check starts on and stays on. If the allowance runs out, the owner makes the repository public (free minutes on standard runners) or buys GitHub Pro (ADR-0008's options); CI scope is never cut to save minutes. Usage is watched by ADR-0013's monthly look, with GitHub's email at 90 %. *(Amended by the owner, 2026-12-10, [#202](https://github.com/AndriiZakopets/pet-game/issues/202): except per-PR previews, switched off for budget (see Previews). Removing duplicate runs is not a cut: `ci.yml`'s push run on `main` runs its jobs only for a Release PR's commit, since every other commit there is a rebased PR whose CI passed on the same tree, and `pr.yml` skips body-only edits.)*
   - Optional optimisations, each a repository variable, off by default: (1) e2e once per PR (`opened`, `ready_for_review` or an `e2e` label; ≈ −$1.1); (2) Firefox and WebKit weekly instead of per release; (3) `compat` only in `release.yml`. Turned on only for speed or noise, never as a cost rule.
 
 ## Consequences
@@ -282,3 +282,4 @@ N-1 is what production runs for that deployable (`production.json`); before the 
 - 2026-12-10, the golden fixtures and live N-1 built in #142 (note under Protocol N-1 compatibility test).
 - 2026-12-10, Form A built in #142 (note under Deploy-during-game test): file store, WebSocket channel, build A the merge base until production has a release.
 - 2026-12-10, Form B built in #142 (note under Deploy-during-game test): bots on staging's N through `release-lineage.sh`, assertions 1–4 from the bots' side, 5-minute deadline from the release's end.
+- 2026-12-10, amended by the owner ([#202](https://github.com/AndriiZakopets/pet-game/issues/202)): per-PR previews switched off behind one switch in `ci.yml` (notes under Previews and GitHub Actions); the CI-budget rule holds for everything else.

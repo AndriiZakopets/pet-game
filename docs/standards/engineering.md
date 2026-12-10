@@ -165,7 +165,7 @@ Latest two versions of Chrome, Edge, Firefox, Safari (desktop).
 | Wire-size budget | egress projection test | CI `checks` | [#102](https://github.com/AndriiZakopets/pet-game/issues/102) |
 | Shell and game KB budgets | size-limit | CI `checks` | [#102](https://github.com/AndriiZakopets/pet-game/issues/102) |
 | Other performance budgets (fps, tick time) | bot runs report them; no gate yet | bots | review-only until a gate is specified |
-| Change management: Conventional Commits, PR title | `.githooks/commit-msg`, `pr-title` job (`.github/workflows/pr.yml`), both with `commitlint.config.js` | git, CI | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
+| Change management: Conventional Commits, PR title | `.githooks/commit-msg`, `pr` job (`.github/workflows/pr.yml`), both with `commitlint.config.js` | git, CI | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
 | Architecture 1–3 and 6–7 beyond the lint rules; observability fields | — | — | review-only |
 
 ## Sources

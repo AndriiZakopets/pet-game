@@ -1,6 +1,6 @@
 #!/bin/sh
 # Reject a commit message that is not a Conventional Commit (#101, ADR-0003):
-# commitlint with commitlint.config.js, the same config as the CI `pr-title` job.
+# commitlint with commitlint.config.js, the same config as the CI `pr` job (.github/workflows/pr.yml).
 # Merge, revert and fixup! messages git writes itself are ignored by commitlint.
 # Then, on a topic branch <type>/<N>-<slug>, add a `Refs: #N` trailer unless the
 # message already names #N, so the commit shows on the issue's timeline (#168).

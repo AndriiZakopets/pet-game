@@ -2,7 +2,7 @@
 
 Commands for the workflow in [ADR-0003](adr/0003-git-workflow.md) (Accepted 2026-12-06). Background and scenarios: [research 007](research/007-git-workflow.md).
 
-`.github/workflows/ci.yml` runs the PR checks and `.github/workflows/release.yml` releases `main` (staging on every merge, production on a Release PR; [docs/runbooks/release-and-rollback.md](runbooks/release-and-rollback.md) → Pipeline). Each PR also gets a preview in nonprod (`ci.yml` → `preview`, removed on close by `preview-cleanup.yml`).
+`.github/workflows/ci.yml` runs the PR checks and `.github/workflows/release.yml` releases `main` (staging on every merge, production on a Release PR; [docs/runbooks/release-and-rollback.md](runbooks/release-and-rollback.md) → Pipeline). Per-PR previews in nonprod (`ci.yml` → `preview`, removed on close by `preview-cleanup.yml`) are switched off for now to save Actions minutes ([#202](https://github.com/AndriiZakopets/pet-game/issues/202); how to switch them on: `ci.yml`'s header); while they are off, the paragraphs below about previews describe what comes back with the switch.
 
 ## Once per clone
 

@@ -130,7 +130,7 @@ Owner's decision (2026-12-07, ADR-0021): nobody reviews PRs by hand; agents revi
 
 Owner's decision (2026-12-06).
 
-1. **Run it, not only test it.** When automated tests do not cover a behaviour, the agent verifies the change by running it in a real environment: the local stack (`pnpm dev`, Phase B) or the PR's preview environment (ADR-0011). Where UI is involved, it drives a real browser through the Playwright or Chrome DevTools MCP servers (ADR-0012) and checks the flow, the console and the network.
+1. **Run it, not only test it.** When automated tests do not cover a behaviour, the agent verifies the change by running it in a real environment: the local stack (`pnpm dev`, Phase B) or the PR's preview environment (ADR-0011; previews are switched off for now, [#202](https://github.com/AndriiZakopets/pet-game/issues/202), so the local stack). Where UI is involved, it drives a real browser through the Playwright or Chrome DevTools MCP servers (ADR-0012) and checks the flow, the console and the network.
 2. **Record what was checked** in the PR body under "How it was tested": the environment (local or preview URL), the steps, and what was observed. A behaviour checked only by hand also gets an automated test where one is feasible, or a task to add one (`engineering.md` → Testing 1).
 
 ## Decision policy
@@ -150,11 +150,11 @@ Every rule above is enforced by a named check, or marked review-only. "Now" exis
 | Git hooks enabled in the clone, gitleaks and `node_modules` installed | `.claude/hooks/session-start.sh` warns | Claude Code | Now |
 | Instruction layers: AGENTS.md ≤ 120 lines and ≤ 8 KB; nested ≤ 40 lines | `instruction-budget` check | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
 | Layers 3: skill frontmatter, `name` = folder, description ≤ 1,024, body ≤ 500 lines | `skill-lint` check | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
-| Branches 4: PR title is a Conventional Commit | `pr-title` job in `.github/workflows/pr.yml` (`commitlint.config.js`, tests: `scripts/commitlint/config.test.ts`) | CI | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
+| Branches 4: PR title is a Conventional Commit | `pr` job in `.github/workflows/pr.yml` (`commitlint.config.js`, tests: `scripts/commitlint/config.test.ts`) | CI | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
 | Conventional Commits inside a topic | `.githooks/commit-msg` (commitlint, same config); tests: `sh .githooks/hooks.test.sh` | git | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
 | Topic commits name their issue (`Refs: #N`) | `.githooks/commit-msg` (from the branch name); tests: `sh .githooks/hooks.test.sh` | git | Now ([#168](https://github.com/AndriiZakopets/pet-game/issues/168)) |
 | Branches 5: PR body has every template heading | `pr-body` job | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
-| Branches 6: `do-not-merge` label blocks merging | `do-not-merge` job in `.github/workflows/pr.yml` | CI | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
+| Branches 6: `do-not-merge` label blocks merging | `pr` job in `.github/workflows/pr.yml` (it also runs on a body-only edit while the label is set) | CI | Now ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)) |
 | Format and lint the edited file | `PostToolUse` hook on Edit and Write | Claude Code | [#103](https://github.com/AndriiZakopets/pet-game/issues/103) |
 | Affected lint, typecheck and tests pass before a turn ends | `Stop` hook | Claude Code | [#103](https://github.com/AndriiZakopets/pet-game/issues/103), after measuring its cost |
 | Verifying 1–2: run the change in a real environment, record it in "How it was tested" | PR template section (presence only, `pr-body` job in [#100](https://github.com/AndriiZakopets/pet-game/issues/100)) | — | review-only (whether the check was real and enough) |

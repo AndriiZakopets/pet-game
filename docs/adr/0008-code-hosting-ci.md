@@ -81,7 +81,7 @@ Facts that shape it (research → "Facts"):
   - Staging, then smoke and canary. Production gets the **same digests** only when a Release PR merges (ADR-0003, ADR-0007). Stages from `docs/runbooks/release-and-rollback.md`. *(Amended by ADR-0003, 2026-12-06: promotion on release.)*
 - **Scheduled:** a weekly full mutation run and the rollback drill.
 - **Estimated usage:** about 2,160 minutes in an active month without mitigation. That drops to about 1,700 with `cancel-in-progress` and 1-core runners for light jobs, and to about 1,450 if e2e runs once per PR (research → section 2).
-- **CI scope is never cut to save Actions minutes.** The levers that trim it (e2e once per PR and the others ADR-0011 lists) are optional optimisations, off by default, turned on only for speed or noise. If the allowance runs out, the owner makes the repository public or buys GitHub Pro. *(Amended by ADR-0011, 2026-12-06.)*
+- **CI scope is never cut to save Actions minutes.** The levers that trim it (e2e once per PR and the others ADR-0011 lists) are optional optimisations, off by default, turned on only for speed or noise. If the allowance runs out, the owner makes the repository public or buys GitHub Pro. *(Amended by ADR-0011, 2026-12-06.)* *(Amended by the owner, 2026-12-10, [#202](https://github.com/AndriiZakopets/pet-game/issues/202): per-PR previews are the exception, switched off to save minutes; ADR-0011 → Previews.)*
 
 ### Deploy only what changed
 
@@ -167,3 +167,4 @@ The owner wants deploys to work this way (2026-12-05). How the images are split 
 - 2026-12-05, accepted (see Owner's verdict).
 - 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): release gate, `release.yml` promotion and the root-file rule follow ADR-0003 (squash and Release PR commits, promotion on release, release-please files exempt); the CI-minute rule, the allowance consequence and the 80 % Revisit-if mark follow ADR-0011 (CI never cut for budget), and so do Pipeline shape items 4 and 5 (e2e in Chromium on ready PRs, previews for ready PRs or labelled drafts); the task-3 proposal is marked adopted and Keyless access uses impersonation for every deploy step (ADR-0007, whose amendment had not reached this status line).
 - 2026-12-10, amended by ADR-0027 (Accepted): Pipeline shape items 1 (full checkouts) and 4 (the preview's smaller e2e spec) (#141).
+- 2026-12-10, amended by the owner ([#202](https://github.com/AndriiZakopets/pet-game/issues/202)): the CI-minute rule's exception for per-PR previews (switched off).

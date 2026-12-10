@@ -1,5 +1,5 @@
 // The repository's commitlint config (commitlint.config.js), as the `commit-msg` hook and the
-// CI `pr-title` job apply it. Loaded the way the CLI loads it, so ignores and the preset count too.
+// CI `pr` job apply it. Loaded the way the CLI loads it, so ignores and the preset count too.
 import lint from "@commitlint/lint";
 import load from "@commitlint/load";
 import { fileURLToPath } from "node:url";
