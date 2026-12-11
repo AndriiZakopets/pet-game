@@ -152,7 +152,7 @@ CI applies `infra/envs/prod` first and then `infra/envs/nonprod` (nonprod's Clou
 
 ### 13. The guard function: simulate test, then arm the kill switch
 
-The bootstrap deploys the guard function `budget-guard` (ADR-0013 → Cost guards, items 3–5; source `apps/budget-guard`) with the kill switch in simulate mode. It reads every budget update on `budget-alerts`: `prod` or `nonprod` at 100 % actual sets `ops/brake` in that project's Firestore, `prod-cloud-run` or `nonprod-cloud-run` at 100 % sets `ops/cloud-run-cap`, and `infra-total` at 100 % actual detaches billing from nonprod, then prod. Each action logs an `ERROR`, so Error Reporting emails you.
+The bootstrap deploys the guard function `budget-guard` (ADR-0013 → Cost guards, items 3–5; source `apps/budget-guard`) with the kill switch in simulate mode. It reads every budget update on `budget-alerts`: `prod` or `nonprod` at 100 % actual sets `ops/brake` in that project's Firestore, `prod-cloud-run` or `nonprod-cloud-run` at 100 % sets `ops/cloud-run-cap`, and `infra-total` at 100 % actual detaches billing from nonprod, then prod. Each action logs an `ERROR`, which Error Reporting emails you about the first time (a new error group, or one marked resolved that comes back).
 
 Before arming it, test it with two synthetic messages (they need your login; the agent cannot publish):
 
@@ -178,7 +178,9 @@ The test passes when the log shows `kill switch (SIMULATE_DEACTIVATION): would d
 export TF_VAR_kill_switch_armed=true   # or set kill_switch_armed = true in terraform.tfvars by a PR
 ```
 
-and apply as in [Later changes](#later-changes-to-the-bootstrap). The brake is lifted only by you: delete `ops/brake` (or `ops/cloud-run-cap`) in the project's Firestore once the cause is fixed.
+and apply as in [Later changes](#later-changes-to-the-bootstrap). The brake is lifted only by you: delete `ops/brake` (or `ops/cloud-run-cap`) in the project's Firestore once the cause is fixed, then mark its error group resolved in Error Reporting. Error Reporting emails only for a new error group or one that comes back after being resolved, so an unresolved group stays silent the next time the brake fires. Do the same after the simulate test.
+
+On the first apply, if the function's build fails with a permission error on a `gcf-v2-sources-*` bucket, `guard-build` also needs object read there (unverified; `infra/bootstrap/guard-function.tf` says so): tell the agent, which adds the grant.
 
 ## What the bootstrap creates
 

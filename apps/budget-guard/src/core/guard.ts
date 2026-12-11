@@ -142,3 +142,19 @@ export function reportedError(message: string, fields: Record<string, unknown> =
     ...fields,
   };
 }
+
+/**
+ * The budget notification inside Eventarc's `messagePublished` CloudEvent: `data.message.data`,
+ * base64 JSON. `undefined` when any part is missing or does not decode; `parseNotification` then
+ * says why it is ignored.
+ */
+export function decodeMessage(cloudEvent: unknown): unknown {
+  const encoded = record(record(record(cloudEvent)?.["data"])?.["message"])?.["data"];
+  if (typeof encoded !== "string" || encoded === "") return undefined;
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) return undefined;
+  try {
+    return JSON.parse(atob(encoded)) as unknown;
+  } catch {
+    return undefined;
+  }
+}

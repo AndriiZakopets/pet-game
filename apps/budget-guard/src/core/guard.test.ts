@@ -4,6 +4,7 @@ import {
   type GuardConfig,
   KILL_SWITCH_BUDGET,
   decide,
+  decodeMessage,
   detachStep,
   flagFields,
   parseNotification,
@@ -164,5 +165,48 @@ describe("detachStep", () => {
   it("only checks the permission while simulating, and detaches when armed (G4)", () => {
     expect(detachStep(true, true)).toBe("check-permission");
     expect(detachStep(true, false)).toBe("detach");
+  });
+});
+
+const wrap = (data: unknown): unknown => ({ data: { message: { data, attributes: { schemaVersion: "1.0" } } } });
+const encode = (text: string): string => Buffer.from(text, "utf8").toString("base64");
+
+describe("decodeMessage", () => {
+  it("decodes a schema 1.0 notification from Eventarc's messagePublished event", () => {
+    const n = {
+      budgetDisplayName: "infra-total",
+      alertThresholdExceeded: 1.0,
+      costAmount: 10.02,
+      costIntervalStart: "2026-12-01T08:00:00Z",
+      budgetAmount: 10,
+      budgetAmountType: "SPECIFIED_AMOUNT",
+      currencyCode: "USD",
+    };
+    const decoded = decodeMessage(wrap(encode(JSON.stringify(n))));
+    expect(decoded).toEqual(n);
+    expect(parseNotification(decoded)).toMatchObject({ budgetDisplayName: "infra-total", costAmount: 10.02 });
+  });
+
+  it("is undefined when the event, its message or its data is missing", () => {
+    expect(decodeMessage(undefined)).toBeUndefined();
+    expect(decodeMessage({})).toBeUndefined();
+    expect(decodeMessage({ data: {} })).toBeUndefined();
+    expect(decodeMessage({ data: { message: {} } })).toBeUndefined();
+    expect(decodeMessage(wrap(""))).toBeUndefined();
+    expect(decodeMessage(wrap(42))).toBeUndefined();
+  });
+
+  it("is undefined for data that is not base64 or not JSON", () => {
+    expect(decodeMessage(wrap("not base64!"))).toBeUndefined();
+    expect(decodeMessage(wrap(encode("{not json")))).toBeUndefined();
+  });
+
+  test.prop([fc.anything()])("never throws, whatever arrives", (event) => {
+    expect(() => decodeMessage(event)).not.toThrow();
+    expect(() => decodeMessage(wrap(event))).not.toThrow();
+  });
+
+  test.prop([fc.string()])("never throws on any string as data", (data) => {
+    expect(() => decodeMessage(wrap(data))).not.toThrow();
   });
 });

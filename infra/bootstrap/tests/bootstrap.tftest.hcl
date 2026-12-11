@@ -394,7 +394,7 @@ run "guard_function" {
   }
 
   assert {
-    condition     = alltrue([for f in ["package.json", "src/index.ts", "src/core/guard.ts"] : contains(keys(local.guard_source_files), f)]) && length(local.guard_source_files) == 3
+    condition     = alltrue([for f in ["package.json", "package-lock.json", "src/index.ts", "src/core/guard.ts"] : contains(keys(local.guard_source_files), f)]) && length(local.guard_source_files) == 4
     error_message = "The source archive holds the function's package.json and sources, no tests."
   }
 
@@ -406,6 +406,16 @@ run "guard_function" {
   assert {
     condition     = toset(keys(google_project_iam_member.guard_build)) == toset(["roles/logging.logWriter", "roles/artifactregistry.writer"])
     error_message = "The build identity writes build logs and the image, nothing more."
+  }
+
+  assert {
+    condition     = google_project_iam_member.budget_guard_event_receiver.project == "test-prod" && google_project_iam_member.budget_guard_event_receiver.role == "roles/eventarc.eventReceiver" && google_project_iam_member.budget_guard_event_receiver.member == "serviceAccount:mock@test.iam.gserviceaccount.com"
+    error_message = "budget-guard receives Eventarc events in prod only."
+  }
+
+  assert {
+    condition     = google_cloud_run_v2_service_iam_member.budget_guard_invoker.role == "roles/run.invoker" && google_cloud_run_v2_service_iam_member.budget_guard_invoker.name == "budget-guard" && google_cloud_run_v2_service_iam_member.budget_guard_invoker.member == "serviceAccount:mock@test.iam.gserviceaccount.com"
+    error_message = "budget-guard may invoke only its own function's service."
   }
 }
 

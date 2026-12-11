@@ -17,6 +17,7 @@ locals {
   # The files the function runs, at the paths its package.json names; tests stay out.
   guard_source_files = {
     "package.json"      = "deploy/package.json"
+    "package-lock.json" = "deploy/package-lock.json"
     "src/index.ts"      = "src/index.ts"
     "src/core/guard.ts" = "src/core/guard.ts"
   }
@@ -74,6 +75,10 @@ resource "google_service_account" "guard_build" {
   depends_on = [google_project_service.env]
 }
 
+# Project-wide Artifact Registry writer: the build pushes to `gcf-artifacts`, a repository Google
+# creates on the first deploy, so there is no repository here to scope the grant to. Whether the
+# build also needs read access to Google's own `gcf-v2-sources-*` bucket is unverified: the first
+# apply shows it (runbook step 13).
 resource "google_project_iam_member" "guard_build" {
   for_each = toset(["roles/logging.logWriter", "roles/artifactregistry.writer"])
 
