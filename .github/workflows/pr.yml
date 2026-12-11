@@ -1,10 +1,11 @@
 # Pull request checks (#101, ADR-0003): they look at the PR itself, not the code, so they also run
-# when the title or the labels change, which `ci.yml` does not listen to. One job (#202: each job
-# bills at least a minute), two checks that take seconds:
+# when the title or the labels change (`ci.yml` reruns on `labeled` only for previews). One job
+# (#202; kept on the public repository, #216: one runner start instead of two), two checks that
+# take seconds:
 # - the title is a Conventional Commit (commitlint.config.js, the same config as the `commit-msg`
 #   git hook). With squash merges the title becomes the commit on main.
 # - the PR does not carry the `do-not-merge` label.
-# An `edited` event that changed only the body skips the job (#202: agents edit bodies often),
+# An `edited` event that changed only the body skips the job (#202: agents edit bodies often; kept, #216),
 # unless the PR carries `do-not-merge`, so a skipped run never stands in for that failure. Such a
 # run gets its own concurrency group, so it never cancels a run that checks.
 # GitHub then shows `pr` as skipped, which can hide an earlier failed title check, so the merge
