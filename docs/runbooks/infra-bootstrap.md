@@ -37,9 +37,10 @@ The billing account is in USD (owner, 2026-12-10), the currency of the budget am
 ```sh
 export TF_VAR_billing_account=XXXXXX-XXXXXX-XXXXXX
 read -rs TF_VAR_state_passphrase && export TF_VAR_state_passphrase   # paste the passphrase, then Enter
+export TF_VAR_alert_email=you@example.com   # where "prod site or /health is down" alerts go
 ```
 
-Neither value is committed or written to a file.
+None of these values is committed or written to a file. Without `TF_VAR_alert_email` the uptime alerts still exist but email nobody; set it on every apply, or the next apply removes the email channel.
 
 ### 5. Start on a local backend
 
@@ -160,7 +161,9 @@ CI applies `infra/envs/prod` first and then `infra/envs/nonprod` (nonprod's Clou
 | State bucket `<prod>-tofu-state` (versioned, last 30 versions) | prod | < $0.01 (KBs) |
 | Workload identity pool `github`, provider `github-actions` | prod | $0 |
 | Service accounts `deploy-release`, `deploy-preview`, `budget-guard`, `agent-reader` ×2 and their roles; custom role `planReader` (configuration reads for pull-request plans) | both | $0 |
-| **Total** | | **≈ $0** |
+| Logging: `_Default` kept 30 days, exclusion `cloud-run-requests` (Cloud Run request logs except status ≥ 500 and failed WebSocket upgrades); log-based metric `cost_guard_events`; dashboard "Cost and guards" | both | $0 (inside the free 50 GiB of logs and 150 MiB of metrics) |
+| Uptime checks `prod web` (`game.snailz3.com`) and `prod health` (the standard pool's `/health`), every 5 minutes; alert policies "prod web is down" and "prod health is down" emailing `TF_VAR_alert_email` | prod | $0 until 2027-09-01, then ≈ $0.70 (2 alert metric references at $0.35, ADR-0013); uptime checks ≈ 53,000 runs a month, inside the free 1 million |
+| **Total** | | **≈ $0** (≈ $0.70 from 2027-09) |
 
 The environments CI applies later cost about **$1.4–1.6 a month idle** for both projects: two Cloud DNS zones ($0.40), the two stopped VMs' 10 GB standard boot disks (≈ $0.96, at ≈ $0.048 per GB-month; third-party figure, not confirmed on Google's page), release and preview images above Artifact Registry's free 0.5 GB (≈ $0.10–0.20), bucket objects (< $0.01); Cloud Run, Firestore, Firebase Hosting, Pub/Sub, logging and metrics stay inside their free tiers. Use adds VM hours (≈ $0.056 per hour, capped at 80 h in prod and 12 h in nonprod) and egress; ADR-0013's reference busy month is $5.87, and both caps together stay ≤ $8.01, under the $10 budget (VISION).
 

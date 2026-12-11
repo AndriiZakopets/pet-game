@@ -299,3 +299,50 @@ run "mcp_deny_policy_with_an_organization" {
     error_message = "Google's deny recipe for non-read-only MCP tools, in both projects."
   }
 }
+
+run "observability" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for b in google_logging_project_bucket_config.default : b.bucket_id == "_Default" && b.retention_days == 30]) && length(google_logging_project_bucket_config.default) == 2
+    error_message = "_Default keeps logs 30 days in both projects."
+  }
+
+  assert {
+    condition     = alltrue([for e in google_logging_project_exclusion.cloud_run_requests : strcontains(e.filter, "log_id(\"run.googleapis.com/requests\")") && strcontains(e.filter, "httpRequest.status<500") && strcontains(e.filter, "NOT (httpRequest.requestUrl:\"/ws\" AND httpRequest.status!=101)")]) && length(google_logging_project_exclusion.cloud_run_requests) == 2
+    error_message = "Cloud Run request logs are dropped except status >= 500 and failed WebSocket upgrades."
+  }
+
+  assert {
+    condition     = toset(keys(google_monitoring_uptime_check_config.prod)) == toset(["web", "health"]) && google_monitoring_uptime_check_config.prod["health"].monitored_resource[0].labels.host == "room-standard-123456789012.europe-central2.run.app" && google_monitoring_uptime_check_config.prod["health"].http_check[0].path == "/health" && google_monitoring_uptime_check_config.prod["web"].monitored_resource[0].labels.host == "game.snailz3.com"
+    error_message = "Uptime checks on the prod site and the standard pool's /health, never the VM."
+  }
+
+  assert {
+    condition     = length(google_monitoring_alert_policy.uptime) == 2
+    error_message = "Two alert metric references in total (ADR-0013 allows 3; tick p99 is dashboard only)."
+  }
+
+  assert {
+    condition     = length(google_monitoring_notification_channel.owner_email) == 0 && alltrue([for p in google_monitoring_alert_policy.uptime : length(p.notification_channels) == 0])
+    error_message = "Without alert_email no channel is created and the address is never committed."
+  }
+
+  assert {
+    condition     = length(google_monitoring_dashboard.cost) == 2 && alltrue([for d in google_monitoring_dashboard.cost : strcontains(d.dashboard_json, "compute.googleapis.com/instance/uptime") && strcontains(d.dashboard_json, "run.googleapis.com/container/billable_instance_time") && strcontains(d.dashboard_json, "logging.googleapis.com/user/cost_guard_events")])
+    error_message = "A cost dashboard per project with VM time, Cloud Run billable time and guard actions."
+  }
+}
+
+run "alert_email_given" {
+  command = plan
+
+  variables {
+    alert_email = "owner@example.com"
+  }
+
+  assert {
+    condition     = length(google_monitoring_notification_channel.owner_email) == 1 && google_monitoring_notification_channel.owner_email[0].type == "email"
+    error_message = "With alert_email the uptime alerts email it."
+  }
+}
