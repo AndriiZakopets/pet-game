@@ -93,8 +93,11 @@ if [ -n "$REALTIME_IMAGE" ]; then
     ${REALTIME_SIM_VERSIONS:+--sim-versions="$REALTIME_SIM_VERSIONS"}
 fi
 if [ -n "$STANDARD_IMAGE$REALTIME_IMAGE" ]; then
+  # Before the put: a TERM between a written put and this flag must still roll back. A put that
+  # was refused, or a generation this run never learned, makes the rollback's put refused too,
+  # which changes nothing; a candidate left that way stops the next release (above).
+  pending=true
   generation=$(deploy manifest-put "$lineage" "$m" "$generation")
-  pending=true # only once written: a refused put leaves nothing to roll back
 fi
 if [ -n "$STANDARD_IMAGE" ]; then
   dark_tag=$STANDARD_BUILD
@@ -106,8 +109,8 @@ if [ -n "$WEB_ARCHIVE" ]; then
   web_url=$(CARRIED_ARCHIVES="$carried" deploy web "$lineage" "$WEB_ARCHIVE" "$WEB_BUILD")
   manifest candidate "$m" web --commit="${WEB_COMMIT:-$commit}" --build="$WEB_BUILD" --archive="$WEB_ARCHIVE" --url="$web_url" \
     ${carried:+--carried="${carried// /,}"}
+  pending=true # before the put, as above
   generation=$(deploy manifest-put "$lineage" "$m" "$generation")
-  pending=true # only once written: a refused put leaves nothing to roll back
 fi
 
 # 2. Smoke, 3. canary.

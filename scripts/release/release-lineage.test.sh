@@ -44,6 +44,10 @@ echo "$*${CARRIED_ARCHIVES:+ carried=$CARRIED_ARCHIVES}" >> "$STATE/calls"
 case $cmd in
   manifest-get) cp "$STATE/bucket/$2.json" "$3"; echo 7 ;;
   manifest-put)
+    # PUT_DIES: the first put writes, then dies before it answers (a TERM or a lost connection).
+    if [ -n "${PUT_DIES:-}" ] && [ ! -e "$STATE/put-died" ]; then
+      touch "$STATE/put-died"; cp "$3" "$STATE/bucket/$2.json"; exit 1
+    fi
     n=$(($(ls "$STATE"/put-*.json 2> /dev/null | wc -l) + 1))
     cp "$3" "$STATE/put-$n.json"; cp "$3" "$STATE/bucket/$2.json"; echo $((7 + n)) ;;
   tag-url) echo "https://b-$3---room-standard.example" ;;
@@ -143,6 +147,16 @@ check "a TERM fails the release" test "$(grep -c 'rollback scenario A' "$tmp/out
 check "a TERM untags the dark revision" grep -q '^untag staging new$' "$tmp/calls"
 check "a TERM drops the candidates" test "$(field "$tmp/bucket/staging.json" 'deployables.room-server-standard.candidate')" = ""
 check "a TERM keeps the old build" test "$(field "$tmp/bucket/staging.json" 'deployables.room-server-standard.build')" = old
+
+# A put that wrote the candidates but died before it answered still rolls back: the flag is set
+# before the put, so the trap drops what may have been written.
+rm -f "$tmp/put-died"
+PUT_DIES=1 release 0
+check "a put that dies fails the release" test "$(grep -c 'rollback scenario A' "$tmp/out")" = 1
+check "a put that dies is followed by the rollback's put" test "$(grep -c '^manifest-put ' "$tmp/calls")" = 2
+check "a put that dies leaves no candidate" test "$(field "$tmp/bucket/staging.json" 'deployables.room-server-standard.candidate')" = ""
+check "a put that dies deploys nothing" test "$(grep -c '^standard ' "$tmp/calls")" = 0
+cp "$tmp/start.json" "$tmp/bucket/staging.json"
 
 # A candidate left in the manifest (a release killed before its rollback) is refused.
 cp "$tmp/bucket/staging.json" "$tmp/kept.json"
