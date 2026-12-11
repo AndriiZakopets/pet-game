@@ -22,15 +22,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 
 ## Working a task
 
-Follow the `run-task` skill: it chains these steps with a plan on the issue, CI waits, review rounds and the owner's checkpoints (`docs/standards/ai-agents.md` → Task lifecycle). For a goal over several tasks ("work on epic #N"), follow `orchestrate`.
-
-1. Read the issue (`gh issue view N`) and every document it links.
-2. Assign yourself (`gh issue edit N --add-assignee @me`): that is In Progress.
-3. Do the work inside the issue's scope; new ideas become new issues (`backlog/README.md`).
-4. Research tasks: follow `docs/research/README.md`, then draft the ADR with status `Proposed`. The owner makes the final call.
-5. Update every document the change affects: AGENTS.md, VISION, ROADMAP, standards, runbooks, ADRs, READMEs, open issues. When a value, term, status or decision changes, `git grep` the old one (and search open issues) and fix every hit in a living document; when an ADR is accepted, copy its follow-ups into the issues they name (`docs/standards/engineering.md` → Documentation stays current).
-6. Open the PR, get an independent review in a fresh context, fix (1 round, 2 for a blocker), then merge it yourself with `gh pr merge <n> --squash --match-head-commit <sha>` (an orchestrator, if one started you, reviews and merges) unless it waits for the owner (ADR-0021; rules in `docs/standards/ai-agents.md` → Review and merge).
-7. Done when every acceptance criterion is checked off in the issue with evidence (file path, test name, command output) in the PR body, the docs sweep is recorded in the PR body, and the merged PR says `Closes #N`.
+One task, from the issue to the merge: follow the `run-task` skill. A goal over several tasks ("work on epic #N"): follow `orchestrate`. The rules they restate (plan, owner checkpoints, review rounds, merge) are in `docs/standards/ai-agents.md` → Task lifecycle and Review and merge. Stay inside the issue's scope; new ideas become new issues (`backlog/README.md`).
 
 ## Non-negotiables
 

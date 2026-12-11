@@ -1,6 +1,6 @@
 ---
 name: review-change
-description: Review an open pull request in a fresh context, fix the findings, then merge it. Waits for green CI, hands the PR to a new reviewer with none of the task's history (one round by default; a second, which also gets the previous findings to verify, only when round 1 found a blocker), triages and fixes, reads the fix diff for should-fix findings itself, runs the merge checklist and merges with gh pr merge --squash unless the PR waits for the owner. Use after open-pr in every lane (run-task stages 9 and 10).
+description: Review an open pull request in fresh-context rounds after green CI, fix the findings, then run the merge checklist and merge it, or leave it for the owner. Use after open-pr in every lane (run-task stages 9 and 10).
 ---
 
 # Review and merge a change
@@ -81,12 +81,7 @@ gh pr merge <n> --squash --match-head-commit <sha>       # the PR title becomes 
 
 A merge with `Closes #N` closes the issue. Record it: `run-task` stage 10.
 
-Then, once the task is finished (orchestrated: after the task agent has recorded the merge and has no further PR), remove the worktrees that are no longer used (`ai-agents.md` → Task lifecycle 9). It sweeps every worktree of the repository on this machine and keeps any used within the idle window (24 hours), so this PR's worktrees go in a later run:
-
-```sh
-pnpm worktrees:prune            # dry run: each worktree with remove or keep and the reason
-pnpm worktrees:prune --apply    # never --force; keeps recently used, dirty, unpushed, open-PR worktrees and ones with ignored files other than build output
-```
+Then, once the task is finished (orchestrated: after the task agent has recorded the merge and has no further PR), run `pnpm worktrees:prune --apply` (`ai-agents.md` → Task lifecycle 9); this PR's worktrees go in a later run.
 
 ## 6. Leave it for the owner
 

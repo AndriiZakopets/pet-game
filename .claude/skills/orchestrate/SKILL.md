@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: Drive several pet-game tasks toward a goal the owner gives, such as working on an epic or "do the next tasks of milestone B". Picks the tasks (and, on every run, the open Dependabot PRs), starts one task agent per task on run-task (in parallel where they do not conflict), runs the fresh-context review rounds, merges or stops per the rules, and asks the owner only what the owner must decide, in a short Ukrainian batch summary. Never writes the code itself. Use when the owner names a goal bigger than one task or asks you to orchestrate.
+description: Drive several pet-game tasks toward a goal the owner gives, such as working on an epic or "do the next tasks of milestone B", plus the open Dependabot PRs: starts one task agent per task on run-task, runs the review rounds, merges or holds, and batches the owner's questions. Use when the owner names a goal bigger than one task or asks you to orchestrate.
 ---
 
 # Orchestrate a batch of tasks
@@ -88,7 +88,7 @@ Run `review-change` steps 1–2 yourself: a reviewer with the round-1 prompt (a 
 
   Its reply is what the round-2 prompt lists after each finding, when there is a round 2.
 - **Blocker in round 1:** a round 2 on the fixed head, the last one. **Should-fix only:** no new round; once the checks are green on the new head, read `git diff <reviewed-sha>..<head>` yourself and merge when it addresses each finding.
-- After round 2 with a blocker open: owner question (step 6).
+- A blocker still open after the last allowed round (`review-change` step 4): owner question (step 6).
 - **Dependabot PR:** the reviewer gets "task issue: none, check it against ADR-0020 and green CI". On `VERDICT: fix`, or red CI from step 1, either create an issue for the fix and start a task agent on it (step 2); it takes the update in its own `run-task` PR and, after that PR merges, closes the Dependabot PR with a comment naming it; or, when the update is not worth taking now, close the PR with `@dependabot ignore this major version` (or `minor`) and say why in the summary (ADR-0020 → Decision 6).
 - `ready` or `owner — …`: step 5.
 
@@ -100,7 +100,7 @@ A Dependabot PR has no task agent: merge it yourself as above, with no `Stage:` 
 
 ## 6. The owner
 
-Ask the owner only for: owner questions, `owner-decision` and `owner-action` items, new paid resources or cost increases, verdicts on Proposed ADRs, a blocker left open after round 2, Release PRs. Decide alone, and list in the summary: which tasks and in what order, parallelism, triage of nits, out-of-scope findings turned into issues, when to merge, restarting a stuck agent.
+Ask the owner only for: owner questions, `owner-decision` and `owner-action` items, new paid resources or cost increases, verdicts on Proposed ADRs, a blocker left open after the last allowed round, Release PRs. Decide alone, and list in the summary: which tasks and in what order, parallelism, triage of nits, out-of-scope findings turned into issues, when to merge, restarting a stuck agent.
 
 Batch summary, in chat, short, in Ukrainian (the repository stays English), when the batch ends or every running task waits for the owner:
 

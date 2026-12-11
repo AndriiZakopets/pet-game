@@ -5,7 +5,7 @@ description: Start work on a task issue in the pet-game repository, the first st
 
 # Work a task
 
-Condenses `AGENTS.md` → "Working a task" and `backlog/README.md`. When they disagree, they win; fix this skill. This is stage 1 of `run-task`, which chains the rest.
+Condenses `docs/standards/ai-agents.md` → Task lifecycle and `backlog/README.md`. When they disagree, they win; fix this skill. This is stage 1 of `run-task`, which chains the rest.
 
 ## 1. Read
 
