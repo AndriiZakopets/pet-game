@@ -539,6 +539,21 @@ describe("client errors", () => {
     expect(errorEvents()).toHaveLength(60);
   });
 
+  it("does not mark an error the process limit refused: it is logged once the limit allows", async () => {
+    h = await startServer({
+      limits: {
+        clientErrorsPerIp: [{ capacity: 1_000, perMs: 60_000 }],
+        clientErrorsPerProcess: [{ capacity: 1, perMs: 1_000 }],
+      },
+    });
+    expect((await postError(errorBody("first"))).status).toBe(204);
+    expect((await postError(errorBody("second"))).status).toBe(204); // refused by the process limit
+    expect(errorEvents()).toHaveLength(1);
+    h.clock.now += 1_000;
+    expect((await postError(errorBody("second"))).status).toBe(204);
+    expect(errorEvents()).toHaveLength(2);
+  });
+
   it("is not served on the realtime pool", async () => {
     h = await startServer({ pool: { pool: "realtime", games: [GAME], createsRooms: false } });
     expect((await postError(errorBody())).status).toBe(404);

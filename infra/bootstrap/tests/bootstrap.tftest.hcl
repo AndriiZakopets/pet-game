@@ -344,17 +344,18 @@ run "observability" {
 
   assert {
     condition = length(google_logging_metric.room_server) == 10 && alltrue([for k, m in google_logging_metric.room_server :
-      startswith(m.filter, "jsonPayload.message=\"room server metrics\"")
+      startswith(m.filter, "jsonPayload.message=\"room server metrics\" AND severity=INFO")
+      && strcontains(m.filter, "NOT jsonPayload.component=\"web-client\"")
       && m.metric_descriptor[0].value_type == "DISTRIBUTION"
       && toset([for l in m.metric_descriptor[0].labels : l.key]) == toset(["pool", "build", "game"])
       && toset(keys(m.label_extractors)) == toset(["pool", "build", "game"])
-    ]) && toset([for m in google_logging_metric.room_server : m.name]) == toset(["room_server_rooms", "room_server_players", "room_server_messages", "room_server_reconnects", "room_server_tick_p99"]) && google_logging_metric.room_server["prod/tick_p99"].value_extractor == "EXTRACT(jsonPayload.tickP99Ms)"
+    ]) && toset([for m in google_logging_metric.room_server : m.name]) == toset(["room_server_rooms", "room_server_players", "room_server_messages", "room_server_reconnects", "room_server_tick_p99"]) && google_logging_metric.room_server["prod/tick_p99"].value_extractor == "EXTRACT(jsonPayload.tickP99Ms)" && google_logging_metric.room_server["prod/tick_p99"].bucket_options[0].linear_buckets[0].width == 0.1 && google_logging_metric.room_server["prod/tick_p99"].bucket_options[0].linear_buckets[0].num_finite_buckets == 100 && length(google_logging_metric.room_server["prod/tick_p99"].bucket_options[0].exponential_buckets) == 0 && length(google_logging_metric.room_server["prod/rooms"].bucket_options[0].exponential_buckets) == 1
     error_message = "A distribution metric per field of the room servers' minute line, in both projects, labelled pool, build and game only."
   }
 
   assert {
-    condition     = length(google_logging_metric.lobby_busy) == 2 && alltrue([for m in google_logging_metric.lobby_busy : m.filter == "jsonPayload.message=\"lobby busy\"" && toset(keys(m.label_extractors)) == toset(["pool", "reason"])])
-    error_message = "The busy count: a counter of \"lobby busy\" lines by pool and reason."
+    condition     = length(google_logging_metric.lobby_busy) == 2 && alltrue([for m in google_logging_metric.lobby_busy : m.filter == "jsonPayload.message=\"lobby busy\" AND severity=WARNING AND jsonPayload.reason:* AND NOT jsonPayload.component=\"web-client\"" && toset(keys(m.label_extractors)) == toset(["pool", "reason"])])
+    error_message = "The busy count: a counter of the room servers' \"lobby busy\" WARNING lines by pool and reason; a browser error report (web-client, ERROR) posted with that message never matches."
   }
 
   assert {

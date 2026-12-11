@@ -88,7 +88,8 @@ locals {
     players    = { field = "players", unit = "1", scale = 1, description = "Connected members of those rooms at the minute's line." }
     messages   = { field = "messages", unit = "1", scale = 1, description = "Control and game messages from members in the minute." }
     reconnects = { field = "reconnects", unit = "1", scale = 1, description = "Joins of a member whose connection dropped in the process, in the minute." }
-    tick_p99   = { field = "tickP99Ms", unit = "ms", scale = 0.01, description = "p99 of the game's simulation tick durations in the minute (budget 2 ms, engineering.md)." }
+    # Linear 0.1 ms buckets up to 10 ms, so the 2 ms budget is a bucket edge the chart can be read against.
+    tick_p99   = { field = "tickP99Ms", unit = "ms", scale = 0, description = "p99 of the game's simulation tick durations in the minute (budget 2 ms, engineering.md)." }
   }
   room_server_metrics = { for pair in setproduct(keys(local.projects), keys(local.room_server_fields)) : "${pair[0]}/${pair[1]}" => {
     project = pair[0]
@@ -103,7 +104,9 @@ resource "google_logging_metric" "room_server" {
   project     = google_project.env[each.value.project].project_id
   name        = "room_server_${each.value.name}"
   description = each.value.spec.description
-  filter      = "jsonPayload.message=\"room server metrics\" AND jsonPayload.${each.value.spec.field}:*"
+  # Only the room servers' own INFO lines: a browser error report (component web-client, ERROR) whose
+  # message reads "room server metrics" never counts.
+  filter = "jsonPayload.message=\"room server metrics\" AND severity=INFO AND jsonPayload.${each.value.spec.field}:* AND NOT jsonPayload.component=\"web-client\""
   metric_descriptor {
     metric_kind = "DELTA"
     value_type  = "DISTRIBUTION"
@@ -119,10 +122,21 @@ resource "google_logging_metric" "room_server" {
   value_extractor  = "EXTRACT(jsonPayload.${each.value.spec.field})"
   label_extractors = { for l in ["pool", "build", "game"] : l => "EXTRACT(jsonPayload.${l})" }
   bucket_options {
-    exponential_buckets {
-      num_finite_buckets = 24
-      growth_factor      = 2
-      scale              = each.value.spec.scale
+    dynamic "exponential_buckets" {
+      for_each = each.value.spec.scale > 0 ? [each.value.spec.scale] : []
+      content {
+        num_finite_buckets = 24
+        growth_factor      = 2
+        scale              = exponential_buckets.value
+      }
+    }
+    dynamic "linear_buckets" {
+      for_each = each.value.spec.scale > 0 ? [] : [0.1]
+      content {
+        num_finite_buckets = 100
+        width              = linear_buckets.value
+        offset             = 0
+      }
     }
   }
 
@@ -137,7 +151,8 @@ resource "google_logging_metric" "lobby_busy" {
   project     = google_project.env[each.key].project_id
   name        = "lobby_busy"
   description = "Starts and rooms refused as busy, by pool and reason (ADR-0013 → Signals)."
-  filter      = "jsonPayload.message=\"lobby busy\""
+  # The room servers' WARNING line with its reason; a forged browser error report never matches.
+  filter = "jsonPayload.message=\"lobby busy\" AND severity=WARNING AND jsonPayload.reason:* AND NOT jsonPayload.component=\"web-client\""
   metric_descriptor {
     metric_kind = "DELTA"
     value_type  = "INT64"

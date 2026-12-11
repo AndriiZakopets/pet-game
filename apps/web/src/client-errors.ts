@@ -20,23 +20,35 @@ export function pageOf(pathname: string): string {
   return /^[a-z-]{0,32}$/.test(first) ? `/${first}` : "/";
 }
 
+/** A value that is not an Error as text; never throws (circular objects, bigints). */
+function describe(reason: unknown): string {
+  if (typeof reason === "string") return reason;
+  if (reason === undefined || reason === null) return "";
+  if (typeof reason === "number" || typeof reason === "boolean" || typeof reason === "bigint") return String(reason);
+  try {
+    return JSON.stringify(reason) ?? "";
+  } catch {
+    return Object.prototype.toString.call(reason);
+  }
+}
+
+/** `text` with the page's full path (which may hold a room code) replaced by its first segment. */
+function withoutPath(text: string, pathname: string, page: string): string {
+  return pathname.length > page.length ? text.replaceAll(pathname, page) : text;
+}
+
 /** The report of a thrown value or rejection reason, or `null` for one with nothing to say. */
 export function errorReport(reason: unknown, pathname: string): ClientErrorReport | null {
   const page = pageOf(pathname);
   if (reason instanceof Error) {
-    const message = `${reason.name}: ${reason.message}`.slice(0, MAX_MESSAGE);
+    const message = withoutPath(`${reason.name}: ${reason.message}`, pathname, page).slice(0, MAX_MESSAGE);
     const stack =
-      typeof reason.stack === "string" && reason.stack !== "" ? reason.stack.slice(0, MAX_STACK) : undefined;
+      typeof reason.stack === "string" && reason.stack !== ""
+        ? withoutPath(reason.stack, pathname, page).slice(0, MAX_STACK)
+        : undefined;
     return stack === undefined ? { message, page } : { message, stack, page };
   }
-  const message =
-    typeof reason === "string"
-      ? reason
-      : typeof reason === "number" || typeof reason === "boolean"
-        ? String(reason)
-        : reason === undefined || reason === null
-          ? ""
-          : (JSON.stringify(reason) ?? "");
+  const message = withoutPath(describe(reason), pathname, page);
   return message === "" ? null : { message: message.slice(0, MAX_MESSAGE), page };
 }
 

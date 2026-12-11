@@ -38,6 +38,22 @@ describe("errorReport", () => {
     expect(errorReport("", "/")).toBeNull();
   });
 
+  it("never throws on a circular object or a bigint", () => {
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    expect(errorReport(circular, "/")).toEqual({ message: "[object Object]", page: "/" });
+    expect(errorReport(10n, "/")).toEqual({ message: "10", page: "/" });
+  });
+
+  it("removes the room path from the message and the stack", () => {
+    const error = new Error("cannot join /room/ABCDEF");
+    error.stack = "Error: cannot join /room/ABCDEF\n    at join (https://game.snailz3.com/room/ABCDEF:1:2)";
+    const report = errorReport(error, "/room/ABCDEF");
+    expect(report?.message).toBe("Error: cannot join /room");
+    expect(report?.stack).not.toContain("ABCDEF");
+    expect(errorReport("lost /room/ABCDEF", "/room/ABCDEF")?.message).toBe("lost /room");
+  });
+
   it("caps the message at 1,000 and the stack at 3,000 characters (the server's limits)", () => {
     const error = new Error("x".repeat(2_000));
     error.stack = "y".repeat(5_000);

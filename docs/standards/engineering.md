@@ -133,7 +133,7 @@ Latest two versions of Chrome, Edge, Firefox, Safari (desktop).
 - Key metrics: active rooms, players, tick duration, message rate, reconnects, client RTT. Each room server logs one `room server metrics` line a minute per game it holds rooms of or saw activity for (`packages/room-server/src/metrics.ts`: rooms, players, members' messages, reconnects, tick p99); `infra/bootstrap/observability.tf` turns its fields into log-based metrics and dashboard charts, and "lobby busy" lines into the busy count. Client RTT is not collected yet.
 - Google Cloud Observability only (ADR-0013): Cloud Logging (30-day retention), Cloud Monitoring, Error Reporting (server and browser via `/api/client-errors`), Cloud Run auto-traces.
 - No log line per tick or per message; invalid input is logged as a summary (at most one line per connection per 10 s).
-- Metric labels only `env`, `pool`, `build`, `game` (never `roomId` or `playerId`); custom metrics stay under 150 MiB a month; at most 3 alert metric references.
+- Metric labels only `env`, `pool`, `build`, `game` (never `roomId` or `playerId`), plus `reason` on the busy count `lobby_busy` (ADR-0013 → Signals: `lobby_busy_total{pool,reason}`); custom metrics stay under 150 MiB a month; at most 3 alert metric references.
 - Cost guards (VM-hour cap, egress guard, cost brake, kill switch) follow ADR-0013.
 - Times in UTC, ISO 8601.
 

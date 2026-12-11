@@ -267,7 +267,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   /** This minute's activity by game id (`metrics.ts`). */
   let activity = new Map<string, Activity>();
   /** Repeats of one client error are logged once per `clientErrorSampleMs`. */
-  const clientErrorOnce = throttle(limits.clientErrorSampleMs, now);
+  /** When each client error (by `clientErrorKey`) was last logged; repeats within `clientErrorSampleMs` are not. */
+  const clientErrorsLogged = new Map<string, number>();
 
   // --- limits -------------------------------------------------------------------------------
 
@@ -316,14 +317,26 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     if (live !== undefined) activityOf(live.room.gameId).messages += 1;
   }
 
+  /** The game's tick durations so far go to this minute's activity: a room that ends mid-minute still counts. */
+  function takeTicks(live: LiveRoom): void {
+    const ticks = live.game?.drainTickDurations?.() ?? [];
+    if (ticks.length > 0) addSamples(activityOf(live.room.gameId).tickMs, ticks);
+  }
+
+  /** Stops the room's game here (it ended, moved or this copy is stale), keeping its tick durations. */
+  function stopGame(live: LiveRoom): void {
+    takeTicks(live);
+    live.game?.stop();
+    live.game = null;
+  }
+
   function reportMetrics(): void {
     const minutes = new Map<string, GameMinute>();
     const minuteOf = (gameId: string): GameMinute =>
       minutes.get(gameId) ?? { game: gameId, rooms: 0, players: 0, messages: 0, reconnects: 0, tickMs: [] };
     for (const live of rooms.values()) {
       const gameId = live.room.gameId;
-      const ticks = live.game?.drainTickDurations?.() ?? [];
-      if (ticks.length > 0) addSamples(activityOf(gameId).tickMs, ticks);
+      takeTicks(live);
       const m = minuteOf(gameId);
       minutes.set(gameId, { ...m, rooms: m.rooms + 1, players: m.players + live.connections.size });
     }
@@ -354,8 +367,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     const code = live.room.code;
     if (rooms.get(code) === live) rooms.delete(code);
     live.handingOff = true; // nothing of this copy is written again
-    live.game?.stop();
-    live.game = null;
+    stopGame(live);
     const record = await store.get(code).catch(() => null);
     const url = record !== null && record.status !== "closed" ? record.location.hostUrl : null;
     for (const client of live.connections.values()) {
@@ -399,8 +411,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
         logger.log("INFO", "room closed", { roomId: code, reason: effect.reason });
         for (const client of live.connections.values()) detach(client, "closed");
         live.connections.clear();
-        live.game?.stop();
-        live.game = null;
+        stopGame(live);
         rooms.delete(code);
       }
     }
@@ -655,8 +666,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       return true;
     }
     rooms.delete(code);
-    live.game?.stop();
-    live.game = null;
+    stopGame(live);
     for (const client of live.connections.values()) {
       client.member = null;
       send(client, { type: "migrate", url: to.url });
@@ -1038,12 +1048,20 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     const body = await readBody(request, CLIENT_ERROR_MAX_BYTES);
     const report = body === null ? null : parseClientError(body);
     if (report === null) return apiError(response, 400, "invalid-request", request);
+    // A repeat within the sample time is not logged; an error the process limit refuses is not
+    // marked, so its next report may be.
+    const key = clientErrorKey(report);
+    const t = now();
+    const last = clientErrorsLogged.get(key);
     if (
-      clientErrorOnce(`client-error:${clientErrorKey(report)}`) &&
+      (last === undefined || t - last >= limits.clientErrorSampleMs) &&
       allow("client-errors", limits.clientErrorsPerProcess, "client-errors")
-    )
+    ) {
+      if (clientErrorsLogged.size >= 10_000) clientErrorsLogged.clear(); // bounded under a flood of keys
+      clientErrorsLogged.set(key, t);
       // The event's own `message` (the stack) replaces this one.
       logger.log("ERROR", "client error", clientErrorEvent(report));
+    }
     json(response, 204, null, request);
   }
 
