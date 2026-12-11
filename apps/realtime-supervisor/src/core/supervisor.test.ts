@@ -21,6 +21,7 @@ import {
   busy,
   caddyConfig,
   caddyContainerSpec,
+  caddyNeedsReplace,
   containerName,
   containerSpec,
   idleStep,
@@ -280,6 +281,23 @@ describe("containerSpec", () => {
     expect(room).toMatchObject({ LogConfig: CONTAINER_LOG_CONFIG });
     expect(caddy).toMatchObject({ LogConfig: CONTAINER_LOG_CONFIG });
     expect(CONTAINER_LOG_CONFIG).toEqual({ Type: "json-file", Config: { "max-size": "10m", "max-file": "3" } });
+  });
+
+  it("replaces a Caddy from an older boot whose image, command or log driver differs", () => {
+    const caddy = "caddy:2@sha256:" + "0".repeat(64);
+    // Docker reports the log options with its own key order.
+    const current = {
+      Config: { Image: caddy, Cmd: ["caddy", "run", "--resume"] },
+      HostConfig: { LogConfig: { Config: { "max-file": "3", "max-size": "10m" }, Type: "json-file" } },
+    };
+    expect(caddyNeedsReplace(current, caddy)).toBe(false);
+    expect(caddyNeedsReplace({ ...current, HostConfig: { LogConfig: { Type: "gcplogs", Config: {} } } }, caddy)).toBe(
+      true,
+    );
+    expect(caddyNeedsReplace({ ...current, HostConfig: {} }, caddy)).toBe(true);
+    expect(caddyNeedsReplace(current, "caddy:2@sha256:" + "1".repeat(64))).toBe(true);
+    expect(caddyNeedsReplace({ ...current, Config: { Image: caddy, Cmd: ["caddy", "run"] } }, caddy)).toBe(true);
+    expect(caddyNeedsReplace(null, caddy)).toBe(true);
   });
 
   it("runs the build on the host network with its block's ports, path and the lineage's origins", () => {

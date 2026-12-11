@@ -30,6 +30,7 @@ import {
   busy,
   caddyConfig,
   caddyContainerSpec,
+  caddyNeedsReplace,
   containerName,
   containerSpec,
   idleStep,
@@ -262,10 +263,9 @@ async function ensureCaddy(image: string): Promise<void> {
   const spec = caddyContainerSpec(image);
   const inspected = await docker("GET", "/containers/caddy/json");
   if (inspected.status === 200) {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Docker Engine API's container inspect
-    const current = JSON.parse(inspected.text) as { Config: { Image: string; Cmd: string[] | null } };
-    // A Caddy started with other settings (an older image or command) is replaced.
-    if (current.Config.Image === image && JSON.stringify(current.Config.Cmd) === JSON.stringify(spec["Cmd"])) {
+    // A Caddy started with other settings (an older image, command or log driver) is replaced.
+    const current: unknown = JSON.parse(inspected.text);
+    if (!caddyNeedsReplace(current, image)) {
       await docker("POST", "/containers/caddy/start");
       return;
     }
@@ -440,7 +440,8 @@ async function main(): Promise<void> {
   const egressCap = parseCap("rt-egress-cap-gib", await readCap("rt-egress-cap-gib"));
   for (const { alert } of [hourCap, egressCap]) if (alert !== null) reportError(alert);
   const caps: Caps = { vmHours: hourCap.cap, egressBytes: egressCap.cap * 1024 ** 3 };
-  const uptimeS = Number((await readFile("/proc/uptime", "utf8").catch(() => "0")).split(" ")[0]);
+  const uptime = Number((await readFile("/proc/uptime", "utf8").catch(() => "0")).split(" ")[0]);
+  const uptimeS = Number.isFinite(uptime) ? uptime : 0;
   const stored = parseFlushRecord(await readFile(FLUSHED_FILE, "utf8").catch(() => ""));
   const checkGuards = guardCounter(project, caps, resumeFlush(Date.now() - uptimeS * 1000, stored));
 
@@ -468,6 +469,8 @@ async function main(): Promise<void> {
   let caddyReady = false;
   let guard: GuardCheck = { state: "ok", reasons: [] };
   let nextGuardCheck = 0;
+  /** The last guard check before a stop has run; repeated stop attempts do not run it again. */
+  let finalCheckDone = false;
   // A restarted supervisor does not know whether a room played earlier this boot: it counts double
   // until it sees one, which only errs towards the cap.
   let playedThisBoot = false;
@@ -528,8 +531,12 @@ async function main(): Promise<void> {
     if (idle.stop || guardStops) {
       if (guardStops) log("INFO", "cost guard, stopping the VM", { state: guard.state, reasons: guard.reasons });
       else log("INFO", "idle, stopping the VM", { idleMinutes: idleMs / 60_000 });
-      // Count the last stretch before the VM goes; the result does not change the stop.
-      await checkGuards(playedThisBoot);
+      // Count the last stretch before the VM goes, once: a stop that keeps failing retries every
+      // round without another commit and reads. The result does not change the stop.
+      if (!finalCheckDone) {
+        finalCheckDone = true;
+        await checkGuards(playedThisBoot);
+      }
       if (await stopVm(project, zone, instance)) return;
     }
     await sleep(ROUND_MS);

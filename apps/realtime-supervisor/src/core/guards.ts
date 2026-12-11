@@ -228,7 +228,12 @@ export function counterOf(doc: unknown, name: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** When `ops/brake` was set (ms), or `null` when it is absent or off. */
+/**
+ * When `ops/brake` was set (ms), or `null` when it is absent or off. The document is the one the
+ * guard function writes (`apps/budget-guard/src/core/guard.ts` → `flagFields`): `on` a
+ * `booleanValue` (`true`) and `since` a `timestampValue`, plus fields read only by people. A brake
+ * without a readable `since` counts from 0, so it stops the VM at once.
+ */
 export function flagSince(doc: unknown): number | null {
   if (field(doc, "on")?.["booleanValue"] !== true) return null;
   const at = field(doc, "since")?.["timestampValue"];
