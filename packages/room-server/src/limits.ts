@@ -16,6 +16,9 @@ export interface Limits {
   readonly connectionsPerIp: number;
   readonly maxFrameBytes: number;
   readonly maxRequestBytes: number;
+  readonly clientErrorsPerIp: readonly Rate[];
+  readonly clientErrorsPerProcess: readonly Rate[];
+  readonly clientErrorSampleMs: number;
   readonly codeDrawAttempts: number;
 }
 
@@ -51,6 +54,12 @@ export const LIMITS: Limits = {
   maxFrameBytes: 16 * 1024,
   /** Largest accepted HTTP request body. */
   maxRequestBytes: 1024,
+  /** `POST /api/client-errors` per IP hash: 10 a minute (research 010 → section 3). */
+  clientErrorsPerIp: [{ capacity: 10, perMs: MINUTE }],
+  /** Client errors logged by the process: 60 a minute. */
+  clientErrorsPerProcess: [{ capacity: 60, perMs: MINUTE }],
+  /** Repeats of one client error (same message and first frame) are logged once in this time. */
+  clientErrorSampleMs: MINUTE,
   /** Tries to draw a free room code before giving up. */
   codeDrawAttempts: 10,
 };

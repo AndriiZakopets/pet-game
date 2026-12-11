@@ -84,6 +84,25 @@ describe("startRealtimeRoom", () => {
     room.stop();
   });
 
+  it("tells onTick how long each tick took to simulate and send, on its clock", () => {
+    let extra = 0;
+    const durations: number[] = [];
+    const room = startRealtimeRoom({
+      game: walkGame,
+      config: DEFAULT_REALTIME_CONFIG,
+      // Sending a snapshot "takes" 0.5 ms on the room's clock.
+      broadcast: () => {
+        extra += 0.5;
+      },
+      now: () => Date.now() + extra,
+      onTick: (ms) => durations.push(ms),
+    });
+    vi.advanceTimersByTime(100);
+    expect(durations).toHaveLength(walkGame.tickHz / 10);
+    expect(new Set(durations)).toEqual(new Set([0.5]));
+    room.stop();
+  });
+
   it("skips ahead instead of replaying a long stall", () => {
     const onSkip = vi.fn<(ticks: number) => void>();
     const { room } = start(onSkip);

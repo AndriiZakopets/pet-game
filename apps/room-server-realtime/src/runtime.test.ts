@@ -50,6 +50,16 @@ describe("gameRuntime", () => {
     expect(broadcast.mock.calls.length).toBe(calls);
   });
 
+  it("hands the room server each tick's duration once, for the metrics line", () => {
+    const game = runtime.start("probe-realtime", { broadcast: () => {} });
+    vi.advanceTimersByTime(1_000);
+    const first = game?.drainTickDurations?.() ?? [];
+    expect(first).toHaveLength(probeRealtimeGame.tickHz);
+    expect(first.every((ms) => ms >= 0)).toBe(true);
+    expect(game?.drainTickDurations?.()).toEqual([]);
+    game?.stop();
+  });
+
   it("freezes at the next safe point with a snapshot another process resumes at that tick", async () => {
     const quick = gameRuntime(
       new Map([

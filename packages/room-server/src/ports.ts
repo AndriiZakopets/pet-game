@@ -31,6 +31,11 @@ export interface RunningGame {
   freezeAtSafePoint?(): Promise<RoomSnapshot | null>;
   /** Runs a frozen game on: the move failed. */
   thaw?(): void;
+  /**
+   * The durations (ms) of the simulation ticks run since the last call, for the metrics line's tick
+   * p99 (`metrics.ts`). Absent: the game has no tick loop.
+   */
+  drainTickDurations?(): readonly number[];
   /** Whether the game runs on from the snapshot `start` was given; `false` when it began afresh. */
   readonly resumed?: boolean;
   stop(): void;

@@ -36,6 +36,8 @@ export interface RealtimeRoomOptions<S> {
   readonly now?: () => number;
   /** Told when the loop fell behind and skipped ticks. */
   readonly onSkip?: (ticks: number) => void;
+  /** Told how long each tick took to simulate and send (ms, on `now`): the metrics line's tick p99. */
+  readonly onTick?: (ms: number) => void;
   /**
    * A game moved here from another process at a safe point (ADR-0017 → Safe points and migration):
    * the loop goes on from this tick, state and seats instead of the game's initial state.
@@ -92,8 +94,10 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
       room = { ...room, tick: due - 1 };
     }
     while (room.tick < due) {
+      const began = options.onTick === undefined ? 0 : now();
       room = advance(game, room, idleTicks);
       if (room.tick % config.snapshotEvery === 0) broadcast(encodeGameMessage(snapshotOf(game, room)));
+      options.onTick?.(now() - began);
       if (freezing !== null && game.isSafePoint(room.state, room.tick)) {
         frozen = true;
         freezing(room);

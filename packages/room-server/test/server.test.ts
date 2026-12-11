@@ -7,7 +7,7 @@ import { HOST_AWAY_MS, ROOM_CODE_ALPHABET } from "@pet-game/room-core";
 import type { RoomView, ServerMessage } from "@pet-game/room-protocol";
 import { afterEach, describe, expect, it } from "vitest";
 import { RECORD_TTL_MS, type RoomStore, fileRoomStore, memoryRoomStore } from "../src/index.ts";
-import { Client, GAME, type Harness, ORIGIN, createRoom, identity, startServer } from "./harness.ts";
+import { Client, GAME, type Harness, ORIGIN, createRoom, identity, logLines, startServer } from "./harness.ts";
 
 let h: Harness;
 const clients: Client[] = [];
@@ -441,6 +441,107 @@ describe("logs", () => {
       expect(line).not.toContain("127.0.0.1");
       expect(() => JSON.parse(line)).not.toThrow();
     }
+  });
+});
+
+describe("metrics line", () => {
+  it("counts the standard pool's rooms, players and members' messages per game, and nothing for an idle minute", async () => {
+    h = await startServer();
+    h.server.reportMetrics();
+    expect(h.logs.filter((l) => l.includes("room server metrics"))).toEqual([]);
+
+    const code = await createRoom(h);
+    const a = await ready();
+    await a.join(code, identity("A"));
+    const b = await ready();
+    await b.join(code, identity("B"));
+    b.send({ type: "leave" });
+    await b.next((m) => m.type === "removed");
+    h.logs.length = 0;
+    h.server.reportMetrics();
+    const [line, ...rest] = logLines(h);
+    expect(rest).toEqual([]);
+    expect(line).toEqual({
+      severity: "INFO",
+      time: expect.any(String),
+      message: "room server metrics",
+      build: "test",
+      game: GAME.id,
+      rooms: 1,
+      players: 1,
+      messages: 1,
+      reconnects: 0,
+    });
+  });
+});
+
+const postError = (body: string, headers: Record<string, string> = {}) =>
+  fetch(`${h.url}/api/client-errors`, {
+    method: "POST",
+    headers: { "content-type": "text/plain", origin: ORIGIN, ...headers },
+    body,
+  });
+const errorBody = (message = "TypeError: x is undefined") =>
+  JSON.stringify({ message, stack: `${message}\n    at f (https://game.snailz3.com/assets/a.js:1:2)`, page: "/room" });
+const errorEvents = () =>
+  logLines(h).filter(
+    (l) => l["@type"] === "type.googleapis.com/google.devtools.clouderrorreporting.v1beta1.ReportedErrorEvent",
+  );
+
+describe("client errors", () => {
+  it("logs a posted error as an Error Reporting event of the web service, without the IP", async () => {
+    h = await startServer();
+    const response = await postError(errorBody());
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+    expect(errorEvents()).toEqual([
+      expect.objectContaining({
+        severity: "ERROR",
+        message: expect.stringContaining("TypeError: x is undefined\n    at f"),
+        component: "web-client",
+        serviceContext: { service: "web" },
+      }),
+    ]);
+    for (const line of h.logs) expect(line).not.toContain("127.0.0.1");
+  });
+
+  it("samples repeats of one error: logged once a minute, answered 204 each time", async () => {
+    h = await startServer();
+    expect((await postError(errorBody())).status).toBe(204);
+    expect((await postError(errorBody())).status).toBe(204);
+    expect((await postError(errorBody("another"))).status).toBe(204);
+    expect(errorEvents()).toHaveLength(2);
+    h.clock.now += 60_000;
+    expect((await postError(errorBody())).status).toBe(204);
+    expect(errorEvents()).toHaveLength(3);
+  });
+
+  it("refuses bodies over 4 KB, malformed reports and foreign origins", async () => {
+    h = await startServer();
+    expect((await postError(JSON.stringify({ message: "x", stack: "y".repeat(4_100) }))).status).toBe(400);
+    expect((await postError("not json")).status).toBe(400);
+    expect((await postError(JSON.stringify({ message: "boom", ip: "1.2.3.4" }))).status).toBe(400);
+    expect((await postError(errorBody(), { origin: "https://evil.example" })).status).toBe(403);
+    expect(errorEvents()).toEqual([]);
+  });
+
+  it("refuses the 11th report in a minute from one IP with 429", async () => {
+    h = await startServer();
+    for (let i = 0; i < 10; i++) expect((await postError(errorBody(`error ${i}`))).status).toBe(204);
+    expect((await postError(errorBody("error 10"))).status).toBe(429);
+    h.clock.now += 60_000;
+    expect((await postError(errorBody("error 11"))).status).toBe(204);
+  });
+
+  it("logs at most 60 reports a minute per process", async () => {
+    h = await startServer({ limits: { clientErrorsPerIp: [{ capacity: 1_000, perMs: 60_000 }] } });
+    for (let i = 0; i < 61; i++) expect((await postError(errorBody(`error ${i}`))).status).toBe(204);
+    expect(errorEvents()).toHaveLength(60);
+  });
+
+  it("is not served on the realtime pool", async () => {
+    h = await startServer({ pool: { pool: "realtime", games: [GAME], createsRooms: false } });
+    expect((await postError(errorBody())).status).toBe(404);
   });
 });
 

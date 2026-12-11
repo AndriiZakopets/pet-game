@@ -1,8 +1,9 @@
 // Structured JSON logs (engineering.md → Observability): one line per event, `severity` and
-// `message` as Cloud Logging reads them, times in UTC ISO 8601. Fields are scalars chosen by the
+// `message` as Cloud Logging reads them, times in UTC ISO 8601. Fields are chosen by the
 // caller; never pass a token, a raw message or an IP address (security-privacy.md → Personal data 4).
 
-export type LogValue = string | number | boolean | null;
+/** A scalar, or an object of them: Error Reporting reads nested `serviceContext` and `context`. */
+export type LogValue = string | number | boolean | null | { readonly [key: string]: LogValue };
 export type LogFields = Readonly<Record<string, LogValue>>;
 export type Severity = "INFO" | "WARNING" | "ERROR";
 

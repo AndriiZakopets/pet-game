@@ -44,10 +44,12 @@ import {
 } from "@pet-game/room-protocol";
 import { type Release, type ReleaseManifest, handOffTarget, poolState } from "@pet-game/release-manifest";
 import { type Connection, attachWebSocketServer } from "@pet-game/transport-ws";
+import { CLIENT_ERROR_MAX_BYTES, clientErrorEvent, clientErrorKey, parseClientError } from "./client-errors.ts";
 import { type FaultInjection, faultFails } from "./fault.ts";
 import { clientIp, createIpHasher, hashToken } from "./identity.ts";
 import { LIMITS, type Limits } from "./limits.ts";
 import { type Logger, throttle } from "./log.ts";
+import { type GameMinute, METRICS_INTERVAL_MS, METRICS_MESSAGE, addSamples, metricsLines } from "./metrics.ts";
 import { createRoomRequestSchema, parseClientMessage } from "./protocol-schema.ts";
 import type { DatagramPeer, DatagramTransport, GameRuntime, RunningGame } from "./ports.ts";
 import {
@@ -121,6 +123,8 @@ export interface RoomServer {
   listen(port: number, host?: string): Promise<AddressInfo>;
   /** Reads the release manifest now and drains if it names another build (also run on a timer). */
   pollManifest(): Promise<void>;
+  /** Logs the minute's metrics lines now and starts a new minute (also run every minute). */
+  reportMetrics(): void;
   close(): Promise<void>;
 }
 
@@ -166,6 +170,15 @@ interface LiveRoom {
    * again in one `LiveRoom`: each game start builds a new one, with this `null`.)
    */
   unmovableFor: string | null;
+  /** Members whose connection dropped here: their next join is a reconnect (the metrics line). */
+  readonly dropped: Set<string>;
+}
+
+/** What one game's rooms did this minute, for the metrics line. */
+interface Activity {
+  messages: number;
+  reconnects: number;
+  readonly tickMs: number[];
 }
 
 /** Where a code resolves: a room in this process, a room elsewhere, or nothing. */
@@ -251,6 +264,10 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   let draining = false;
   let drainTarget: Release | null = null;
   let manifestHandOff: Release | null = null;
+  /** This minute's activity by game id (`metrics.ts`). */
+  let activity = new Map<string, Activity>();
+  /** Repeats of one client error are logged once per `clientErrorSampleMs`. */
+  const clientErrorOnce = throttle(limits.clientErrorSampleMs, now);
 
   // --- limits -------------------------------------------------------------------------------
 
@@ -280,6 +297,40 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
         cap: limits.failedLookupsPerHour,
       });
     }
+  }
+
+  // --- metrics ------------------------------------------------------------------------------
+
+  function activityOf(gameId: string): Activity {
+    let entry = activity.get(gameId);
+    if (entry === undefined) {
+      entry = { messages: 0, reconnects: 0, tickMs: [] };
+      activity.set(gameId, entry);
+    }
+    return entry;
+  }
+
+  /** Counts a message from a member of a room here. */
+  function countMessage(client: ClientConnection): void {
+    const live = client.member === null ? undefined : rooms.get(client.member.code);
+    if (live !== undefined) activityOf(live.room.gameId).messages += 1;
+  }
+
+  function reportMetrics(): void {
+    const minutes = new Map<string, GameMinute>();
+    const minuteOf = (gameId: string): GameMinute =>
+      minutes.get(gameId) ?? { game: gameId, rooms: 0, players: 0, messages: 0, reconnects: 0, tickMs: [] };
+    for (const live of rooms.values()) {
+      const gameId = live.room.gameId;
+      const ticks = live.game?.drainTickDurations?.() ?? [];
+      if (ticks.length > 0) addSamples(activityOf(gameId).tickMs, ticks);
+      const m = minuteOf(gameId);
+      minutes.set(gameId, { ...m, rooms: m.rooms + 1, players: m.players + live.connections.size });
+    }
+    for (const [gameId, a] of activity)
+      minutes.set(gameId, { ...minuteOf(gameId), messages: a.messages, reconnects: a.reconnects, tickMs: a.tickMs });
+    activity = new Map();
+    for (const fields of metricsLines([...minutes.values()])) logger.log("INFO", METRICS_MESSAGE, fields);
   }
 
   // --- rooms ----------------------------------------------------------------------------------
@@ -412,6 +463,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       handingOff: false,
       moving: false,
       unmovableFor: null,
+      dropped: new Set(),
     };
     rooms.set(restored.room.code, restored);
     const roomId = restored.room.code;
@@ -505,6 +557,10 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     }
     if (target === undefined || failure !== null) {
       logger.log("WARNING", "start hand-off failed", { roomId: code, reason: failure ?? "no-target" });
+      // The realtime pool did not answer in time (stopped by a cost guard, or not up): the start is
+      // refused for capacity, the dashboard's busy count (ADR-0013 → Signals; #51 adds its reasons).
+      if (failure === "health")
+        logger.log("WARNING", "lobby busy", { game: live.room.gameId, reason: "realtime-unavailable" });
       live.handingOff = false;
       // Everyone left during the write and the room closed: save that close, skipped meanwhile.
       if (rooms.get(code) !== live) return persist(live);
@@ -689,6 +745,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
         handingOff: false,
         moving: false,
         unmovableFor: null,
+        dropped: new Set(),
       });
       logger.log("INFO", "room created", { roomId: code, game: game.id });
       // Players gather in the lobby while the VM boots (43–46 s, ADR-0007).
@@ -760,6 +817,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     live.room = outcome.room;
     client.member = { code: live.room.code, playerId };
     live.connections.set(playerId, client);
+    if (live.dropped.delete(playerId)) activityOf(live.room.gameId).reconnects += 1;
     logger.log("INFO", "member joined", { roomId: live.room.code, playerId });
     runEffects(live, outcome.effects);
     if (live.game !== null) send(client, live.game.welcome);
@@ -818,6 +876,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     const member = client.member;
     const live = member === null ? undefined : rooms.get(member.code);
     if (member === null || live?.game == null) return;
+    activityOf(live.room.gameId).messages += 1;
     const seat = live.room.members.find((m) => m.playerId === member.playerId)?.seat ?? null;
     const dropped = live.game.receive(seat, bytes, reply);
     // A summary only, never the payload (security-privacy.md → Server authority 2).
@@ -871,6 +930,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
         if (logOnce(`flood:${ipHash}`)) logger.log("WARNING", "control messages dropped over the rate limit", {});
         return;
       }
+      countMessage(client);
       client.queue = client.queue
         .then(() => handleText(client, text))
         .catch((error: unknown) => logger.log("ERROR", "control message failed", { error: String(error) }));
@@ -892,6 +952,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       const live = rooms.get(member.code);
       if (live === undefined || live.connections.get(member.playerId) !== client) return;
       live.connections.delete(member.playerId);
+      live.dropped.add(member.playerId);
       apply(live, { type: "disconnect", playerId: member.playerId, now: now() });
     });
   }
@@ -913,7 +974,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       vary: "Origin",
     };
     if (origin !== undefined && allowedOrigins.has(origin)) headers["access-control-allow-origin"] = origin;
-    response.writeHead(status, headers).end(JSON.stringify(body));
+    response.writeHead(status, headers).end(status === 204 ? undefined : JSON.stringify(body));
   }
 
   function apiError(
@@ -925,13 +986,13 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     json(response, status, { error } satisfies ApiError, request);
   }
 
-  async function readBody(request: IncomingMessage): Promise<string | null> {
+  async function readBody(request: IncomingMessage, maxBytes = limits.maxRequestBytes): Promise<string | null> {
     let size = 0;
     const chunks: Buffer[] = [];
     for await (const chunk of request) {
       if (!Buffer.isBuffer(chunk)) return null;
       size += chunk.length;
-      if (size > limits.maxRequestBytes) return null;
+      if (size > maxBytes) return null;
       chunks.push(chunk);
     }
     return Buffer.concat(chunks).toString("utf8");
@@ -964,6 +1025,28 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     json(response, 201, { code } satisfies CreateRoomResponse, request);
   }
 
+  /**
+   * `POST /api/client-errors` (ADR-0013 → Errors): a browser error, at most 4 KB, limited per IP
+   * hash and per process, repeats sampled, logged as an Error Reporting event without the IP.
+   * Answers 204 whether the report was logged or sampled out. The browser posts it as `text/plain`,
+   * a simple request with no preflight.
+   */
+  async function clientErrorRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const ipHash = hashIp(clientIp(request, options.trustProxy));
+    if (!allow(`client-error:${ipHash}`, limits.clientErrorsPerIp, "client-error"))
+      return apiError(response, 429, "rate-limited", request);
+    const body = await readBody(request, CLIENT_ERROR_MAX_BYTES);
+    const report = body === null ? null : parseClientError(body);
+    if (report === null) return apiError(response, 400, "invalid-request", request);
+    if (
+      clientErrorOnce(`client-error:${clientErrorKey(report)}`) &&
+      allow("client-errors", limits.clientErrorsPerProcess, "client-errors")
+    )
+      // The event's own `message` (the stack) replaces this one.
+      logger.log("ERROR", "client error", clientErrorEvent(report));
+    json(response, 204, null, request);
+  }
+
   async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
     if (path === "/health" && request.method === "GET") {
@@ -983,7 +1066,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     if (path.startsWith("/api/") && !originAllowed(request))
       return apiError(response, 403, "forbidden-origin", request);
     const createsRooms = options.createsRooms ?? true;
-    if (createsRooms && path === "/api/rooms" && request.method === "OPTIONS") {
+    const api = path === "/api/rooms" || path === "/api/client-errors";
+    if (createsRooms && api && request.method === "OPTIONS") {
       // Allowed origins only (originAllowed refused the rest); a request without Origin gets no CORS header.
       const origin = request.headers.origin;
       response
@@ -998,6 +1082,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       return;
     }
     if (createsRooms && path === "/api/rooms" && request.method === "POST") return createRoomRequest(request, response);
+    if (createsRooms && path === "/api/client-errors" && request.method === "POST")
+      return clientErrorRequest(request, response);
     return apiError(response, 404, "not-found", request);
   }
 
@@ -1031,6 +1117,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   ticker.unref();
   const pruner = setInterval(pruneBuckets, 60_000);
   pruner.unref();
+  const metrics = setInterval(reportMetrics, METRICS_INTERVAL_MS);
+  metrics.unref();
 
   async function sweep(): Promise<void> {
     try {
@@ -1059,10 +1147,12 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
         });
       }),
     pollManifest,
+    reportMetrics,
     close: async () => {
       clearInterval(poller);
       clearInterval(ticker);
       clearInterval(pruner);
+      clearInterval(metrics);
       clearInterval(sweeper);
       for (const live of rooms.values()) live.game?.stop();
       ws.close();

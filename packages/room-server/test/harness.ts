@@ -49,6 +49,16 @@ export interface HarnessOptions {
   readonly fault?: RoomServerOptions["fault"];
 }
 
+/** The harness's log lines, parsed (each is a JSON object). */
+export function logLines(h: Harness): Record<string, unknown>[] {
+  return h.logs.map((line) => {
+    const value: unknown = JSON.parse(line);
+    if (typeof value !== "object" || value === null || Array.isArray(value))
+      throw new Error(`not a log object: ${line}`);
+    return Object.fromEntries(Object.entries(value));
+  });
+}
+
 export async function startServer(options: HarnessOptions = {}): Promise<Harness> {
   const logs: string[] = [];
   const clock = options.clock ?? { now: Date.UTC(2026, 11, 8, 12) };

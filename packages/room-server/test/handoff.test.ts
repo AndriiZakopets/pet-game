@@ -6,7 +6,7 @@ import type { ServerMessage } from "@pet-game/room-protocol";
 import { type Server, createServer } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import { type GameRuntime, type RoomStore, memoryRoomStore } from "../src/index.ts";
-import { Client, GAME, type Harness, ORIGIN, createRoom, identity, startServer } from "./harness.ts";
+import { Client, GAME, type Harness, ORIGIN, createRoom, identity, logLines, startServer } from "./harness.ts";
 
 const REALTIME_GAME: GameManifest = {
   id: "probe-realtime",
@@ -45,6 +45,8 @@ function echoRuntime() {
           reply(Uint8Array.from([seat ?? 0xee, ...bytes]));
           return null;
         },
+        // Two ticks a call: what the metrics line's tick p99 reads.
+        drainTickDurations: () => [0.25, 1.5],
         stop: () => events.push("stop"),
       };
     },
@@ -199,6 +201,55 @@ describe("start hand-off", () => {
     host.send({ type: "start" });
     expect(await host.next((m) => m.type === "error")).toEqual({ type: "error", reason: "start-failed" });
     expect(await host.next((m) => m.type === "room" && m.room.status === "lobby")).toBeDefined();
+    // The dashboard's busy count (ADR-0013 → Signals).
+    const busy = logLines(standard).filter((l) => l.message === "lobby busy");
+    expect(busy).toEqual([
+      expect.objectContaining({ severity: "WARNING", game: REALTIME_GAME.id, reason: "realtime-unavailable" }),
+    ]);
+  });
+
+  it("logs the realtime pool's metrics line: the game's rooms, players, messages, reconnects and tick p99", async () => {
+    const { standard, realtime } = await pools();
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const who = identity();
+    const host = await ready(standard);
+    await host.join(code, who);
+    host.send({ type: "start" });
+    await host.next(isMigrate);
+    const moved = await ready(realtime);
+    await moved.join(code, who);
+    moved.socket.send(Uint8Array.from([7, 8]));
+    await waitFor(() => moved.binary.some((b) => b[1] === 7));
+    // The connection drops and comes back: a reconnect.
+    moved.close();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const back = await ready(realtime);
+    await back.join(code, who);
+
+    realtime.logs.length = 0;
+    realtime.server.reportMetrics();
+    const lines = logLines(realtime);
+    expect(lines).toEqual([
+      expect.objectContaining({
+        severity: "INFO",
+        message: "room server metrics",
+        game: REALTIME_GAME.id,
+        rooms: 1,
+        players: 1,
+        reconnects: 1,
+        tickP99Ms: 1.5,
+      }),
+    ]);
+    // hello and join are not a member's; the game message is.
+    expect(lines[0]?.messages).toBeGreaterThanOrEqual(1);
+    for (const label of ["roomId", "playerId", "ip", "ipHash"]) expect(lines[0]).not.toHaveProperty(label);
+
+    // A new minute starts empty but for the room itself.
+    realtime.logs.length = 0;
+    realtime.server.reportMetrics();
+    expect(logLines(realtime)).toEqual([
+      expect.objectContaining({ rooms: 1, players: 1, messages: 0, reconnects: 0, tickP99Ms: 1.5 }),
+    ]);
   });
 
   it("refuses a start from a guest, and of a game the realtime pool does not run", async () => {
