@@ -49,6 +49,18 @@ export function promoteCandidates(manifest: ReleaseManifest): ReleaseManifest {
 }
 
 /**
+ * The candidates a manifest still names, `<deployable> <build>`. Between releases there are none:
+ * one left over is a release that died before its rollback (a killed run), and the next release's
+ * promote would make it a build, so release-lineage.sh refuses to start until it is dropped.
+ */
+export function pendingCandidates(manifest: ReleaseManifest): string[] {
+  return DEPLOYABLES.flatMap((deployable) => {
+    const build = manifest.deployables[deployable]?.candidate?.build;
+    return build === undefined ? [] : [`${deployable} ${build}`];
+  });
+}
+
+/**
  * Rollback scenario A (smoke or canary failed): the candidates go; the entries are as before the
  * release. A first release (`withCandidate` with no entry: the candidate's build is the entry's
  * own) leaves no entry at all, so the next release deploys that deployable again. Build ids are

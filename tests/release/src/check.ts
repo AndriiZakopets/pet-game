@@ -272,6 +272,22 @@ function checkStayed(run: StagingRun, group: BotRun): string[] {
   );
 }
 
+/**
+ * The rollback drill (ADR-0011 → Rollback drill): a release that failed left the room on N, so the
+ * bots kept assertions 1–3 there. No move (assertion 2: the only `migrate` is the realtime room's
+ * start hand-off), every bot still on N's URL and, in the realtime room, still playing with its
+ * ticks going on (the bots report frames back in time as problems: assertion 3).
+ */
+export function checkKeptOnN(name: "realtime" | "lobby", group: BotRun, nUrl: string, maxGapMs: number): string[] {
+  const problems = checkPlayers(name, group, 0, name === "realtime" ? 1 : 0, maxGapMs);
+  group.bots.forEach((bot, i) => {
+    if (bot.url !== nUrl) problems.push(`${name} bot ${i + 1} ended on ${String(bot.url)}, not N's ${nUrl}`);
+    if (name === "realtime" && bot.status !== "playing")
+      problems.push(`${name} bot ${i + 1} ended ${bot.status} on N (assertion 3)`);
+  });
+  return problems;
+}
+
 /** Form B's assertions 1–4 (assertions 5 and 6 need the servers' logs: Form A only). */
 export function checkStaging(run: StagingRun): string[] {
   const problems: string[] = [];

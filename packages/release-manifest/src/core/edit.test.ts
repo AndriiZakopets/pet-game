@@ -8,6 +8,7 @@ import {
   dropCandidates,
   emptyManifest,
   markReleased,
+  pendingCandidates,
   promotable,
   promoteCandidates,
   retiredTags,
@@ -67,6 +68,22 @@ describe("deploy dark, promote, drop", () => {
     expect(changedDeployables(emptyManifest("production"), { ...dropped, deployables: { web: release("2") } })).toEqual(
       ["web"],
     );
+  });
+
+  it("lists the candidates a manifest still names, and none after a drop or a promote", () => {
+    const current: ReleaseManifest = {
+      ...emptyManifest("staging"),
+      deployables: { "room-server-standard": release("1"), web: release("1") },
+    };
+    expect(pendingCandidates(current)).toEqual([]);
+    const dark = withCandidate(
+      withCandidate(current, "room-server-standard", release("2")),
+      "room-server-realtime",
+      release("3"),
+    );
+    expect(pendingCandidates(dark)).toEqual(["room-server-standard 2", "room-server-realtime 3"]);
+    expect(pendingCandidates(dropCandidates(dark))).toEqual([]);
+    expect(pendingCandidates(promoteCandidates(dark))).toEqual([]);
   });
 
   it("retires every b- tag but the builds that still serve", () => {

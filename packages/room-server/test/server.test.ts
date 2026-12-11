@@ -7,7 +7,7 @@ import { HOST_AWAY_MS, ROOM_CODE_ALPHABET } from "@pet-game/room-core";
 import type { RoomView, ServerMessage } from "@pet-game/room-protocol";
 import { afterEach, describe, expect, it } from "vitest";
 import { RECORD_TTL_MS, type RoomStore, fileRoomStore, memoryRoomStore } from "../src/index.ts";
-import { Client, type Harness, ORIGIN, createRoom, identity, startServer } from "./harness.ts";
+import { Client, GAME, type Harness, ORIGIN, createRoom, identity, startServer } from "./harness.ts";
 
 let h: Harness;
 const clients: Client[] = [];
@@ -140,6 +140,25 @@ describe("create and join", () => {
     expect((await post("{")).status).toBe(400);
     expect((await post(JSON.stringify({ gameId: "probe-event", extra: 1 }))).status).toBe(400);
     expect((await post("x".repeat(2_000))).status).toBe(400);
+  });
+
+  it("fails room creation for the drill's game once it created the injected count, and only for that game", async () => {
+    h = await startServer({
+      fault: { gameId: GAME.id, rooms: 1 },
+      pool: { pool: "standard", games: [GAME, { ...GAME, id: "probe-other" }] },
+    });
+    await createRoom(h); // the release's smoke
+    const post = (gameId: string) =>
+      fetch(`${h.url}/api/rooms`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({ gameId }),
+      });
+    const canary = await post(GAME.id);
+    expect(canary.status).toBe(503);
+    expect(await canary.json()).toEqual({ error: "fault-injected" });
+    expect((await post("probe-other")).status).toBe(201);
+    expect(h.logs.some((l) => l.includes("room creation failed by injection"))).toBe(true);
   });
 });
 

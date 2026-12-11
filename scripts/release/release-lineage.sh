@@ -10,6 +10,9 @@
 #   4. promote: the manifest's candidates become its builds (old processes drain), then
 #      room-standard's main-URL traffic and the web channel go live; older tags are retired.
 # A failure drops the candidates and the dark tag (rollback scenario A); nothing reached players.
+# So does a TERM or INT (a cancelled run, the rollback drill's deadline). A manifest that already
+# names a candidate (a release killed before its rollback) is refused before anything is deployed:
+# promoting it would make that build N (runbook → Rollback drill).
 #
 #   release-lineage.sh <lineage> <commit the lineage then runs>
 #
@@ -44,6 +47,13 @@ CANARY_SECONDS=${CANARY_SECONDS:-300}
 m=$(mktemp)
 generation=$(deploy manifest-get "$lineage" "$m")
 [ "$generation" != 0 ] || manifest init "$lineage" > "$m"
+left=$(manifest candidates "$m")
+if [ -n "$left" ]; then
+  echo "$lineage's manifest still names candidates from an unfinished release:" >&2
+  echo "$left" >&2
+  echo "drop them first (docs/runbooks/release-and-rollback.md → Rollback drill → A left-over candidate)" >&2
+  exit 1
+fi
 previous_standard=$(manifest get "$m" room-server-standard build)
 
 pending=false
@@ -51,6 +61,7 @@ dark_tag=""
 rollback() {
   status=$?
   [ "$status" -ne 0 ] || return 0
+  trap '' TERM INT # a second signal must not cut the rollback short
   echo "release of $lineage failed: dropping the candidates (rollback scenario A)" >&2
   if [ "$pending" = true ]; then
     manifest drop-candidates "$m"
@@ -60,6 +71,8 @@ rollback() {
   exit "$status"
 }
 trap rollback EXIT
+trap 'exit 143' TERM # the EXIT trap then rolls back
+trap 'exit 130' INT
 
 # 1. Deploy dark. The manifest names the room-server candidates before their processes start: a
 # process reads it at start and drains when the pool's entry names neither its build nor its
@@ -80,8 +93,11 @@ if [ -n "$REALTIME_IMAGE" ]; then
     ${REALTIME_SIM_VERSIONS:+--sim-versions="$REALTIME_SIM_VERSIONS"}
 fi
 if [ -n "$STANDARD_IMAGE$REALTIME_IMAGE" ]; then
+  # Before the put: a TERM between a written put and this flag must still roll back. A put that
+  # was refused, or a generation this run never learned, makes the rollback's put refused too,
+  # which changes nothing; a candidate left that way stops the next release (above).
+  pending=true
   generation=$(deploy manifest-put "$lineage" "$m" "$generation")
-  pending=true # only once written: a refused put leaves nothing to roll back
 fi
 if [ -n "$STANDARD_IMAGE" ]; then
   dark_tag=$STANDARD_BUILD
@@ -93,8 +109,8 @@ if [ -n "$WEB_ARCHIVE" ]; then
   web_url=$(CARRIED_ARCHIVES="$carried" deploy web "$lineage" "$WEB_ARCHIVE" "$WEB_BUILD")
   manifest candidate "$m" web --commit="${WEB_COMMIT:-$commit}" --build="$WEB_BUILD" --archive="$WEB_ARCHIVE" --url="$web_url" \
     ${carried:+--carried="${carried// /,}"}
+  pending=true # before the put, as above
   generation=$(deploy manifest-put "$lineage" "$m" "$generation")
-  pending=true # only once written: a refused put leaves nothing to roll back
 fi
 
 # 2. Smoke, 3. canary.
@@ -109,6 +125,8 @@ fi
 # build, not the candidate (#200).
 if [ "$lineage" = staging ] && [ -n "$standard_url" ]; then
   smoke --url="$standard_url" --game=probe-realtime
+  # The rollback drill (tests/release/src/drill.ts) passes only on a fault after this line.
+  echo "release-lineage: canary for $CANARY_SECONDS s" >&2
   smoke --url="$standard_url" --build="$STANDARD_BUILD" --repeat-for="$CANARY_SECONDS" # 3. canary
 fi
 if [ -n "$web_url" ]; then

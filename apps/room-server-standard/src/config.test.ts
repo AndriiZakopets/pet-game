@@ -18,7 +18,14 @@ describe("parseConfig", () => {
       manifestUrl: null,
       realtimeUrl: DEFAULT_REALTIME_URL,
       realtimeVm: null,
+      fault: null,
     });
+  });
+
+  it("reads the rollback drill's fault, and refuses it on production", () => {
+    const env = { LINEAGE: "staging", FAULT_INJECTION: "probe-event:1" };
+    expect(parseConfig([], env, FILE).fault).toEqual({ gameId: "probe-event", rooms: 1 });
+    expect(() => parseConfig([], { ...env, LINEAGE: "production" }, FILE)).toThrow(/refused on production/);
   });
 
   it("reads the realtime VM it starts", () => {

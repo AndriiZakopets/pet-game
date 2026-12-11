@@ -8,6 +8,7 @@
 //   node scripts/release/manifest.ts carried <file> <archive>          print the archives a new web release carries the assets of
 //   node scripts/release/manifest.ts promote <file> <commit>           candidates become the builds; the lineage released <commit>
 //   node scripts/release/manifest.ts drop-candidates <file>            rollback scenario A
+//   node scripts/release/manifest.ts candidates <file>                 print `<deployable> <build>` per candidate (a left-over release)
 //   node scripts/release/manifest.ts changed <production> <staging>    print the deployables a promotion deploys
 //   node scripts/release/manifest.ts promotable <staging> <tag commit> <parent commit>
 //   node scripts/release/manifest.ts get <file> <deployable> <field>   print one field of an entry ("" when missing; simVersions as JSON)
@@ -38,6 +39,7 @@ import {
   parseManifest,
   promotable,
   markReleased,
+  pendingCandidates,
   promoteCandidates,
   retiredTags,
   withCandidate,
@@ -138,6 +140,9 @@ export function run(argv: readonly string[], io: Io): number {
       io.write(file, serialize(markReleased(promoteCandidates(load(file)), commit)));
       return 0;
     }
+    case "candidates":
+      for (const line of pendingCandidates(load(file))) io.out(line);
+      return 0;
     case "drop-candidates":
       io.write(file, serialize(dropCandidates(load(file))));
       return 0;

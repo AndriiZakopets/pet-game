@@ -49,21 +49,21 @@ import {
 } from "./form-b-parts.ts";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
-const LINEAGE = "staging";
+export const LINEAGE = "staging";
 const DEADLINE_MS = 300_000;
-const PLAY_AFTER_MS = 10_000;
-const MAX_RESUME_GAP_MS = 2_000;
+export const PLAY_AFTER_MS = 10_000;
+export const MAX_RESUME_GAP_MS = 2_000;
 /** The realtime room starts once the standard pool has started the VM, which may be stopped. */
 const START_TIMEOUT_MS = 240_000;
 /**
  * Between the parts' starts: staging keeps the standard pool's join limit (10 a minute per IP,
  * refilled evenly; packages/room-server/src/limits.ts), and the parts join 4 + 7 times from the runner.
  */
-const PART_SPACING_MS = 20_000;
+export const PART_SPACING_MS = 20_000;
 
 const log = (line: string) => process.stderr.write(`[form-b] ${line}\n`);
 
-function deploy(...args: string[]): string {
+export function deploy(...args: string[]): string {
   // DEPLOY_SH: a stub for a dry run on localhost, as in release-lineage.test.sh.
   return execFileSync("bash", [process.env["DEPLOY_SH"] ?? join(ROOT, "scripts/release/deploy.sh"), ...args], {
     cwd: ROOT,
@@ -73,23 +73,44 @@ function deploy(...args: string[]): string {
 }
 
 /** Staging's manifest now; `null` before its first release. */
-function manifestNow(dir: string, name: string): ReleaseManifest | null {
+export function manifestNow(dir: string, name: string): ReleaseManifest | null {
   const file = join(dir, name);
   return deploy("manifest-get", LINEAGE, file) === "0" ? null : parseManifest(readFileSync(file, "utf8"));
 }
 
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((done) => {
     const timer = setTimeout(done, ms);
     signal?.addEventListener("abort", () => (clearTimeout(timer), done()), { once: true });
   });
 }
 
-function runRelease(command: readonly string[]): Promise<number> {
+/**
+ * Runs the release command; its output goes to stderr (stdout carries only the report). `onOutput`
+ * also gets each chunk of it (the rollback drill looks for its injected fault).
+ */
+export function runRelease(command: readonly string[], onOutput?: (chunk: string) => void): Promise<number> {
   const [file, ...args] = command;
   if (file === undefined) throw new Error("usage: node tests/release/src/form-b.ts -- <release command…>");
-  // Its output goes to stderr: stdout carries only the report.
-  const child = spawn(file, args, { cwd: ROOT, stdio: ["ignore", 2, 2] });
+  const out = onOutput === undefined ? 2 : "pipe";
+  const child = spawn(file, args, { cwd: ROOT, stdio: ["ignore", out, out] });
+  // A cancelled run's INT or TERM goes on to the release, so its trap drops the candidates before
+  // the runner kills what is left (release-lineage.sh).
+  const forward = (signal: NodeJS.Signals) => {
+    log(`${signal}: passing it to the release so that it rolls back`);
+    child.kill(signal);
+  };
+  process.on("SIGINT", forward);
+  process.on("SIGTERM", forward);
+  child.once("close", () => {
+    process.off("SIGINT", forward);
+    process.off("SIGTERM", forward);
+  });
+  for (const stream of [child.stdout, child.stderr])
+    stream?.on("data", (chunk: Buffer) => {
+      process.stderr.write(chunk);
+      onOutput?.(chunk.toString("utf8"));
+    });
   return new Promise((done) => {
     child.once("exit", (code, signal) => done(code ?? (signal === null ? 1 : 128)));
     child.once("error", (error) => {
@@ -99,14 +120,14 @@ function runRelease(command: readonly string[]): Promise<number> {
   });
 }
 
-function botRun(result: PromiseSettledResult<RunSummary>): BotRun {
+export function botRun(result: PromiseSettledResult<RunSummary>): BotRun {
   return result.status === "fulfilled"
     ? { room: result.value.room, problems: result.value.problems, bots: result.value.bots }
     : { room: "", problems: [`the bots failed: ${String(result.reason)}`], bots: [] };
 }
 
 /** One part's bots, playing until `stop`: where each one is (`onMigrate`), and when they all play. */
-function startPart(part: Part, url: string, stop: AbortSignal) {
+export function startPart(part: Part, url: string, stop: AbortSignal, say: (line: string) => void = log) {
   const where = new Map<number, { url: string; at: number }>();
   const playing = Promise.withResolvers<void>();
   const run = runBots(
@@ -121,7 +142,7 @@ function startPart(part: Part, url: string, stop: AbortSignal) {
     },
     probeRealtimeGame,
     {
-      log: (line) => log(`${part}: ${line}`),
+      log: (line) => say(`${part}: ${line}`),
       signal: stop,
       startTimeoutMs: START_TIMEOUT_MS,
       lobby: part === "lobby",
