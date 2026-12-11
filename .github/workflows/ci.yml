@@ -10,10 +10,15 @@
 # GitHub does not list yet or a failed lookup runs everything (#202, scripts/release/ci-scope.ts).
 # Weekly and manual runs check everything.
 #
-# Previews switch (owner, 2026-12-10, #202: off to save Actions minutes): `'off' == 'on'` at the
-# head of the `if:` of `preview` here, `cleanup` in preview-cleanup.yml and `preview-sweep` in
-# release.yml. To switch previews on, write `'on' == 'on'` in all three and add `labeled` back to
-# the pull_request types below; scripts/checks/previews-switch.sh fails while they disagree.
+# Previews switch (#202, on again since #216: the repository is public, so hosted runner minutes
+# are free): `'on' == 'on'` at the head of the `if:` of `preview` here, `cleanup` in
+# preview-cleanup.yml and `preview-sweep` in release.yml. To switch previews off, write
+# `'off' == 'on'` in all three and drop `labeled` from the pull_request types below;
+# scripts/checks/previews-switch.sh fails while they disagree.
+# Fork PRs (the repository is public): every job here that asks for an OIDC token or a secret has
+# `github.event.pull_request.head.repo.full_name == github.repository` as an `&&` term of its `if:`,
+# so a fork PR never tries to deploy or plan. scripts/checks/fork-guard.ts (`pnpm workflows:check`,
+# a step of `checks`) fails on a credentialed job without it and on any trigger outside its allow list.
 # Locally: `pnpm verify` (code), `pnpm e2e` (browser tests), `pnpm test:release` (compat), `sh scripts/checks/all.sh` (docs) and
 # `sh infra/check.sh` (OpenTofu);
 # the secret scan, commit message, format and lint checks run in the git hooks (tests: `.githooks/hooks.test.sh`).
@@ -29,7 +34,7 @@ on:
   pull_request:
     # ready_for_review: a draft that becomes ready gets `compat` (and its preview). With previews on,
     # `labeled` joins in: a draft labelled `preview` or `do-not-merge` gets its preview.
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   push:
     branches: [main]
   schedule:
@@ -233,6 +238,10 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm typecheck
 
+      - name: Workflows (fork guard, scripts/checks/fork-guard.ts)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm workflows:check
+
       - name: Tests (affected packages; all when there is no base)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         env:
@@ -304,14 +313,14 @@ jobs:
 
   plan:
     # A real `tofu plan` of both environment roots against Google Cloud (ADR-0007 → IaC), as the
-    # read-only deploy-preview identity: pull requests only (the identity's `preview` role is bound
-    # to pull_request events, infra/bootstrap/wif.tf), without the state lock, so a plan never
-    # blocks release.yml's apply. Dependabot runs get no Actions secrets: without the state
+    # read-only deploy-preview identity: pull requests from this repository only, never a fork's (the
+    # identity's `preview` role is bound to pull_request events, infra/bootstrap/wif.tf), without the
+    # state lock, so a plan never blocks release.yml's apply. Dependabot runs get no Actions secrets: without the state
     # passphrase the plan is skipped with a warning (it needs a Dependabot secret of the same name).
     # Before release.yml's first apply a root has no state yet, and creating it needs write access:
     # such a root is planned against an empty local state (a CI-only `backend_override.tf`).
     needs: [affected, infra]
-    if: ${{ github.event_name == 'pull_request' && needs.affected.outputs.infra == 'true' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.affected.outputs.infra == 'true' }}
     runs-on: ubuntu-latest # gcloud, for the state check
     timeout-minutes: 15
     permissions:
@@ -505,12 +514,13 @@ jobs:
     # Deploys only a Hosting channel and a `--no-traffic` revision tagged `pr-<n>`
     # (scripts/release/preview.sh), runs the deploy smoke and Playwright on the channel, and keeps
     # one comment on the PR with the URLs (scripts/release/preview-comment.ts; also the job summary).
-    # Dependabot PRs get none (no OIDC token for them). preview-cleanup.yml removes it all when the
-    # PR closes; `labeled` also fires on closed PRs, hence the open check. Previews switch: the
-    # first term (see the top of this file).
+    # Dependabot and fork PRs get none (no OIDC token for them; the fork check is explicit, see the
+    # top of this file). preview-cleanup.yml removes it all when the PR closes; `labeled` also fires
+    # on closed PRs, hence the open check. Previews switch: the first term (the top of this file).
     needs: affected
     if: >-
-      ${{ 'off' == 'on' && github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && github.actor != 'dependabot[bot]'
+      ${{ 'on' == 'on' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.state == 'open'
+      && github.actor != 'dependabot[bot]'
       && (needs.affected.outputs.web == 'true' || needs.affected.outputs.standard == 'true' || needs.affected.outputs.realtime == 'true')
       && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'preview') || contains(github.event.pull_request.labels.*.name, 'do-not-merge')) }}
     runs-on: ubuntu-latest # Docker, gcloud, browsers

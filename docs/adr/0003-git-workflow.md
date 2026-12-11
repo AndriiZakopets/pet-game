@@ -13,7 +13,7 @@ The owner likes the workflow of the git project (`gitworkflows(7)`): topic branc
 
 - **One live version**, continuous delivery, and releases that never drop a game (`live-compatibility.md`: protocol N/N-1, expand/contract, unfinished work behind flags, so `main` is always releasable).
 - **ADR-0007 (Accepted):** per-PR preview environments for every affected deployable; `release.yml` on `main` builds each image once, deploys **staging** from those digests, runs smoke and canary, and promotes the same digests to production. Staging already sits between `main` and production.
-- **ADR-0008 (Accepted):** GitHub Free, private repository: no protected branches, rulesets, required checks or environment reviewers. `main` is guarded by `.githooks/`; a CI release gate deploys only PR-merged, green commits. Production credentials exist only for `release.yml` on `main`.
+- **ADR-0008 (Accepted):** GitHub Free, private repository: no protected branches, rulesets, required checks or environment reviewers. *(Public since 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): all of these are offered now and none is on yet; see Protection and required checks.)* `main` is guarded by `.githooks/`; a CI release gate deploys only PR-merged, green commits. Production credentials exist only for `release.yml` on `main`.
 - **Solo developer, AI agents in parallel worktrees.** Agents resolve conflicts by rebasing onto `main`; a conflict inside a CI job stalls until the owner wakes up.
 
 What the draft's `next` would cost here (research → "Checking the proposal"):
@@ -70,16 +70,16 @@ Mapping to git.git: per-PR previews and `try/*` play `seen`; `main` on staging p
 - Agents never merge PRs from `try/*`, never push to `main`, and rebase onto `origin/main` before merging (ADR-0021).
 - `rerere` is recommended in every clone (`git config rerere.enabled true`); it helps repeated rebases. It is not relied on in CI.
 
-### Protection and required checks (GitHub Free, private)
+### Protection and required checks (GitHub Free; public since 2026-12-11, the ruleset waits for the owner)
 
 | Rule | Enforced by |
 |---|---|
 | No commits, local merges, pushes, force-pushes or deletion on `main` | `.githooks/` (ADR-0008); unchanged, because no new long-lived branch is added |
 | Only PR-merged, green commits deploy | `release.yml` release gate (ADR-0008, narrowed, see Changes). A squash commit counts as the commit a PR merge produced (`GET /repos/{owner}/{repo}/commits/{sha}/pulls`). The Release PR gets no PR CI run (default token), so the gate checks the `ci.yml` run on the push to `main` for it. |
-| PR checks pass before merge | Advisory: the `ci.yml` jobs `affected`, `checks`, `mutation`, `e2e`, `preview`, plus the `pr` job of `pr.yml`: a Conventional Commit title, and no `do-not-merge` label (since [#101](https://github.com/AndriiZakopets/pet-game/issues/101), so it reruns on title and label edits; one job and no run on body-only edits since [#202](https://github.com/AndriiZakopets/pet-game/issues/202)). `preview` is off while the previews switch is ([#202](https://github.com/AndriiZakopets/pet-game/issues/202)). Skipped jobs pass. |
+| PR checks pass before merge | Advisory: the `ci.yml` jobs `affected`, `checks`, `mutation`, `e2e`, `preview`, plus the `pr` job of `pr.yml`: a Conventional Commit title, and no `do-not-merge` label (since [#101](https://github.com/AndriiZakopets/pet-game/issues/101), so it reruns on title and label edits; one job and no run on body-only edits since [#202](https://github.com/AndriiZakopets/pet-game/issues/202)). `preview` runs while the previews switch is on (off in [#202](https://github.com/AndriiZakopets/pet-game/issues/202), on again since [#216](https://github.com/AndriiZakopets/pet-game/issues/216)). Skipped jobs pass. |
 | Linear history | Squash-only merge setting |
 
-If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the same rules become a ruleset on `main`: require a pull request, required status checks above, require linear history, block force pushes and deletion.
+If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the same rules become a ruleset on `main`: require a pull request, required status checks above, require linear history, block force pushes and deletion. *(Amended 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): the repository is public, so the trigger has fired; creating the ruleset is a repository setting, left to the owner (`docs/runbooks/github-settings.md` → Public repository). Until then the table above holds.)*
 
 ### Merge method (repository settings, owner action)
 
@@ -151,3 +151,4 @@ If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the sam
 - 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): Branches gets the Dependabot row (ADR-0020) and drops the `task-N-` slug (the backlog moved to issues); Flow step 1 says when a PR gets a preview (a pointer to ADR-0011); Flow step 3 and Rules say the agent merges topic PRs after the review loop (ADR-0021).
 - 2026-12-10, amended by ADR-0027 (Accepted): Flow step 4 detects the release by its tag (#141).
 - 2026-12-10, [#202](https://github.com/AndriiZakopets/pet-game/issues/202): the PR-checks row names `pr.yml`'s single `pr` job (it was `pr-title` and `do-not-merge`) and the previews switch.
+- 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): the repository is public: previews on again (PR-checks row), and the ruleset under Protection and required checks (heading too) waits for the owner.

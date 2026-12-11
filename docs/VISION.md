@@ -35,7 +35,7 @@ The catalog mixes two kinds of games; the platform serves both without forcing o
 | Hosting | Google Cloud only, for everything (ADR-0016) |
 | Region | Closest to Ukraine (Google Cloud: `europe-central2`, Warsaw), unless research shows a cheaper location with acceptable latency |
 | Team | Solo developer (≈99%), occasional collaborator access |
-| Repository | One monorepo (ADR-0015) on GitHub; private preferred, public acceptable if private would cost money |
+| Repository | One monorepo (ADR-0015) on GitHub, public since 2026-12-11 (owner; [#216](https://github.com/AndriiZakopets/pet-game/issues/216)): free Actions minutes and branch protection on GitHub Free |
 | Paid services | Free tiers and free alternatives first; a paid plan only when no free option works, with its cost justified |
 | Releases | Must never break sessions in progress |
 

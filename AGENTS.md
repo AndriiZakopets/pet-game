@@ -50,7 +50,7 @@ Each has a full standard in `docs/standards/`.
 ## Conventions
 
 - Repository language is English: code, docs, commits, issues. Ukrainian lives in locale files. Talk to the owner in Ukrainian. (ADR-0002)
-- One monorepo for platform, games, shared packages, infrastructure and docs (ADR-0015), hosted privately at `github.com/AndriiZakopets/pet-game` (`origin`).
+- One monorepo for platform, games, shared packages, infrastructure and docs (ADR-0015), public at `github.com/AndriiZakopets/pet-game` (`origin`).
 - Work reaches `main` only through a pull request from a short-lived topic branch (ADR-0003); never merge into `main` locally. Commits and PR titles are Conventional Commits; the PR body has every section of `.github/pull_request_template.md` (`ai-agents.md` → Branches and pull requests).
 - GitHub work goes through `gh` on the owner's login (ADR-0022); branch writes go through `git` so the hooks run, never through the GitHub API, except `gh issue develop`, which links a new topic branch to its issue (ADR-0026).
 - Every behaviour change ships with tests at the lowest level that can catch its failure.
@@ -61,6 +61,6 @@ Each has a full standard in `docs/standards/`.
 Prerequisites and details: `README.md` → Setup.
 
 - **Once per clone:** `git config core.hooksPath .githooks`. The hooks guard `main`, scan for secrets with gitleaks (ADR-0008), check the commit message and format and lint staged files (`README.md` → Setup); never bypass them with `--no-verify`.
-- **Code:** `pnpm run setup` once (also installs Chromium; `--all` adds Firefox and WebKit); `pnpm verify` before a PR (format, lint, typecheck, tests, licenses); `pnpm e2e` for the browser tests; `pnpm dev` for the web shell and both room servers; `pnpm bots` for bots playing a realtime room on that stack; `pnpm test:release` for the deploy-during-game test and live N-1; `pnpm format` to fix.
+- **Code:** `pnpm run setup` once (also installs Chromium; `--all` adds Firefox and WebKit); `pnpm verify` before a PR (format, lint, typecheck, tests, licenses, workflows); `pnpm e2e` for the browser tests; `pnpm dev` for the web shell and both room servers; `pnpm bots` for bots playing a realtime room on that stack; `pnpm test:release` for the deploy-during-game test and live N-1; `pnpm format` to fix.
 - **Docs checks:** `sh scripts/checks/all.sh` (links, ADR index, file policy, previews switch; needs lychee). A new `*.sh` needs `git add --chmod=+x <file>`.
 - **Infrastructure:** `sh infra/check.sh` (OpenTofu format, validate and tests against mocked providers; needs `tofu`). Never `tofu apply` or a `gcloud` write: the owner applies `infra/bootstrap`, CI the environments (`infra/README.md`).

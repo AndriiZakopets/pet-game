@@ -189,7 +189,7 @@ Release migration, the start hand-off to the VM, crash recovery (`POST /api/room
 
 ### Per-PR previews (the `preview` job of `ci.yml`)
 
-*(Amended by the owner, 2026-12-10, [#202](https://github.com/AndriiZakopets/pet-game/issues/202): switched off to save Actions minutes, kept in the code behind one switch in `ci.yml`; ADR-0011 → Previews.)*
+*(Amended by the owner, 2026-12-10, [#202](https://github.com/AndriiZakopets/pet-game/issues/202): switched off to save Actions minutes, behind one switch in `ci.yml`; on again since 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216), when the repository went public. Fork PRs get none; ADR-0011 → Previews.)*
 
 Only affected deployables are deployed:
 
@@ -319,5 +319,6 @@ If an item fails, this ADR is revised before acceptance.
 - 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): Build once, promote → Promotion states that production is promoted on a release (ADR-0003).
 - 2026-12-10, amended by ADR-0027 (Accepted): second instances, the room record's fields, the supervisor, the proxy paths, who writes, joiners during a drain, the images, promotion detection, `web`'s carried assets and realtime in previews state the pipeline as built (#141).
 - 2026-12-10, amended by the owner ([#202](https://github.com/AndriiZakopets/pet-game/issues/202)): per-PR previews switched off (note under Per-PR previews).
+- 2026-12-11, amended by the owner ([#216](https://github.com/AndriiZakopets/pet-game/issues/216)): per-PR previews on again, never for fork PRs (note under Per-PR previews).
 - 2026-12-10, follow-up done ([#142](https://github.com/AndriiZakopets/pet-game/issues/142)): Joiners during a drain states that rooms in a game move at their next safe point, only to a build that names their game's `simVersion`, behind the `IN_GAME_MOVES` flag, which ADR-0027 Decision 2 left to #142.
 - 2026-12-10, #142 part 3: Joiners during a drain notes where `simVersions` come from (the build's own image, never backfilled) and that staging runs with `IN_GAME_MOVES=1`.

@@ -14,5 +14,5 @@ Everything lives in one repository: platform apps, game packages, shared package
 ## Consequences
 
 - Atomic changes across server, client, protocol and docs in one PR — easier live compatibility and docs-stay-current.
-- CI must run only what a change affects (task graph and caching) to stay within free CI minutes.
+- CI must run only what a change affects (task graph and caching) to stay within free CI minutes. *(Amended by the owner, 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): the repository is public, so standard hosted runners cost no minutes; affected-only runs stay for speed.)*
 - Package boundaries (core vs shell, platform vs game) are enforced by tooling, not by repository borders (task-11).
