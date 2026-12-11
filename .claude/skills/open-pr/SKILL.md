@@ -1,6 +1,6 @@
 ---
 name: open-pr
-description: Open a pull request into main for the current topic branch. Rebases on origin/main, writes the body with every section of the repository's PR template (summary, task, testing, skills used, docs touched, sweep, decided-by-agent items, owner questions, monthly cost, live-compatibility impact, merge order), runs gh pr create and checks which issue it closes. Use before review-change in every lane (run-task stage 7).
+description: Open a pull request into main for the current topic branch: rebase on origin/main, a body with every section of the PR template, gh pr create, and a check of which issue it closes. Use before review-change in every lane (run-task stage 7).
 ---
 
 # Open a pull request

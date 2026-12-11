@@ -1,6 +1,6 @@
 ---
 name: run-task
-description: Carry one task issue of the pet-game repository from start to merge on your own. Chains the stages (start, plan, spec, implement test-first, verify, docs sweep, PR, CI, fresh-context review rounds, merge) through the other skills, stops at the owner's checkpoints, and resumes an interrupted task from its stage comment. Runs the same whether the owner or an orchestrator starts it. Use when a chat says "work on" an issue number, "take the next task" or "continue" a task, or picks a task up after an interruption.
+description: Carry one task issue of the pet-game repository from start to merge on your own, through the other skills, stopping at the owner's checkpoints and resuming an interrupted task from its stage comment, whether the owner or an orchestrator starts it. Use when a chat says "work on" an issue number, "take the next task" or "continue" a task, or picks a task up after an interruption.
 ---
 
 # Run a task end to end
@@ -112,7 +112,7 @@ Right after a push GitHub may report no checks yet; wait a minute and run it aga
 
 Follow `review-change` steps 1–4: a fresh reviewer with the round inputs it lists (one round by default, a second only after a blocker), triage, fix, record the round, back to stage 8 after every push; for should-fix findings alone you read the fix diff yourself instead of a new round.
 
-**Done when:** the last round says `VERDICT: ready` or `VERDICT: owner — …` on the current head, or round 2 left a blocker open (then stop for the owner).
+**Done when:** the last round says `VERDICT: ready` or `VERDICT: owner — …` on the current head, or the last allowed round (`review-change` step 4) left a blocker open (then stop for the owner).
 
 ## 10. Merge or stop
 
@@ -172,4 +172,4 @@ git push --force-with-lease
 gh pr edit <n> --base main
 ```
 
-Then stage 8 again; the rebase was conflict-free only if git stopped for nothing, otherwise run a round 2.
+Then stage 8 again; the rebase was conflict-free only if git stopped for nothing, otherwise review again (`review-change` step 4).
