@@ -86,6 +86,16 @@ describe("forkGuardProblems: credentialed jobs of a pull_request workflow", () =
     }
   });
 
+  it("rejects a mixed if, which GitHub reads as an always-true string template", () => {
+    for (const cond of [
+      `\${{ always() }} && ${GUARD}`,
+      `\${{ always() }} && \${{ ${GUARD} }}`,
+      `${GUARD} && \${{ true }}`,
+    ]) {
+      expect({ cond, problems: check(prJob(`"${cond}"`, idToken)).length }).toEqual({ cond, problems: 1 });
+    }
+  });
+
   it("accepts the guard in parentheses as a whole term", () => {
     expect(check(prJob(`\${{ (${GUARD}) && true }}`, idToken))).toEqual([]);
   });

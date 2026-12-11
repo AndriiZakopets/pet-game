@@ -9,6 +9,8 @@
 //      the workflow-level `env`, or `secrets:` (`inherit` or a map) on a reusable workflow call.
 // GitHub already gives fork PRs no OIDC token and no secrets, and the workload identity provider
 // accepts only this repository's id (infra/bootstrap/wif.tf); this keeps the jobs from trying.
+// GUARD is false on push and schedule events, so a credentialed job that must run on those belongs
+// in a workflow without pull_request (release.yml).
 import { parse } from "yaml";
 
 export const GUARD = "github.event.pull_request.head.repo.full_name == github.repository";
@@ -84,6 +86,8 @@ export function hasGuard(condition: unknown): boolean {
   if (typeof condition !== "string") return false;
   let expr = condition.replace(/\s+/g, " ").trim();
   if (expr.startsWith("${{") && expr.endsWith("}}")) expr = expr.slice(3, -2).trim();
+  // A `${{ }}` that does not wrap the whole value makes the `if:` a string template, always true.
+  if (expr.includes("${{") || expr.includes("}}")) return false;
   if (splitTopLevel(expr, "||").length > 1) return false; // `a || b && c` is `a || (b && c)`
   return splitTopLevel(expr, "&&").some((term) => unwrap(term) === GUARD);
 }

@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { forkGuardProblems } from "./fork-guard.ts";
 
 const dir = join(import.meta.dirname, "../../.github/workflows");
-const files = readdirSync(dir).map((name) => ({ name, text: readFileSync(join(dir, name), "utf8") }));
+const files = readdirSync(dir, { withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map(({ name }) => ({ name, text: readFileSync(join(dir, name), "utf8") }));
 const problems = forkGuardProblems(files);
 if (problems.length === 0) {
   console.log(
