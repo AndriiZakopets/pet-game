@@ -30,6 +30,8 @@ variables {
   image_repositories = [{ project = "test", location = "europe-central2", name = "previews" }, { project = "test-prod", location = "europe-central2", name = "releases" }]
   starters           = ["serviceAccount:room-standard@test.iam.gserviceaccount.com"]
   allowed_origins    = ["https://staging.game.snailz3.com", "https://test.web.app"]
+  vm_hour_cap        = 12
+  egress_cap_gib     = 20
 }
 
 run "vm" {
@@ -61,6 +63,9 @@ run "vm" {
       strcontains(google_compute_instance.room_realtime.metadata["startup-script"], "systemd-run --unit=rt-guard") &&
       strcontains(google_compute_instance.room_realtime.metadata["rt-supervisor-main"], "from \"./core/supervisor.ts\"") &&
       strcontains(google_compute_instance.room_realtime.metadata["rt-supervisor-core"], "export function plan(") &&
+      strcontains(google_compute_instance.room_realtime.metadata["rt-supervisor-main"], "from \"./core/guards.ts\"") &&
+      strcontains(google_compute_instance.room_realtime.metadata["rt-supervisor-guards"], "export function guardState(") &&
+      strcontains(google_compute_instance.room_realtime.metadata["startup-script"], "md rt-supervisor-guards > /var/lib/rt/supervisor/core/guards.ts") &&
       can(regex("^node:26[^@]*@sha256:[0-9a-f]{64}$", google_compute_instance.room_realtime.metadata["rt-node-image"])) &&
       can(regex("^caddy:[0-9.]+@sha256:[0-9a-f]{64}$", google_compute_instance.room_realtime.metadata["rt-caddy-image"])) &&
       google_compute_instance.room_realtime.metadata["rt-previews"] == "false" &&
@@ -102,5 +107,29 @@ run "firewall_and_roles" {
   assert {
     condition     = google_dns_managed_zone_iam_member.vm_zone.managed_zone == "nonprod-game"
     error_message = "DNS rights only on its own zone."
+  }
+}
+
+run "cost_caps_in_metadata" {
+  command = plan
+
+  assert {
+    condition     = google_compute_instance.room_realtime.metadata["rt-vm-hour-cap"] == "12" && google_compute_instance.room_realtime.metadata["rt-egress-cap-gib"] == "20"
+    error_message = "The supervisor reads the VM-hour cap and the egress share from metadata (ADR-0013 → Cost guards)."
+  }
+}
+
+run "container_logs_parsed" {
+  command = plan
+
+  assert {
+    condition = (
+      google_compute_instance.room_realtime.metadata["google-logging-enabled"] == "true" &&
+      strcontains(google_compute_instance.room_realtime.metadata["startup-script"], "--log-driver json-file") &&
+      !strcontains(google_compute_instance.room_realtime.metadata["startup-script"], "gcplogs") &&
+      strcontains(google_compute_instance.room_realtime.metadata["rt-supervisor-core"], "Type: \"json-file\"") &&
+      !strcontains(google_compute_instance.room_realtime.metadata["rt-supervisor-core"], "Type: \"gcplogs\"")
+    )
+    error_message = "The VM's containers log through json-file and COS's logging agent, which parses JSON lines and their severity (#143); gcplogs sends them unparsed."
   }
 }

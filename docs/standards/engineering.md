@@ -22,7 +22,7 @@ The functional core is a fixed set of paths. They carry the purity rules below a
 | `packages/room-protocol/src/**` | platform wire protocol and its codec |
 | `packages/game-contract/src/core/**` | pure parts of the game contract |
 | `packages/release-manifest/src/core/**` | the release manifest's shape and the drain and hand-off decisions |
-| `apps/realtime-supervisor/src/core/**` | the realtime supervisor's decisions: containers, port blocks, routes, idle stop |
+| `apps/realtime-supervisor/src/core/**` | the realtime supervisor's decisions: containers, port blocks, routes, idle stop, cost guards (VM-hour cap, egress, brake) |
 | `packages/sync-*/src/core/**` | pure parts of the sync kits (`sync-event`, `sync-realtime`) |
 | `games/*/core/src/**` | each game's rules and simulation |
 | `games/*/definition/src/codec/**` | each game's pure snapshot and message codecs |

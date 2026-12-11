@@ -237,6 +237,15 @@ export const LABEL = "pet-game.realtime";
  */
 export const CADDY_ADMIN_SOCKET = "/caddy-admin/admin.sock";
 
+/**
+ * How every container on the VM logs: Docker's json-file driver, which Container-Optimized OS's
+ * logging agent (fluent-bit, `google-logging-enabled` in metadata) tails into Cloud Logging as
+ * `cos_containers`, parsing a JSON line into `jsonPayload` and taking its `severity`. Docker's
+ * `gcplogs` driver sent each line as an unparsed string with no severity, so no ERROR line reached
+ * Error Reporting (#143). Rotation keeps at most 30 MB per container on the 10 GB disk.
+ */
+export const CONTAINER_LOG_CONFIG = { Type: "json-file", Config: { "max-size": "10m", "max-file": "3" } } as const;
+
 /** The Docker Engine API body that creates the Caddy container. */
 export function caddyContainerSpec(image: string): Record<string, unknown> {
   return {
@@ -253,9 +262,42 @@ export function caddyContainerSpec(image: string): Record<string, unknown> {
         "/var/lib/rt/caddy-config:/config",
         `/var/lib/rt/caddy-admin:${CADDY_ADMIN_SOCKET.slice(0, CADDY_ADMIN_SOCKET.lastIndexOf("/"))}`,
       ],
-      LogConfig: { Type: "gcplogs", Config: {} },
+      LogConfig: CONTAINER_LOG_CONFIG,
     },
   };
+}
+
+/** A JSON value's object field, or `undefined`. */
+function field(value: unknown, name: string): unknown {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? Object.entries(value).find(([k]) => k === name)?.[1]
+    : undefined;
+}
+
+/** JSON with object keys sorted, so two equal values compare equal whatever their key order. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (typeof value === "object" && value !== null)
+    return `{${Object.entries(value)
+      .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`)
+      .join(",")}}`;
+  return JSON.stringify(value) ?? "null";
+}
+
+/**
+ * Whether the Caddy container Docker reports (`GET /containers/caddy/json`, parsed) differs from
+ * the one `caddyContainerSpec(image)` would create: another image, command or log driver. A Caddy
+ * from an older boot (gcplogs, #143) is replaced; that runs at boot, before any route is loaded.
+ */
+export function caddyNeedsReplace(inspected: unknown, image: string): boolean {
+  const spec = caddyContainerSpec(image);
+  const config = field(inspected, "Config");
+  return (
+    field(config, "Image") !== image ||
+    canonical(field(config, "Cmd")) !== canonical(spec["Cmd"]) ||
+    canonical(field(field(inspected, "HostConfig"), "LogConfig")) !== canonical(CONTAINER_LOG_CONFIG)
+  );
 }
 
 /** The Docker Engine API body that creates a room-server container (`POST /containers/create`). */
@@ -292,7 +334,7 @@ export function containerSpec(want: Want, block: number, vm: VmSettings): Record
     HostConfig: {
       NetworkMode: "host",
       RestartPolicy: { Name: "unless-stopped" },
-      LogConfig: { Type: "gcplogs", Config: {} },
+      LogConfig: CONTAINER_LOG_CONFIG,
     },
   };
 }

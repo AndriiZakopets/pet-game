@@ -78,6 +78,12 @@ locals {
   agent_reader      = "serviceAccount:agent-reader@${var.project_id}.iam.gserviceaccount.com"
   own_repository    = { project = module.releases.repository.project, location = module.releases.repository.location, name = var.image_repository.id }
   pull_repositories = var.release_repository == null ? [local.own_repository] : [local.own_repository, var.release_repository]
+  # ADR-0013 → Cost guards, item 1: each VM-hour cap costs less than the project's budget, and the
+  # egress shares leave the account's 200 GiB free Standard tier 20 GiB of slack.
+  cost_caps = {
+    prod    = { vm_hours = 80, egress_gib = 160 }
+    nonprod = { vm_hours = 12, egress_gib = 20 }
+  }
 }
 
 data "google_project" "this" {
@@ -135,6 +141,8 @@ module "realtime_pool" {
   # The site's hosts; each lineage's own web URL (a preview's channel) comes from its manifest.
   allowed_origins = ["https://${var.web_domain}", "https://${var.project_id}.web.app", "https://${var.project_id}.firebaseapp.com"]
   previews        = var.env == "nonprod"
+  vm_hour_cap     = local.cost_caps[var.env].vm_hours
+  egress_cap_gib  = local.cost_caps[var.env].egress_gib
 }
 
 # --- Grants on this environment's resources -----------------------------------------------
