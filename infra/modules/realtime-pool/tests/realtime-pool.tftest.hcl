@@ -118,3 +118,18 @@ run "cost_caps_in_metadata" {
     error_message = "The supervisor reads the VM-hour cap and the egress share from metadata (ADR-0013 → Cost guards)."
   }
 }
+
+run "container_logs_parsed" {
+  command = plan
+
+  assert {
+    condition = (
+      google_compute_instance.room_realtime.metadata["google-logging-enabled"] == "true" &&
+      strcontains(google_compute_instance.room_realtime.metadata["startup-script"], "--log-driver json-file") &&
+      !strcontains(google_compute_instance.room_realtime.metadata["startup-script"], "gcplogs") &&
+      strcontains(google_compute_instance.room_realtime.metadata["rt-supervisor-core"], "Type: \"json-file\"") &&
+      !strcontains(google_compute_instance.room_realtime.metadata["rt-supervisor-core"], "Type: \"gcplogs\"")
+    )
+    error_message = "The VM's containers log through json-file and COS's logging agent, which parses JSON lines and their severity (#143); gcplogs sends them unparsed."
+  }
+}

@@ -168,7 +168,7 @@ resource "google_project_iam_member" "vm" {
   for_each = toset([
     "roles/datastore.user", # room records, guard counters (ops/egress-*, ops/vm-hours-*)
     "roles/errorreporting.writer",
-    "roles/logging.logWriter", # Docker gcplogs
+    "roles/logging.logWriter", # COS's logging agent (cos_containers)
     "roles/monitoring.metricWriter",
   ])
 
@@ -271,22 +271,24 @@ resource "google_compute_instance" "room_realtime" {
   # Read by the startup script and the supervisor (apps/realtime-supervisor/src/main.ts). A change
   # applies in place, without a stop; the VM picks it up at its next boot.
   metadata = {
-    enable-oslogin       = "TRUE"
-    startup-script       = file("${path.module}/startup.sh")
-    rt-host              = var.hostname
-    rt-dns-zone          = var.dns_zone_name
-    rt-manifests         = join(",", [for m in var.manifests : "gs://${var.manifest_bucket}/${m}"])
-    rt-previews          = tostring(var.previews)
-    rt-idle-min          = tostring(var.idle_stop_minutes)
-    rt-allowed-origins   = join(",", var.allowed_origins)
-    rt-ice-servers       = join(",", var.ice_servers)
-    rt-caddy-image       = var.caddy_image
-    rt-node-image        = local.node_image
-    rt-supervisor-core   = file("${local.supervisor}/core/supervisor.ts")
-    rt-supervisor-main   = file("${local.supervisor}/main.ts")
-    rt-supervisor-guards = file("${local.supervisor}/core/guards.ts")
-    rt-vm-hour-cap       = tostring(var.vm_hour_cap)
-    rt-egress-cap-gib    = tostring(var.egress_cap_gib)
+    enable-oslogin = "TRUE"
+    # COS's logging agent sends the containers' json-file logs to Cloud Logging, parsed (#143).
+    google-logging-enabled = "true"
+    startup-script         = file("${path.module}/startup.sh")
+    rt-host                = var.hostname
+    rt-dns-zone            = var.dns_zone_name
+    rt-manifests           = join(",", [for m in var.manifests : "gs://${var.manifest_bucket}/${m}"])
+    rt-previews            = tostring(var.previews)
+    rt-idle-min            = tostring(var.idle_stop_minutes)
+    rt-allowed-origins     = join(",", var.allowed_origins)
+    rt-ice-servers         = join(",", var.ice_servers)
+    rt-caddy-image         = var.caddy_image
+    rt-node-image          = local.node_image
+    rt-supervisor-core     = file("${local.supervisor}/core/supervisor.ts")
+    rt-supervisor-main     = file("${local.supervisor}/main.ts")
+    rt-supervisor-guards   = file("${local.supervisor}/core/guards.ts")
+    rt-vm-hour-cap         = tostring(var.vm_hour_cap)
+    rt-egress-cap-gib      = tostring(var.egress_cap_gib)
   }
 
   lifecycle {

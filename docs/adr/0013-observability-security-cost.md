@@ -48,7 +48,7 @@
 - **Logs: Cloud Logging.** Structured JSON (`engineering.md` → Observability). Retention **30 days** (the free default).
   - No log line per tick or per message. Hot paths feed metrics; invalid input is logged as a summary, at most one line per connection per 10 s.
   - An exclusion filter on `_Default` drops Cloud Run request logs except `status >= 500` and failed WebSocket upgrades: they carry client IPs and are the largest automatic volume.
-  - The VM's containers log through Docker's `gcplogs` driver.
+  - The VM's containers log through Docker's json-file driver, which Container-Optimized OS's logging agent sends to Cloud Logging (`google-logging-enabled`), parsed as structured JSON. *(Amended 2026-12-11, #143: Docker's `gcplogs` driver sent each line as an unparsed string with no severity, so no error reached Error Reporting.)*
 - **Metrics: Cloud Monitoring.** Free system metrics for Cloud Run, Compute Engine and Firestore. The engineering standard's key metrics as custom metrics (OpenTelemetry exporter or log-based counters), 60 s interval, labels `env`, `pool`, `build`, `game` only; never `roomId` or `playerId`. Budget: ≤ 150 MiB a month for the billing account.
 - **Errors: Error Reporting** for the server (structured `ERROR` lines with stacks) and the browser (posted to the standard pool's `/api/client-errors`, ≤ 4 KB, sampled, rate-limited, no IP, logged as `ReportedErrorEvent`). Error Reporting's new-error emails are the main alarm.
 - **Traces:** Cloud Run's automatic traces only; manual spans only on HTTP API calls when a question needs them; never in the tick loop.
@@ -140,7 +140,7 @@ Copied into each task's Notes on acceptance (2026-12-06).
 
 - **task-12:**
   - `infra/bootstrap/`: budgets `infra-total` (G = $10), `prod` ($7), `nonprod` ($1.50) with the thresholds above, topic `budget-alerts`, Cloud Run spend-cap budgets ($1 / $0.50), CPU quota changes (4 / 2 vCPUs); the guard function and its identity (brake at each project budget; kill switch at G in `SIMULATE_DEACTIVATION` mode until tested in nonprod; narrowest role that can unlink billing).
-  - Logging: `_Default` exclusion for Cloud Run request logs, 30-day retention, Docker `gcplogs` on the VM.
+  - Logging: `_Default` exclusion for Cloud Run request logs, 30-day retention, the VM's containers logging through COS's logging agent (amended 2026-12-11; was Docker `gcplogs`).
   - Custom metrics, dashboards, ≤ 3 alert metric references, uptime checks on web and `/health`.
   - `/api/client-errors`; server errors with stacks.
   - VM-hour cap (80 h / 12 h; "busy" and wind-down from cap − 0.75 h), egress guard (160 / 20 GiB), brake flag; all use the lobby's "busy" state.
@@ -181,4 +181,5 @@ Copied into each task's Notes on acceptance (2026-12-06).
 ## Revision log
 
 - 2026-12-06, accepted (see Owner's verdict).
+- 2026-12-11, amended in place ([#143](https://github.com/AndriiZakopets/pet-game/issues/143), PR #214, ADR-0025's rule; decided by agent, owner to confirm): the VM's containers log through COS's logging agent and Docker's json-file driver instead of `gcplogs`, which left JSON lines unparsed.
 - 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): Cost guards item 6 follows ADR-0011 (CI levers optional, never keyed to a usage mark); the budget consequence follows ADR-0010 (C independent of the AI subscription, no VAT contingency).

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   BUILD_PATTERN,
   CADDY_ADMIN_SOCKET,
+  CONTAINER_LOG_CONFIG,
   EMPTY_REMOVE_MS,
   PORT_BLOCKS,
   STREAM_CLOSE_DELAY,
@@ -272,6 +273,15 @@ describe("plan", () => {
 });
 
 describe("containerSpec", () => {
+  it("logs every container through json-file, which COS's logging agent parses (never gcplogs)", () => {
+    const vm = { host: "h", project: "p", allowedOrigins: [], iceServers: [] };
+    const room = containerSpec(want("staging", "b1"), 0, vm)["HostConfig"];
+    const caddy = caddyContainerSpec("caddy:2@sha256:" + "0".repeat(64))["HostConfig"];
+    expect(room).toMatchObject({ LogConfig: CONTAINER_LOG_CONFIG });
+    expect(caddy).toMatchObject({ LogConfig: CONTAINER_LOG_CONFIG });
+    expect(CONTAINER_LOG_CONFIG).toEqual({ Type: "json-file", Config: { "max-size": "10m", "max-file": "3" } });
+  });
+
   it("runs the build on the host network with its block's ports, path and the lineage's origins", () => {
     const w = { ...want("pr-7", "b1"), webOrigins: ["https://p--pr-7-x.web.app"] };
     const spec = containerSpec(w, 2, {

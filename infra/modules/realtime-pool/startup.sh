@@ -47,7 +47,8 @@ for attempt in 1 2 3 4 5; do docker pull --quiet "$node_image" > /dev/null && br
 
 docker ps -aq --filter label=pet-game.realtime=room-server | xargs -r docker rm -f > /dev/null
 docker rm -f rt-supervisor > /dev/null 2>&1 || true
-docker run -d --name rt-supervisor --restart unless-stopped --network host --log-driver gcplogs \
+docker run -d --name rt-supervisor --restart unless-stopped --network host \
+  --log-driver json-file --log-opt max-size=10m --log-opt max-file=3 \
   -v /var/run/docker.sock:/var/run/docker.sock -v /var/lib/rt/supervisor:/supervisor:ro \
   -v /var/lib/rt/caddy-admin:/caddy-admin -v /var/lib/rt/state:/state \
   "$node_image" node /supervisor/main.ts > /dev/null
