@@ -1,0 +1,25 @@
+# Changelog
+
+## 0.1.0 (2026-12-11)
+
+
+### Features
+
+* **infra:** add log retention and exclusion, the cost dashboard and prod uptime alerts ([#215](https://github.com/AndriiZakopets/pet-game/issues/215)) ([1537ec1](https://github.com/AndriiZakopets/pet-game/commit/1537ec119f2438f630c97246b3aacc4535e907f8))
+* **infra:** add the budget guard function with the kill switch in simulate mode ([#213](https://github.com/AndriiZakopets/pet-game/issues/213)) ([52a939f](https://github.com/AndriiZakopets/pet-game/commit/52a939f5f5e277021b56a147a7ded80f0103730a))
+* **infra:** run realtime builds side by side on the VM ([#187](https://github.com/AndriiZakopets/pet-game/issues/187)) ([ed5aab2](https://github.com/AndriiZakopets/pet-game/commit/ed5aab20e22e96977363914c7f93387d9a7d6cdc))
+* **observability:** room-server metrics line, busy count and browser error reports ([#218](https://github.com/AndriiZakopets/pet-game/issues/218)) ([74ab46d](https://github.com/AndriiZakopets/pet-game/commit/74ab46dd100c9089bb6b8324567b93863b312e71))
+* **realtime:** count VM hours and egress in the supervisor and stop at the caps ([#214](https://github.com/AndriiZakopets/pet-game/issues/214)) ([3ea0e5f](https://github.com/AndriiZakopets/pet-game/commit/3ea0e5feaaf8d9ac621863477d35497d67571d04))
+* **release:** carry web assets, test the release order, sweep stale previews ([#189](https://github.com/AndriiZakopets/pet-game/issues/189)) ([cb12c4e](https://github.com/AndriiZakopets/pet-game/commit/cb12c4ecb6a169fccfb33eea654a9edee19469b3))
+* **room-server:** move rooms in a game to the new build at a safe point ([#192](https://github.com/AndriiZakopets/pet-game/issues/192)) ([69f10f0](https://github.com/AndriiZakopets/pet-game/commit/69f10f0bd0b2d24d374f52b593028475addb5800))
+
+
+### Bug Fixes
+
+* **ci:** check out file contents where the release plan diffs commits ([#188](https://github.com/AndriiZakopets/pet-game/issues/188)) ([7d7d1de](https://github.com/AndriiZakopets/pet-game/commit/7d7d1de2aa778fc8109f6356ee371f70bf4ade7e))
+* **ci:** run a preview cleanup's Hosting commands where firebase.json is ([#186](https://github.com/AndriiZakopets/pet-game/issues/186)) ([7cfb7db](https://github.com/AndriiZakopets/pet-game/commit/7cfb7db0d91bc418af97ffe984ae2b7da8fc2072))
+* **ci:** write a release's room-server candidates before the dark revision starts ([#184](https://github.com/AndriiZakopets/pet-game/issues/184)) ([e9d18ac](https://github.com/AndriiZakopets/pet-game/commit/e9d18ac49414b4516ad0f69eadf46f4da6fe65f4))
+* **deps:** repair the lockfile's budget-guard entries after [#217](https://github.com/AndriiZakopets/pet-game/issues/217)'s yaml ([#221](https://github.com/AndriiZakopets/pet-game/issues/221)) ([c79531d](https://github.com/AndriiZakopets/pet-game/commit/c79531d080675f0a3cc5500c2ddb585983f5d1c8))
+* **realtime:** wait 30 s before removing a drained room server; Form B nits ([#208](https://github.com/AndriiZakopets/pet-game/issues/208)) ([7ee66b1](https://github.com/AndriiZakopets/pet-game/commit/7ee66b198f1a2eb743d974710a08493fa89c83da))
+* **release:** keep WebSockets across Caddy reloads; Form B verdicts per room server ([#206](https://github.com/AndriiZakopets/pet-game/issues/206)) ([5727725](https://github.com/AndriiZakopets/pet-game/commit/5727725851171f853c3ef42bf09cdace473861a7))
+* **release:** play a realtime game in the staging smoke ([#199](https://github.com/AndriiZakopets/pet-game/issues/199)) ([e7abb9f](https://github.com/AndriiZakopets/pet-game/commit/e7abb9fe4c49a1fae69d4120a2e808b3b73a3590))
