@@ -1,6 +1,6 @@
-# Cost guards that live in the bootstrap (ADR-0013 → Cost guards). The guard function itself
-# (cost brake, Cloud Run spend caps, kill switch in SIMULATE_DEACTIVATION mode) is #143; it runs as
-# the identity below and reads the `budget-alerts` topic (budgets.tf).
+# Cost guards that live in the bootstrap (ADR-0013 → Cost guards). The guard function (cost
+# brake, Cloud Run spend caps, kill switch in SIMULATE_DEACTIVATION mode) runs as the identity
+# below and is deployed in guard-function.tf, on the `budget-alerts` topic (budgets.tf).
 
 # --- CPU quota (ADR-0013, item 1: 4 vCPUs in prod, 2 in nonprod, in the region) ---------------
 # The realtime VM is a t2d-standard-1, and T2D has its own CPU pool next to the general `CPUS`
@@ -50,8 +50,8 @@ resource "google_service_account" "budget_guard" {
 
 locals {
   # Project Billing Manager holds resourcemanager.projects.deleteBillingAssignment: unlinking
-  # billing from the project, the narrowest predefined role that can (ADR-0013, item 5). #143
-  # confirms in nonprod, with SIMULATE_DEACTIVATION, that no billing-account role is also needed.
+  # billing from the project, the narrowest predefined role that can (ADR-0013, item 5). The
+  # simulate test in nonprod (#143) checks with testIamPermissions that the guard holds it.
   # Datastore user: the guard writes `ops/brake` in each project's Firestore.
   budget_guard_roles = ["roles/billing.projectManager", "roles/datastore.user"]
 
@@ -68,12 +68,5 @@ resource "google_project_iam_member" "budget_guard" {
 
   project = google_project.env[each.value.env].project_id
   role    = each.value.role
-  member  = google_service_account.budget_guard.member
-}
-
-resource "google_pubsub_topic_iam_member" "budget_guard_subscriber" {
-  project = google_pubsub_topic.budget_alerts.project
-  topic   = google_pubsub_topic.budget_alerts.name
-  role    = "roles/pubsub.subscriber"
   member  = google_service_account.budget_guard.member
 }

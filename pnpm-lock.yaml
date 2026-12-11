@@ -343,6 +343,21 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
 
+  apps/budget-guard:
+    devDependencies:
+      '@fast-check/vitest':
+        specifier: 'catalog:'
+        version: 0.6.1(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)))
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.11.0
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+
   apps/realtime-supervisor:
     devDependencies:
       '@fast-check/vitest':

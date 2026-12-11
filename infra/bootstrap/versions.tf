@@ -5,6 +5,11 @@ terraform {
   required_version = "~> 1.13.0"
 
   required_providers {
+    # Zips the guard function's source (guard-function.tf).
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.7"
+    }
     google = {
       source  = "hashicorp/google"
       version = "~> 8.12"

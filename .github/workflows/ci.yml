@@ -110,8 +110,9 @@ jobs:
             push) git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null && base="$PUSH_BEFORE" || true ;;
           esac
           if [ -z "$base" ] || ! git diff --quiet "$base" HEAD -- pnpm-lock.yaml; then lockfile=true; else lockfile=false; fi
-          # infra/modules/realtime-pool reads the supervisor's sources and the realtime Dockerfile's Node image.
-          if [ -z "$base" ] || ! git diff --quiet "$base" HEAD -- infra .github/workflows/ci.yml apps/realtime-supervisor/src apps/room-server-realtime/Dockerfile; then infra=true; else infra=false; fi
+          # infra/modules/realtime-pool reads the supervisor's sources and the realtime Dockerfile's Node image;
+          # infra/bootstrap zips the guard function's sources.
+          if [ -z "$base" ] || ! git diff --quiet "$base" HEAD -- infra .github/workflows/ci.yml apps/realtime-supervisor/src apps/budget-guard/src apps/budget-guard/deploy apps/room-server-realtime/Dockerfile; then infra=true; else infra=false; fi
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "lockfile_changed=$lockfile" >> "$GITHUB_OUTPUT"
           echo "infra=$infra" >> "$GITHUB_OUTPUT"

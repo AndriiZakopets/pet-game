@@ -49,6 +49,7 @@ One line per domain term: the preferred word, what it means here, the words to a
 ## Cost guards
 
 - **cost brake** — the `ops/brake` flag a guard function sets when a project reaches its budget: no new rooms ("busy"), running rooms wind down; only the owner lifts it. Avoid: kill switch (that disables billing). → [ADR-0013](adr/0013-observability-security-cost.md)
+- **Cloud Run spend cap** — the `prod-cloud-run` / `nonprod-cloud-run` budget at whose 100 % the guard function sets `ops/cloud-run-cap` in the project: the standard pool takes no new rooms; open sockets finish. Avoid: brake (that is the whole project's budget). → [ADR-0013](adr/0013-observability-security-cost.md)
 - **kill switch** — the guard that detaches billing from both projects at the Google Cloud budget G; every room drops. Avoid: brake. → [ADR-0013](adr/0013-observability-security-cost.md)
 - **VM-hour cap** — the monthly limit on realtime VM hours per project (80 h prod, 12 h nonprod); "busy" and wind-down start 0.75 h before it. → [ADR-0013](adr/0013-observability-security-cost.md)
 - **egress guard** — the realtime supervisor's monthly sent-bytes counter; at its share of the 200 GiB free tier the VM takes no new rooms. → [ADR-0013](adr/0013-observability-security-cost.md)
