@@ -39,7 +39,7 @@ How agents (and humans) work in this repository: which instructions load when, t
 
 | Subagent | Tools | Model | Role |
 |---|---|---|---|
-| `reviewer` | Read, Grep, Glob, read-only Bash | default (`opus`, `medium`); light per call for docs-only PRs (Model and session 2) | review a diff against the task criteria and standards; findings only |
+| `reviewer` | Read, Grep, Glob, read-only Bash | default (`opus`, `medium`); light per call for low-risk PRs (Model and session 2) | review a diff against the task criteria and standards; findings only |
 | `source-fetcher` | WebFetch, WebSearch | light (`sonnet`, `medium`) | fetch primary sources; facts with URL, access date and `unverified` marks |
 
 Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or decision; `work-task` picks one. Tools without subagents run the same procedure inline (the skill says how).
@@ -64,7 +64,7 @@ Lanes (ADR-0010 section 3): **S** small change, **F** feature, **R** research or
    | Fetching sources (`source-fetcher`), exploration searches | light |
    | One short, self-contained question behind a choice the decision policy marks costly to reverse (a design or security choice, an ADR's key trade-off, a hard netcode or consistency bug) | heavy |
 
-   **Docs-only** means every changed file is Markdown and none is an agent instruction or rule: nothing in `AGENTS.md`, `docs/standards/`, `docs/adr/`, `.claude/` (skills, agents, hooks, settings), `.githooks/` or `.github/`. A change or PR that touches those is reviewed on the default role (orchestrator's decision, 2026-12-10, delegated by the owner). Check a PR with `gh pr diff <n> --name-only`.
+   **Low-risk** means docs-only, or config that takes effect only through the owner's apply (`infra/bootstrap`). **Docs-only** means every changed file is Markdown and none is an agent instruction or rule: nothing in `AGENTS.md`, `docs/standards/`, `docs/adr/`, `.claude/` (skills, agents, hooks, settings), `.githooks/` or `.github/`. A change or PR that touches those is reviewed on the default role (orchestrator's decision, 2026-12-10, delegated by the owner). Check a PR with `gh pr diff <n> --name-only`.
 
    Heavy is rare and runs on small context only: a separate subagent call or thread that receives the question and the few files it needs, started by the task agent or the orchestrator. It is never a chat's or the orchestrator's model and never gets a whole task's or epic's context; the orchestrator lists each use in its batch summary. In Claude Code: an `Agent` call with `model: opus` and `effort: high` (the per-call `effort` needs Claude Code v2.1.292 or later); `CLAUDE_CODE_EFFORT_LEVEL` and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, when set, override the roles.
 

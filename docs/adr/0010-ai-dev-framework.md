@@ -65,7 +65,7 @@ Every piece of work starts from a task: a GitHub issue (ADR-0009), or a task fil
 | 6. Verify by running it | ✓ | ✓ | — | `run-task` | session model |
 | 7. Docs sweep | ✓ | ✓ | ✓ | `docs-sweep` | session model |
 | 8. PR, then green CI | ✓ | ✓ | ✓ | `open-pr` | session model |
-| 9. Review in a fresh context, fix (one round; a second only for a blocker, amended 2026-12-11 by ADR-0021), merge | ✓ | ✓ | ✓ (the Proposed ADR waits for the owner) | `review-change` | `reviewer` subagent: default; light for docs-only PRs |
+| 9. Review in a fresh context, fix (one round; a second only for a blocker, amended 2026-12-11 by ADR-0021), merge | ✓ | ✓ | ✓ (the Proposed ADR waits for the owner) | `review-change` | `reviewer` subagent: default; light for low-risk PRs |
 | 10. Owner verdict on an ADR | — | if step 4 ran | ✓ | `accept-adr` | session model |
 
 The "Model role" column names the roles in [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Model and session 2 (default: Opus, medium effort; light: Sonnet). A role is applied by the model a chat starts on, or by a subagent's own `model` and `effort`; never by switching models inside one chat. The owner overrides it per task with a `Model:` line in the issue's Notes.
