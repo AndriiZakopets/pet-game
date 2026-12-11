@@ -369,3 +369,65 @@ run "alert_email_given" {
     error_message = "With alert_email the uptime alerts email it."
   }
 }
+
+run "guard_function" {
+  command = plan
+
+  assert {
+    condition     = google_cloudfunctions2_function.budget_guard.project == "test-prod" && google_cloudfunctions2_function.budget_guard.event_trigger[0].event_type == "google.cloud.pubsub.topic.v1.messagePublished" && google_cloudfunctions2_function.budget_guard.event_trigger[0].pubsub_topic == "projects/test-prod/topics/budget-alerts"
+    error_message = "The guard function runs in prod on every budget-alerts message."
+  }
+
+  assert {
+    condition     = google_cloudfunctions2_function.budget_guard.service_config[0].service_account_email == "mock@test.iam.gserviceaccount.com" && google_cloudfunctions2_function.budget_guard.event_trigger[0].service_account_email == "mock@test.iam.gserviceaccount.com"
+    error_message = "The guard function runs and receives its events as budget-guard."
+  }
+
+  assert {
+    condition     = google_cloudfunctions2_function.budget_guard.service_config[0].max_instance_count == 1 && google_cloudfunctions2_function.budget_guard.service_config[0].ingress_settings == "ALLOW_INTERNAL_ONLY"
+    error_message = "One instance at most, reachable only from inside Google Cloud."
+  }
+
+  assert {
+    condition     = google_cloudfunctions2_function.budget_guard.service_config[0].environment_variables["SIMULATE_DEACTIVATION"] == "true" && google_cloudfunctions2_function.budget_guard.service_config[0].environment_variables["PROD_PROJECT"] == "test-prod" && google_cloudfunctions2_function.budget_guard.service_config[0].environment_variables["NONPROD_PROJECT"] == "test-nonprod"
+    error_message = "The kill switch simulates until it is armed."
+  }
+
+  assert {
+    condition     = alltrue([for f in ["package.json", "package-lock.json", "src/index.ts", "src/core/guard.ts"] : contains(keys(local.guard_source_files), f)]) && length(local.guard_source_files) == 4
+    error_message = "The source archive holds the function's package.json and sources, no tests."
+  }
+
+  assert {
+    condition     = alltrue([for s in ["cloudfunctions.googleapis.com", "cloudbuild.googleapis.com", "eventarc.googleapis.com"] : contains(local.services, s)])
+    error_message = "The function's APIs are enabled."
+  }
+
+  assert {
+    condition     = toset(keys(google_project_iam_member.guard_build)) == toset(["roles/logging.logWriter", "roles/artifactregistry.writer"])
+    error_message = "The build identity writes build logs and the image, nothing more."
+  }
+
+  assert {
+    condition     = google_project_iam_member.budget_guard_event_receiver.project == "test-prod" && google_project_iam_member.budget_guard_event_receiver.role == "roles/eventarc.eventReceiver" && google_project_iam_member.budget_guard_event_receiver.member == "serviceAccount:mock@test.iam.gserviceaccount.com"
+    error_message = "budget-guard receives Eventarc events in prod only."
+  }
+
+  assert {
+    condition     = google_cloud_run_v2_service_iam_member.budget_guard_invoker.role == "roles/run.invoker" && google_cloud_run_v2_service_iam_member.budget_guard_invoker.name == "budget-guard" && google_cloud_run_v2_service_iam_member.budget_guard_invoker.member == "serviceAccount:mock@test.iam.gserviceaccount.com"
+    error_message = "budget-guard may invoke only its own function's service."
+  }
+}
+
+run "kill_switch_armed" {
+  command = plan
+
+  variables {
+    kill_switch_armed = true
+  }
+
+  assert {
+    condition     = google_cloudfunctions2_function.budget_guard.service_config[0].environment_variables["SIMULATE_DEACTIVATION"] == "false"
+    error_message = "Arming the kill switch turns simulation off."
+  }
+}

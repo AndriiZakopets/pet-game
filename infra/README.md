@@ -4,7 +4,7 @@ Google Cloud infrastructure as code (ADR-0007 → IaC, ADR-0013 → Cost guards,
 
 | Directory | What | Applied by |
 |---|---|---|
-| `bootstrap/` | projects, billing link, APIs, budgets and `budget-alerts`, CPU quota caps, log retention and exclusion, the cost dashboard, prod uptime checks and alerts once `prod_uptime_checks` is on (`observability.tf`), state bucket, workload identity federation, `deploy-release` / `deploy-preview`, `budget-guard`, `agent-reader` (the MCP deny policy only with an organization, `mcp_deny_policy`) | the owner, by hand, once ([runbook](../docs/runbooks/infra-bootstrap.md)) |
+| `bootstrap/` | projects, billing link, APIs, budgets and `budget-alerts`, CPU quota caps, log retention and exclusion, the cost dashboard, prod uptime checks and alerts once `prod_uptime_checks` is on (`observability.tf`), state bucket, workload identity federation, `deploy-release` / `deploy-preview`, the guard function `budget-guard` (`apps/budget-guard`), `agent-reader` (the MCP deny policy only with an organization, `mcp_deny_policy`) | the owner, by hand, once ([runbook](../docs/runbooks/infra-bootstrap.md)) |
 | `envs/prod/`, `envs/nonprod/` | one `modules/environment` each: everything inside a project | CI only: `release.yml` as `deploy-release` ([#141](https://github.com/AndriiZakopets/pet-game/issues/141)); pull requests plan read-only as `deploy-preview` |
 | `modules/environment/` | composes the modules below and the grants on their resources | |
 | `modules/room-store/` | Firestore `(default)` and the TTL policy on `rooms.expireAt` | |
@@ -35,4 +35,5 @@ Runs `tofu fmt -check`, then for every root and module `tofu init -backend=false
 - **Versions:** providers are pinned by the roots' `.terraform.lock.hcl` (modules use their root's; their own lock files are git-ignored) and bumped monthly by Dependabot (`.github/dependabot.yml` → `opentofu`). The OpenTofu binary is pinned in `ci.yml` and `release.yml` (`TOFU_VERSION`, `TOFU_SHA256`) and in each root's `required_version`, and bumped by hand.
 - **The realtime VM's software** is metadata: `modules/realtime-pool/startup.sh` and the supervisor's sources (`apps/realtime-supervisor/src`), so a change there plans as an in-place metadata update that the VM picks up at its next boot (`ci.yml` → `infra` runs for those paths too).
 - **Observability lives in the bootstrap** (`bootstrap/observability.tf`, #143): logs, the guard metric, dashboards, uptime checks and alerts change rarely, and outside the environments pull-request plans need no logging or monitoring reads.
-- **Not here yet:** the guard function and the room servers' own metrics (#143).
+- **The guard function's source** (`apps/budget-guard`) is zipped by `bootstrap/guard-function.tf`; a change there redeploys the function at the owner's next bootstrap apply (runbook → step 13).
+- **Not here yet:** the room servers' own metrics (#143).

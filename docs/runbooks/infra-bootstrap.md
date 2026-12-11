@@ -1,6 +1,6 @@
 # Infrastructure bootstrap (owner, once)
 
-The owner applies `infra/bootstrap/` once, by hand, with their own Google login (ADR-0007 → IaC). It creates what CI cannot create for itself: the two projects, the billing link, the budgets and the budget alert topic, the CPU quota caps, the IaC state bucket, workload identity federation for GitHub Actions, the deploy identities, the guard function's identity and the read-only `agent-reader` accounts. Everything else (`infra/envs/nonprod`, `infra/envs/prod`) is applied only by CI, as `deploy-release`, once the pipelines exist ([#141](https://github.com/AndriiZakopets/pet-game/issues/141)). Agents never apply anything.
+The owner applies `infra/bootstrap/` once, by hand, with their own Google login (ADR-0007 → IaC). It creates what CI cannot create for itself: the two projects, the billing link, the budgets and the budget alert topic, the CPU quota caps, the IaC state bucket, workload identity federation for GitHub Actions, the deploy identities, the guard function with its identity and the read-only `agent-reader` accounts. Everything else (`infra/envs/nonprod`, `infra/envs/prod`) is applied only by CI, as `deploy-release`, once the pipelines exist ([#141](https://github.com/AndriiZakopets/pet-game/issues/141)). Agents never apply anything.
 
 Layout, checks and conventions: [`infra/README.md`](../../infra/README.md).
 
@@ -150,6 +150,34 @@ CI applies `infra/envs/prod` first and then `infra/envs/nonprod` (nonprod's Clou
 2. **Web hostnames:** the records Firebase asks for to serve `game.snailz3.com` (prod) and `staging.game.snailz3.com` (nonprod), shown in the Firebase console → Hosting → the custom domain, or in the environment's `tofu output` (`web.required_dns_updates`).
 3. **CAA for `game.snailz3.com`** (ADR-0013 → Hardening): `0 issue "letsencrypt.org"` and `0 issue "pki.goog"`.
 
+### 13. The guard function: simulate test, then arm the kill switch
+
+The bootstrap deploys the guard function `budget-guard` (ADR-0013 → Cost guards, items 3–5; source `apps/budget-guard`) with the kill switch in simulate mode. It reads every budget update on `budget-alerts`: `prod` or `nonprod` at 100 % actual sets `ops/brake` in that project's Firestore, `prod-cloud-run` or `nonprod-cloud-run` at 100 % sets `ops/cloud-run-cap`, and `infra-total` at 100 % actual detaches billing from nonprod, then prod. Each action logs an `ERROR`, which Error Reporting emails you about the first time (a new error group, or one marked resolved that comes back).
+
+Before arming it, test it with two synthetic messages (they need your login; the agent cannot publish):
+
+```sh
+P=snailz3-game-prod N=snailz3-game-nonprod
+# 1. Kill switch, simulated: nothing is detached.
+gcloud pubsub topics publish budget-alerts --project=$P --attribute=schemaVersion=1.0,budgetId=test \
+  --message='{"budgetDisplayName":"infra-total","costAmount":10,"budgetAmount":10,"currencyCode":"USD","costIntervalStart":"2026-12-01T08:00:00Z"}'
+# 2. The brake in nonprod: sets the real ops/brake in nonprod's Firestore.
+gcloud pubsub topics publish budget-alerts --project=$P --attribute=schemaVersion=1.0,budgetId=test \
+  --message='{"budgetDisplayName":"nonprod","costAmount":1.5,"budgetAmount":1.5,"currencyCode":"USD","costIntervalStart":"2026-12-01T08:00:00Z"}'
+# Read what it did (about a minute later).
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="budget-guard" AND jsonPayload.component="budget-guard"' \
+  --project=$P --freshness=15m --format='value(jsonPayload.message,jsonPayload.holdsDetachPermission)'
+# Lift the test brake.
+curl -fsS -X DELETE -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "x-goog-user-project: $N" \
+  "https://firestore.googleapis.com/v1/projects/$N/databases/(default)/documents/ops/brake"
+```
+
+The test passes when the log shows `kill switch (SIMULATE_DEACTIVATION): would detach billing from <nonprod>` and then `<prod>`, each with `holdsDetachPermission` `true`, and `cost brake on in <nonprod>`. If `holdsDetachPermission` is `false`, Project Billing Manager is not enough: tell the agent, which adds a billing-account role here. Then arm it: set `kill_switch_armed = true` in `infra/bootstrap/terraform.tfvars` through a pull request, and after it merges apply as in [Later changes](#later-changes-to-the-bootstrap). Only for a one-off apply, `export TF_VAR_kill_switch_armed=true` does the same, but a later apply from a fresh shell without it silently disarms the switch; keep the committed value as the source of truth.
+
+Keeping the guard in the bootstrap stops a routine CI apply from changing its code or settings; it is not a privilege boundary. `deploy-release` is an editor in prod (and can grant roles there), and once the switch is armed any prod editor can trip it by publishing a forged `infra-total` message to `budget-alerts`. The brake is lifted only by you: delete `ops/brake` (or `ops/cloud-run-cap`) in the project's Firestore once the cause is fixed, then mark its error group resolved in Error Reporting. Error Reporting emails only for a new error group or one that comes back after being resolved, so an unresolved group stays silent the next time the brake fires. Do the same after the simulate test.
+
+On the first apply, if the function's build fails with a permission error on a `gcf-v2-sources-*` bucket, `guard-build` also needs object read there (unverified; `infra/bootstrap/guard-function.tf` says so): tell the agent, which adds the grant.
+
 ## What the bootstrap creates
 
 | Resource | Where | Monthly cost |
@@ -161,7 +189,8 @@ CI applies `infra/envs/prod` first and then `infra/envs/nonprod` (nonprod's Clou
 | CPU quota caps: 4 vCPUs in prod, 2 in nonprod, in `europe-central2` | both | $0 |
 | State bucket `<prod>-tofu-state` (versioned, last 30 versions) | prod | < $0.01 (KBs) |
 | Workload identity pool `github`, provider `github-actions` | prod | $0 |
-| Service accounts `deploy-release`, `deploy-preview`, `budget-guard`, `agent-reader` ×2 and their roles; custom role `planReader` (configuration reads for pull-request plans) | both | $0 |
+| Service accounts `deploy-release`, `deploy-preview`, `budget-guard`, `guard-build`, `agent-reader` ×2 and their roles; custom role `planReader` (configuration reads for pull-request plans) | both | $0 |
+| Guard function `budget-guard` (Cloud Run function, Eventarc trigger on `budget-alerts`), its source bucket `<prod>-guard-source` and image in `gcf-artifacts` | prod | ≈ $0–0.02 (a few hundred calls a month, inside the 2 M free; one build per source change, inside Cloud Build's free minutes; the image may add ≈ $0.02 above Artifact Registry's free 0.5 GB) |
 | Logging: `_Default` kept 30 days, exclusion `cloud-run-requests` (Cloud Run request logs except status ≥ 500 and failed WebSocket upgrades); log-based metric `cost_guard_events`; dashboard "Cost and guards" | both | $0 (inside the free 50 GiB of logs and 150 MiB of metrics) |
 | With `TF_VAR_prod_uptime_checks=true` only: uptime checks `prod web` (`game.snailz3.com`) and `prod health` (the standard pool's `/health`), every 5 minutes from 3 regions (Europe, USA, Asia Pacific); alert policies "prod web is down" and "prod health is down" emailing `TF_VAR_alert_email` | prod | $0 until 2027-09-01, then ≈ $0.70 (2 alert metric references at $0.35, ADR-0013); uptime checks 2 × 3 regions × 12 an hour ≈ 53,000 runs a month, inside the free 1 million |
 | **Total** | | **≈ $0** (≈ $0.70 from 2027-09) |

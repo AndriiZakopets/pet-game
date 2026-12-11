@@ -1,0 +1,10 @@
+{
+  "name": "budget-guard",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "@google-cloud/functions-framework": "5.0.5"
+  }
+}
