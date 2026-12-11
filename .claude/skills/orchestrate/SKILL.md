@@ -75,31 +75,32 @@ Red checks, a wrong `closes`, or a head that differs from the one reported: send
 
 ## 4. Review rounds
 
-Run `review-change` steps 1–2 yourself: a new reviewer per round with the round-1 or round-k prompt, on the light model for a docs-only PR as `ai-agents.md` → Model and session 2 defines it (`gh pr diff <n> --name-only`) and the default otherwise, and read its `VERDICT:` line. Then:
+Run `review-change` steps 1–2 yourself: a reviewer with the round-1 prompt (a round 2 only after a blocker, `review-change` step 4), on the light model for a low-risk PR as `ai-agents.md` → Model and session 2 defines it (`gh pr diff <n> --name-only`) and the default otherwise, and read its `VERDICT:` line. Then:
 
 - `VERDICT: fix`: relay the findings to the task agent:
 
   ```text
   Review round <k> of PR #<n>, head <sha>: VERDICT fix. Findings, verbatim:
   <findings>
-  Fix every blocker and should-fix or answer it on the PR with evidence; fix quick nits; record the round in the PR body;
+  Fix every blocker and should-fix or answer it on the PR with evidence; fix quick nits, list the rest in one follow-up issue; record the round in the PR body;
   push, wait for green checks, and reply with the new head SHA and, per finding, the commit or PR comment that addresses it.
   ```
 
-  Its reply is what the round-(k+1) prompt lists after each finding.
-- After round 3 with a blocker or should-fix open: owner question (step 6).
+  Its reply is what the round-2 prompt lists after each finding, when there is a round 2.
+- **Blocker in round 1:** a round 2 on the fixed head, the last one. **Should-fix only:** no new round; once the checks are green on the new head, read `git diff <reviewed-sha>..<head>` yourself and merge when it addresses each finding.
+- After round 2 with a blocker open: owner question (step 6).
 - **Dependabot PR:** the reviewer gets "task issue: none, check it against ADR-0020 and green CI". On `VERDICT: fix`, or red CI from step 1, either create an issue for the fix and start a task agent on it (step 2); it takes the update in its own `run-task` PR and, after that PR merges, closes the Dependabot PR with a comment naming it; or, when the update is not worth taking now, close the PR with `@dependabot ignore this major version` (or `minor`) and say why in the summary (ADR-0020 → Decision 6).
 - `ready` or `owner — …`: step 5.
 
 ## 5. Merge or hold
 
-Run `review-change` step 5 (merge checklist, `gh pr merge <n> --squash --match-head-commit <sha>`) or step 6 (hold for the owner). Ask the task agent to record it with a `Stage:` comment, and to continue with the next PR when the plan splits the task. Once it replies that the task is finished (no further PR), run `pnpm worktrees:prune --apply` from your own worktree (`ai-agents.md` → Task lifecycle 9): it removes the worktrees of tasks and reviews idle for the idle window (24 hours), so this task's go in a later run. While the task continues with another PR, do not run it for that task. When `main` moves under other open PRs, tell their agents to rebase; a rebase with conflicts costs one more review round.
+Run `review-change` step 5 (merge checklist, `gh pr merge <n> --squash --match-head-commit <sha>`) or step 6 (hold for the owner). Ask the task agent to record it with a `Stage:` comment, and to continue with the next PR when the plan splits the task. Once it replies that the task is finished (no further PR), run `pnpm worktrees:prune --apply` from your own worktree (`ai-agents.md` → Task lifecycle 9): it removes the worktrees of tasks and reviews idle for the idle window (24 hours), so this task's go in a later run. While the task continues with another PR, do not run it for that task. When `main` moves under other open PRs, tell their agents to rebase; a rebase with conflicts costs a round 2.
 
 A Dependabot PR has no task agent: merge it yourself as above, with no `Stage:` comment and no reply to wait for, and give it its line in the batch summary. Its review worktrees go with the prune at the end of the batch.
 
 ## 6. The owner
 
-Ask the owner only for: owner questions, `owner-decision` and `owner-action` items, new paid resources or cost increases, verdicts on Proposed ADRs, findings left open after round 3, Release PRs. Decide alone, and list in the summary: which tasks and in what order, parallelism, triage of nits, out-of-scope findings turned into issues, when to merge, restarting a stuck agent.
+Ask the owner only for: owner questions, `owner-decision` and `owner-action` items, new paid resources or cost increases, verdicts on Proposed ADRs, a blocker left open after round 2, Release PRs. Decide alone, and list in the summary: which tasks and in what order, parallelism, triage of nits, out-of-scope findings turned into issues, when to merge, restarting a stuck agent.
 
 Batch summary, in chat, short, in Ukrainian (the repository stays English), when the batch ends or every running task waits for the owner:
 
@@ -107,7 +108,7 @@ Batch summary, in chat, short, in Ukrainian (the repository stays English), when
 2. Decisions taken without the owner, each to confirm, and each use of the heavy role (`ai-agents.md` → Model and session 2): the question and who asked it.
 3. Owner questions, numbered, each with options and a recommendation.
 
-Relay each answer to the task agent that needs it: it records the answer in the issue's Notes, applies it (for an ADR verdict, `accept-adr`), pushes and replies; then step 3, and step 4 starts a new loop of at most 3 rounds.
+Relay each answer to the task agent that needs it: it records the answer in the issue's Notes, applies it (for an ADR verdict, `accept-adr`), pushes and replies; then step 3, and step 4 starts a new review loop under `review-change` step 4.
 
 ## 7. Resume
 

@@ -29,7 +29,7 @@ Follow the `run-task` skill: it chains these steps with a plan on the issue, CI 
 3. Do the work inside the issue's scope; new ideas become new issues (`backlog/README.md`).
 4. Research tasks: follow `docs/research/README.md`, then draft the ADR with status `Proposed`. The owner makes the final call.
 5. Update every document the change affects: AGENTS.md, VISION, ROADMAP, standards, runbooks, ADRs, READMEs, open issues. When a value, term, status or decision changes, `git grep` the old one (and search open issues) and fix every hit in a living document; when an ADR is accepted, copy its follow-ups into the issues they name (`docs/standards/engineering.md` → Documentation stays current).
-6. Open the PR, get an independent review in a fresh context, fix, repeat (at most 3 rounds), then merge it yourself with `gh pr merge <n> --squash --match-head-commit <sha>` (an orchestrator, if one started you, reviews and merges) unless it waits for the owner (ADR-0021; rules in `docs/standards/ai-agents.md` → Review and merge).
+6. Open the PR, get an independent review in a fresh context, fix (one round; a second only for a blocker), then merge it yourself with `gh pr merge <n> --squash --match-head-commit <sha>` (an orchestrator, if one started you, reviews and merges) unless it waits for the owner (ADR-0021; rules in `docs/standards/ai-agents.md` → Review and merge).
 7. Done when every acceptance criterion is checked off in the issue with evidence (file path, test name, command output) in the PR body, the docs sweep is recorded in the PR body, and the merged PR says `Closes #N`.
 
 ## Non-negotiables

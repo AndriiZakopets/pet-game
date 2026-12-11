@@ -110,9 +110,9 @@ Right after a push GitHub may report no checks yet; wait a minute and run it aga
 
 ## 9. Review rounds
 
-Follow `review-change` steps 1–4: a new fresh reviewer per round with the round inputs it lists, triage, fix, record the round, back to stage 8 after every push.
+Follow `review-change` steps 1–4: a fresh reviewer with the round inputs it lists (one round by default, a second only after a blocker), triage, fix, record the round, back to stage 8 after every push; for should-fix findings alone you read the fix diff yourself instead of a new round.
 
-**Done when:** the last round says `VERDICT: ready` or `VERDICT: owner — …` on the current head, or round 3 left a blocker or should-fix open (then stop for the owner).
+**Done when:** the last round says `VERDICT: ready` or `VERDICT: owner — …` on the current head, or round 2 left a blocker open (then stop for the owner).
 
 ## 10. Merge or stop
 
@@ -124,7 +124,7 @@ gh issue comment N --body "Stage: merged — PR #<n> (<k> of <m>)"
 pnpm worktrees:prune --apply                              # solo, task finished: review-change step 5; removes worktrees idle 24 h+, this task's in a later run
 ```
 
-The owner answered a held PR (a verdict, an owner question, an `owner-action` done): apply it yourself in both modes (for an ADR verdict, `accept-adr`), record the answer in the issue's Notes, commit, push, then stage 8 and, in solo mode, stage 9 (orchestrated: reply to the orchestrator). That review starts a new loop of at most 3 rounds; the round numbers in the PR record go on counting.
+The owner answered a held PR (a verdict, an owner question, an `owner-action` done): apply it yourself in both modes (for an ADR verdict, `accept-adr`), record the answer in the issue's Notes, commit, push, then stage 8 and, in solo mode, stage 9 (orchestrated: reply to the orchestrator). That review starts a new loop under `review-change` step 4; the round numbers in the PR record go on counting.
 
 More PRs in the plan: back to stage 4 on a new branch from `origin/main` (sequential), or rebase the stacked one (Several PRs). Waiting for the owner: comment `Stage: waiting for the owner — <why>`, then report.
 
@@ -172,4 +172,4 @@ git push --force-with-lease
 gh pr edit <n> --base main
 ```
 
-Then stage 8 again; the rebase was conflict-free only if git stopped for nothing, otherwise run one more review round.
+Then stage 8 again; the rebase was conflict-free only if git stopped for nothing, otherwise run a round 2.
