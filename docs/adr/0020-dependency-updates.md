@@ -12,7 +12,7 @@
 The forces:
 
 - **Budget:** $0 for this.
-- **Plan:** GitHub Free, private repository. No required checks; auto-merge is not offered. The Actions allowance is ≈ 2,000 minutes, and 1,450–1,700 are already planned in an active month (ADR-0008). CI is never cut for budget (ADR-0011).
+- **Plan:** GitHub Free, private repository. No required checks; auto-merge is not offered. *(Amended 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): public since then; required checks and auto-merge are offered but off (owner's call), and the Actions allowance no longer limits standard runners.)* The Actions allowance is ≈ 2,000 minutes, and 1,450–1,700 are already planned in an active month (ADR-0008). CI is never cut for budget (ADR-0011).
 - **Stack:** pnpm 12 workspaces and catalogs, with `minimumReleaseAge` on (ADR-0006). Actions are pinned by SHA. Docker base images and OpenTofu providers (ADR-0007).
 - **Least privilege** for automation (ADR-0012).
 
@@ -46,7 +46,7 @@ Scanning options were Dependabot alerts (blind to pnpm 12's npm dependencies), `
    - OpenTofu providers and their lock file.
 3. **Major versions get their own PR**, with a 7-day `cooldown`. npm minor and patch wait 3 days; npm majors and the other ecosystems wait 7. npm's cooldown is never shorter than pnpm's `minimumReleaseAge`.
 4. **CI runs on every bot PR**, the full pipeline, like any PR.
-5. **Green:** the PR is reviewed and merged like any other PR (see Merging). Auto-merge is not available on a private Free repository.
+5. **Green:** the PR is reviewed and merged like any other PR (see Merging). Auto-merge is not available on a private Free repository. *(2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): offered since the repository is public, and left off: agents merge after the review loop, ADR-0021.)*
 6. **Red** (for example, a breaking change):
    - the PR is not merged;
    - an agent either fixes the code, in that PR or a follow-up, or closes the PR with `@dependabot ignore this major version`.
@@ -80,7 +80,7 @@ Titles are Conventional Commits: `chore(deps)` and `chore(deps-dev)` for npm, Do
 
 **Harder**
 
-- **CI minutes:** ≈ 245 minutes a month (about 5 update PRs plus the weekly audit). An active month totals ≈ 1,695–1,945 minutes, 85–97 % of the allowance. If it runs out, ADR-0011 applies: a public repository or GitHub Pro.
+- **CI minutes:** ≈ 245 minutes a month (about 5 update PRs plus the weekly audit). An active month totals ≈ 1,695–1,945 minutes, 85–97 % of the allowance. If it runs out, ADR-0011 applies: a public repository or GitHub Pro. *(2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): the repository is public, so standard GitHub-hosted runners cost no minutes; no workflow here uses a larger runner.)*
 - **No GitHub-side vulnerability notices:** only the weekly and PR `pnpm audit` runs report them.
 - **Release age lives in two places,** Dependabot's `cooldown` and pnpm's `minimumReleaseAge`, and they are kept consistent by hand.
 
@@ -97,9 +97,9 @@ Titles are Conventional Commits: `chore(deps)` and `chore(deps-dev)` for npm, Do
 - **#33:** the settings runbook records:
   - dependency graph on;
   - Dependabot alerts and security updates off (ADR-0020);
-  - "Allow auto-merge" off (not offered on private Free).
+  - "Allow auto-merge" off (not offered on private Free; off on the public repository too, [#216](https://github.com/AndriiZakopets/pet-game/issues/216)).
 
-**Revisit if** GitHub's dependency graph learns to read pnpm 12's lockfile, Actions usage nears the allowance, the repository becomes public (dependency review becomes free), or container images exist (add an image scanner).
+**Revisit if** GitHub's dependency graph learns to read pnpm 12's lockfile, Actions usage nears the allowance, the repository becomes public (dependency review becomes free), or container images exist (add an image scanner). *(2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): the repository is public; whether to add dependency review is on the owner's list in [#216](https://github.com/AndriiZakopets/pet-game/issues/216).)*
 
 ## Owner's verdict
 

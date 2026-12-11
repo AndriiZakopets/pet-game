@@ -131,7 +131,7 @@ Owner's decision (2026-12-07, ADR-0021): nobody reviews PRs by hand; agents revi
 
 Owner's decision (2026-12-06).
 
-1. **Run it, not only test it.** When automated tests do not cover a behaviour, the agent verifies the change by running it in a real environment: the local stack (`pnpm dev`, Phase B) or the PR's preview environment (ADR-0011; previews are switched off for now, [#202](https://github.com/AndriiZakopets/pet-game/issues/202), so the local stack). Where UI is involved, it drives a real browser through the Playwright or Chrome DevTools MCP servers (ADR-0012) and checks the flow, the console and the network.
+1. **Run it, not only test it.** When automated tests do not cover a behaviour, the agent verifies the change by running it in a real environment: the local stack (`pnpm dev`, Phase B) or the PR's preview environment (ADR-0011). Where UI is involved, it drives a real browser through the Playwright or Chrome DevTools MCP servers (ADR-0012) and checks the flow, the console and the network.
 2. **Record what was checked** in the PR body under "How it was tested": the environment (local or preview URL), the steps, and what was observed. A behaviour checked only by hand also gets an automated test where one is feasible, or a task to add one (`engineering.md` → Testing 1).
 
 ## Decision policy

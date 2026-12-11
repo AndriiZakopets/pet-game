@@ -33,7 +33,7 @@ The repository is private and has no license. Code and assets are about to arriv
 - Follow-up for #62: the asset pipeline ADR adds a check that every file in an asset folder is listed in its `CREDITS.md`, or marks it review-only.
 - Follow-up for #79: if any CC BY asset is used, the players see its credit (Decision 4).
 - Follow-up for #86: word lists are the project's own work under item 1; the denylist's source license follows items 3 and 4.
-- Revisit if: the repository goes public, someone other than the owner contributes regularly, the project is monetized, or a needed package has a license outside the list.
+- Revisit if: the repository goes public *(it did on 2026-12-11; the license choice is on the owner's list in [#216](https://github.com/AndriiZakopets/pet-game/issues/216); until the owner decides, all rights reserved stands)*, someone other than the owner contributes regularly, the project is monetized, or a needed package has a license outside the list.
 
 ## Owner's verdict
 

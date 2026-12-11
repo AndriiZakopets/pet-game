@@ -9,7 +9,7 @@
 
 Agents should build, deploy and debug without the owner, while production changes only through the pipeline (AGENTS.md). The forces:
 
-- **GitHub Free, private repository:** no rulesets, required checks or auto-merge. `main` is guarded by local hooks and by the release gate in `release.yml` (ADR-0008). Any API write skips the hooks.
+- **GitHub Free, private repository:** no rulesets, required checks or auto-merge. *(Amended 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): the repository is public, where Free offers all three; none is turned on yet (owner's call, `docs/runbooks/github-settings.md`), so the rest of this line still holds.)* `main` is guarded by local hooks and by the release gate in `release.yml` (ADR-0008). Any API write skips the hooks.
 - **Agents today use the owner's classic `gh` token** (`repo, workflow, read:org, gist`): every repository, and API writes to `main`.
 - **Agents run as the owner's OS user.** Any credential the owner keeps logged in on the PC is reachable by an agent, so a read-only identity means something only if no stronger credential is stored there.
 - **Prompt injection** reaches agents through web pages, community docs, GitHub content and logs carrying player-controlled strings. MCP servers do not stop it; the agent's permissions limit what it can cause.
