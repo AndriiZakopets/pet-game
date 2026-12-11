@@ -5,6 +5,7 @@ import {
   type GameOutput,
   type GameRuntime,
   MAX_SNAPSHOT_STATE_BYTES,
+  MAX_TICK_SAMPLES,
   type RoomSnapshot,
   type RunningGame,
 } from "@pet-game/room-server";
@@ -39,10 +40,15 @@ export function realtimeGame<S>(game: RealtimeGame<S>, options: RealtimeGameOpti
   };
   return (output, from) => {
     const resume = from === undefined ? undefined : resumeFrom(game, from);
+    /** Tick durations since the room server last read them (bounded; read once a minute). */
+    let ticks: number[] = [];
     const room = startRealtimeRoom({
       game,
       config: options.config,
       broadcast: output.broadcast,
+      onTick: (ms) => {
+        if (ticks.length < MAX_TICK_SAMPLES) ticks.push(ms);
+      },
       ...(options.onSkip === undefined ? {} : { onSkip: options.onSkip }),
       ...(resume === undefined ? {} : { resume }),
     });
@@ -68,6 +74,11 @@ export function realtimeGame<S>(game: RealtimeGame<S>, options: RealtimeGameOpti
         };
       },
       thaw: () => room.thaw(),
+      drainTickDurations: () => {
+        const taken = ticks;
+        ticks = [];
+        return taken;
+      },
       stop: () => room.stop(),
     };
   };

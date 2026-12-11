@@ -323,7 +323,7 @@ run "observability" {
   }
 
   assert {
-    condition     = alltrue([for m in google_logging_metric.cost_guard_events : strcontains(m.filter, "(resource.type=\"gce_instance\" AND log_id(\"cos_containers\") AND jsonPayload.component=\"realtime-supervisor\")") && strcontains(m.filter, "(resource.type=\"cloud_run_revision\" AND jsonPayload.component=\"budget-guard\")") && strcontains(m.filter, "severity=ERROR") && strcontains(m.filter, "jsonPayload.message=~\"^(cost guard: |cost brake on|Cloud Run spend cap on|kill switch)\"")]) && length(google_logging_metric.cost_guard_events) == 2
+    condition     = alltrue([for m in google_logging_metric.cost_guard_events : strcontains(m.filter, "(resource.type=\"gce_instance\" AND log_id(\"cos_containers\") AND jsonPayload.component=\"realtime-supervisor\")") && strcontains(m.filter, "(resource.type=\"cloud_run_revision\" AND jsonPayload.component=\"budget-guard\")") && strcontains(m.filter, "(severity=ERROR OR jsonPayload.severity=\"ERROR\")") && strcontains(m.filter, "jsonPayload.message=~\"^(cost guard: |cost brake on|Cloud Run spend cap on|kill switch)\"")]) && length(google_logging_metric.cost_guard_events) == 2
     error_message = "The guard metric matches the supervisor's parsed VM log lines (cos_containers on gce_instance) and the guard function's Cloud Run lines, ERRORs that start a guard action only."
   }
 
@@ -340,6 +340,27 @@ run "observability" {
   assert {
     condition     = length(google_monitoring_dashboard.cost) == 2 && alltrue([for d in google_monitoring_dashboard.cost : strcontains(d.dashboard_json, "compute.googleapis.com/instance/uptime") && strcontains(d.dashboard_json, "run.googleapis.com/container/billable_instance_time") && strcontains(d.dashboard_json, "logging.googleapis.com/user/cost_guard_events")])
     error_message = "A cost dashboard per project with VM time, Cloud Run billable time and guard actions."
+  }
+
+  assert {
+    condition = length(google_logging_metric.room_server) == 10 && alltrue([for k, m in google_logging_metric.room_server :
+      startswith(m.filter, "jsonPayload.message=\"room server metrics\" AND (severity=INFO OR jsonPayload.severity=\"INFO\")")
+      && strcontains(m.filter, "NOT jsonPayload.component=\"web-client\"")
+      && m.metric_descriptor[0].value_type == "DISTRIBUTION"
+      && toset([for l in m.metric_descriptor[0].labels : l.key]) == toset(["pool", "build", "game"])
+      && toset(keys(m.label_extractors)) == toset(["pool", "build", "game"])
+    ]) && toset([for m in google_logging_metric.room_server : m.name]) == toset(["room_server_rooms", "room_server_players", "room_server_messages", "room_server_reconnects", "room_server_tick_p99"]) && google_logging_metric.room_server["prod/tick_p99"].value_extractor == "EXTRACT(jsonPayload.tickP99Ms)" && google_logging_metric.room_server["prod/tick_p99"].bucket_options[0].linear_buckets[0].width == 0.1 && google_logging_metric.room_server["prod/tick_p99"].bucket_options[0].linear_buckets[0].num_finite_buckets == 100 && length(google_logging_metric.room_server["prod/tick_p99"].bucket_options[0].exponential_buckets) == 0 && length(google_logging_metric.room_server["prod/rooms"].bucket_options[0].exponential_buckets) == 1
+    error_message = "A distribution metric per field of the room servers' minute line, in both projects, labelled pool, build and game only."
+  }
+
+  assert {
+    condition     = length(google_logging_metric.lobby_busy) == 2 && alltrue([for m in google_logging_metric.lobby_busy : m.filter == "jsonPayload.message=\"lobby busy\" AND (severity=WARNING OR jsonPayload.severity=\"WARNING\") AND jsonPayload.reason:* AND NOT jsonPayload.component=\"web-client\"" && toset(keys(m.label_extractors)) == toset(["pool", "reason"])])
+    error_message = "The busy count: a counter of the room servers' \"lobby busy\" WARNING lines by pool and reason; a browser error report (web-client, ERROR) posted with that message never matches."
+  }
+
+  assert {
+    condition     = alltrue([for d in google_monitoring_dashboard.cost : strcontains(d.dashboard_json, "logging.googleapis.com/user/lobby_busy") && strcontains(d.dashboard_json, "logging.googleapis.com/user/room_server_tick_p99") && strcontains(d.dashboard_json, "ALIGN_PERCENTILE_99") && strcontains(d.dashboard_json, "logging.googleapis.com/user/room_server_rooms")])
+    error_message = "The dashboard charts the busy count, rooms and the tick p99 (O3)."
   }
 }
 

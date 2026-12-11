@@ -7,6 +7,8 @@ export type {
   GameRuntime,
   RunningGame,
 } from "./ports.ts";
+export { METRICS_INTERVAL_MS, METRICS_MESSAGE, MAX_TICK_SAMPLES } from "./metrics.ts";
+export { CLIENT_ERROR_MAX_BYTES } from "./client-errors.ts";
 export { type FaultInjection, faultFails, parseFaultInjection } from "./fault.ts";
 export { INSTANCE_PATTERN, instanceStarter, metadataToken, parseGsUrl, readGcsObject } from "./google.ts";
 export { type ManifestSource, manifestSource } from "./manifest-source.ts";
