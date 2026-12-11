@@ -60,6 +60,9 @@ resource "google_logging_project_exclusion" "cloud_run_requests" {
 # cap and kill switch (each logs one ERROR when it starts acting). The supervisor's lines come from
 # the VM through COS's logging agent (log `cos_containers` on `gce_instance`, JSON parsed into
 # jsonPayload, realtime-pool module); the guard function's from Cloud Run (`cloud_run_revision`).
+# The guard function runs only in prod, so nonprod's metric (and its "Cost guard actions" chart)
+# counts supervisor events only. Severity: the entry's own, or the JSON line's field where the COS
+# agent does not promote it (older than R117), so VM lines count either way.
 resource "google_logging_metric" "cost_guard_events" {
   for_each = local.projects
 
@@ -67,7 +70,7 @@ resource "google_logging_metric" "cost_guard_events" {
   name        = "cost_guard_events"
   description = "Cost guard actions (ADR-0013 → Cost guards)."
   filter = join(" AND ", [
-    "severity=ERROR",
+    "(severity=ERROR OR jsonPayload.severity=\"ERROR\")",
     "((resource.type=\"gce_instance\" AND log_id(\"cos_containers\") AND jsonPayload.component=\"realtime-supervisor\") OR (resource.type=\"cloud_run_revision\" AND jsonPayload.component=\"budget-guard\"))",
     "jsonPayload.message=~\"^(cost guard: |cost brake on|Cloud Run spend cap on|kill switch)\"",
   ])
@@ -106,7 +109,7 @@ resource "google_logging_metric" "room_server" {
   description = each.value.spec.description
   # Only the room servers' own INFO lines: a browser error report (component web-client, ERROR) whose
   # message reads "room server metrics" never counts.
-  filter = "jsonPayload.message=\"room server metrics\" AND severity=INFO AND jsonPayload.${each.value.spec.field}:* AND NOT jsonPayload.component=\"web-client\""
+  filter = "jsonPayload.message=\"room server metrics\" AND (severity=INFO OR jsonPayload.severity=\"INFO\") AND jsonPayload.${each.value.spec.field}:* AND NOT jsonPayload.component=\"web-client\""
   metric_descriptor {
     metric_kind = "DELTA"
     value_type  = "DISTRIBUTION"
@@ -152,7 +155,7 @@ resource "google_logging_metric" "lobby_busy" {
   name        = "lobby_busy"
   description = "Starts and rooms refused as busy, by pool and reason (ADR-0013 → Signals)."
   # The room servers' WARNING line with its reason; a forged browser error report never matches.
-  filter = "jsonPayload.message=\"lobby busy\" AND severity=WARNING AND jsonPayload.reason:* AND NOT jsonPayload.component=\"web-client\""
+  filter = "jsonPayload.message=\"lobby busy\" AND (severity=WARNING OR jsonPayload.severity=\"WARNING\") AND jsonPayload.reason:* AND NOT jsonPayload.component=\"web-client\""
   metric_descriptor {
     metric_kind = "DELTA"
     value_type  = "INT64"
@@ -185,7 +188,7 @@ locals {
     vm_egress    = { title = "Realtime VM bytes sent per hour (egress share 160 GiB prod, 20 GiB nonprod a month)", filter = "metric.type=\"compute.googleapis.com/instance/network/sent_bytes_count\" resource.type=\"gce_instance\"" }
     run_billable = { title = "Cloud Run billable instance time (s per hour)", filter = "metric.type=\"run.googleapis.com/container/billable_instance_time\" resource.type=\"cloud_run_revision\"" }
     run_requests = { title = "Cloud Run requests per hour", filter = "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\"" }
-    guard_events = { title = "Cost guard actions", filter = "metric.type=\"logging.googleapis.com/user/cost_guard_events\"" }
+    guard_events = { title = "Cost guard actions (guard function in prod only)", filter = "metric.type=\"logging.googleapis.com/user/cost_guard_events\"" }
     log_bytes    = { title = "Log bytes ingested per hour (free: 50 GiB a month)", filter = "metric.type=\"logging.googleapis.com/byte_count\"" }
     busy         = { title = "Busy: starts refused per hour, by reason", filter = "metric.type=\"logging.googleapis.com/user/lobby_busy\"", groupBy = ["metric.label.reason"] }
     rooms        = merge(local.room_chart, { title = "Rooms, by pool and game", filter = "metric.type=\"logging.googleapis.com/user/room_server_rooms\"" })
