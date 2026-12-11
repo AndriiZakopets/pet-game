@@ -266,7 +266,6 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   let manifestHandOff: Release | null = null;
   /** This minute's activity by game id (`metrics.ts`). */
   let activity = new Map<string, Activity>();
-  /** Repeats of one client error are logged once per `clientErrorSampleMs`. */
   /** When each client error (by `clientErrorKey`) was last logged; repeats within `clientErrorSampleMs` are not. */
   const clientErrorsLogged = new Map<string, number>();
 
@@ -401,6 +400,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       });
       const client = live.connections.get(effect.playerId);
       live.connections.delete(effect.playerId);
+      live.dropped.delete(effect.playerId); // no longer a member: a later join is a new one
       if (client !== undefined) detach(client, effect.reason);
     }
     for (const effect of effects) {

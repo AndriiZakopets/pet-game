@@ -69,6 +69,8 @@ async function pools(
   const echo = echoRuntime();
   const realtime = await startServer({
     store,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(options.tickMs === undefined ? {} : { tickMs: options.tickMs }),
     pool: { pool: "realtime", games: [REALTIME_GAME], createsRooms: false, runtime: echo.runtime },
   });
   harnesses.push(realtime);
@@ -349,6 +351,28 @@ describe("hand-off records", () => {
     gated.release(); // the hand-off write fails: before the fix, the close was never saved
     await waitFor(async () => (await gated.store.get(code))?.status === "closed");
     expect(await gated.store.get(code)).toMatchObject({ location: { pool: "standard" }, status: "closed" });
+  });
+
+  it("keeps the tick durations of a game whose room closes mid-minute in that minute's line", async () => {
+    const clock = { now: Date.UTC(2026, 11, 8, 12) };
+    const { standard, realtime } = await pools({ clock, tickMs: 10 });
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const who = identity();
+    const host = await ready(standard);
+    await host.join(code, who);
+    host.send({ type: "start" });
+    await host.next(isMigrate);
+    const moved = await ready(realtime);
+    await moved.join(code, who);
+    moved.send({ type: "leave" });
+    await new Promise((resolve) => setTimeout(resolve, 50)); // the leave lands, the room is empty
+    clock.now += EMPTY_CLOSE_MS;
+    await waitFor(() => realtime.logs.some((l) => l.includes('"room closed"')));
+    realtime.logs.length = 0;
+    realtime.server.reportMetrics();
+    expect(logLines(realtime)).toEqual([
+      expect.objectContaining({ message: "room server metrics", game: REALTIME_GAME.id, rooms: 0, tickP99Ms: 1.5 }),
+    ]);
   });
 
   it("restarts the game of an in-game room read back by a new realtime process", async () => {
