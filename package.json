@@ -34,5 +34,6 @@
     "turbo": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
-  }
+  },
+  "version": "0.1.0"
 }
