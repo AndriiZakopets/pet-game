@@ -17,7 +17,7 @@
 # - The weekly rollback drill (ADR-0011 → Rollback drill; scripts/release/rollback-drill.sh) runs
 #   here, because the deploy-release identity is bound to this file; its run is named "rollback
 #   drill" and runs only the `rollback-drill` job, in its own concurrency group. It skips while a
-#   release is not finished, and `gate` waits while a drill runs (at most 35 minutes), so the two
+#   release is not finished, and `gate` waits while a drill runs (at most 42 minutes), so the two
 #   never overlap and neither cancels the other (scripts/release/drill-guard.ts).
 # - One release at a time, never cancelled (ADR-0003). A run that waits replaces an older waiting
 #   one; the newer run catches up, because `plan` compares with the commit staging last released.
@@ -66,10 +66,10 @@ jobs:
   gate:
     # Only a commit a PR merge produced, with that PR's CI green, goes further. A Release PR commit
     # waits for its own ci.yml push run. Anything else fails and opens an alarm issue. First it
-    # waits while a rollback drill runs (at most 35 minutes). A drill run skips every job but its own.
+    # waits while a rollback drill runs (at most 42 minutes). A drill run skips every job but its own.
     if: ${{ github.event_name != 'schedule' && inputs.rollback_drill != true }}
     runs-on: ubuntu-slim
-    timeout-minutes: 80
+    timeout-minutes: 90
     permissions:
       contents: read
       actions: read
@@ -382,7 +382,9 @@ jobs:
     runs-on: ubuntu-latest
     # About 10 min: the bots starting on N (the realtime part waits up to 4 min for a stopped VM),
     # deploy dark, the smokes, the canary's first round and 10 s more.
-    timeout-minutes: 25 # the release inside has its own 15-minute deadline (rollback-drill.sh)
+    # Setup ≈ 3, bots on N ≈ 8.5, the release's deadline 15 + 1 (TERM, then KILL), tail < 1: the
+    # release always hits its own deadline (and rolls back) before this timeout (rollback-drill.sh).
+    timeout-minutes: 32
     permissions:
       contents: read
       id-token: write

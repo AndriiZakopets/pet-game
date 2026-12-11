@@ -9,7 +9,8 @@
 #
 #   rollback-drill.sh
 #
-# The release runs under a 15-minute deadline (RELEASE_DEADLINE), well inside the job's 25: a
+# The release runs under a 15-minute deadline (RELEASE_DEADLINE), inside the job's 32 (setup and
+# the bots' start take up to about 12 before it, `-k 60` one more after it): a
 # release that hangs gets TERM and rolls back through release-lineage.sh's trap, before the job's
 # timeout could kill it with its candidates still in the manifest. drill.ts passes on a cancelled
 # run's INT or TERM the same way.
