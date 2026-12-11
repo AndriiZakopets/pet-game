@@ -6,12 +6,19 @@
 #          ├─ plan (what changed since staging's commit)  │
 #          └─ infra (tofu apply: prod, then nonprod) ─ build ─ staging ─┬─ promote (tag at this commit)
 #                                                                      └─ preview-sweep
+#   rollback-drill (weekly, or a dispatch with `rollback_drill`): instead of all of the above
 #
 # - Production credentials exist only here: the deploy-release identity is bound to this file on
-#   refs/heads/main (infra/bootstrap/wif.tf). Triggers stay `push` to main and `workflow_dispatch`
-#   (never pull_request_target or workflow_run). A dispatch on main retries a failed promotion;
-#   with `form_b_rerelease` its staging job re-releases staging's room servers under Form B instead,
-#   to lift an unjudged hold (scripts/release/form-b-rerelease.sh; never a failed one).
+#   refs/heads/main (infra/bootstrap/wif.tf). Triggers stay `push` to main, `workflow_dispatch`
+#   and the drill's `schedule` (never pull_request_target or workflow_run). A dispatch on main
+#   retries a failed promotion; with `form_b_rerelease` its staging job re-releases staging's room
+#   servers under Form B instead, to lift an unjudged hold (scripts/release/form-b-rerelease.sh;
+#   never a failed one).
+# - The weekly rollback drill (ADR-0011 → Rollback drill; scripts/release/rollback-drill.sh) runs
+#   here, because the deploy-release identity is bound to this file; its run is named "rollback
+#   drill" and runs only the `rollback-drill` job, in its own concurrency group. It skips while a
+#   release is not finished, and `gate` waits while a drill runs (at most 20 minutes), so the two
+#   never overlap and neither cancels the other (scripts/release/drill-guard.ts).
 # - One release at a time, never cancelled (ADR-0003). A run that waits replaces an older waiting
 #   one; the newer run catches up, because `plan` compares with the commit staging last released.
 # - Third-party actions are not allowed (docs/runbooks/github-settings.md): Google Cloud access is
@@ -19,12 +26,19 @@
 #   (npm versions are immutable), and gcloud and Docker come with the ubuntu-latest image.
 # - Agents never run any of this by hand; failures after a merge are fixed forward through a PR.
 name: release
+run-name: ${{ (github.event_name == 'schedule' || inputs.rollback_drill == true) && 'rollback drill' || (github.event_name == 'push' && github.event.head_commit.message || 'release') }}
 
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 5 * * 2" # the rollback drill: Tuesdays 05:17 UTC, when nobody plays
   workflow_dispatch:
     inputs:
+      rollback_drill:
+        description: "Run the rollback drill on staging instead of a release (runbook → Rollback drill); skips while a release is not finished"
+        type: boolean
+        default: false
       form_b_rerelease:
         description: "Re-release staging's room-server images as new builds under Form B, to lift an unjudged hold; refused while staging runs a failed build (runbook → Form B)"
         type: boolean
@@ -33,8 +47,9 @@ on:
 permissions:
   contents: read
 
+# A drill has its own group: in `release` a waiting drill would replace a waiting release.
 concurrency:
-  group: release
+  group: ${{ (github.event_name == 'schedule' || inputs.rollback_drill == true) && 'rollback-drill' || 'release' }}
   cancel-in-progress: false
 
 env:
@@ -50,9 +65,11 @@ env:
 jobs:
   gate:
     # Only a commit a PR merge produced, with that PR's CI green, goes further. A Release PR commit
-    # waits for its own ci.yml push run. Anything else fails and opens an alarm issue.
+    # waits for its own ci.yml push run. Anything else fails and opens an alarm issue. First it
+    # waits while a rollback drill runs (at most 20 minutes). A drill run skips every job but its own.
+    if: ${{ github.event_name != 'schedule' && inputs.rollback_drill != true }}
     runs-on: ubuntu-slim
-    timeout-minutes: 45
+    timeout-minutes: 65
     permissions:
       contents: read
       actions: read
@@ -68,6 +85,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
+      - name: Wait while a rollback drill runs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release/drill-guard.ts wait-for-drill
       - name: Release gate
         id: gate
         env:
@@ -351,6 +372,45 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/release/preview-sweep.sh
+
+  rollback-drill:
+    # The weekly rollback drill on staging (ADR-0011 → Rollback drill): staging's room-server images
+    # again, with the fault injected into the dark room-standard revision, while bots play on N.
+    # Passes when the canary fails on the fault, the manifest is back to N and the bots kept
+    # playing on N (tests/release/src/drill.ts). Skips while a release is not finished.
+    if: ${{ github.event_name == 'schedule' || inputs.rollback_drill == true }}
+    runs-on: ubuntu-latest
+    # About 10 min: the bots starting on N (the realtime part waits up to 4 min for a stopped VM),
+    # deploy dark, the smokes, the canary's first round and 10 s more.
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Skip while a release is not finished
+        id: guard
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release/drill-guard.ts release-busy
+      - uses: ./.github/actions/pnpm-install
+        if: ${{ steps.guard.outputs.busy == 'false' }}
+        with:
+          filter: "@pet-game/scripts... @pet-game/bots... @pet-game/release-tests..."
+      - uses: ./.github/actions/gcp-auth
+        if: ${{ steps.guard.outputs.busy == 'false' }}
+        with:
+          provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_DEPLOY_RELEASE_SA }}
+      - name: Rollback drill on staging
+        if: ${{ steps.guard.outputs.busy == 'false' }}
+        run: scripts/release/rollback-drill.sh
 
   promote:
     # Production takes staging's builds, by the same digests and archives, when this commit carries

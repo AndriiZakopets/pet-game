@@ -109,6 +109,8 @@ fi
 # build, not the candidate (#200).
 if [ "$lineage" = staging ] && [ -n "$standard_url" ]; then
   smoke --url="$standard_url" --game=probe-realtime
+  # The rollback drill (tests/release/src/drill.ts) passes only on a fault after this line.
+  echo "release-lineage: canary for $CANARY_SECONDS s" >&2
   smoke --url="$standard_url" --build="$STANDARD_BUILD" --repeat-for="$CANARY_SECONDS" # 3. canary
 fi
 if [ -n "$web_url" ]; then
