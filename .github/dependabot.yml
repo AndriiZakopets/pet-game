@@ -1,7 +1,9 @@
 # Dependency updates (ADR-0020). Dependabot jobs do not use Actions minutes.
 # Draft: research 014 → "Draft .github/dependabot.yml". Tool binaries and npx versions pinned
 # inside workflows (lychee, gitleaks, OpenTofu in ci.yml and release.yml; release-please and
-# firebase-tools in release.yml) are not covered and are bumped by hand.
+# firebase-tools in release.yml) are not covered and are bumped by hand, and so is the Functions
+# Framework in apps/budget-guard/deploy (an npm project inside the pnpm workspace, which Dependabot
+# cannot update; docs/runbooks/infra-bootstrap.md, step 13).
 # The npm cooldown must stay >= pnpm's minimumReleaseAge (pnpm default: 1 day).
 version: 2
 updates:
@@ -25,23 +27,6 @@ updates:
       npm-major:
         applies-to: version-updates
         update-types: [major]
-        patterns: ["*"]
-
-  - package-ecosystem: npm # the guard function's deployed dependencies (apps/budget-guard/deploy, npm lockfile)
-    directory: /apps/budget-guard/deploy
-    schedule:
-      interval: monthly
-      timezone: Europe/Kyiv
-    cooldown:
-      default-days: 3
-      semver-major-days: 7
-    open-pull-requests-limit: 2
-    commit-message:
-      prefix: chore
-      include: scope
-    groups:
-      budget-guard:
-        applies-to: version-updates
         patterns: ["*"]
 
   - package-ecosystem: github-actions # updates the SHA and the "# vX.Y.Z" comment
