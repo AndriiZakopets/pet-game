@@ -8,6 +8,13 @@ variable "alert_email" {
   description = "Where uptime alerts go (owner's answer 2026-12-07: email only when the site or /health is down). Passed at apply time (TF_VAR_alert_email), never committed; empty: the alerts exist but notify nobody."
   type        = string
   default     = ""
+  sensitive   = true
+}
+
+variable "prod_uptime_checks" {
+  description = "Create prod's uptime checks and their alert policies. Off until prod has had its first release: before that the site and the standard pool are not there, so the alerts would only report that. Turn on with TF_VAR_prod_uptime_checks=true (runbook step 4)."
+  type        = bool
+  default     = false
 }
 
 # --- Logs ---------------------------------------------------------------------------------------
@@ -31,7 +38,8 @@ locals {
     "resource.type=\"cloud_run_revision\"",
     "log_id(\"run.googleapis.com/requests\")",
     "httpRequest.status<500",
-    "NOT (httpRequest.requestUrl:\"/ws\" AND httpRequest.status!=101)",
+    # The socket path exactly (`/ws`, then a query or the end), not any URL containing "/ws".
+    "NOT (httpRequest.requestUrl=~\"/ws([?]|$)\" AND httpRequest.status!=101)",
   ])
 }
 
@@ -49,7 +57,9 @@ resource "google_logging_project_exclusion" "cloud_run_requests" {
 # --- Metrics ------------------------------------------------------------------------------------
 
 # Every action of a cost guard: the supervisor's caps and brake, the guard function's brake, spend
-# cap and kill switch (each logs one ERROR when it starts acting).
+# cap and kill switch (each logs one ERROR when it starts acting). The supervisor's lines come from
+# the VM through COS's logging agent (log `cos_containers` on `gce_instance`, JSON parsed into
+# jsonPayload, realtime-pool module); the guard function's from Cloud Run (`cloud_run_revision`).
 resource "google_logging_metric" "cost_guard_events" {
   for_each = local.projects
 
@@ -58,8 +68,8 @@ resource "google_logging_metric" "cost_guard_events" {
   description = "Cost guard actions (ADR-0013 → Cost guards)."
   filter = join(" AND ", [
     "severity=ERROR",
-    "jsonPayload.component=(\"realtime-supervisor\" OR \"budget-guard\")",
-    "jsonPayload.message=~\"^(cost guard|cost brake|Cloud Run spend cap|kill switch)\"",
+    "((resource.type=\"gce_instance\" AND log_id(\"cos_containers\") AND jsonPayload.component=\"realtime-supervisor\") OR (resource.type=\"cloud_run_revision\" AND jsonPayload.component=\"budget-guard\"))",
+    "jsonPayload.message=~\"^(cost guard: |cost brake on|Cloud Run spend cap on|kill switch)\"",
   ])
   metric_descriptor {
     metric_kind = "DELTA"
@@ -120,7 +130,7 @@ resource "google_monitoring_dashboard" "cost" {
 # --- Uptime checks and alerts (prod only: 2 alert metric references of ADR-0013's 3) -------------
 
 locals {
-  uptime_targets = {
+  uptime_targets = { for k, v in {
     web = {
       host = "game.snailz3.com"
       path = "/"
@@ -131,7 +141,7 @@ locals {
       host = "room-standard-${google_project.env["prod"].number}.${var.region}.run.app"
       path = "/health"
     }
-  }
+  } : k => v if var.prod_uptime_checks }
 }
 
 resource "google_monitoring_uptime_check_config" "prod" {
@@ -141,6 +151,8 @@ resource "google_monitoring_uptime_check_config" "prod" {
   display_name = "prod ${each.key}"
   timeout      = "10s"
   period       = "300s"
+  # Three regions, the fewest Google allows: 2 checks x 3 regions x 12 an hour ≈ 53,000 runs a month.
+  selected_regions = ["EUROPE", "USA", "ASIA_PACIFIC"]
 
   http_check {
     path         = each.value.path
@@ -164,7 +176,7 @@ resource "google_monitoring_uptime_check_config" "prod" {
 }
 
 resource "google_monitoring_notification_channel" "owner_email" {
-  count = var.alert_email == "" ? 0 : 1
+  count = var.prod_uptime_checks && var.alert_email != "" ? 1 : 0
 
   project      = google_project.env["prod"].project_id
   display_name = "Owner email"

@@ -4,7 +4,7 @@ Google Cloud infrastructure as code (ADR-0007 → IaC, ADR-0013 → Cost guards,
 
 | Directory | What | Applied by |
 |---|---|---|
-| `bootstrap/` | projects, billing link, APIs, budgets and `budget-alerts`, CPU quota caps, log retention and exclusion, the cost dashboard, prod uptime checks and alerts (`observability.tf`), state bucket, workload identity federation, `deploy-release` / `deploy-preview`, `budget-guard`, `agent-reader` (the MCP deny policy only with an organization, `mcp_deny_policy`) | the owner, by hand, once ([runbook](../docs/runbooks/infra-bootstrap.md)) |
+| `bootstrap/` | projects, billing link, APIs, budgets and `budget-alerts`, CPU quota caps, log retention and exclusion, the cost dashboard, prod uptime checks and alerts once `prod_uptime_checks` is on (`observability.tf`), state bucket, workload identity federation, `deploy-release` / `deploy-preview`, `budget-guard`, `agent-reader` (the MCP deny policy only with an organization, `mcp_deny_policy`) | the owner, by hand, once ([runbook](../docs/runbooks/infra-bootstrap.md)) |
 | `envs/prod/`, `envs/nonprod/` | one `modules/environment` each: everything inside a project | CI only: `release.yml` as `deploy-release` ([#141](https://github.com/AndriiZakopets/pet-game/issues/141)); pull requests plan read-only as `deploy-preview` |
 | `modules/environment/` | composes the modules below and the grants on their resources | |
 | `modules/room-store/` | Firestore `(default)` and the TTL policy on `rooms.expireAt` | |

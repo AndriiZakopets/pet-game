@@ -303,19 +303,28 @@ run "mcp_deny_policy_with_an_organization" {
 run "observability" {
   command = plan
 
+  variables {
+    prod_uptime_checks = true
+  }
+
   assert {
     condition     = alltrue([for b in google_logging_project_bucket_config.default : b.bucket_id == "_Default" && b.retention_days == 30]) && length(google_logging_project_bucket_config.default) == 2
     error_message = "_Default keeps logs 30 days in both projects."
   }
 
   assert {
-    condition     = alltrue([for e in google_logging_project_exclusion.cloud_run_requests : strcontains(e.filter, "log_id(\"run.googleapis.com/requests\")") && strcontains(e.filter, "httpRequest.status<500") && strcontains(e.filter, "NOT (httpRequest.requestUrl:\"/ws\" AND httpRequest.status!=101)")]) && length(google_logging_project_exclusion.cloud_run_requests) == 2
+    condition     = alltrue([for e in google_logging_project_exclusion.cloud_run_requests : strcontains(e.filter, "log_id(\"run.googleapis.com/requests\")") && strcontains(e.filter, "httpRequest.status<500") && strcontains(e.filter, "NOT (httpRequest.requestUrl=~\"/ws([?]|$)\" AND httpRequest.status!=101)")]) && length(google_logging_project_exclusion.cloud_run_requests) == 2
     error_message = "Cloud Run request logs are dropped except status >= 500 and failed WebSocket upgrades."
   }
 
   assert {
-    condition     = toset(keys(google_monitoring_uptime_check_config.prod)) == toset(["web", "health"]) && google_monitoring_uptime_check_config.prod["health"].monitored_resource[0].labels.host == "room-standard-123456789012.europe-central2.run.app" && google_monitoring_uptime_check_config.prod["health"].http_check[0].path == "/health" && google_monitoring_uptime_check_config.prod["web"].monitored_resource[0].labels.host == "game.snailz3.com"
-    error_message = "Uptime checks on the prod site and the standard pool's /health, never the VM."
+    condition     = toset(keys(google_monitoring_uptime_check_config.prod)) == toset(["web", "health"]) && google_monitoring_uptime_check_config.prod["health"].monitored_resource[0].labels.host == "room-standard-123456789012.europe-central2.run.app" && google_monitoring_uptime_check_config.prod["health"].http_check[0].path == "/health" && google_monitoring_uptime_check_config.prod["web"].monitored_resource[0].labels.host == "game.snailz3.com" && alltrue([for c in google_monitoring_uptime_check_config.prod : toset(c.selected_regions) == toset(["EUROPE", "USA", "ASIA_PACIFIC"])])
+    error_message = "Uptime checks on the prod site and the standard pool's /health, never the VM, from 3 regions."
+  }
+
+  assert {
+    condition     = alltrue([for m in google_logging_metric.cost_guard_events : strcontains(m.filter, "(resource.type=\"gce_instance\" AND log_id(\"cos_containers\") AND jsonPayload.component=\"realtime-supervisor\")") && strcontains(m.filter, "(resource.type=\"cloud_run_revision\" AND jsonPayload.component=\"budget-guard\")") && strcontains(m.filter, "severity=ERROR") && strcontains(m.filter, "jsonPayload.message=~\"^(cost guard: |cost brake on|Cloud Run spend cap on|kill switch)\"")]) && length(google_logging_metric.cost_guard_events) == 2
+    error_message = "The guard metric matches the supervisor's parsed VM log lines (cos_containers on gce_instance) and the guard function's Cloud Run lines, ERRORs that start a guard action only."
   }
 
   assert {
@@ -334,11 +343,25 @@ run "observability" {
   }
 }
 
-run "alert_email_given" {
+run "uptime_checks_off_by_default" {
   command = plan
 
   variables {
     alert_email = "owner@example.com"
+  }
+
+  assert {
+    condition     = length(google_monitoring_uptime_check_config.prod) == 0 && length(google_monitoring_alert_policy.uptime) == 0 && length(google_monitoring_notification_channel.owner_email) == 0
+    error_message = "Until prod_uptime_checks is set (after prod's first release) there are no uptime checks, alerts or email channel."
+  }
+}
+
+run "alert_email_given" {
+  command = plan
+
+  variables {
+    alert_email        = "owner@example.com"
+    prod_uptime_checks = true
   }
 
   assert {
