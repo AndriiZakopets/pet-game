@@ -21,7 +21,8 @@
 #   deploy.sh main-url <lineage>                         room-standard's main URL
 #   deploy.sh sim-versions <lineage> <image@digest>      the simVersions a realtime image's own build names (JSON)
 #
-# Optional environment: EXTRA_ORIGINS (comma-separated, added to ALLOWED_ORIGINS: a preview's
+# Optional environment: FAULT_INJECTION (`<gameId>:<rooms>`, staging only: the rollback drill's
+# fault on the dark room-standard revision; scripts/release/rollback-drill.sh), EXTRA_ORIGINS (comma-separated, added to ALLOWED_ORIGINS: a preview's
 # channel), ROOM_SERVER_URL (the web's config.json; default the main URL; a preview's tag URL),
 # CARRIED_ARCHIVES (space-separated gs:// web archives whose `assets/` the web release also serves:
 # the last 3 releases, live-compatibility.md rule 4; release-lineage.sh sets it, previews do not).
@@ -113,6 +114,10 @@ case "$cmd" in
   standard)
     image=${2:?image}
     build=${3:?build}
+    if [ -n "${FAULT_INJECTION:-}" ] && [ "$1" != staging ]; then
+      echo "FAULT_INJECTION is for staging's rollback drill only, not $1" >&2
+      exit 1
+    fi
     tag=$(run_tag "$build")
     tag_url=$(tag_url "$build")
     env_file=$(mktemp)
@@ -130,6 +135,7 @@ MANIFEST_URL: "$MANIFEST_URL"
 REALTIME_URL: "https://$RT_HOST"
 REALTIME_VM: "projects/$PROJECT/zones/$ZONE/instances/room-realtime"
 EOF
+    [ -z "${FAULT_INJECTION:-}" ] || echo "FAULT_INJECTION: \"$FAULT_INJECTION\"" >> "$env_file"
     gcloud run deploy room-standard --project "$PROJECT" --region "$REGION" --image "$image" \
       --no-traffic --tag "$tag" \
       --cpu 1 --memory 512Mi --concurrency 1000 --timeout 3600 \

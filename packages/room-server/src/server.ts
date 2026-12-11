@@ -44,6 +44,7 @@ import {
 } from "@pet-game/room-protocol";
 import { type Release, type ReleaseManifest, handOffTarget, poolState } from "@pet-game/release-manifest";
 import { type Connection, attachWebSocketServer } from "@pet-game/transport-ws";
+import { type FaultInjection, faultFails } from "./fault.ts";
 import { clientIp, createIpHasher, hashToken } from "./identity.ts";
 import { LIMITS, type Limits } from "./limits.ts";
 import { type Logger, throttle } from "./log.ts";
@@ -112,6 +113,8 @@ export interface RoomServerOptions {
    * (`handOff.realtimeUrl` when the manifest names none). Absent: the process never drains.
    */
   readonly manifest?: { readonly read: () => Promise<ReleaseManifest | null>; readonly pollMs?: number };
+  /** The rollback drill's injected fault (`fault.ts`): room creation for one game fails after a count. */
+  readonly fault?: FaultInjection | null;
 }
 
 export interface RoomServer {
@@ -240,6 +243,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   const restoring = new Map<RoomCode, Promise<Found>>();
   /** Rate-limit buckets by key, with their rates so idle ones can be pruned. */
   const buckets = new Map<string, { readonly rates: readonly Rate[]; readonly buckets: readonly Bucket[] }>();
+  /** Rooms this process created per game, for the injected fault. */
+  const createdOf = new Map<string, number>();
   const connectionsPerIp = new Map<string, number>();
   let failedLookups: WindowCount | undefined;
   /** From the release manifest: whether this process drains, where its rooms go, the hand-off target. */
@@ -947,6 +952,13 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     if (!parsed.success) return apiError(response, 400, "invalid-request", request);
     const game = games.get(parsed.data.gameId);
     if (game === undefined) return apiError(response, 400, "unknown-game", request);
+    const created = createdOf.get(game.id) ?? 0;
+    if (faultFails(options.fault, game.id, created)) {
+      logger.log("WARNING", "room creation failed by injection (rollback drill)", { gameId: game.id, created });
+      // Not an `ApiError`: a staging drill's marker, never a protocol value.
+      return json(response, 503, { error: "fault-injected" }, request);
+    }
+    createdOf.set(game.id, created + 1);
     const code = await issueRoom(game);
     if (code === null) throw new Error("no free room code after several draws");
     json(response, 201, { code } satisfies CreateRoomResponse, request);

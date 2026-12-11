@@ -46,6 +46,7 @@ export interface HarnessOptions {
   /** `http://localhost:0` by default; `true`: the server's own URL, so other processes can send members here. */
   readonly publicUrl?: string | true;
   readonly manifest?: RoomServerOptions["manifest"];
+  readonly fault?: RoomServerOptions["fault"];
 }
 
 export async function startServer(options: HarnessOptions = {}): Promise<Harness> {
@@ -72,6 +73,7 @@ export async function startServer(options: HarnessOptions = {}): Promise<Harness
     tickMs: options.tickMs ?? 60_000,
     ...(options.limits === undefined ? {} : { limits: options.limits }),
     ...(options.manifest === undefined ? {} : { manifest: options.manifest }),
+    ...(options.fault === undefined ? {} : { fault: options.fault }),
   });
   const address = await server.listen(port, "127.0.0.1");
   const url = `http://127.0.0.1:${address.port}`;

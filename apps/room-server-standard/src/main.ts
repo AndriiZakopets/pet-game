@@ -40,6 +40,7 @@ const server = createRoomServer({
   trustProxy: config.trustProxy,
   logger,
   ...(config.relaxedLimits ? { limits: RELAXED_LIMITS } : {}),
+  fault: config.fault,
 });
 
 try {

@@ -7,6 +7,7 @@ export type {
   GameRuntime,
   RunningGame,
 } from "./ports.ts";
+export { type FaultInjection, faultFails, parseFaultInjection } from "./fault.ts";
 export { INSTANCE_PATTERN, instanceStarter, metadataToken, parseGsUrl, readGcsObject } from "./google.ts";
 export { type ManifestSource, manifestSource } from "./manifest-source.ts";
 export {
