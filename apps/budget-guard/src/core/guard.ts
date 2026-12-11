@@ -74,10 +74,13 @@ export function parseNotification(raw: unknown): BudgetNotification | { readonly
  * action is idempotent; only actual cost counts (a 100 % forecast arrives with the cost below it).
  */
 export function decide(n: BudgetNotification, config: GuardConfig): { action: Action | null; reason: string } {
-  const projects: Readonly<Record<string, string>> = { prod: config.prodProject, nonprod: config.nonprodProject };
+  const projects = new Map([
+    ["prod", config.prodProject],
+    ["nonprod", config.nonprodProject],
+  ]);
   const name = n.budgetDisplayName;
   const env = name.replace(/-cloud-run$/, "");
-  const guarded = name === KILL_SWITCH_BUDGET || projects[env] !== undefined;
+  const guarded = name === KILL_SWITCH_BUDGET || projects.has(env);
   if (!guarded) return { action: null, reason: `${name} is not a guarded budget` };
   if (n.costAmount < n.budgetAmount)
     return { action: null, reason: `${name} below its budget (${n.costAmount} of ${n.budgetAmount})` };
@@ -91,7 +94,7 @@ export function decide(n: BudgetNotification, config: GuardConfig): { action: Ac
       },
       reason: `${name} reached G`,
     };
-  const project = projects[env] ?? "";
+  const project = projects.get(env) ?? "";
   return name === env
     ? { action: { kind: "brake", project, budget: name }, reason: `${name} reached its budget` }
     : { action: { kind: "cloud-run-cap", project, budget: name }, reason: `${name} reached its Cloud Run budget` };

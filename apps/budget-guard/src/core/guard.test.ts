@@ -114,6 +114,9 @@ describe("decide", () => {
     const unknown = decided(notification("someone-else", 100, 1));
     expect(unknown.action).toBeNull();
     expect(unknown.reason).toMatch(/not a guarded budget/);
+    // Names that are keys of every object never count as an environment.
+    for (const name of ["toString", "constructor", "__proto__", "hasOwnProperty-cloud-run"])
+      expect(decided(notification(name, 100, 1)).action).toBeNull();
   });
 
   test.prop([

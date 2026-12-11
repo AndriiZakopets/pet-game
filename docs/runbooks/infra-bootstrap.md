@@ -172,13 +172,9 @@ curl -fsS -X DELETE -H "Authorization: Bearer $(gcloud auth print-access-token)"
   "https://firestore.googleapis.com/v1/projects/$N/databases/(default)/documents/ops/brake"
 ```
 
-The test passes when the log shows `kill switch (SIMULATE_DEACTIVATION): would detach billing from <nonprod>` and then `<prod>`, each with `holdsDetachPermission` `true`, and `cost brake on in <nonprod>`. If `holdsDetachPermission` is `false`, Project Billing Manager is not enough: tell the agent, which adds a billing-account role here. Then arm it:
+The test passes when the log shows `kill switch (SIMULATE_DEACTIVATION): would detach billing from <nonprod>` and then `<prod>`, each with `holdsDetachPermission` `true`, and `cost brake on in <nonprod>`. If `holdsDetachPermission` is `false`, Project Billing Manager is not enough: tell the agent, which adds a billing-account role here. Then arm it: set `kill_switch_armed = true` in `infra/bootstrap/terraform.tfvars` through a pull request, and after it merges apply as in [Later changes](#later-changes-to-the-bootstrap). Only for a one-off apply, `export TF_VAR_kill_switch_armed=true` does the same, but a later apply from a fresh shell without it silently disarms the switch; keep the committed value as the source of truth.
 
-```sh
-export TF_VAR_kill_switch_armed=true   # or set kill_switch_armed = true in terraform.tfvars by a PR
-```
-
-and apply as in [Later changes](#later-changes-to-the-bootstrap). The brake is lifted only by you: delete `ops/brake` (or `ops/cloud-run-cap`) in the project's Firestore once the cause is fixed, then mark its error group resolved in Error Reporting. Error Reporting emails only for a new error group or one that comes back after being resolved, so an unresolved group stays silent the next time the brake fires. Do the same after the simulate test.
+Keeping the guard in the bootstrap stops a routine CI apply from changing its code or settings; it is not a privilege boundary. `deploy-release` is an editor in prod (and can grant roles there), and once the switch is armed any prod editor can trip it by publishing a forged `infra-total` message to `budget-alerts`. The brake is lifted only by you: delete `ops/brake` (or `ops/cloud-run-cap`) in the project's Firestore once the cause is fixed, then mark its error group resolved in Error Reporting. Error Reporting emails only for a new error group or one that comes back after being resolved, so an unresolved group stays silent the next time the brake fires. Do the same after the simulate test.
 
 On the first apply, if the function's build fails with a permission error on a `gcf-v2-sources-*` bucket, `guard-build` also needs object read there (unverified; `infra/bootstrap/guard-function.tf` says so): tell the agent, which adds the grant.
 

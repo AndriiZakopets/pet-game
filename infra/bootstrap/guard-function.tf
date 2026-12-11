@@ -1,7 +1,9 @@
 # The guard function (ADR-0013 → Cost guards, items 3–5; #143): a Cloud Run function in prod that
 # Eventarc calls with every message on `budget-alerts`. Source: apps/budget-guard (TypeScript run by
 # Node's type stripping, no dependencies but the Functions Framework). It lives in the bootstrap,
-# which only the owner applies, so no CI identity can deploy code that runs as `budget-guard`.
+# which only the owner applies, so a routine CI apply never changes the guard's code or settings. It
+# is not a privilege boundary: `deploy-release` is an editor in prod, and once the switch is armed
+# any prod editor can trip it by publishing a forged message to `budget-alerts` (runbook step 13).
 #
 # Kill switch: SIMULATE_DEACTIVATION stays on until the owner sets kill_switch_armed after the
 # simulate test in nonprod (runbook → The guard function).
