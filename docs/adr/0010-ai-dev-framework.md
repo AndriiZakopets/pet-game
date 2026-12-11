@@ -65,7 +65,7 @@ Every piece of work starts from a task: a GitHub issue (ADR-0009), or a task fil
 | 6. Verify by running it | ✓ | ✓ | — | `run-task` | session model |
 | 7. Docs sweep | ✓ | ✓ | ✓ | `docs-sweep` | session model |
 | 8. PR, then green CI | ✓ | ✓ | ✓ | `open-pr` | session model |
-| 9. Review in a fresh context, fix, repeat (at most 3 rounds), merge | ✓ | ✓ | ✓ (the Proposed ADR waits for the owner) | `review-change` | `reviewer` subagent: default; light for docs-only PRs |
+| 9. Review in a fresh context, fix (one round; a second only for a blocker, amended 2026-12-11 by ADR-0021), merge | ✓ | ✓ | ✓ (the Proposed ADR waits for the owner) | `review-change` | `reviewer` subagent: default; light for low-risk PRs |
 | 10. Owner verdict on an ADR | — | if step 4 ran | ✓ | `accept-adr` | session model |
 
 The "Model role" column names the roles in [`docs/standards/ai-agents.md`](../standards/ai-agents.md) → Model and session 2 (default: Opus, medium effort; light: Sonnet). A role is applied by the model a chat starts on, or by a subagent's own `model` and `effort`; never by switching models inside one chat. The owner overrides it per task with a `Model:` line in the issue's Notes.
@@ -84,7 +84,7 @@ This is the consumable list for task-11. "Now" means plain Markdown and POSIX `s
 | `write-spec` | Goal → EARS acceptance criteria, clarify questions, analyze step (criteria vs standards), test level per criterion | `backlog/README.md`, `engineering.md` → Testing | Now |
 | `research-report` | Research procedure, report skeleton, sources format, Proposed ADR, decision policy (what the agent decides vs the owner) | `docs/research/README.md`, `docs/adr/template.md`, ADR README | Now |
 | `docs-sweep` | Propagation sweep: list changed values, `git grep` each, fix living docs, record in Notes | `engineering.md` → Documentation stays current | Now |
-| `review-change` | Fresh-context review rounds (a new `reviewer` per round; later rounds verify the previous findings), fixes, merge checklist and merge (amended by ADR-0021 and ADR-0025) | standards, task criteria | Now |
+| `review-change` | Fresh-context review rounds (a new `reviewer` per round; a round 2, only after a blocker, verifies the previous findings), fixes, merge checklist and merge (amended by ADR-0021 and ADR-0025) | standards, task criteria | Now |
 | `open-pr` | Rebase on `origin/main`, PR body (docs touched, sweep, skills used, decided-by-agent items, owner questions, monthly cost), `gh pr create` | `engineering.md` → Change management, ADR-0008 | Now |
 | `accept-adr` | Record the owner's verdict: ADR status, ADR index, ROADMAP row, follow-ups copied into tasks, sweep, close the task | ADR README, `engineering.md` rules 2–4 | Now |
 | `run-task` | One task end to end: the steps of section 3, owner checkpoints, stage record for resuming (ADR-0025, 2026-12-10) | `docs/standards/ai-agents.md` → Task lifecycle | Now |
