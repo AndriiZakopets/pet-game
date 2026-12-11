@@ -89,7 +89,7 @@ locals {
     messages   = { field = "messages", unit = "1", scale = 1, description = "Control and game messages from members in the minute." }
     reconnects = { field = "reconnects", unit = "1", scale = 1, description = "Joins of a member whose connection dropped in the process, in the minute." }
     # Linear 0.1 ms buckets up to 10 ms, so the 2 ms budget is a bucket edge the chart can be read against.
-    tick_p99   = { field = "tickP99Ms", unit = "ms", scale = 0, description = "p99 of the game's simulation tick durations in the minute (budget 2 ms, engineering.md)." }
+    tick_p99 = { field = "tickP99Ms", unit = "ms", scale = 0, description = "p99 of the game's simulation tick durations in the minute (budget 2 ms, engineering.md)." }
   }
   room_server_metrics = { for pair in setproduct(keys(local.projects), keys(local.room_server_fields)) : "${pair[0]}/${pair[1]}" => {
     project = pair[0]
