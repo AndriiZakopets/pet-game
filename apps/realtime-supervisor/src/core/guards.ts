@@ -56,9 +56,8 @@ export function sentBytes(netDev: string): number {
   return total;
 }
 
-/** Bytes sent since the last reading; the first reading counts nothing, a reset counter counts from 0. */
-export function sentDelta(previous: number | null, current: number): number {
-  if (previous === null) return 0;
+/** Bytes sent since the last counted reading; a counter that went back (reset) counts from 0. */
+export function sentDelta(previous: number, current: number): number {
   return current >= previous ? current - previous : current;
 }
 
@@ -94,11 +93,120 @@ export function guardState(input: GuardInput, caps: Caps): { state: GuardStateNa
 }
 
 /**
- * Whether the guards stop the VM now: at `stop`, or under any guard once no room is left (a boot
- * into a guarded month stops at once instead of idling for 15 minutes).
+ * How long a guarded VM must report no rooms before it stops. One failed container listing or one
+ * slow `/health` reads as "no rooms"; like the idle stop, the guard waits several rounds (5 s each)
+ * before it ends what may be live games.
  */
-export function guardStop(state: GuardStateName, hasRooms: boolean): boolean {
-  return state === "stop" || (state !== "ok" && !hasRooms);
+export const GUARD_EMPTY_STOP_MS = 60_000;
+
+/**
+ * Whether the guards stop the VM now: at `stop` at once; under `closed` or `wind-down` once it has
+ * reported no rooms for `GUARD_EMPTY_STOP_MS` (`noRoomsMs`: the idle clock), so a boot into a
+ * guarded month stops within a minute instead of idling for 15.
+ */
+export function guardStop(state: GuardStateName, noRoomsMs: number): boolean {
+  return state === "stop" || (state !== "ok" && noRoomsMs >= GUARD_EMPTY_STOP_MS);
+}
+
+/** Whether a guard check's new state is worth an Error Reporting email: it starts acting, or gets stronger. */
+export function guardAlert(last: GuardStateName, next: GuardStateName): boolean {
+  return next !== last && next !== "ok";
+}
+
+/** The outcome of the previous guard check: none yet this boot, a success, or a failure. */
+export type CheckOutcome = "boot" | "ok" | "failed";
+
+/**
+ * Whether a failed guard check is reported to Error Reporting (an email): the first failure of a
+ * boot or after a success. Repeats are plain ERROR lines, so a long Firestore outage sends one email.
+ */
+export function reportFailure(previous: CheckOutcome): boolean {
+  return previous !== "failed";
+}
+
+// --- Caps -----------------------------------------------------------------------------------
+
+/** A cap as read from instance metadata: absent, unreadable after retries, or its text. */
+export type CapRead =
+  | { readonly kind: "missing" }
+  | { readonly kind: "error"; readonly error: string }
+  | { readonly kind: "value"; readonly text: string };
+
+/**
+ * A cap from metadata. A positive finite number is the cap. An absent attribute is no cap without
+ * an alert (a VM booted before the caps existed). Anything else is no cap with an alert, since the
+ * guard is then off where it should act.
+ */
+export function parseCap(name: string, read: CapRead): { cap: number; alert: string | null } {
+  if (read.kind === "missing") return { cap: Number.POSITIVE_INFINITY, alert: null };
+  if (read.kind === "error")
+    return {
+      cap: Number.POSITIVE_INFINITY,
+      alert: `cost guards: cap ${name} not enforced (unreadable: ${read.error})`,
+    };
+  const value = Number(read.text.trim());
+  if (read.text.trim() !== "" && Number.isFinite(value) && value > 0) return { cap: value, alert: null };
+  return {
+    cap: Number.POSITIVE_INFINITY,
+    alert: `cost guards: cap ${name} not enforced (not a positive number: "${read.text}")`,
+  };
+}
+
+// --- Flushing the counters ------------------------------------------------------------------
+
+/** What has been counted this boot: time up to `countedTo`, sent bytes up to the reading `lastSent`. */
+export interface FlushState {
+  readonly countedTo: number;
+  readonly lastSent: number;
+}
+
+/** The flush record on the host (`/state/guard-flushed`), or `null` when it is absent or unreadable. */
+export function parseFlushRecord(text: string): FlushState | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    const r = record(parsed);
+    const at = r?.["countedTo"];
+    const sent = r?.["lastSent"];
+    if (typeof at === "number" && typeof sent === "number" && Number.isFinite(at) && Number.isFinite(sent) && sent >= 0)
+      return { countedTo: at, lastSent: sent };
+  } catch {
+    // Absent or garbled: a fresh start.
+  }
+  return null;
+}
+
+/**
+ * Where this boot's counting starts. Fresh boot: the boot time and 0 bytes (the kernel's counters
+ * start at boot, so the boot's own traffic counts). A supervisor restarted in the same boot goes on
+ * from its last flush, so no stretch and no byte is counted twice or lost.
+ */
+export function resumeFlush(bootAt: number, stored: FlushState | null): FlushState {
+  return stored !== null && stored.countedTo >= bootAt ? stored : { countedTo: bootAt, lastSent: 0 };
+}
+
+/**
+ * One flush: the writes that add everything since `state` to this month's counters, and the state
+ * to keep once they are committed. A failed commit keeps the old state, so the next flush counts
+ * the whole stretch.
+ */
+export function flushStep(
+  project: string,
+  state: FlushState,
+  now: number,
+  sentNow: number,
+  playedThisBoot: boolean,
+): { month: string; writes: unknown[]; next: FlushState } {
+  const month = monthKey(now);
+  return {
+    month,
+    writes: incrementWrites(
+      project,
+      month,
+      vmHours(now - state.countedTo, playedThisBoot),
+      sentDelta(state.lastSent, sentNow),
+    ),
+    next: { countedTo: now, lastSent: sentNow },
+  };
 }
 
 // --- Firestore REST values ------------------------------------------------------------------
@@ -145,13 +253,4 @@ export function incrementWrites(project: string, month: string, hours: number, b
       },
     },
   ];
-}
-
-/**
- * Where the VM-hour count of this boot starts: the boot (host uptime), or the last flush the
- * supervisor recorded on the host if it was this boot's, so a restarted supervisor counts no
- * stretch twice.
- */
-export function countFrom(bootAt: number, lastFlushedAt: number | null): number {
-  return lastFlushedAt !== null && lastFlushedAt >= bootAt ? lastFlushedAt : bootAt;
 }

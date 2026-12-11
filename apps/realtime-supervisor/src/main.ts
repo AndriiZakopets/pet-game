@@ -41,19 +41,23 @@ import {
   wantsOf,
 } from "./core/supervisor.ts";
 import {
+  type CapRead,
   type Caps,
+  type CheckOutcome,
   FLUSH_MS,
+  type FlushState,
   type GuardStateName,
-  countFrom,
   counterOf,
   flagSince,
+  flushStep,
+  guardAlert,
   guardState,
   guardStop,
-  incrementWrites,
-  monthKey,
+  parseCap,
+  parseFlushRecord,
+  reportFailure,
+  resumeFlush,
   sentBytes,
-  sentDelta,
-  vmHours,
 } from "./core/guards.ts";
 
 const ROUND_MS = 5_000;
@@ -61,7 +65,7 @@ const METADATA = "http://metadata.google.internal/computeMetadata/v1";
 const REGISTRY_HOST = /^([a-z0-9-]+-docker\.pkg\.dev)\//;
 /** The guard's heartbeat (`/var/lib/rt/state/active` on the host; infra/modules/realtime-pool/startup.sh). */
 const ACTIVE_FILE = "/state/active";
-/** When the guard counters were last flushed this boot (ms), so a restarted supervisor counts on from there. */
+/** The guard counters' last flush this boot (`FlushState` as JSON), so a restarted supervisor counts on from there. */
 const FLUSHED_FILE = "/state/guard-flushed";
 
 function log(severity: "INFO" | "WARNING" | "ERROR", message: string, fields: Record<string, unknown> = {}): void {
@@ -300,6 +304,39 @@ interface GuardCheck {
 
 const FIRESTORE = "https://firestore.googleapis.com/v1";
 
+/** An ERROR line that Error Reporting groups and emails about without a stack trace. */
+function reportError(message: string, fields: Record<string, unknown> = {}): void {
+  console.log(
+    JSON.stringify({
+      severity: "ERROR",
+      "@type": "type.googleapis.com/google.devtools.clouderrorreporting.v1beta1.ReportedErrorEvent",
+      serviceContext: { service: "realtime-supervisor" },
+      message,
+      component: "realtime-supervisor",
+      ...fields,
+    }),
+  );
+}
+
+/** A cap attribute, retried: absent (404), its text, or unreadable after three tries. */
+async function readCap(name: string): Promise<CapRead> {
+  let error = "";
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await fetch(`${METADATA}/instance/attributes/${name}`, {
+        headers: { "metadata-flavor": "Google" },
+      });
+      if (response.status === 404) return { kind: "missing" };
+      if (response.ok) return { kind: "value", text: await response.text() };
+      error = `metadata ${response.status}`;
+    } catch (e) {
+      error = String(e);
+    }
+    await sleep(2_000);
+  }
+  return { kind: "error", error };
+}
+
 async function firestoreDoc(project: string, id: string): Promise<unknown> {
   const response = await google(`${FIRESTORE}/projects/${project}/databases/(default)/documents/ops/${id}`);
   if (response.status === 404) return null;
@@ -308,29 +345,29 @@ async function firestoreDoc(project: string, id: string): Promise<unknown> {
 }
 
 /**
- * Counts this boot's VM hours and egress into the month's counters, then reads the guards. The
- * stretch since the last successful flush is counted once: a failed flush leaves it for the next.
+ * Counts this boot's VM hours and egress into the month's counters (`flushStep`), then reads the
+ * guards. Answers `null` when the check failed: the caller keeps the last state, and the next
+ * flush counts the stretch.
  */
-function guardCounter(project: string, caps: Caps, bootAt: number, lastFlushedAt: number | null) {
-  let countedTo = countFrom(bootAt, lastFlushedAt);
-  let lastSent: number | null = null;
+function guardCounter(project: string, caps: Caps, start: FlushState) {
+  let state = start;
   let last: GuardStateName = "ok";
-  return async function check(playedThisBoot: boolean): Promise<GuardCheck> {
+  let outcome: CheckOutcome = "boot";
+
+  async function check(playedThisBoot: boolean): Promise<GuardCheck> {
     const now = Date.now();
-    const sent = sentBytes(await readFile("/proc/net/dev", "utf8"));
-    const hours = vmHours(now - countedTo, playedThisBoot);
-    const bytes = sentDelta(lastSent, sent);
-    const month = monthKey(now);
+    const step = flushStep(project, state, now, sentBytes(await readFile("/proc/net/dev", "utf8")), playedThisBoot);
+    // If the commit is applied but its response is lost, the next flush adds the stretch again:
+    // over-counting errs towards the cap, which is the safe side, so it is accepted.
     const commit = await google(`${FIRESTORE}/projects/${project}/databases/(default)/documents:commit`, "POST", {
-      writes: incrementWrites(project, month, hours, bytes),
+      writes: step.writes,
     });
     if (!commit.ok) throw new Error(`add to the guard counters: ${commit.status} ${await commit.text()}`);
-    countedTo = now;
-    lastSent = sent;
-    await writeFile(FLUSHED_FILE, String(now)).catch(() => undefined);
+    state = step.next;
+    await writeFile(FLUSHED_FILE, JSON.stringify(state)).catch(() => undefined);
     const [hoursDoc, egressDoc, brakeDoc] = await Promise.all([
-      firestoreDoc(project, `vm-hours-${month}`),
-      firestoreDoc(project, `egress-${month}`),
+      firestoreDoc(project, `vm-hours-${step.month}`),
+      firestoreDoc(project, `egress-${step.month}`),
       firestoreDoc(project, "brake"),
     ]);
     const input = {
@@ -340,21 +377,27 @@ function guardCounter(project: string, caps: Caps, bootAt: number, lastFlushedAt
       now,
     };
     const result = guardState(input, caps);
-    if (result.state !== last && result.state !== "ok")
-      console.log(
-        JSON.stringify({
-          severity: "ERROR",
-          "@type": "type.googleapis.com/google.devtools.clouderrorreporting.v1beta1.ReportedErrorEvent",
-          serviceContext: { service: "realtime-supervisor" },
-          message: `cost guard: ${result.state} (${result.reasons.join(", ")})`,
-          component: "realtime-supervisor",
-          vmHours: input.vmHours,
-          egressGiB: input.egressBytes / 1024 ** 3,
-          caps: { vmHours: caps.vmHours, egressGiB: caps.egressBytes / 1024 ** 3 },
-        }),
-      );
+    if (guardAlert(last, result.state))
+      reportError(`cost guard: ${result.state} (${result.reasons.join(", ")})`, {
+        vmHours: input.vmHours,
+        egressGiB: input.egressBytes / 1024 ** 3,
+        caps: { vmHours: caps.vmHours, egressGiB: caps.egressBytes / 1024 ** 3 },
+      });
     last = result.state;
     return result;
+  }
+
+  return async function checkGuards(playedThisBoot: boolean): Promise<GuardCheck | null> {
+    try {
+      const result = await check(playedThisBoot);
+      outcome = "ok";
+      return result;
+    } catch (error) {
+      if (reportFailure(outcome)) reportError("cost guard check failed", { error: String(error) });
+      else log("ERROR", "cost guard check failed", { error: String(error) });
+      outcome = "failed";
+      return null;
+    }
   };
 }
 
@@ -391,19 +434,15 @@ async function main(): Promise<void> {
   };
   const caddyImage = await attribute("rt-caddy-image");
   const bucket = /^gs:\/\/([^/]+)\//.exec(followed[0] ?? "")?.[1];
-  // Without caps in metadata (a VM created before them) the guards still count, and never stop it.
-  const caps: Caps = {
-    vmHours: Number((await attribute("rt-vm-hour-cap")) || Number.POSITIVE_INFINITY),
-    egressBytes: Number((await attribute("rt-egress-cap-gib")) || Number.POSITIVE_INFINITY) * 1024 ** 3,
-  };
+  // A cap missing from metadata (a VM booted before the caps) is no cap; an unusable or unreadable
+  // one is no cap too, with an Error Reporting email, since the guard is then off where it should act.
+  const hourCap = parseCap("rt-vm-hour-cap", await readCap("rt-vm-hour-cap"));
+  const egressCap = parseCap("rt-egress-cap-gib", await readCap("rt-egress-cap-gib"));
+  for (const { alert } of [hourCap, egressCap]) if (alert !== null) reportError(alert);
+  const caps: Caps = { vmHours: hourCap.cap, egressBytes: egressCap.cap * 1024 ** 3 };
   const uptimeS = Number((await readFile("/proc/uptime", "utf8").catch(() => "0")).split(" ")[0]);
-  const flushed = Number(await readFile(FLUSHED_FILE, "utf8").catch(() => ""));
-  const checkGuards = guardCounter(
-    project,
-    caps,
-    Date.now() - uptimeS * 1000,
-    Number.isFinite(flushed) && flushed > 0 ? flushed : null,
-  );
+  const stored = parseFlushRecord(await readFile(FLUSHED_FILE, "utf8").catch(() => ""));
+  const checkGuards = guardCounter(project, caps, resumeFlush(Date.now() - uptimeS * 1000, stored));
 
   // The A record first: Caddy's certificate check (http-01) needs it to point here.
   const ip = await metadata("instance/network-interfaces/0/access-configs/0/external-ip");
@@ -482,16 +521,15 @@ async function main(): Promise<void> {
     // at once); a failed check keeps the last state and counts the stretch at the next one.
     if (Date.now() >= nextGuardCheck) {
       nextGuardCheck = Date.now() + FLUSH_MS;
-      try {
-        guard = await checkGuards(playedThisBoot);
-      } catch (error) {
-        log("ERROR", "cost guard check failed", { error: String(error) });
-      }
+      guard = (await checkGuards(playedThisBoot)) ?? guard;
     }
-    const guardStops = guardStop(guard.state, hasRooms);
+    // `idleSince` restarts whenever a round sees rooms, so this is how long the VM has had none.
+    const guardStops = guardStop(guard.state, Date.now() - idleSince);
     if (idle.stop || guardStops) {
       if (guardStops) log("INFO", "cost guard, stopping the VM", { state: guard.state, reasons: guard.reasons });
       else log("INFO", "idle, stopping the VM", { idleMinutes: idleMs / 60_000 });
+      // Count the last stretch before the VM goes; the result does not change the stop.
+      await checkGuards(playedThisBoot);
       if (await stopVm(project, zone, instance)) return;
     }
     await sleep(ROUND_MS);

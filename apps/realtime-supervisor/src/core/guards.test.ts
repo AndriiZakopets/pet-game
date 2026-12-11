@@ -5,8 +5,14 @@ import {
   type Caps,
   type GuardInput,
   WIND_DOWN_HOURS,
+  GUARD_EMPTY_STOP_MS,
   counterOf,
-  countFrom,
+  flushStep,
+  guardAlert,
+  parseCap,
+  parseFlushRecord,
+  reportFailure,
+  resumeFlush,
   flagSince,
   guardState,
   guardStop,
@@ -62,7 +68,7 @@ describe("sentBytes and sentDelta (V2)", () => {
   });
 
   it("is the growth since the last reading, or all of it after a counter reset", () => {
-    expect(sentDelta(null, 500)).toBe(0);
+    expect(sentDelta(0, 500)).toBe(500);
     expect(sentDelta(100, 500)).toBe(400);
     expect(sentDelta(800, 300)).toBe(300);
   });
@@ -113,17 +119,101 @@ describe("guardState (V3)", () => {
 });
 
 describe("guardStop", () => {
-  it("stops the VM at once when a guard is on and it holds no rooms", () => {
-    expect(guardStop("ok", false)).toBe(false);
-    expect(guardStop("closed", false)).toBe(true);
-    expect(guardStop("wind-down", false)).toBe(true);
-    expect(guardStop("stop", false)).toBe(true);
+  it("never stops while the guards allow everything", () => {
+    expect(guardStop("ok", 10 * GUARD_EMPTY_STOP_MS)).toBe(false);
   });
 
-  it("lets rooms play on until the stop", () => {
-    expect(guardStop("closed", true)).toBe(false);
-    expect(guardStop("wind-down", true)).toBe(false);
-    expect(guardStop("stop", true)).toBe(true);
+  it("keeps a guarded VM through a round or two that read no rooms (a failed listing, a slow /health)", () => {
+    for (const state of ["closed", "wind-down"] as const) {
+      expect(guardStop(state, 0)).toBe(false);
+      expect(guardStop(state, 5_000)).toBe(false);
+      expect(guardStop(state, GUARD_EMPTY_STOP_MS - 1)).toBe(false);
+    }
+  });
+
+  it("stops a guarded VM once it has had no rooms for the grace period, so a guarded boot stops within a minute", () => {
+    expect(guardStop("closed", GUARD_EMPTY_STOP_MS)).toBe(true);
+    expect(guardStop("wind-down", GUARD_EMPTY_STOP_MS)).toBe(true);
+    expect(GUARD_EMPTY_STOP_MS).toBeLessThanOrEqual(60_000);
+  });
+
+  it("stops at once at `stop`, rooms or not", () => {
+    expect(guardStop("stop", 0)).toBe(true);
+  });
+});
+
+describe("guardAlert and reportFailure", () => {
+  it("emails when a guard starts acting or gets stronger, not on repeats or on ok", () => {
+    expect(guardAlert("ok", "closed")).toBe(true);
+    expect(guardAlert("wind-down", "stop")).toBe(true);
+    expect(guardAlert("stop", "stop")).toBe(false);
+    expect(guardAlert("closed", "ok")).toBe(false);
+  });
+
+  it("reports the first failed check of a boot and the first after a success, not repeats", () => {
+    expect(reportFailure("boot")).toBe(true);
+    expect(reportFailure("ok")).toBe(true);
+    expect(reportFailure("failed")).toBe(false);
+  });
+});
+
+describe("parseCap", () => {
+  it("takes a positive number", () => {
+    expect(parseCap("rt-vm-hour-cap", { kind: "value", text: "80" })).toEqual({ cap: 80, alert: null });
+    expect(parseCap("rt-egress-cap-gib", { kind: "value", text: " 20\n" })).toEqual({ cap: 20, alert: null });
+  });
+
+  it("is no cap without an alert when the attribute is missing (a VM from before the caps)", () => {
+    expect(parseCap("rt-vm-hour-cap", { kind: "missing" })).toEqual({ cap: Number.POSITIVE_INFINITY, alert: null });
+  });
+
+  it("is no cap with an alert when the value is unusable or unreadable", () => {
+    for (const text of ["", "abc", "0", "-3", "Infinity", "NaN"]) {
+      const parsed = parseCap("rt-vm-hour-cap", { kind: "value", text });
+      expect(parsed.cap).toBe(Number.POSITIVE_INFINITY);
+      expect(parsed.alert).toMatch(/^cost guards: cap rt-vm-hour-cap not enforced/);
+    }
+    expect(parseCap("rt-egress-cap-gib", { kind: "error", error: "metadata 503" }).alert).toMatch(
+      /cap rt-egress-cap-gib not enforced \(unreadable: metadata 503\)/,
+    );
+  });
+});
+
+describe("flushing", () => {
+  it("reads the flush record, null when absent or garbled", () => {
+    expect(parseFlushRecord('{"countedTo":5000,"lastSent":123}')).toEqual({ countedTo: 5_000, lastSent: 123 });
+    expect(parseFlushRecord("")).toBeNull();
+    expect(parseFlushRecord("12345")).toBeNull();
+    expect(parseFlushRecord('{"countedTo":"x","lastSent":1}')).toBeNull();
+  });
+
+  it("starts a fresh boot at the boot with 0 bytes, so the boot's own traffic counts", () => {
+    expect(resumeFlush(1_000, null)).toEqual({ countedTo: 1_000, lastSent: 0 });
+    // A record from before this boot belongs to the previous one.
+    expect(resumeFlush(1_000, { countedTo: 500, lastSent: 999 })).toEqual({ countedTo: 1_000, lastSent: 0 });
+  });
+
+  it("goes on from the last flush after a supervisor restart in the same boot", () => {
+    expect(resumeFlush(1_000, { countedTo: 5_000, lastSent: 777 })).toEqual({ countedTo: 5_000, lastSent: 777 });
+  });
+
+  it("adds the time and bytes since the last flush, and keeps the reading for the next", () => {
+    const step = flushStep("pg", { countedTo: now - 60_000, lastSent: 1_000 }, now, 5_000, true);
+    expect(step.month).toBe("2026-12");
+    expect(step.writes).toEqual(incrementWrites("pg", "2026-12", 60_000 / 3_600_000, 4_000));
+    expect(step.next).toEqual({ countedTo: now, lastSent: 5_000 });
+  });
+
+  it("counts a failed flush's stretch at the next one", () => {
+    const state = { countedTo: now - 60_000, lastSent: 1_000 };
+    flushStep("pg", state, now, 5_000, true); // its commit failed: the shell keeps `state`
+    const retry = flushStep("pg", state, now + 60_000, 9_000, true);
+    expect(retry.writes).toEqual(incrementWrites("pg", "2026-12", 120_000 / 3_600_000, 8_000));
+  });
+
+  it("counts time twice until a room has played on the boot", () => {
+    const step = flushStep("pg", { countedTo: now - 60_000, lastSent: 0 }, now, 0, false);
+    expect(step.writes).toEqual(incrementWrites("pg", "2026-12", 120_000 / 3_600_000, 0));
   });
 });
 
@@ -161,14 +251,5 @@ describe("Firestore values", () => {
         },
       },
     ]);
-  });
-});
-
-describe("countFrom", () => {
-  it("counts from the boot, or from the last flush of this boot after a supervisor restart", () => {
-    expect(countFrom(1_000, null)).toBe(1_000);
-    expect(countFrom(1_000, 5_000)).toBe(5_000);
-    // A flush recorded before this boot belongs to the previous one.
-    expect(countFrom(1_000, 500)).toBe(1_000);
   });
 });
