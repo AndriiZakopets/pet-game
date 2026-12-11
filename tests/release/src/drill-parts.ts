@@ -48,6 +48,10 @@ export interface DrillRun {
   readonly before: ReleaseManifest;
   /** Staging's manifest after the release; `null`: not read. */
   readonly after: ReleaseManifest | null;
+  /** The dark revision's Cloud Run tag, `b-<build>`. */
+  readonly darkTag: string;
+  /** room-standard's tags after the release (`deploy.sh tags`); `null`: not read. */
+  readonly tagsAfter: readonly string[] | null;
   readonly parts: readonly Part[];
   /** Each part's bots, or why they did not start playing on N. */
   readonly bots: ReadonlyMap<Part, BotRun>;
@@ -67,7 +71,8 @@ function released(entry: Entry | undefined): string {
 /**
  * The drill's problems; none: it passed. The release must fail on the injected fault (the
  * canary, after the smoke's room), staging's manifest must name exactly what it named before
- * (the same entries, no candidate left), and every part's bots must have kept playing on N.
+ * (the same entries, no candidate left), the dark revision's tag must be gone, and every part's
+ * bots must have kept playing on N.
  */
 export function checkDrill(run: DrillRun): string[] {
   const problems: string[] = [];
@@ -89,6 +94,10 @@ export function checkDrill(run: DrillRun): string[] {
         problems.push(`${d} is ${String(after?.build)}, not N's ${String(before?.build)} (or its entry changed)`);
     }
   }
+
+  if (run.tagsAfter === null) problems.push("room-standard's tags after the drill were not read");
+  else if (run.tagsAfter.includes(run.darkTag))
+    problems.push(`room-standard still has the dark tag ${run.darkTag}: the rollback did not untag it`);
 
   for (const part of run.parts) {
     const why = run.notStarted.get(part);

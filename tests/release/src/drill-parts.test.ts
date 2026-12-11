@@ -71,6 +71,8 @@ function drill(over: Partial<DrillRun> = {}): DrillRun {
     faultSeen: true,
     before: manifest(),
     after: manifest(),
+    darkTag: "b-s2",
+    tagsAfter: ["b-s1", "b-s0"],
     parts: ["lobby", "realtime"],
     bots: new Map([
       ["lobby", lobby()],
@@ -139,6 +141,13 @@ describe("checkDrill", () => {
       `staging's commit is ${"b".repeat(40)}, not ${SHA} as before`,
     ]);
     expect(checkDrill(drill({ after: null }))).toEqual(["staging's manifest after the drill was not read"]);
+  });
+
+  it("fails when the dark tag is still there, or the tags were not read", () => {
+    expect(checkDrill(drill({ tagsAfter: ["b-s1", "b-s2"] }))).toEqual([
+      "room-standard still has the dark tag b-s2: the rollback did not untag it",
+    ]);
+    expect(checkDrill(drill({ tagsAfter: null }))).toEqual(["room-standard's tags after the drill were not read"]);
   });
 
   it("ignores the order of an entry's fields", () => {

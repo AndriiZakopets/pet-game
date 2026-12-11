@@ -8,7 +8,8 @@
 // The parts are Form B's (form-b.ts): 4 bots in a probe-event lobby and 7 in a probe-realtime game,
 // for each room server staging runs. Passes (exit 0) only when the release failed on the fault
 // (`fault-injected` in its output after release-lineage.sh started its canary), staging's
-// manifest names exactly what it named before, and every part's bots kept ADR-0011's assertions
+// manifest names exactly what it named before, the dark tag `b-<BUILD>` is gone from
+// room-standard (`deploy.sh tags`), and every part's bots kept ADR-0011's assertions
 // 1–3 on N (drill-parts.ts → checkDrill). It writes nothing to the manifest: no Form B hold. The
 // JSON report goes to stdout.
 import { mkdtempSync } from "node:fs";
@@ -32,6 +33,18 @@ import { type Part, startParts } from "./form-b-parts.ts";
 
 const log = (line: string) => process.stderr.write(`[drill] ${line}\n`);
 
+/** room-standard's Cloud Run tags on staging; `null` when they cannot be read. */
+function readTags(): string[] | null {
+  try {
+    return deploy("tags", LINEAGE)
+      .split(/\s+/)
+      .filter((t) => t !== "");
+  } catch (error) {
+    log(`could not read room-standard's tags: ${String(error)}`);
+    return null;
+  }
+}
+
 async function main(command: readonly string[]): Promise<number> {
   const dir = mkdtempSync(join(tmpdir(), "drill-"));
   const before = manifestNow(dir, "n.json");
@@ -53,6 +66,9 @@ async function main(command: readonly string[]): Promise<number> {
   const faultSeen = watcher.seen();
   log(`the release exited ${status}${faultSeen ? ", on the injected fault in its canary" : ""}`);
   const after = manifestNow(dir, "after.json");
+  const build = process.env["BUILD"];
+  if (build === undefined || build === "") throw new Error("BUILD is not set (rollback-drill.sh sets it)");
+  const tagsAfter = readTags();
   log(`playing ${PLAY_AFTER_MS / 1_000} s more`);
   await sleep(PLAY_AFTER_MS);
   stop.abort();
@@ -67,13 +83,17 @@ async function main(command: readonly string[]): Promise<number> {
     faultSeen,
     before,
     after,
+    darkTag: `b-${build}`,
+    tagsAfter,
     parts,
     bots: results,
     notStarted: bots.notStarted,
     mainUrl,
     maxResumeGapMs: MAX_RESUME_GAP_MS,
   });
-  console.log(JSON.stringify({ status, faultSeen, bots: Object.fromEntries(results), after, problems }, null, 2));
+  console.log(
+    JSON.stringify({ status, faultSeen, bots: Object.fromEntries(results), after, tagsAfter, problems }, null, 2),
+  );
   log(problems.length === 0 ? "passed" : `failed: ${problems.length} problems`);
   return problems.length === 0 ? 0 : 1;
 }

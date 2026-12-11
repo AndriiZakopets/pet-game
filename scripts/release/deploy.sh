@@ -13,6 +13,7 @@
 #   deploy.sh standard <lineage> <image@digest> <build>  deploy dark as tag b-<build>; prints the tag URL
 #   deploy.sh traffic <lineage> <build> [<keep build>]   all main-URL traffic to b-<build>; drop b-* tags but these two
 #   deploy.sh untag <lineage> <build>                    remove the tag b-<build> (a dark build that failed its smoke)
+#   deploy.sh tags <lineage>                             print room-standard's traffic tags, one per line
 #   deploy.sh preview-cleanup <lineage>                  a closed PR: remove its tag, channel and manifest
 #   deploy.sh web <lineage> <archive gs://… or a local file> <build>     deploy the archive to the `release` channel; prints its URL
 #   deploy.sh web-live <lineage>                         clone the `release` channel to live
@@ -168,6 +169,13 @@ EOF
   untag)
     gcloud run services update-traffic room-standard --project "$PROJECT" --region "$REGION" \
       --remove-tags "$(run_tag "${2:?build}")" --quiet >&2
+    ;;
+
+  tags)
+    # A failed describe fails the command (the drill must not read "no tags" from it).
+    tags=$(gcloud run services describe room-standard --project "$PROJECT" --region "$REGION" \
+      --format='value(status.traffic[].tag)')
+    tr ';,' '\n\n' <<< "$tags" | grep -v '^$' || true
     ;;
 
   web)
