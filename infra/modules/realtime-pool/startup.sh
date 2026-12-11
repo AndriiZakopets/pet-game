@@ -11,8 +11,8 @@
 # is down, crash-looping or cannot call the stop API, so the VM's hours stay within budget; a game
 # still running at that moment ends with it.
 #
-# Metadata read here: rt-node-image, rt-idle-min, rt-supervisor-core, rt-supervisor-main
-# (infra/modules/realtime-pool).
+# Metadata read here: rt-node-image, rt-idle-min, rt-supervisor-core, rt-supervisor-guards,
+# rt-supervisor-main (infra/modules/realtime-pool).
 set -euo pipefail
 MDB=http://metadata.google.internal/computeMetadata/v1
 md() { curl -fsS -H 'Metadata-Flavor: Google' "$MDB/instance/attributes/$1"; }
@@ -39,6 +39,7 @@ mkdir -p /var/lib/rt/supervisor/core /var/lib/rt/caddy-data /var/lib/rt/caddy-co
 chmod 700 /var/lib/rt/caddy-admin
 
 md rt-supervisor-core > /var/lib/rt/supervisor/core/supervisor.ts
+md rt-supervisor-guards > /var/lib/rt/supervisor/core/guards.ts
 md rt-supervisor-main > /var/lib/rt/supervisor/main.ts
 
 node_image=$(md rt-node-image)

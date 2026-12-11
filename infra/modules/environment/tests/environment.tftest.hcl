@@ -64,6 +64,11 @@ run "nonprod" {
     condition     = length(google_storage_bucket_iam_member.agent_reader.condition) == 0 && google_storage_bucket_iam_member.agent_reader.member == "serviceAccount:agent-reader@test-nonprod.iam.gserviceaccount.com"
     error_message = "agent-reader reads every release object in nonprod."
   }
+
+  assert {
+    condition     = local.cost_caps[var.env].vm_hours == 12 && local.cost_caps[var.env].egress_gib == 20
+    error_message = "Nonprod's VM-hour cap and egress share (ADR-0013 → Cost guards)."
+  }
 }
 
 run "prod" {
@@ -90,6 +95,16 @@ run "prod" {
   assert {
     condition     = google_storage_bucket_iam_member.agent_reader.condition[0].expression == "resource.name == \"projects/_/buckets/test-prod-releases/objects/manifests/production.json\""
     error_message = "agent-reader reads only the production manifest in prod."
+  }
+
+  assert {
+    condition     = local.cost_caps[var.env].vm_hours == 80 && local.cost_caps[var.env].egress_gib == 160
+    error_message = "Prod's VM-hour cap and egress share (ADR-0013 → Cost guards)."
+  }
+
+  assert {
+    condition     = local.cost_caps["prod"].vm_hours * 0.0561 < 7 && local.cost_caps["nonprod"].vm_hours * 0.0561 < 1.5
+    error_message = "Each VM-hour cap costs less than its project's budget (ADR-0013's rule)."
   }
 }
 

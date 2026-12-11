@@ -9,10 +9,15 @@
 // /state/active, which the startup script's guard uses to power the VM off if the supervisor
 // itself stops working.
 //
+// Cost guards (ADR-0013 → Cost guards; `core/guards.ts`): once a minute it adds this boot's VM
+// hours and sent bytes to the month's counters in Firestore, reads them and the cost brake, logs an
+// ERROR when a guard starts acting, and stops the VM when the guards say so.
+//
 // Instance metadata (infra/modules/realtime-pool): rt-host, rt-dns-zone, rt-manifests (gs:// URLs,
 // comma-separated), rt-previews (`true`: also every manifests/pr-<n>.json in the same bucket),
-// rt-idle-min, rt-allowed-origins, rt-ice-servers, rt-caddy-image.
-import { writeFile } from "node:fs/promises";
+// rt-idle-min, rt-allowed-origins, rt-ice-servers, rt-caddy-image, rt-vm-hour-cap,
+// rt-egress-cap-gib.
+import { readFile, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
@@ -35,12 +40,29 @@ import {
   runningOf,
   wantsOf,
 } from "./core/supervisor.ts";
+import {
+  type Caps,
+  FLUSH_MS,
+  type GuardStateName,
+  countFrom,
+  counterOf,
+  flagSince,
+  guardState,
+  guardStop,
+  incrementWrites,
+  monthKey,
+  sentBytes,
+  sentDelta,
+  vmHours,
+} from "./core/guards.ts";
 
 const ROUND_MS = 5_000;
 const METADATA = "http://metadata.google.internal/computeMetadata/v1";
 const REGISTRY_HOST = /^([a-z0-9-]+-docker\.pkg\.dev)\//;
 /** The guard's heartbeat (`/var/lib/rt/state/active` on the host; infra/modules/realtime-pool/startup.sh). */
 const ACTIVE_FILE = "/state/active";
+/** When the guard counters were last flushed this boot (ms), so a restarted supervisor counts on from there. */
+const FLUSHED_FILE = "/state/guard-flushed";
 
 function log(severity: "INFO" | "WARNING" | "ERROR", message: string, fields: Record<string, unknown> = {}): void {
   console.log(JSON.stringify({ severity, message, component: "realtime-supervisor", ...fields }));
@@ -268,6 +290,88 @@ async function markActive(): Promise<void> {
   }
 }
 
+// --- Cost guards --------------------------------------------------------------------------------
+
+/** One guard check's result: the guards' state and why (for the ERROR line). */
+interface GuardCheck {
+  readonly state: GuardStateName;
+  readonly reasons: readonly string[];
+}
+
+const FIRESTORE = "https://firestore.googleapis.com/v1";
+
+async function firestoreDoc(project: string, id: string): Promise<unknown> {
+  const response = await google(`${FIRESTORE}/projects/${project}/databases/(default)/documents/ops/${id}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`read ops/${id}: ${response.status}`);
+  return response.json();
+}
+
+/**
+ * Counts this boot's VM hours and egress into the month's counters, then reads the guards. The
+ * stretch since the last successful flush is counted once: a failed flush leaves it for the next.
+ */
+function guardCounter(project: string, caps: Caps, bootAt: number, lastFlushedAt: number | null) {
+  let countedTo = countFrom(bootAt, lastFlushedAt);
+  let lastSent: number | null = null;
+  let last: GuardStateName = "ok";
+  return async function check(playedThisBoot: boolean): Promise<GuardCheck> {
+    const now = Date.now();
+    const sent = sentBytes(await readFile("/proc/net/dev", "utf8"));
+    const hours = vmHours(now - countedTo, playedThisBoot);
+    const bytes = sentDelta(lastSent, sent);
+    const month = monthKey(now);
+    const commit = await google(`${FIRESTORE}/projects/${project}/databases/(default)/documents:commit`, "POST", {
+      writes: incrementWrites(project, month, hours, bytes),
+    });
+    if (!commit.ok) throw new Error(`add to the guard counters: ${commit.status} ${await commit.text()}`);
+    countedTo = now;
+    lastSent = sent;
+    await writeFile(FLUSHED_FILE, String(now)).catch(() => undefined);
+    const [hoursDoc, egressDoc, brakeDoc] = await Promise.all([
+      firestoreDoc(project, `vm-hours-${month}`),
+      firestoreDoc(project, `egress-${month}`),
+      firestoreDoc(project, "brake"),
+    ]);
+    const input = {
+      vmHours: counterOf(hoursDoc, "hours"),
+      egressBytes: counterOf(egressDoc, "bytes"),
+      brakeSince: flagSince(brakeDoc),
+      now,
+    };
+    const result = guardState(input, caps);
+    if (result.state !== last && result.state !== "ok")
+      console.log(
+        JSON.stringify({
+          severity: "ERROR",
+          "@type": "type.googleapis.com/google.devtools.clouderrorreporting.v1beta1.ReportedErrorEvent",
+          serviceContext: { service: "realtime-supervisor" },
+          message: `cost guard: ${result.state} (${result.reasons.join(", ")})`,
+          component: "realtime-supervisor",
+          vmHours: input.vmHours,
+          egressGiB: input.egressBytes / 1024 ** 3,
+          caps: { vmHours: caps.vmHours, egressGiB: caps.egressBytes / 1024 ** 3 },
+        }),
+      );
+    last = result.state;
+    return result;
+  };
+}
+
+async function stopVm(project: string, zone: string, instance: string): Promise<boolean> {
+  try {
+    const stopped = await google(
+      `https://compute.googleapis.com/compute/v1/projects/${project}/zones/${zone}/instances/${instance}/stop`,
+      "POST",
+    );
+    if (stopped.ok) return true;
+    log("ERROR", "could not stop the VM", { status: stopped.status, body: await stopped.text() });
+  } catch (error) {
+    log("ERROR", "could not stop the VM", { error: String(error) });
+  }
+  return false;
+}
+
 // --- Main -------------------------------------------------------------------------------------
 
 async function main(): Promise<void> {
@@ -287,6 +391,19 @@ async function main(): Promise<void> {
   };
   const caddyImage = await attribute("rt-caddy-image");
   const bucket = /^gs:\/\/([^/]+)\//.exec(followed[0] ?? "")?.[1];
+  // Without caps in metadata (a VM created before them) the guards still count, and never stop it.
+  const caps: Caps = {
+    vmHours: Number((await attribute("rt-vm-hour-cap")) || Number.POSITIVE_INFINITY),
+    egressBytes: Number((await attribute("rt-egress-cap-gib")) || Number.POSITIVE_INFINITY) * 1024 ** 3,
+  };
+  const uptimeS = Number((await readFile("/proc/uptime", "utf8").catch(() => "0")).split(" ")[0]);
+  const flushed = Number(await readFile(FLUSHED_FILE, "utf8").catch(() => ""));
+  const checkGuards = guardCounter(
+    project,
+    caps,
+    Date.now() - uptimeS * 1000,
+    Number.isFinite(flushed) && flushed > 0 ? flushed : null,
+  );
 
   // The A record first: Caddy's certificate check (http-01) needs it to point here.
   const ip = await metadata("instance/network-interfaces/0/access-configs/0/external-ip");
@@ -298,11 +415,23 @@ async function main(): Promise<void> {
   } catch (error) {
     log("ERROR", "A record", { host, ip, error: String(error) });
   }
-  log("INFO", "supervisor started", { host, followed, previews, idleMinutes: idleMs / 60_000 });
+  log("INFO", "supervisor started", {
+    host,
+    followed,
+    previews,
+    idleMinutes: idleMs / 60_000,
+    vmHourCap: caps.vmHours,
+    egressCapGiB: caps.egressBytes / 1024 ** 3,
+  });
 
   let idleSince = Date.now();
   let lastUnplaced = "";
   let caddyReady = false;
+  let guard: GuardCheck = { state: "ok", reasons: [] };
+  let nextGuardCheck = 0;
+  // A restarted supervisor does not know whether a room played earlier this boot: it counts double
+  // until it sees one, which only errs towards the cap.
+  let playedThisBoot = false;
   for (;;) {
     let running: Running[] | null = null;
     try {
@@ -348,18 +477,22 @@ async function main(): Promise<void> {
     if (hasRooms) await markActive();
     const idle = idleStep(idleSince, Date.now(), hasRooms, idleMs);
     idleSince = idle.idleSince;
-    if (idle.stop) {
-      log("INFO", "idle, stopping the VM", { idleMinutes: idleMs / 60_000 });
+    playedThisBoot ||= hasRooms;
+    // The guards run once a minute (and in the first round, so a boot into a guarded month stops
+    // at once); a failed check keeps the last state and counts the stretch at the next one.
+    if (Date.now() >= nextGuardCheck) {
+      nextGuardCheck = Date.now() + FLUSH_MS;
       try {
-        const stopped = await google(
-          `https://compute.googleapis.com/compute/v1/projects/${project}/zones/${zone}/instances/${instance}/stop`,
-          "POST",
-        );
-        if (stopped.ok) return;
-        log("ERROR", "could not stop the VM", { status: stopped.status, body: await stopped.text() });
+        guard = await checkGuards(playedThisBoot);
       } catch (error) {
-        log("ERROR", "could not stop the VM", { error: String(error) });
+        log("ERROR", "cost guard check failed", { error: String(error) });
       }
+    }
+    const guardStops = guardStop(guard.state, hasRooms);
+    if (idle.stop || guardStops) {
+      if (guardStops) log("INFO", "cost guard, stopping the VM", { state: guard.state, reasons: guard.reasons });
+      else log("INFO", "idle, stopping the VM", { idleMinutes: idleMs / 60_000 });
+      if (await stopVm(project, zone, instance)) return;
     }
     await sleep(ROUND_MS);
   }

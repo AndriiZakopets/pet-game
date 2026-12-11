@@ -66,6 +66,16 @@ variable "idle_stop_minutes" {
   default = 15
 }
 
+variable "vm_hour_cap" {
+  description = "VM hours a month (ADR-0013 → Cost guards: 80 in prod, 12 in nonprod); the supervisor stops the VM at it."
+  type        = number
+}
+
+variable "egress_cap_gib" {
+  description = "This project's share of the 200 GiB free Standard-tier egress (160 prod, 20 nonprod); at it the VM takes no new rooms."
+  type        = number
+}
+
 variable "previews" {
   description = "Also run the builds of every manifests/pr-<n>.json in the bucket (nonprod)."
   type        = bool
@@ -261,19 +271,22 @@ resource "google_compute_instance" "room_realtime" {
   # Read by the startup script and the supervisor (apps/realtime-supervisor/src/main.ts). A change
   # applies in place, without a stop; the VM picks it up at its next boot.
   metadata = {
-    enable-oslogin     = "TRUE"
-    startup-script     = file("${path.module}/startup.sh")
-    rt-host            = var.hostname
-    rt-dns-zone        = var.dns_zone_name
-    rt-manifests       = join(",", [for m in var.manifests : "gs://${var.manifest_bucket}/${m}"])
-    rt-previews        = tostring(var.previews)
-    rt-idle-min        = tostring(var.idle_stop_minutes)
-    rt-allowed-origins = join(",", var.allowed_origins)
-    rt-ice-servers     = join(",", var.ice_servers)
-    rt-caddy-image     = var.caddy_image
-    rt-node-image      = local.node_image
-    rt-supervisor-core = file("${local.supervisor}/core/supervisor.ts")
-    rt-supervisor-main = file("${local.supervisor}/main.ts")
+    enable-oslogin       = "TRUE"
+    startup-script       = file("${path.module}/startup.sh")
+    rt-host              = var.hostname
+    rt-dns-zone          = var.dns_zone_name
+    rt-manifests         = join(",", [for m in var.manifests : "gs://${var.manifest_bucket}/${m}"])
+    rt-previews          = tostring(var.previews)
+    rt-idle-min          = tostring(var.idle_stop_minutes)
+    rt-allowed-origins   = join(",", var.allowed_origins)
+    rt-ice-servers       = join(",", var.ice_servers)
+    rt-caddy-image       = var.caddy_image
+    rt-node-image        = local.node_image
+    rt-supervisor-core   = file("${local.supervisor}/core/supervisor.ts")
+    rt-supervisor-main   = file("${local.supervisor}/main.ts")
+    rt-supervisor-guards = file("${local.supervisor}/core/guards.ts")
+    rt-vm-hour-cap       = tostring(var.vm_hour_cap)
+    rt-egress-cap-gib    = tostring(var.egress_cap_gib)
   }
 
   lifecycle {

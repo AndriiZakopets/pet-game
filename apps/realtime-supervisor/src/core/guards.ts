@@ -1,0 +1,157 @@
+// The realtime VM's cost guards (ADR-0013 → Cost guards, item 1; ADR-0027 Decision 5), pure: the
+// VM-hour cap and the egress guard counted per UTC month in Firestore (`ops/vm-hours-<yyyy-mm>`,
+// `ops/egress-<yyyy-mm>`), and the cost brake the guard function sets (`ops/brake`). The shell
+// (`../main.ts`) reads and adds to the counters once a minute and stops the VM when these say so.
+//
+// Like `supervisor.ts` it runs on the VM as plain TypeScript and imports nothing.
+
+/** "Busy" and wind-down start this many hours before the VM-hour cap, so the VM is off by the cap. */
+export const WIND_DOWN_HOURS = 0.75;
+
+/** After the brake is set, running rooms wind down for 30 minutes; then the VM stops. */
+export const BRAKE_STOP_MS = 30 * 60_000;
+
+/** How often the shell adds to the counters and reads the guards. */
+export const FLUSH_MS = 60_000;
+
+export interface Caps {
+  /** VM hours per month: 80 in prod, 12 in nonprod. */
+  readonly vmHours: number;
+  /** The project's share of the 200 GiB free Standard-tier egress: 160 GiB prod, 20 GiB nonprod. */
+  readonly egressBytes: number;
+}
+
+/** The month a counter belongs to, in UTC: `2026-12`. */
+export function monthKey(now: number): string {
+  return new Date(now).toISOString().slice(0, 7);
+}
+
+/**
+ * VM hours to add for a stretch of running time. Until a room has played on this boot, time counts
+ * twice: ADR-0013's "a VM start for a lobby whose game never starts counts double", so lobbies that
+ * wake the VM and never play reach the cap twice as fast. After the first game, the idle tail
+ * before the stop counts once.
+ */
+export function vmHours(elapsedMs: number, playedThisBoot: boolean): number {
+  if (elapsedMs <= 0) return 0;
+  return ((playedThisBoot ? 1 : 2) * elapsedMs) / 3_600_000;
+}
+
+/** Interfaces that carry no traffic to the internet: loopback and Docker's bridges. */
+const INTERNAL_INTERFACE = /^(?:lo|docker\d*|veth.*|br-.*)$/;
+
+/**
+ * Bytes the VM has sent to the outside since boot, from `/proc/net/dev`: the transmit bytes (the
+ * ninth number) of every interface but loopback and Docker's. The supervisor and the room servers
+ * share the host network, so this is all the VM's egress.
+ */
+export function sentBytes(netDev: string): number {
+  let total = 0;
+  for (const line of netDev.split("\n")) {
+    const match = /^\s*([^:\s]+):\s*(.*)$/.exec(line);
+    if (match?.[1] === undefined || match[2] === undefined || INTERNAL_INTERFACE.test(match[1])) continue;
+    const tx = Number(match[2].trim().split(/\s+/)[8]);
+    if (Number.isFinite(tx)) total += tx;
+  }
+  return total;
+}
+
+/** Bytes sent since the last reading; the first reading counts nothing, a reset counter counts from 0. */
+export function sentDelta(previous: number | null, current: number): number {
+  if (previous === null) return 0;
+  return current >= previous ? current - previous : current;
+}
+
+export type GuardStateName = "ok" | "closed" | "wind-down" | "stop";
+export type GuardReason = "vm-hour-cap" | "egress" | "brake";
+
+export interface GuardInput {
+  readonly vmHours: number;
+  readonly egressBytes: number;
+  /** When the cost brake was set (ms), or `null` when it is off. */
+  readonly brakeSince: number | null;
+  readonly now: number;
+}
+
+const RANK: Readonly<Record<GuardStateName, number>> = { ok: 0, closed: 1, "wind-down": 2, stop: 3 };
+
+/**
+ * What the guards allow: `ok`; `closed` (no new rooms, running ones play on: the egress share);
+ * `wind-down` (no new rooms, running ones end soon: the VM-hour cap − 0.75 h, the brake); `stop`
+ * (the VM goes off now: the VM-hour cap, the brake after 30 minutes). The lobby's "busy" state and
+ * the in-room wind-down (#51, #48) read the same documents; until they land, the VM stops instead.
+ */
+export function guardState(input: GuardInput, caps: Caps): { state: GuardStateName; reasons: GuardReason[] } {
+  const found: [GuardReason, GuardStateName][] = [];
+  if (input.vmHours >= caps.vmHours) found.push(["vm-hour-cap", "stop"]);
+  else if (input.vmHours >= caps.vmHours - WIND_DOWN_HOURS) found.push(["vm-hour-cap", "wind-down"]);
+  if (input.egressBytes >= caps.egressBytes) found.push(["egress", "closed"]);
+  if (input.brakeSince !== null)
+    found.push(["brake", input.now - input.brakeSince >= BRAKE_STOP_MS ? "stop" : "wind-down"]);
+  let state: GuardStateName = "ok";
+  for (const [, s] of found) if (RANK[s] > RANK[state]) state = s;
+  return { state, reasons: found.map(([r]) => r) };
+}
+
+/**
+ * Whether the guards stop the VM now: at `stop`, or under any guard once no room is left (a boot
+ * into a guarded month stops at once instead of idling for 15 minutes).
+ */
+export function guardStop(state: GuardStateName, hasRooms: boolean): boolean {
+  return state === "stop" || (state !== "ok" && !hasRooms);
+}
+
+// --- Firestore REST values ------------------------------------------------------------------
+
+function record(value: unknown): Readonly<Record<string, unknown>> | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a non-array object read field by field, each checked
+  return value as Readonly<Record<string, unknown>>;
+}
+
+function field(doc: unknown, name: string): Readonly<Record<string, unknown>> | undefined {
+  return record(record(record(doc)?.["fields"])?.[name]);
+}
+
+/** A counter field of a Firestore document (REST form); 0 when the document or field is absent. */
+export function counterOf(doc: unknown, name: string): number {
+  const value = field(doc, name);
+  const n = Number(value?.["integerValue"] ?? value?.["doubleValue"]);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** When `ops/brake` was set (ms), or `null` when it is absent or off. */
+export function flagSince(doc: unknown): number | null {
+  if (field(doc, "on")?.["booleanValue"] !== true) return null;
+  const at = field(doc, "since")?.["timestampValue"];
+  const since = typeof at === "string" ? Date.parse(at) : Number.NaN;
+  return Number.isFinite(since) ? since : 0;
+}
+
+/** The Firestore `commit` writes that add to this month's counters, atomically. */
+export function incrementWrites(project: string, month: string, hours: number, bytes: number): unknown[] {
+  const doc = (id: string): string => `projects/${project}/databases/(default)/documents/ops/${id}`;
+  return [
+    {
+      transform: {
+        document: doc(`vm-hours-${month}`),
+        fieldTransforms: [{ fieldPath: "hours", increment: { doubleValue: hours } }],
+      },
+    },
+    {
+      transform: {
+        document: doc(`egress-${month}`),
+        fieldTransforms: [{ fieldPath: "bytes", increment: { integerValue: String(Math.round(bytes)) } }],
+      },
+    },
+  ];
+}
+
+/**
+ * Where the VM-hour count of this boot starts: the boot (host uptime), or the last flush the
+ * supervisor recorded on the host if it was this boot's, so a restarted supervisor counts no
+ * stretch twice.
+ */
+export function countFrom(bootAt: number, lastFlushedAt: number | null): number {
+  return lastFlushedAt !== null && lastFlushedAt >= bootAt ? lastFlushedAt : bootAt;
+}
