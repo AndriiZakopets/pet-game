@@ -1,4 +1,4 @@
-// The GitHub REST calls the release scripts share (check-gate.ts, ci-scope.ts): the imperative
+// The GitHub REST calls the release scripts share (check-gate.ts): the imperative
 // shell around gate.ts. Needs GITHUB_TOKEN; GITHUB_API_URL defaults to github.com's.
 import type { PullFacts } from "./gate.ts";
 
@@ -10,7 +10,7 @@ export function env(name: string): string {
 
 const API = process.env["GITHUB_API_URL"] ?? "https://api.github.com";
 
-/** How long one call may take: a hung call becomes an error the caller handles (ci-scope.ts runs in full). */
+/** How long one call may take: a hung call becomes an error the caller handles. */
 export const API_TIMEOUT_MS = 30_000;
 
 export async function api(

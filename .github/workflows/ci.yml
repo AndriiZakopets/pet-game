@@ -4,10 +4,8 @@
 # deploy-during-game test, `pnpm test:release`) and `affected` → `preview` (pull requests, while the
 # previews switch is on; cleanup on close: preview-cleanup.yml). A later slice of #28 adds
 # `mutation`; #98–#104 add their checks to `checks`. Releases are release.yml's.
-# A push to main skips the jobs only for a topic PR's squash merge into main: that PR's CI passed,
-# on the same tree when it was rebased onto main first (merge checklist; review-only, nothing
-# enforces it). The Release PR's commit (the release gate reads its run), a direct push, a merge
-# GitHub does not list yet or a failed lookup runs everything (#202, scripts/release/ci-scope.ts).
+# Every push to main runs every job (#222; #202 had skipped a topic PR's merge): a main that no
+# single PR's CI saw, such as two PRs merged without a rebase, fails right after the merge.
 # Weekly and manual runs check everything.
 #
 # Previews switch (#202, on again since #216: the repository is public, so hosted runner minutes
@@ -63,9 +61,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read # ci-scope.ts: which PR merged a pushed commit
     outputs:
-      run: ${{ steps.scope.outputs.run }}
       base: ${{ steps.diff.outputs.base }}
       lockfile_changed: ${{ steps.diff.outputs.lockfile_changed }}
       infra: ${{ steps.diff.outputs.infra }}
@@ -88,19 +84,8 @@ jobs:
         with:
           node-version-file: .node-version
 
-      # The other outputs stay empty when `run` is false, so every job after this one skips.
-      - name: Does this run need its jobs? (a push to main skips them for a topic PR's merge)
-        id: scope
-        env:
-          EVENT: ${{ github.event_name }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$EVENT" = push ]; then node scripts/release/ci-scope.ts
-          else echo "run=true" >> "$GITHUB_OUTPUT"; fi
-
       - name: Compare with the base
         id: diff
-        if: ${{ steps.scope.outputs.run == 'true' }}
         env:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -125,7 +110,6 @@ jobs:
 
       - name: Are the web shell or the room servers affected? (Turborepo's package graph, no install)
         id: e2e
-        if: ${{ steps.scope.outputs.run == 'true' }}
         env:
           BASE: ${{ steps.diff.outputs.base }}
         run: |
@@ -164,7 +148,6 @@ jobs:
 
   checks:
     needs: affected
-    if: ${{ needs.affected.outputs.run == 'true' }}
     runs-on: ubuntu-slim
     timeout-minutes: 15
     steps:

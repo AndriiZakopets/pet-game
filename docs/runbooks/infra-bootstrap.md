@@ -154,6 +154,8 @@ CI applies `infra/envs/prod` first and then `infra/envs/nonprod` (nonprod's Clou
 
 The bootstrap deploys the guard function `budget-guard` (ADR-0013 → Cost guards, items 3–5; source `apps/budget-guard`) with the kill switch in simulate mode. It reads every budget update on `budget-alerts`: `prod` or `nonprod` at 100 % actual sets `ops/brake` in that project's Firestore, `prod-cloud-run` or `nonprod-cloud-run` at 100 % sets `ops/cloud-run-cap`, and `infra-total` at 100 % actual detaches billing from nonprod, then prod. Each action logs an `ERROR`, which Error Reporting emails you about the first time (a new error group, or one marked resolved that comes back).
 
+The Functions Framework in `apps/budget-guard/deploy` is updated by hand: Dependabot cannot update an npm project inside the pnpm workspace ([#143](https://github.com/AndriiZakopets/pet-game/issues/143)).
+
 Before arming it, test it with two synthetic messages (they need your login; the agent cannot publish):
 
 ```sh
