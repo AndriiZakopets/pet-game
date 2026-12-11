@@ -14,6 +14,7 @@
     "scripts/backlog-migration/**",
     ".claude/**",
     ".github/**",
-    "pnpm-lock.yaml"
+    "pnpm-lock.yaml",
+    ".release-please-manifest.json"
   ]
 }
