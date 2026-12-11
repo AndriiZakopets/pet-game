@@ -32,7 +32,7 @@ The decision is automatic: any SLI breaching its threshold during stages 2–5 t
 | Scenario | Response |
 |---|---|
 | **A. Smoke fails (stage 2)** | Release aborted. N+1 never saw players. Delete N+1, open a bug task. |
-| **B. Canary fails (stage 3)** | Stop creating rooms on N+1 immediately. Rooms already on N+1 migrate back to N at their next safe point (possible because of expand/contract rule 6); a room that crashed restores from its last safe-point snapshot on N and clients reconnect. N+1 drains and is removed. Bug task opened with the SLI evidence. |
+| **B. Canary fails (stage 3)** | Stop creating rooms on N+1 immediately. Rooms already on N+1 migrate back to N at their next safe point (possible because of expand/contract rule 6); a room that crashed restores from its last safe-point snapshot on N and clients reconnect. N+1 drains and is removed. Bug task opened with the SLI evidence. *As built (#142, 2026-12-11): the canary runs dark (`smoke --repeat-for` on the tag URL; no player reaches N+1), so a canary failure is handled as A: the candidates and the dark tag go. Migrate-back applies only after promotion (C), and has no drill yet ([#211](https://github.com/AndriiZakopets/pet-game/issues/211)).* |
 | **C. Problem after promotion, N still draining (stages 4–5)** | Same as B: N is still alive, so new rooms are pointed back to N and N+1's rooms migrate back at safe points. |
 | **D. Problem after N was retired (after stage 6)** | Re-release the previous image as a new build through the same pipeline (express mode: smoke + short canary). The image is retained, so no rebuild is needed. Alternative when the fix is trivial: roll forward with a hotfix (ADR-0003 hotfix flow). |
 | **E. Bad data migration** | Roll back code only. Expand steps never remove data, and contract steps ship in a later, separate release, so the old code still works with the current data. |
@@ -128,12 +128,20 @@ An untested rollback is not a rollback, so a drill rolls back a deliberately fai
 
 **Rollback drill** (`release.yml` → `rollback-drill`, `scripts/release/rollback-drill.sh`, `tests/release/src/drill.ts`). It runs on Tuesdays at 05:17 UTC, or by hand with `gh workflow run release.yml --ref main -f rollback_drill=true`; such a run is named "rollback drill" and runs only the `rollback-drill` job. It lives in `release.yml` because only that workflow on `main` may deploy (`infra/bootstrap/wif.tf`).
 
-1. It skips (the job passes; its log names the release) while a release run is queued, waiting or in progress, and tries again at its next slot. A release that starts while a drill runs waits in `gate` for up to 20 minutes, so neither cancels the other (`scripts/release/drill-guard.ts`; separate concurrency groups `release` and `rollback-drill`).
+1. It skips (the job passes; its log names the release) while a release run is queued, waiting or in progress, and tries again at its next slot. A release that starts while a drill runs waits in `gate` for up to 35 minutes (the drill job's 25-minute timeout plus time queued), so neither cancels the other (`scripts/release/drill-guard.ts`; separate concurrency groups `release` and `rollback-drill`).
 2. Bots join staging's current build (N), as in Form B: 4 in a probe-event lobby, and 7 in a probe-realtime game when staging has a realtime build.
-3. It releases staging's current images again as build `<sha7>-d<run>`, with `FAULT_INJECTION=probe-event:1` on the dark standard revision: its first probe-event room (the smoke's) is created, every later one gets 503 `fault-injected`. So the smoke passes and the canary fails, and `release-lineage.sh` drops the candidates and the dark tag. Because the canary runs dark, no player ever reached the failing build: the as-built response is scenario A's, and the drill proves it on a canary.
-4. It passes only if the release failed on the injected fault after the line `release-lineage: canary`, staging's manifest entries are what they were (no candidate left), and every bot on N kept assertions 1–3 (same room, `playerId` and seat on N's URL; a realtime game still playing). A failure prints the problems in a JSON report in the job's log; a red drill means rollback is broken, so treat it like a failed release.
+3. It releases staging's current images again as build `<sha7>-d<run>`, with `FAULT_INJECTION=probe-event:1` on the dark standard revision: its first probe-event room (the smoke's) is created, every later one gets 503 `fault-injected`. So the smoke passes and the canary fails, and `release-lineage.sh` drops the candidates and the dark tag. The release runs under a 15-minute deadline: a hung release gets TERM, and its trap rolls back the same way (so does a cancelled run's signal). Because the canary runs dark, no player ever reached the failing build: the as-built response is scenario A's, and the drill proves it on a canary.
+4. It passes only if the release failed on the injected fault after the line `release-lineage: canary`, staging's manifest entries are what they were (no candidate left), room-standard no longer has the tag `b-<build>`, and every bot on N kept assertions 1–3 (same room, `playerId` and seat on N's URL; a realtime game still playing). A failure prints the problems in a JSON report in the job's log; a red drill means rollback is broken, so treat it like a failed release.
 
-`FAULT_INJECTION=<gameId>:<rooms>` makes a standard room server refuse room creation for that game after `<rooms>` rooms. `deploy.sh` and the server both refuse it on production.
+`FAULT_INJECTION=<gameId>:<rooms>` makes a standard room server refuse room creation for that game after `<rooms>` rooms. `deploy.sh` and the server both refuse it on production. The drill proves scenario A on a canary, not B's or C's migrate-back ([#211](https://github.com/AndriiZakopets/pet-game/issues/211)).
+
+**A left-over candidate.** A release killed before its trap ran (a runner lost, `kill -9`) leaves its candidates in the manifest, and the next release's promote would make them N. So `release-lineage.sh` refuses to start while the manifest names a candidate and prints them. Fix it as `deploy-release` (the owner; agents have no credentials):
+- `deploy.sh manifest-get <lineage> m.json` prints the generation;
+- `node scripts/release/manifest.ts drop-candidates m.json`;
+- `deploy.sh manifest-put <lineage> m.json <generation>`;
+- `deploy.sh untag <lineage> <build>` for the room-standard candidate's build.
+
+Then re-run the release.
 
 ## Sources
 
