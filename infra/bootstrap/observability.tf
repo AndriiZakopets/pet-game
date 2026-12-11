@@ -79,8 +79,92 @@ resource "google_logging_metric" "cost_guard_events" {
   depends_on = [google_project_service.env]
 }
 
+# The room servers' minute lines (`packages/room-server/src/metrics.ts`): a distribution metric per
+# field, labels pool, build and game only (engineering.md → Observability). Standard-pool lines come
+# from Cloud Run, realtime-pool lines from the VM through COS's logging agent (parsed JSON).
+locals {
+  room_server_fields = {
+    rooms      = { field = "rooms", unit = "1", scale = 1, description = "Rooms of the game in the process at the minute's line." }
+    players    = { field = "players", unit = "1", scale = 1, description = "Connected members of those rooms at the minute's line." }
+    messages   = { field = "messages", unit = "1", scale = 1, description = "Control and game messages from members in the minute." }
+    reconnects = { field = "reconnects", unit = "1", scale = 1, description = "Joins of a member whose connection dropped in the process, in the minute." }
+    tick_p99   = { field = "tickP99Ms", unit = "ms", scale = 0.01, description = "p99 of the game's simulation tick durations in the minute (budget 2 ms, engineering.md)." }
+  }
+  room_server_metrics = { for pair in setproduct(keys(local.projects), keys(local.room_server_fields)) : "${pair[0]}/${pair[1]}" => {
+    project = pair[0]
+    name    = pair[1]
+    spec    = local.room_server_fields[pair[1]]
+  } }
+}
+
+resource "google_logging_metric" "room_server" {
+  for_each = local.room_server_metrics
+
+  project     = google_project.env[each.value.project].project_id
+  name        = "room_server_${each.value.name}"
+  description = each.value.spec.description
+  filter      = "jsonPayload.message=\"room server metrics\" AND jsonPayload.${each.value.spec.field}:*"
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "DISTRIBUTION"
+    unit        = each.value.spec.unit
+    dynamic "labels" {
+      for_each = ["pool", "build", "game"]
+      content {
+        key        = labels.value
+        value_type = "STRING"
+      }
+    }
+  }
+  value_extractor  = "EXTRACT(jsonPayload.${each.value.spec.field})"
+  label_extractors = { for l in ["pool", "build", "game"] : l => "EXTRACT(jsonPayload.${l})" }
+  bucket_options {
+    exponential_buckets {
+      num_finite_buckets = 24
+      growth_factor      = 2
+      scale              = each.value.spec.scale
+    }
+  }
+
+  depends_on = [google_project_service.env]
+}
+
+# Starts refused because the servers cannot take them: the dashboard's busy count (ADR-0013 →
+# Signals). Today the realtime pool not answering in time; #51 adds the guard and capacity reasons.
+resource "google_logging_metric" "lobby_busy" {
+  for_each = local.projects
+
+  project     = google_project.env[each.key].project_id
+  name        = "lobby_busy"
+  description = "Starts and rooms refused as busy, by pool and reason (ADR-0013 → Signals)."
+  filter      = "jsonPayload.message=\"lobby busy\""
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    labels {
+      key        = "pool"
+      value_type = "STRING"
+    }
+    labels {
+      key        = "reason"
+      value_type = "STRING"
+    }
+  }
+  label_extractors = { pool = "EXTRACT(jsonPayload.pool)", reason = "EXTRACT(jsonPayload.reason)" }
+
+  depends_on = [google_project_service.env]
+}
+
 locals {
   hour = "3600s"
+  # Room-server charts read the minute lines: the mean of a 5-minute window per process, summed.
+  room_chart = {
+    period  = "300s"
+    plot    = "LINE"
+    aligner = "ALIGN_MEAN"
+    reducer = "REDUCE_SUM"
+    groupBy = ["metric.label.pool", "metric.label.game"]
+  }
   chart = { for k, v in {
     vm_uptime    = { title = "Realtime VM running time (s per hour; cap 80 h prod, 12 h nonprod a month)", filter = "metric.type=\"compute.googleapis.com/instance/uptime\" resource.type=\"gce_instance\"" }
     vm_egress    = { title = "Realtime VM bytes sent per hour (egress share 160 GiB prod, 20 GiB nonprod a month)", filter = "metric.type=\"compute.googleapis.com/instance/network/sent_bytes_count\" resource.type=\"gce_instance\"" }
@@ -88,15 +172,26 @@ locals {
     run_requests = { title = "Cloud Run requests per hour", filter = "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\"" }
     guard_events = { title = "Cost guard actions", filter = "metric.type=\"logging.googleapis.com/user/cost_guard_events\"" }
     log_bytes    = { title = "Log bytes ingested per hour (free: 50 GiB a month)", filter = "metric.type=\"logging.googleapis.com/byte_count\"" }
+    busy         = { title = "Busy: starts refused per hour, by reason", filter = "metric.type=\"logging.googleapis.com/user/lobby_busy\"", groupBy = ["metric.label.reason"] }
+    rooms        = merge(local.room_chart, { title = "Rooms, by pool and game", filter = "metric.type=\"logging.googleapis.com/user/room_server_rooms\"" })
+    players      = merge(local.room_chart, { title = "Players connected, by pool and game", filter = "metric.type=\"logging.googleapis.com/user/room_server_players\"" })
+    messages     = merge(local.room_chart, { title = "Messages a minute from room members", filter = "metric.type=\"logging.googleapis.com/user/room_server_messages\"" })
+    reconnects   = merge(local.room_chart, { title = "Reconnects a minute", filter = "metric.type=\"logging.googleapis.com/user/room_server_reconnects\"" })
+    tick_p99     = merge(local.room_chart, { title = "Tick duration p99 (ms; budget 2 ms)", filter = "metric.type=\"logging.googleapis.com/user/room_server_tick_p99\"", aligner = "ALIGN_PERCENTILE_99", reducer = "REDUCE_MAX", groupBy = ["metric.label.game"] })
     } : k => {
     title = v.title
     xyChart = {
       dataSets = [{
-        plotType = "STACKED_BAR"
+        plotType = try(v.plot, "STACKED_BAR")
         timeSeriesQuery = {
           timeSeriesFilter = {
-            filter      = v.filter
-            aggregation = { alignmentPeriod = local.hour, perSeriesAligner = "ALIGN_SUM", crossSeriesReducer = "REDUCE_SUM" }
+            filter = v.filter
+            aggregation = {
+              alignmentPeriod    = try(v.period, local.hour)
+              perSeriesAligner   = try(v.aligner, "ALIGN_SUM")
+              crossSeriesReducer = try(v.reducer, "REDUCE_SUM")
+              groupByFields      = try(v.groupBy, [])
+            }
           }
         }
       }]
@@ -120,11 +215,11 @@ resource "google_monitoring_dashboard" "cost" {
     displayName = "Cost and guards (${each.key})"
     gridLayout = {
       columns = 2
-      widgets = concat([local.dashboard_note], [for k in ["vm_uptime", "vm_egress", "run_billable", "run_requests", "guard_events", "log_bytes"] : local.chart[k]])
+      widgets = concat([local.dashboard_note], [for k in ["vm_uptime", "vm_egress", "run_billable", "run_requests", "guard_events", "busy", "rooms", "players", "tick_p99", "messages", "reconnects", "log_bytes"] : local.chart[k]])
     }
   })
 
-  depends_on = [google_logging_metric.cost_guard_events]
+  depends_on = [google_logging_metric.cost_guard_events, google_logging_metric.room_server, google_logging_metric.lobby_busy]
 }
 
 # --- Uptime checks and alerts (prod only: 2 alert metric references of ADR-0013's 3) -------------

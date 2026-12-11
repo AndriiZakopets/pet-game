@@ -341,6 +341,26 @@ run "observability" {
     condition     = length(google_monitoring_dashboard.cost) == 2 && alltrue([for d in google_monitoring_dashboard.cost : strcontains(d.dashboard_json, "compute.googleapis.com/instance/uptime") && strcontains(d.dashboard_json, "run.googleapis.com/container/billable_instance_time") && strcontains(d.dashboard_json, "logging.googleapis.com/user/cost_guard_events")])
     error_message = "A cost dashboard per project with VM time, Cloud Run billable time and guard actions."
   }
+
+  assert {
+    condition = length(google_logging_metric.room_server) == 10 && alltrue([for k, m in google_logging_metric.room_server :
+      startswith(m.filter, "jsonPayload.message=\"room server metrics\"")
+      && m.metric_descriptor[0].value_type == "DISTRIBUTION"
+      && toset([for l in m.metric_descriptor[0].labels : l.key]) == toset(["pool", "build", "game"])
+      && toset(keys(m.label_extractors)) == toset(["pool", "build", "game"])
+    ]) && toset([for m in google_logging_metric.room_server : m.name]) == toset(["room_server_rooms", "room_server_players", "room_server_messages", "room_server_reconnects", "room_server_tick_p99"]) && google_logging_metric.room_server["prod/tick_p99"].value_extractor == "EXTRACT(jsonPayload.tickP99Ms)"
+    error_message = "A distribution metric per field of the room servers' minute line, in both projects, labelled pool, build and game only."
+  }
+
+  assert {
+    condition     = length(google_logging_metric.lobby_busy) == 2 && alltrue([for m in google_logging_metric.lobby_busy : m.filter == "jsonPayload.message=\"lobby busy\"" && toset(keys(m.label_extractors)) == toset(["pool", "reason"])])
+    error_message = "The busy count: a counter of \"lobby busy\" lines by pool and reason."
+  }
+
+  assert {
+    condition     = alltrue([for d in google_monitoring_dashboard.cost : strcontains(d.dashboard_json, "logging.googleapis.com/user/lobby_busy") && strcontains(d.dashboard_json, "logging.googleapis.com/user/room_server_tick_p99") && strcontains(d.dashboard_json, "ALIGN_PERCENTILE_99") && strcontains(d.dashboard_json, "logging.googleapis.com/user/room_server_rooms")])
+    error_message = "The dashboard charts the busy count, rooms and the tick p99 (O3)."
+  }
 }
 
 run "uptime_checks_off_by_default" {
