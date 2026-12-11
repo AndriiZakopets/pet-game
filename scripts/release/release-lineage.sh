@@ -10,6 +10,9 @@
 #   4. promote: the manifest's candidates become its builds (old processes drain), then
 #      room-standard's main-URL traffic and the web channel go live; older tags are retired.
 # A failure drops the candidates and the dark tag (rollback scenario A); nothing reached players.
+# So does a TERM or INT (a cancelled run, the rollback drill's deadline). A manifest that already
+# names a candidate (a release killed before its rollback) is refused before anything is deployed:
+# promoting it would make that build N (runbook → Rollback drill).
 #
 #   release-lineage.sh <lineage> <commit the lineage then runs>
 #
@@ -44,6 +47,13 @@ CANARY_SECONDS=${CANARY_SECONDS:-300}
 m=$(mktemp)
 generation=$(deploy manifest-get "$lineage" "$m")
 [ "$generation" != 0 ] || manifest init "$lineage" > "$m"
+left=$(manifest candidates "$m")
+if [ -n "$left" ]; then
+  echo "$lineage's manifest still names candidates from an unfinished release:" >&2
+  echo "$left" >&2
+  echo "drop them first (docs/runbooks/release-and-rollback.md → Rollback drill → A left-over candidate)" >&2
+  exit 1
+fi
 previous_standard=$(manifest get "$m" room-server-standard build)
 
 pending=false
@@ -51,6 +61,7 @@ dark_tag=""
 rollback() {
   status=$?
   [ "$status" -ne 0 ] || return 0
+  trap '' TERM INT # a second signal must not cut the rollback short
   echo "release of $lineage failed: dropping the candidates (rollback scenario A)" >&2
   if [ "$pending" = true ]; then
     manifest drop-candidates "$m"
@@ -60,6 +71,8 @@ rollback() {
   exit "$status"
 }
 trap rollback EXIT
+trap 'exit 143' TERM # the EXIT trap then rolls back
+trap 'exit 130' INT
 
 # 1. Deploy dark. The manifest names the room-server candidates before their processes start: a
 # process reads it at start and drains when the pool's entry names neither its build nor its

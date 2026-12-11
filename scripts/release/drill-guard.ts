@@ -4,8 +4,9 @@
 //                                                       $GITHUB_OUTPUT (true: a release is not
 //                                                       finished; the drill skips to its next slot)
 //   node scripts/release/drill-guard.ts wait-for-drill  a release: waits while a drill runs, asking
-//                                                       every 30 s, for at most 20 minutes (the
-//                                                       drill's own timeout), then goes on; never
+//                                                       every 30 s, for at most 35 minutes (the
+//                                                       drill job's 25-minute timeout plus time
+//                                                       queued for a runner), then goes on; never
 //                                                       cancels anything
 // Needs GITHUB_TOKEN (actions: read), GITHUB_REPOSITORY and GITHUB_RUN_ID (this run).
 import { appendFileSync } from "node:fs";
@@ -14,7 +15,7 @@ import { type WorkflowRun, activeDrills, activeReleases } from "./drill-runs.ts"
 import { api, env } from "./github.ts";
 
 const WAIT_MS = 30_000;
-const DEADLINE_MS = 20 * 60_000;
+const DEADLINE_MS = 35 * 60_000;
 
 async function releaseRuns(repo: string): Promise<WorkflowRun[]> {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the GitHub REST response shape (workflow runs)
@@ -40,7 +41,7 @@ async function main(mode: string | undefined): Promise<void> {
       const drills = activeDrills(await releaseRuns(repo), self);
       if (drills.length === 0) return;
       if (Date.now() >= deadline) {
-        console.log(`a drill is still ${drills[0]?.status} after 20 minutes; releasing anyway`);
+        console.log(`a drill is still ${drills[0]?.status} after ${DEADLINE_MS / 60_000} minutes; releasing anyway`);
         return;
       }
       console.log(`waiting for the rollback drill (run ${drills.map((d) => d.id).join(", ")})`);

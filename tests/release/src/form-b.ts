@@ -94,6 +94,18 @@ export function runRelease(command: readonly string[], onOutput?: (chunk: string
   if (file === undefined) throw new Error("usage: node tests/release/src/form-b.ts -- <release command…>");
   const out = onOutput === undefined ? 2 : "pipe";
   const child = spawn(file, args, { cwd: ROOT, stdio: ["ignore", out, out] });
+  // A cancelled run's INT or TERM goes on to the release, so its trap drops the candidates before
+  // the runner kills what is left (release-lineage.sh).
+  const forward = (signal: NodeJS.Signals) => {
+    log(`${signal}: passing it to the release so that it rolls back`);
+    child.kill(signal);
+  };
+  process.on("SIGINT", forward);
+  process.on("SIGTERM", forward);
+  child.once("close", () => {
+    process.off("SIGINT", forward);
+    process.off("SIGTERM", forward);
+  });
   for (const stream of [child.stdout, child.stderr])
     stream?.on("data", (chunk: Buffer) => {
       process.stderr.write(chunk);

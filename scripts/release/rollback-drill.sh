@@ -9,6 +9,11 @@
 #
 #   rollback-drill.sh
 #
+# The release runs under a 15-minute deadline (RELEASE_DEADLINE), well inside the job's 25: a
+# release that hangs gets TERM and rolls back through release-lineage.sh's trap, before the job's
+# timeout could kill it with its candidates still in the manifest. drill.ts passes on a cancelled
+# run's INT or TERM the same way.
+#
 # Environment: GITHUB_SHA and GITHUB_RUN_NUMBER (the build id `<sha7>-d<run>`), or BUILD. DRILL
 # and DEPLOY_SH replace drill.ts and deploy.sh in release-lineage.test.sh.
 set -euo pipefail
@@ -35,4 +40,5 @@ export BUILD STANDARD_IMAGE STANDARD_COMMIT REALTIME_IMAGE REALTIME_COMMIT REALT
 echo "rollback drill: staging's room servers at $commit again as build $BUILD, with FAULT_INJECTION=$FAULT_INJECTION" >&2
 
 # shellcheck disable=SC2086 # DRILL may be a command with arguments (tests)
-exec ${DRILL:-node $here/../../tests/release/src/drill.ts} --commit="$commit" -- "$here/release-lineage.sh" staging "$commit"
+exec ${DRILL:-node $here/../../tests/release/src/drill.ts} --commit="$commit" -- \
+  timeout -s TERM -k 60 "${RELEASE_DEADLINE:-15m}" "$here/release-lineage.sh" staging "$commit"

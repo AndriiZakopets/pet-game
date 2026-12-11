@@ -11,8 +11,10 @@
 #     hold, and refuses a failed one;
 #   - rollback-drill.sh re-releases them with the fault injected (drill.ts), and deploy.sh refuses
 #     the fault outside staging;
-#   - promote writes the manifest before traffic and web-live; a failed smoke drops the candidates
-#     and untags the dark revision (rollback scenario A).
+#   - promote writes the manifest before traffic and web-live; a failed smoke, or a TERM (the
+#     drill's deadline, a cancelled run), drops the candidates and untags the dark revision
+#     (rollback scenario A);
+#   - a manifest that still names a candidate (a release killed before its rollback) is refused.
 # Run: bash scripts/release/release-lineage.test.sh (CI: ci.yml → checks, after setup).
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -55,10 +57,11 @@ esac
 STUB
 cat > "$tmp/bin/pnpm" <<'STUB'
 #!/usr/bin/env bash
-# SMOKE_FAILS: 1 fails every smoke, realtime only the realtime one.
+# SMOKE_FAILS: 1 fails every smoke, realtime only the realtime one, hang hangs the first.
 echo "smoke $*" >> "$STATE/calls"
 case ${SMOKE_FAILS:-} in
   1) exit 1 ;;
+  hang) sleep 30 ;;
   realtime) case "$*" in *--game=probe-realtime*) exit 1 ;; esac ;;
 esac
 exit 0
@@ -83,7 +86,7 @@ release() { # release <SMOKE_FAILS> [<lineage>]; STANDARD / REALTIME / WEB overr
     STANDARD_IMAGE="${STANDARD-$IMAGE_S}" REALTIME_IMAGE="${REALTIME-$IMAGE_R}" \
     WEB_ARCHIVE="${WEB-gs://p-releases/web/new.tar.gz}" \
     BUILD=new WEB_BUILD=new CANARY_SECONDS=0 \
-    bash "$here/release-lineage.sh" "$lineage" "$(printf 'b%.0s' $(seq 40))" > "$tmp/out" 2>&1
+    ${WRAP:-} bash "$here/release-lineage.sh" "$lineage" "$(printf 'b%.0s' $(seq 40))" > "$tmp/out" 2>&1
 }
 line() { grep -n -m1 "$1" "$tmp/calls" | cut -d: -f1; } # first call matching, as a line number
 field() { node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
@@ -133,6 +136,25 @@ check "a failed realtime smoke fails the release" test "$(grep -c 'rollback scen
 check "a failed realtime smoke untags the dark revision" grep -q '^untag staging new$' "$tmp/calls"
 check "a failed realtime smoke drops the candidates" test "$(field "$tmp/bucket/staging.json" 'deployables.room-server-realtime.candidate')" = ""
 check "a failed realtime smoke never moves traffic" test "$(grep -c '^traffic ' "$tmp/calls")" = 0
+
+# A TERM in the middle of the smoke (rollback-drill.sh's deadline, through `timeout`) rolls back.
+WRAP="timeout -s TERM 3" release hang
+check "a TERM fails the release" test "$(grep -c 'rollback scenario A' "$tmp/out")" = 1
+check "a TERM untags the dark revision" grep -q '^untag staging new$' "$tmp/calls"
+check "a TERM drops the candidates" test "$(field "$tmp/bucket/staging.json" 'deployables.room-server-standard.candidate')" = ""
+check "a TERM keeps the old build" test "$(field "$tmp/bucket/staging.json" 'deployables.room-server-standard.build')" = old
+
+# A candidate left in the manifest (a release killed before its rollback) is refused.
+cp "$tmp/bucket/staging.json" "$tmp/kept.json"
+node -e 'const f=process.argv[1],m=JSON.parse(require("fs").readFileSync(f,"utf8"));
+  m.deployables["room-server-standard"].candidate={...m.deployables["room-server-standard"],build:"left"};
+  require("fs").writeFileSync(f,JSON.stringify(m))' "$tmp/bucket/staging.json"
+release 0
+check "a left-over candidate fails the release" grep -q 'still names candidates' "$tmp/out"
+check "a left-over candidate is named" grep -qx 'room-server-standard left' "$tmp/out"
+check "a release refused for a left-over candidate deploys nothing" test "$(grep -c -E '^(manifest-put|standard|untag) ' "$tmp/calls")" = 0
+check "a release refused for a left-over candidate leaves it for a person" test "$(field "$tmp/bucket/staging.json" 'deployables.room-server-standard.candidate.build')" = left
+cp "$tmp/kept.json" "$tmp/bucket/staging.json"; cp "$tmp/kept.json" "$tmp/start.json" # `release` copied the bucket there
 
 # A staging release of the realtime server alone: no dark standard build to hand off to its
 # candidate, so no realtime smoke (it would test the current build; #200).
@@ -218,6 +240,7 @@ check "a drill takes both room-server images" grep -qx "STANDARD_IMAGE=$IMAGE_S"
 check "a drill takes the realtime image" grep -qx "REALTIME_IMAGE=$IMAGE_R" "$tmp/drill"
 check "a drill takes the realtime entry's simVersions" grep -qx 'REALTIME_SIM_VERSIONS={"probe-realtime":4}' "$tmp/drill"
 check "a drill carries no web release" grep -qx 'WEB_ARCHIVE=' "$tmp/drill"
+check "a drill's release has a deadline that rolls it back" grep -q -- ' -- timeout -s TERM -k 60 15m .*release-lineage.sh ' "$tmp/drill"
 rm -f "$tmp/drill"
 cat > "$tmp/bucket/staging.json" <<JSON
 { "version": 1, "lineage": "staging", "commit": "$(printf 'b%.0s' $(seq 40))",
