@@ -61,6 +61,6 @@ Each has a full standard in `docs/standards/`.
 Prerequisites and details: `README.md` → Setup.
 
 - **Once per clone:** `git config core.hooksPath .githooks`. The hooks guard `main`, scan for secrets with gitleaks (ADR-0008), check the commit message and format and lint staged files (`README.md` → Setup); never bypass them with `--no-verify`.
-- **Code:** `pnpm run setup` once (also installs Chromium; `--all` adds Firefox and WebKit); `pnpm verify` before a PR (format, lint, typecheck, tests, licenses); `pnpm e2e` for the browser tests; `pnpm dev` for the web shell and both room servers; `pnpm bots` for bots playing a realtime room on that stack; `pnpm test:release` for the deploy-during-game test and live N-1; `pnpm format` to fix.
-- **Docs checks:** `sh scripts/checks/all.sh` (links, ADR index, file policy, previews switch, fork guard; needs lychee). A new `*.sh` needs `git add --chmod=+x <file>`.
+- **Code:** `pnpm run setup` once (also installs Chromium; `--all` adds Firefox and WebKit); `pnpm verify` before a PR (format, lint, typecheck, tests, licenses, workflows); `pnpm e2e` for the browser tests; `pnpm dev` for the web shell and both room servers; `pnpm bots` for bots playing a realtime room on that stack; `pnpm test:release` for the deploy-during-game test and live N-1; `pnpm format` to fix.
+- **Docs checks:** `sh scripts/checks/all.sh` (links, ADR index, file policy, previews switch; needs lychee). A new `*.sh` needs `git add --chmod=+x <file>`.
 - **Infrastructure:** `sh infra/check.sh` (OpenTofu format, validate and tests against mocked providers; needs `tofu`). Never `tofu apply` or a `gcloud` write: the owner applies `infra/bootstrap`, CI the environments (`infra/README.md`).

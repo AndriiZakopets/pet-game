@@ -45,7 +45,7 @@ Facts that shape it (research → "Facts"):
 
 ### Hosting and CI
 
-- **Code on GitHub**, public repository, GitHub Free, $0/month. *(Amended by the owner, 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): private until then. Standard GitHub-hosted runners are free for a public repository, so the allowance and the minute estimates below no longer limit anything; they stay as the record. Rulesets, required checks and secret scanning become available on Free; turning them on is the owner's call, `docs/runbooks/github-settings.md`. Every job that gets an OIDC token or a secret on a `pull_request` event skips fork PRs, checked by `scripts/checks/fork-guard.sh`.)*
+- **Code on GitHub**, public repository, GitHub Free, $0/month. *(Amended by the owner, 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): private until then. Standard GitHub-hosted runners are free for a public repository, so the allowance and the minute estimates below no longer limit anything; they stay as the record. Rulesets, required checks and secret scanning become available on Free; turning them on is the owner's call, `docs/runbooks/github-settings.md`. Every job that gets an OIDC token or a secret on a `pull_request` event skips fork PRs, checked by `scripts/checks/fork-guard.ts`.)*
 - **CI/CD on GitHub Actions**, Linux runners.
 - **GitHub Actions is the only CI/CD and the only build service.** Cloud Build is not used (owner, 2026-12-05).
 - **Keep the account without a payment method**, or with a $0 budget that stops usage, so CI can never create a bill.

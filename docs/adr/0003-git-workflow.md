@@ -70,7 +70,7 @@ Mapping to git.git: per-PR previews and `try/*` play `seen`; `main` on staging p
 - Agents never merge PRs from `try/*`, never push to `main`, and rebase onto `origin/main` before merging (ADR-0021).
 - `rerere` is recommended in every clone (`git config rerere.enabled true`); it helps repeated rebases. It is not relied on in CI.
 
-### Protection and required checks (GitHub Free, private)
+### Protection and required checks (GitHub Free; public since 2026-12-11, the ruleset waits for the owner)
 
 | Rule | Enforced by |
 |---|---|
@@ -151,4 +151,4 @@ If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the sam
 - 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): Branches gets the Dependabot row (ADR-0020) and drops the `task-N-` slug (the backlog moved to issues); Flow step 1 says when a PR gets a preview (a pointer to ADR-0011); Flow step 3 and Rules say the agent merges topic PRs after the review loop (ADR-0021).
 - 2026-12-10, amended by ADR-0027 (Accepted): Flow step 4 detects the release by its tag (#141).
 - 2026-12-10, [#202](https://github.com/AndriiZakopets/pet-game/issues/202): the PR-checks row names `pr.yml`'s single `pr` job (it was `pr-title` and `do-not-merge`) and the previews switch.
-- 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): the repository is public: previews on again (PR-checks row), and the ruleset under Protection and required checks waits for the owner.
+- 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): the repository is public: previews on again (PR-checks row), and the ruleset under Protection and required checks (heading too) waits for the owner.

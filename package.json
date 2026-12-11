@@ -11,7 +11,7 @@
     "setup": "node scripts/setup/setup.ts",
     "bots": "pnpm --filter @pet-game/bots start",
     "dev": "pnpm --parallel --filter @pet-game/web --filter @pet-game/room-server-standard --filter @pet-game/room-server-realtime run dev",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm licenses:check",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm licenses:check && pnpm workflows:check",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint --type-aware --disable-nested-config",
@@ -21,6 +21,7 @@
     "e2e": "pnpm --filter @pet-game/web e2e",
     "test:release": "node tests/release/src/form-a.ts",
     "licenses:check": "node scripts/licenses/check.ts",
+    "workflows:check": "node scripts/checks/fork-guard-cli.ts",
     "worktrees:prune": "node scripts/worktrees/prune.ts"
   },
   "devDependencies": {

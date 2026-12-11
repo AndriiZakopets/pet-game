@@ -15,6 +15,7 @@
     "@fast-check/vitest": "catalog:",
     "@types/node": "catalog:",
     "fast-check": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "yaml": "catalog:"
   }
 }

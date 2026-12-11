@@ -4,7 +4,7 @@
 # scales to zero with its tag gone; preview images expire through the `previews` repository's
 # 7-day cleanup policy; the PR's room records expire through Firestore's TTL. Runs as
 # deploy-preview: a `pull_request` event, like ci.yml's `preview` job, and like it never for a fork
-# PR (scripts/checks/fork-guard.sh). Previews switch: the first term of its `if:` (ci.yml's header).
+# PR (scripts/checks/fork-guard.ts). Previews switch: the first term of its `if:` (ci.yml's header).
 name: preview-cleanup
 
 on:

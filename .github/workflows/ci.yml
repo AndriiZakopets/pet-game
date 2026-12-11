@@ -16,9 +16,9 @@
 # `'off' == 'on'` in all three and drop `labeled` from the pull_request types below;
 # scripts/checks/previews-switch.sh fails while they disagree.
 # Fork PRs (the repository is public): every job here that asks for an OIDC token or a secret has
-# `github.event.pull_request.head.repo.full_name == github.repository` in its `if:`, so a fork PR
-# never tries to deploy or plan; scripts/checks/fork-guard.sh fails on a job without it and on any
-# pull_request_target or workflow_run trigger.
+# `github.event.pull_request.head.repo.full_name == github.repository` as an `&&` term of its `if:`,
+# so a fork PR never tries to deploy or plan. scripts/checks/fork-guard.ts (`pnpm workflows:check`,
+# a step of `checks`) fails on a credentialed job without it and on any trigger outside its allow list.
 # Locally: `pnpm verify` (code), `pnpm e2e` (browser tests), `pnpm test:release` (compat), `sh scripts/checks/all.sh` (docs) and
 # `sh infra/check.sh` (OpenTofu);
 # the secret scan, commit message, format and lint checks run in the git hooks (tests: `.githooks/hooks.test.sh`).
@@ -237,6 +237,10 @@ jobs:
       - name: Typecheck
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm typecheck
+
+      - name: Workflows (fork guard, scripts/checks/fork-guard.ts)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm workflows:check
 
       - name: Tests (affected packages; all when there is no base)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
