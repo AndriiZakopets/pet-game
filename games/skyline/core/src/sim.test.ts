@@ -193,14 +193,43 @@ describe("step: properties", () => {
     }
   });
 
-  test.prop([inputs])("keeps every body inside the camera's view and the camera inside the level", (ticks) => {
-    let state = initState(steps, MAX_SEATS);
-    for (const tick of ticks) {
-      state = step(steps, state, tick);
-      for (const seat of state.seats) expect(inView(state.camera, seat.x)).toBe(true);
-      expect(state.camera.x >= 0 && state.camera.x <= fx(steps.cols * 16 - 512)).toBe(true);
-    }
-  });
+  // From a random camera position (test-steps: 0 to 256 px) with the seats dropped at random x in its
+  // view, each seat holding random input for up to a second at a time, for up to 10 s: the camera
+  // reaches both level ends and is held by bodies at its edges.
+  const start = fc.integer({ min: 0, max: 256 }).chain((camera) =>
+    fc.record({
+      camera: fc.constant(camera),
+      xs: fc.array(fc.integer({ min: Math.max(16, camera), max: camera + 488 }), {
+        minLength: 1,
+        maxLength: MAX_SEATS,
+      }),
+    }),
+  );
+  const held = fc.array(
+    fc.tuple(
+      fc.array(fc.integer({ min: 0, max: INPUT_MASK }), { maxLength: MAX_SEATS }),
+      fc.integer({ min: 1, max: 256 }),
+    ),
+    { maxLength: 10 },
+  );
+  test.prop([start, held], { numRuns: 30 })(
+    "keeps every body inside the camera's view and the camera inside the level",
+    ({ camera, xs }, segments) => {
+      let state: SkylineState = {
+        tick: 0,
+        levelId: steps.id,
+        camera: { x: fx(camera) },
+        seats: xs.map((x) => restingSeat(fx(x), fx(0))),
+      };
+      for (const [input, ticks] of segments) {
+        for (let i = 0; i < ticks; i++) {
+          state = step(steps, state, input);
+          for (const seat of state.seats) expect(inView(state.camera, seat.x)).toBe(true);
+          expect(state.camera.x >= 0 && state.camera.x <= fx(steps.cols * 16 - 512)).toBe(true);
+        }
+      }
+    },
+  );
 
   test.prop([inputs])("plays the same inputs to the same states, camera included, every time", (ticks) => {
     const play = () => ticks.reduce((state, tick) => step(steps, state, tick), initState(steps, MAX_SEATS));
