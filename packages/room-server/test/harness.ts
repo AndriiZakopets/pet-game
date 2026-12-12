@@ -17,6 +17,14 @@ import {
 
 export const ORIGIN = "http://localhost:5173";
 
+/**
+ * How long a client waits for a message before the test fails with what it got instead. It is a
+ * bound on a hang, not an assertion about speed: an answer that needs a file read (the file store)
+ * can wait seconds on a runner whose disk stalls (#266). It stays under the test timeout in
+ * `vitest.config.ts`, so the failure names the missing message.
+ */
+export const MESSAGE_TIMEOUT_MS = 15_000;
+
 export const GAME: GameManifest = {
   id: "probe-event",
   players: { min: 1, max: 2 },
@@ -178,7 +186,7 @@ export class Client {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(
         () => reject(new Error(`no matching message; got ${JSON.stringify(this.received)}`)),
-        2_000,
+        MESSAGE_TIMEOUT_MS,
       );
       this.waiters.push({
         match,
