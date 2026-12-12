@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.2](https://github.com/AndriiZakopets/pet-game/compare/v0.1.1...v0.1.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **budget-guard:** register the guard as a CloudEvent function ([#251](https://github.com/AndriiZakopets/pet-game/issues/251)) ([fe6cb47](https://github.com/AndriiZakopets/pet-game/commit/fe6cb474d641ee23f79d6ba413b44e328c1df501))
+* **infra:** let the guard build read its gcf-v2-sources bucket ([#250](https://github.com/AndriiZakopets/pet-game/issues/250)) ([31e5889](https://github.com/AndriiZakopets/pet-game/commit/31e588959e515f2439e1768f4406709b000b01ee))
+* **release:** create the rt. record up front and smoke realtime in production ([#245](https://github.com/AndriiZakopets/pet-game/issues/245)) ([61ca019](https://github.com/AndriiZakopets/pet-game/commit/61ca019b8585d69f3eee876c1ef334cf2376b909))
+* **release:** keep runner DNS and VM boot out of Form B's verdicts ([#247](https://github.com/AndriiZakopets/pet-game/issues/247)) ([66a76db](https://github.com/AndriiZakopets/pet-game/commit/66a76db0c2fe2f4d43dbe3dbb9cd137a52bb0ff9))
+
 ## [0.1.1](https://github.com/AndriiZakopets/pet-game/compare/v0.1.0...v0.1.1) (2026-12-12)
 
 
