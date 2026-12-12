@@ -11,6 +11,7 @@ import {
   formBSteps,
   inGameMovesOfHealth,
   judgeParts,
+  partBuild,
   partBuilds,
   partsOf,
   startParts,
@@ -416,6 +417,14 @@ describe("partBuilds", () => {
     ]);
     expect(partBuilds(["realtime"], { BUILD: "x", REALTIME_BUILD: "y" })).toEqual(["room-server-realtime=y"]);
     expect(() => partBuilds(["lobby"], {})).toThrow(/no build id/);
+  });
+});
+
+describe("partBuild", () => {
+  it("is the build B's URL names for each part (#223)", () => {
+    expect(partBuild("lobby", { BUILD: "x", STANDARD_BUILD: "s" })).toBe("s");
+    expect(partBuild("realtime", { BUILD: "x", STANDARD_BUILD: "s" })).toBe("x");
+    expect(() => partBuild("realtime", { STANDARD_BUILD: "s" })).toThrow(/room-server-realtime/);
   });
 });
 

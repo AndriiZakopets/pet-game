@@ -224,12 +224,14 @@ function verdictOfPart(judgement: Judgement | undefined): Verdict {
   return judgement === undefined ? "unjudged" : verdictOf(judgement);
 }
 
+/** The build id the release gives a part's room server: its own variable, else BUILD. */
+export function partBuild(part: Part, env: Readonly<Record<string, string | undefined>>): string {
+  const build = env[part === "lobby" ? "STANDARD_BUILD" : "REALTIME_BUILD"] ?? env["BUILD"] ?? "";
+  if (build === "") throw new Error(`no build id for ${PART_DEPLOYABLE[part]} (BUILD)`);
+  return build;
+}
+
 /** The release's room-server builds, `<deployable>=<build>`, for the parts Form B runs. */
 export function partBuilds(parts: readonly Part[], env: Readonly<Record<string, string | undefined>>): string[] {
-  const of = (name: string) => env[name] ?? env["BUILD"] ?? "";
-  const builds: Record<Part, string> = { lobby: of("STANDARD_BUILD"), realtime: of("REALTIME_BUILD") };
-  return parts.map((part) => {
-    if (builds[part] === "") throw new Error(`no build id for ${PART_DEPLOYABLE[part]} (BUILD)`);
-    return `${PART_DEPLOYABLE[part]}=${builds[part]}`;
-  });
+  return parts.map((part) => `${PART_DEPLOYABLE[part]}=${partBuild(part, env)}`);
 }

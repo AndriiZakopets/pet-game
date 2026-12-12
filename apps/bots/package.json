@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./args": "./src/args.ts",
+    "./lookup": "./src/lookup.ts",
     "./run": "./src/run.ts"
   },
   "scripts": {
@@ -18,7 +19,8 @@
     "@pet-game/room-core": "workspace:*",
     "@pet-game/room-protocol": "workspace:*",
     "@pet-game/sync-realtime": "workspace:*",
-    "node-datachannel": "catalog:"
+    "node-datachannel": "catalog:",
+    "ws": "catalog:"
   },
   "devDependencies": {
     "@pet-game/release-manifest": "workspace:*",
@@ -26,6 +28,7 @@
     "@pet-game/transport-webrtc": "workspace:*",
     "@pet-game/transport-ws": "workspace:*",
     "@types/node": "catalog:",
+    "@types/ws": "catalog:",
     "vitest": "catalog:"
   }
 }

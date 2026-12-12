@@ -29,6 +29,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DEFAULT_ARGS } from "@pet-game/bots/args";
+import { type HostCache, hostCache } from "@pet-game/bots/lookup";
 import { type RunSummary, runBots } from "@pet-game/bots/run";
 import { probeRealtimeGame } from "@pet-game/probe-definition";
 import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
@@ -41,6 +42,7 @@ import {
   expectsMove,
   formBSteps,
   inGameMovesOfHealth,
+  partBuild,
   partBuilds,
   partsOf,
   judgeParts,
@@ -126,8 +128,34 @@ export function botRun(result: PromiseSettledResult<RunSummary>): BotRun {
     : { room: "", problems: [`the bots failed: ${String(result.reason)}`], bots: [] };
 }
 
+/**
+ * Resolves the host each part's room moves to (B's tag URL; the realtime candidate's URL) into the
+ * bots' DNS cache before the release, so the move makes no lookup on the runner (#223): a lookup
+ * there sometimes waited out the resolver's 5 s retry, and Form B counted that as B's resume.
+ * Best effort: a host not resolved here is looked up at the move, as before.
+ */
+async function warmTargets(parts: readonly Part[], hosts: HostCache): Promise<void> {
+  for (const part of parts) {
+    const build = partBuild(part, process.env);
+    const url = deploy(part === "lobby" ? "tag-url" : "realtime-url", LINEAGE, build);
+    const started = performance.now();
+    try {
+      await hosts.warm(url);
+      log(`${part}: resolved B's host in ${Math.round(performance.now() - started)} ms (${new URL(url).hostname})`);
+    } catch (error) {
+      log(`${part}: B's host not resolved before the release (${String(error)}); the move looks it up`);
+    }
+  }
+}
+
 /** One part's bots, playing until `stop`: where each one is (`onMigrate`), and when they all play. */
-export function startPart(part: Part, url: string, stop: AbortSignal, say: (line: string) => void = log) {
+export function startPart(
+  part: Part,
+  url: string,
+  stop: AbortSignal,
+  say: (line: string) => void = log,
+  hosts: HostCache = hostCache(),
+) {
   const where = new Map<number, { url: string; at: number }>();
   const playing = Promise.withResolvers<void>();
   const run = runBots(
@@ -148,6 +176,7 @@ export function startPart(part: Part, url: string, stop: AbortSignal, say: (line
       lobby: part === "lobby",
       onMigrate: (bot, to) => where.set(bot, { url: to, at: Date.now() }),
       onPlaying: () => playing.resolve(),
+      hosts,
     },
   );
   return { where, run, playing: playing.promise };
@@ -200,6 +229,7 @@ async function main(commit: string, command: readonly string[]): Promise<number>
   }
   partBuilds(parts, process.env); // every part has a build id before anything is recorded
   const stop = new AbortController();
+  const hosts = hostCache();
   let bots: Awaited<ReturnType<typeof startParts<ReturnType<typeof startPart>>>> | undefined;
   let releasedAt = 0;
   let nInGameMoves: boolean | null = null;
@@ -209,9 +239,10 @@ async function main(commit: string, command: readonly string[]): Promise<number>
     record: async (verdict, judgedParts) => recordVerdict(dir, verdict, commit, partBuilds(judgedParts, process.env)),
     start: async () => {
       const mainUrl = deploy("main-url", LINEAGE);
+      await warmTargets(parts, hosts);
       bots = await startParts(
         parts,
-        (part) => startPart(part, mainUrl, stop.signal),
+        (part) => startPart(part, mainUrl, stop.signal, log, hosts),
         (ms) => sleep(ms),
         PART_SPACING_MS,
       );

@@ -7,6 +7,8 @@ import { type CreateRoomResponse, PROTOCOL_VERSION, type RoomView, type ServerMe
 import { type RealtimeGame, decodeGameMessage } from "@pet-game/sync-realtime";
 import { type PeerConnectionLike, RealtimeClient } from "@pet-game/sync-realtime/client";
 import { RTCPeerConnection } from "node-datachannel/polyfill";
+import { WebSocket } from "ws";
+import { type HostCache, hostCache } from "./lookup.ts";
 import type { BotArgs } from "./args.ts";
 
 /** About 60 frames a second, like a browser. */
@@ -32,6 +34,11 @@ export interface RunOptions {
   readonly onMigrate?: (bot: number, url: string) => void;
   /** Told once when every bot plays (in the lobby: waits there), before the run's playing time. */
   readonly onPlaying?: () => void;
+  /**
+   * The host names the bots' WebSockets connect to (`lookup.ts`). Default: a cache of this run's
+   * own. Form B passes one it resolved B's URL into before the release, so a move makes no lookup.
+   */
+  readonly hosts?: HostCache;
 }
 
 /** One tick of the game as a bot saw it in a netcode snapshot. */
@@ -175,6 +182,7 @@ class Bot<S> {
   private readonly rng: () => number;
   private readonly lobby: boolean;
   private readonly onMigrate: (url: string) => void;
+  private readonly hosts: HostCache;
 
   constructor(
     index: number,
@@ -184,8 +192,10 @@ class Bot<S> {
     rng: () => number,
     lobby: boolean,
     onMigrate: (url: string) => void,
+    hosts: HostCache,
   ) {
     this.onMigrate = onMigrate;
+    this.hosts = hosts;
     this.index = index;
     this.code = code;
     this.args = args;
@@ -196,21 +206,24 @@ class Bot<S> {
 
   connect(url: string): void {
     this.url = url;
-    const socket = new WebSocket(wsUrl(url));
+    // `ws` rather than the global WebSocket: it takes the run's `lookup` (#223).
+    const socket = new WebSocket(wsUrl(url), { lookup: this.hosts.lookup });
     socket.binaryType = "arraybuffer";
     this.socket = socket;
     socket.addEventListener("open", () => {
       this.stepOfMove("openMs");
       this.send({ type: "hello", protocol: { min: PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "bots" });
     });
-    socket.addEventListener("message", (event: MessageEvent) => {
+    socket.addEventListener("message", (event) => {
       if (event.data instanceof ArrayBuffer) {
         const bytes = new Uint8Array(event.data);
         this.see(bytes);
         this.client?.receive(bytes);
       } else if (typeof event.data === "string") this.onControl(JSON.parse(event.data));
     });
-    socket.addEventListener("close", (event: CloseEvent) => {
+    // As in a browser, the close that follows an error says what happened; unheard, `ws` would throw it.
+    socket.addEventListener("error", () => {});
+    socket.addEventListener("close", (event) => {
       if (this.socket === socket && event.code !== 1000) this.errors.push(`control channel closed: ${event.code}`);
     });
   }
@@ -411,7 +424,15 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 export async function runBots<S>(
   args: BotArgs,
   game: RealtimeGame<S>,
-  { log, signal, startTimeoutMs = START_TIMEOUT_MS, lobby = false, onMigrate, onPlaying }: RunOptions = {
+  {
+    log,
+    signal,
+    startTimeoutMs = START_TIMEOUT_MS,
+    lobby = false,
+    onMigrate,
+    onPlaying,
+    hosts = hostCache(),
+  }: RunOptions = {
     log: () => {},
   },
 ): Promise<RunSummary> {
@@ -421,7 +442,8 @@ export async function runBots<S>(
   const seeds = random(args.seed);
   const bots = Array.from(
     { length: args.players },
-    (_, i) => new Bot(i, room, args, game, random(Math.floor(seeds() * 2 ** 32)), lobby, (url) => onMigrate?.(i, url)),
+    (_, i) =>
+      new Bot(i, room, args, game, random(Math.floor(seeds() * 2 ** 32)), lobby, (url) => onMigrate?.(i, url), hosts),
   );
   // The host first, so it is the host; the others once it is in.
   bots[0]?.connect(args.url);
