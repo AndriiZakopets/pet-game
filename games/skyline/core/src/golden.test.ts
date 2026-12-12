@@ -1,14 +1,23 @@
 // The Node half of the golden replay harness: plays every file in `replays/` and compares it with
-// the hashes it was recorded with. The browser half is `apps/web/e2e-replays/skyline.spec.ts`.
+// the hashes it was recorded with. The browser half is `e2e/replays.spec.ts`.
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CHECKPOINT_EVERY, type GoldenData, decodeGolden, playGolden, recordGolden, replayHashes } from "./golden.ts";
+import {
+  CHECKPOINT_EVERY,
+  type GoldenData,
+  decodeGolden,
+  playGolden,
+  playGoldenFiles,
+  recordGolden,
+  replayHashes,
+} from "./golden.ts";
 import { type Replay, ReplayError } from "./replay.ts";
 import { INPUT, SIM_VERSION, TICK_HZ, hashState, initState } from "./sim.ts";
 
 const dir = new URL("../replays/", import.meta.url);
 const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
-const goldens = files.map((file) => decodeGolden(JSON.parse(readFileSync(new URL(file, dir), "utf8"))));
+const parsed: unknown[] = files.map((file) => JSON.parse(readFileSync(new URL(file, dir), "utf8")));
+const goldens = parsed.map(decodeGolden);
 
 describe("golden replays in replays/ (Node)", () => {
   it("there are some, one of them 100 s long (ADR-0006 → Consequences: 25,600 ticks)", () => {
@@ -16,9 +25,13 @@ describe("golden replays in replays/ (Node)", () => {
     expect(goldens.some((g) => g.replay.inputs.length >= 100 * TICK_HZ)).toBe(true);
   });
 
-  it.each(goldens)("$name plays to its recorded hashes", (golden) => {
-    expect(golden.replay.simVersion).toBe(SIM_VERSION);
-    expect(playGolden(golden).mismatch).toBeNull();
+  it("are recorded for the current simVersion", () => {
+    expect(goldens.map((g) => [g.name, g.replay.simVersion])).toEqual(goldens.map((g) => [g.name, SIM_VERSION]));
+  });
+
+  // The same entry point the browsers run (e2e/replays.spec.ts).
+  it.each(playGoldenFiles(parsed))("$name plays to its recorded hashes", ({ mismatch }) => {
+    expect(mismatch).toBeNull();
   });
 });
 

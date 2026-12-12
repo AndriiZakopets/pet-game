@@ -30,6 +30,7 @@ export {
   type ReplayHashes,
   decodeGolden,
   playGolden,
+  playGoldenFiles,
   recordGolden,
   replayHashes,
 } from "./golden.ts";

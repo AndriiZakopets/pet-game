@@ -1,5 +1,6 @@
 # CI (ADR-0008): runs on every pull request, every push to main and weekly. It always runs;
-# jobs are skipped with `if:`. Today: `affected` → `checks` → `e2e`, `affected` → `infra` → `plan`
+# jobs are skipped with `if:`. Today: `affected` → `checks` → `e2e`, `affected` → `replays` (the first
+# game's golden replays in three browsers), `affected` → `infra` → `plan`
 # (pull requests), `affected` → `images`, `affected` → `compat` (ready pull requests: the
 # deploy-during-game test, `pnpm test:release`) and `affected` → `preview` (pull requests, while the
 # previews switch is on; cleanup on close: preview-cleanup.yml). A later slice of #28 adds
@@ -71,6 +72,7 @@ jobs:
       standard: ${{ steps.e2e.outputs.standard }}
       realtime: ${{ steps.e2e.outputs.realtime }}
       compat: ${{ steps.e2e.outputs.compat }}
+      replays: ${{ steps.e2e.outputs.replays }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,7 +116,7 @@ jobs:
           BASE: ${{ steps.diff.outputs.base }}
         run: |
           set -eu
-          if [ -z "$BASE" ]; then e2e=true; images=true; web=true; standard=true; realtime=true; compat=true
+          if [ -z "$BASE" ]; then e2e=true; images=true; web=true; standard=true; realtime=true; compat=true; replays=true
           else
             turbo_version=$(sed -n 's/^  turbo: //p' pnpm-workspace.yaml) # the catalog's exact version
             [ -n "$turbo_version" ] || { echo "turbo version not found in pnpm-workspace.yaml"; exit 1; }
@@ -139,12 +141,17 @@ jobs:
             # room protocol and core, transport, game definitions), or the test itself.
             compat=false
             if [ "$standard" = true ] || [ "$realtime" = true ] || [ "$(has @pet-game/release-tests)" = true ]; then compat=true; fi
+            # The first game's golden replays in three browsers (#64): its core package, or the browser
+            # install the job runs.
+            replays=$(has @pet-game/skyline-core)
+            if ! git diff --quiet "$BASE" HEAD -- scripts/setup; then replays=true; fi
           fi
           {
             echo "e2e=$e2e"; echo "images=$images"
             echo "web=$web"; echo "standard=$standard"; echo "realtime=$realtime"; echo "compat=$compat"
+            echo "replays=$replays"
           } >> "$GITHUB_OUTPUT"
-          echo "web shell, a room server or probe simulation affected: $e2e; room server images: $images; deployables: web=$web standard=$standard realtime=$realtime; deploy-during-game test: $compat"
+          echo "web shell, a room server or probe simulation affected: $e2e; room server images: $images; deployables: web=$web standard=$standard realtime=$realtime; deploy-during-game test: $compat; skyline replays: $replays"
 
   checks:
     needs: affected
@@ -445,6 +452,41 @@ jobs:
             apps/web/playwright-report/
             apps/web/test-results/
           retention-days: 3
+
+  replays:
+    # The first game's golden replays (#64; engineering.md → Architecture 5, determinism): every file in
+    # games/skyline/core/replays/ played in Chromium, Firefox and WebKit, no servers. The Node half
+    # runs in `checks` (the package's tests). The job summary lists each replay's final hash per
+    # browser next to the one recorded in Node. Runs when the skyline core is affected.
+    # Locally: `pnpm --filter @pet-game/skyline-core e2e`.
+    needs: affected
+    if: ${{ needs.affected.outputs.replays == 'true' }}
+    runs-on: ubuntu-latest # three browsers need more than the 1-core runner
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Install pnpm (the version in package.json → packageManager)
+        run: |
+          set -eu
+          version=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
+          npm install --global "pnpm@$version"
+          pnpm --version
+
+      - name: Setup (frozen install, Chromium, Firefox and WebKit with their system libraries)
+        run: pnpm run setup --all
+
+      - name: Golden replays in three browsers
+        run: |
+          set -eu
+          printf '### Golden replays: final hash per browser\n\n| Replay | Browser | Final hash | Recorded in Node |\n|---|---|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
+          pnpm --filter @pet-game/skyline-core e2e
 
   compat:
     # ADR-0011 → Deploy-during-game test, Form A (#142): the PR's build (B) takes over a game and a

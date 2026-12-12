@@ -1,6 +1,6 @@
 /**
  * Golden replays: a replay file plus the hashes it must play to (`replays/*.json`). Node
- * (`golden.test.ts`) and Chromium, Firefox and WebKit (`apps/web/e2e-replays/skyline.spec.ts`)
+ * (`golden.test.ts`) and Chromium, Firefox and WebKit (`e2e/replays.spec.ts`)
  * play every file and compare. Pure.
  */
 import { type Replay, type ReplayData, ReplayError, decodeReplay, encodeReplay, runReplay } from "./replay.ts";
@@ -90,3 +90,7 @@ export function playGolden(golden: GoldenReplay): GoldenResult {
   }
   return { name, expected, actual, mismatch };
 }
+
+/** Reads and plays parsed golden files (the browser test's entry point: it hands the files' JSON in). */
+export const playGoldenFiles = (values: readonly unknown[]): GoldenResult[] =>
+  values.map((value) => playGolden(decodeGolden(value)));
