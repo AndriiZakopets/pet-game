@@ -31,7 +31,7 @@ export { type Camera, inView, initCamera, stepCamera, viewSpan } from "./camera.
 export {
   MAX_FALL_SPEED,
   SIM_VERSION,
-  type SkylineState,
+  type HurtomState,
   TICK_HZ,
   TICK_TUNING,
   hashState,

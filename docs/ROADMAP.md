@@ -112,7 +112,7 @@ Accounts, friends and spectating as a feature stay in Phase E.
 
 Epic [#25](https://github.com/AndriiZakopets/pet-game/issues/25). Design starts with research into the reference game's mechanics ([#122](https://github.com/AndriiZakopets/pet-game/issues/122), report [015](research/015-pico-park-mechanics.md)), which feeds the first-game refinement ([#108](https://github.com/AndriiZakopets/pet-game/issues/108)) and the global one ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)).
 
-The original co-op puzzle platformer (working id `skyline` until [#61](https://github.com/AndriiZakopets/pet-game/issues/61) names it), on the `sync-realtime` kit and the realtime pool. D1 needs no code and can run while [#28](https://github.com/AndriiZakopets/pet-game/issues/28) is built; D2 can run in parallel with Phase C.
+The original co-op puzzle platformer (**Гуртом** / **Hurtom**, id `hurtom`, named in [#61](https://github.com/AndriiZakopets/pet-game/issues/61)), on the `sync-realtime` kit and the realtime pool. D1 needs no code and can run while [#28](https://github.com/AndriiZakopets/pet-game/issues/28) is built; D2 can run in parallel with Phase C.
 
 | Milestone | Delivers | Depends on |
 |---|---|---|

@@ -1,7 +1,7 @@
 // Writes golden replays into this directory (README.md here explains when and how):
-//   node games/skyline/core/replays/record.ts add <replay.json> <name>   a replay file from a game becomes a golden
-//   node games/skyline/core/replays/record.ts rerecord                   every golden here, for the current SIM_VERSION
-//   node games/skyline/core/replays/record.ts scripted                   the scripted goldens (seeded random and fixed input)
+//   node games/hurtom/core/replays/record.ts add <replay.json> <name>   a replay file from a game becomes a golden
+//   node games/hurtom/core/replays/record.ts rerecord                   every golden here, for the current SIM_VERSION
+//   node games/hurtom/core/replays/record.ts scripted                   the scripted goldens (seeded random and fixed input)
 // then `pnpm format`. Each golden is `<name as a slug>.json`.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { INPUT, INPUT_MASK, MAX_SEATS, SIM_VERSION, TICK_HZ } from "../src/sim.ts";

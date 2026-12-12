@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // The browser half of the golden replay harness (#64; ADR-0011 level 3): every replay in
 // `replays/` played in Chromium, Firefox and WebKit, no servers. `pnpm --filter
-// @pet-game/skyline-core e2e` (install the browsers once with `pnpm run setup --all`); CI runs it
+// @pet-game/hurtom-core e2e` (install the browsers once with `pnpm run setup --all`); CI runs it
 // in the `replays` job when this package is affected. The Node half is `src/golden.test.ts`.
 const ci = process.env["CI"] !== undefined;
 
