@@ -20,6 +20,7 @@ import { attachWebSocketServer } from "@pet-game/transport-ws";
 import { afterEach, describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
 import { DEFAULT_ARGS } from "./args.ts";
+import { hostCache } from "./lookup.ts";
 import { type BotSummary, runBots } from "./run.ts";
 
 /** The realtime app's runtime, inline (an app does not import another app), with its safe-point moves. */
@@ -294,6 +295,52 @@ describe("bots", () => {
       expectMoveSteps(bot.lastMove, bot.maxResumeGapMs);
     }
     expect(await store.get(summary.room)).toMatchObject({ status: "lobby", location: { build: "s2" } });
+  }, 30_000);
+
+  it("follow their lobby room to a host resolved before the release, with no lookup at the move (#223)", async () => {
+    const store = memoryRoomStore();
+    let manifest: ReleaseManifest | null = null;
+    const read = { read: async () => manifest, pollMs: 3_600_000 };
+    const commit = "0".repeat(40);
+    const s1 = await listenTwice({ build: "s1", pool: "standard", games: [probeEvent], store, manifest: read });
+    const s2 = await listenTwice({ build: "s2", pool: "standard", games: [probeEvent], store, manifest: read });
+    // B's tag URL has a host name of its own, as room-standard's `b-<build>---…run.app` does.
+    const s2Url = s2.url.replace("127.0.0.1", "b-s2.test");
+    const asked: string[] = [];
+    const hosts = hostCache(async (host) => {
+      asked.push(host);
+      if (host !== "b-s2.test") throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: "ENOTFOUND" });
+      return [{ address: "127.0.0.1", family: 4 }];
+    });
+    await hosts.warm(s2Url);
+    const entry = (build: string, url: string) => ({ commit, build, url });
+    manifest = {
+      version: 1,
+      lineage: "ci",
+      deployables: { "room-server-standard": { ...entry("s1", s1.url), candidate: entry("s2", s2Url) } },
+    };
+    await s1.server.pollManifest();
+    await s2.server.pollManifest();
+    const summary = await runBots(
+      { ...DEFAULT_ARGS, url: s1.url, game: probeEvent.id, players: 3, durationMs: 1_000, transport: "websocket" },
+      probeRealtimeGame,
+      {
+        lobby: true,
+        hosts,
+        log: (line) => {
+          if (!line.startsWith("playing")) return;
+          manifest = { version: 1, lineage: "ci", deployables: { "room-server-standard": entry("s2", s2Url) } };
+          void s1.server.pollManifest();
+          void s2.server.pollManifest();
+        },
+      },
+    );
+    expect(summary.problems).toEqual([]);
+    for (const bot of summary.bots) {
+      expect(bot.moves).toBe(1);
+      expect(bot.url).toBe(s2Url);
+    }
+    expect(asked).toEqual(["b-s2.test"]); // the warm-up's lookup only
   }, 30_000);
 
   it("end at once with the server's reject when it speaks no protocol version they do", async () => {

@@ -11,6 +11,7 @@ import {
   formBSteps,
   inGameMovesOfHealth,
   judgeParts,
+  partBuild,
   partBuilds,
   partsOf,
   startParts,
@@ -120,6 +121,68 @@ describe("startParts", () => {
         ["realtime", "the realtime bots did not start playing on staging's N (infrastructure): their run ended"],
       ]),
     );
+  });
+});
+
+/** A part's bots whose run ended before they played, with these problems. */
+function ended(problems: string[]) {
+  return { run: Promise.resolve({ ...SUMMARY, problems }), playing: never };
+}
+
+/** A clock the parts' attempts and waits move: each attempt ends after `ms(attempt)` or its own limit. */
+function attempts(ms: (attempt: number) => number, playsOn = Infinity) {
+  let clock = 0;
+  const limits: (number | undefined)[] = [];
+  const waits: number[] = [];
+  const start = (_part: Part, startTimeoutMs?: number) => {
+    limits.push(startTimeoutMs);
+    clock += Math.min(ms(limits.length), startTimeoutMs ?? Infinity);
+    return limits.length === playsOn
+      ? { run: never, playing: Promise.resolve() }
+      : ended([`bot 1: error start-failed (${limits.length})`]);
+  };
+  const wait = async (waited: number) => {
+    waits.push(waited);
+    clock += waited;
+  };
+  return { start, wait, limits, waits, now: () => clock };
+}
+
+describe("startParts with a retry (#223)", () => {
+  const RETRY = { budgetMs: 240_000, maxAttempts: 3, retryMs: 5_000 };
+
+  it("starts a part again in a new room when its run ends before it plays, and lists it once it plays", async () => {
+    const a = attempts(() => 91_000, 2); // the standard pool's 90 s wait for a stopped VM, then `start-failed`
+    const result = await startParts(["realtime"], a.start, a.wait, 20_000, { ...RETRY, now: a.now });
+    expect(a.limits).toEqual([240_000, 144_000]);
+    expect(a.waits).toEqual([5_000]);
+    expect(result.playing).toEqual(["realtime"]);
+    expect(result.notStarted).toEqual(new Map());
+  });
+
+  it("gives each attempt only the time left, so the start ends within the budget, and says why each ended", async () => {
+    const a = attempts(() => 120_000);
+    const result = await startParts(["realtime"], a.start, a.wait, 0, { ...RETRY, now: a.now });
+    expect(a.limits).toEqual([240_000, 115_000]); // 120 s, a 5 s wait, then the 115 s left
+    expect(a.now()).toBe(240_000);
+    expect(result.notStarted.get("realtime")).toBe(
+      "the realtime bots did not start playing on staging's N (infrastructure): " +
+        "their run ended (bot 1: error start-failed (1)); then their run ended (bot 1: error start-failed (2))",
+    );
+  });
+
+  it("creates at most `maxAttempts` rooms for a part that fails fast (the join limit)", async () => {
+    const a = attempts(() => 1_000);
+    const result = await startParts(["lobby"], a.start, a.wait, 0, { ...RETRY, now: a.now });
+    expect(a.limits).toHaveLength(3);
+    expect(a.waits).toEqual([5_000, 5_000]);
+    expect(result.notStarted.has("lobby")).toBe(true);
+  });
+
+  it("calls `start` once, with no time limit of its own, without a retry (the rollback drill)", async () => {
+    const a = attempts(() => 1_000);
+    await startParts(["lobby"], a.start, a.wait, 0);
+    expect(a.limits).toEqual([undefined]);
   });
 });
 
@@ -416,6 +479,14 @@ describe("partBuilds", () => {
     ]);
     expect(partBuilds(["realtime"], { BUILD: "x", REALTIME_BUILD: "y" })).toEqual(["room-server-realtime=y"]);
     expect(() => partBuilds(["lobby"], {})).toThrow(/no build id/);
+  });
+});
+
+describe("partBuild", () => {
+  it("is the build B's URL names for each part (#223)", () => {
+    expect(partBuild("lobby", { BUILD: "x", STANDARD_BUILD: "s" })).toBe("s");
+    expect(partBuild("realtime", { BUILD: "x", STANDARD_BUILD: "s" })).toBe("x");
+    expect(() => partBuild("realtime", { STANDARD_BUILD: "s" })).toThrow(/room-server-realtime/);
   });
 });
 
