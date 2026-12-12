@@ -17,6 +17,8 @@ const FRAME_MS = 16;
 const BUTTONS_EVERY_MS = 250;
 /** How long the bots wait for their own room to start and every bot to play. */
 const START_TIMEOUT_MS = 15_000;
+/** How often the playing time looks at `until` and the end. */
+const PLAYING_POLL_MS = 20;
 
 export interface RunOptions {
   /** Progress lines for a person (the room code, the invite link); `main.ts` writes them to stderr. */
@@ -40,6 +42,13 @@ export interface RunOptions {
    * no lookup; any host not resolved ahead is looked up at each connection (#257).
    */
   readonly hosts?: HostCache;
+  /**
+   * Ends the playing time as soon as it returns true, so a caller waits for what the bots saw (a
+   * count of snapshots) instead of a window of wall-clock time. Asked about every 20 ms while the
+   * bots play, with each bot's summary so far; `durationMs` stays the upper bound (`0`: only the
+   * signal ends the run).
+   */
+  readonly until?: (bots: readonly BotSummary[]) => boolean;
 }
 
 /** One tick of the game as a bot saw it in a netcode snapshot. */
@@ -433,6 +442,7 @@ export async function runBots<S>(
     onMigrate,
     onPlaying,
     hosts = hostCache(),
+    until,
   }: RunOptions = {
     log: () => {},
   },
@@ -466,7 +476,9 @@ export async function runBots<S>(
     if (ready()) {
       onPlaying?.();
       log(args.durationMs === 0 ? "playing until Ctrl+C" : `playing for ${args.durationMs / 1_000} s`);
-      await sleep(args.durationMs === 0 ? Infinity : args.durationMs, signal);
+      const end = args.durationMs === 0 ? Infinity : performance.now() + args.durationMs;
+      while (!stopped() && performance.now() < end && until?.(bots.map((b) => b.summary())) !== true)
+        await sleep(Math.min(PLAYING_POLL_MS, end - performance.now()), signal);
     }
   } finally {
     clearInterval(loop);

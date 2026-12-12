@@ -160,15 +160,17 @@ describe("bots", () => {
     "play the probe squares through the hand-off over %s",
     async (transport) => {
       const url = await stack(transport === "webrtc");
+      // Play until every bot has the counts, not for a wall-clock window a loaded runner may not
+      // fill (#254); `durationMs` is only the bound a stuck run fails at.
       const summary = await runBots(
-        { ...DEFAULT_ARGS, url, players: 2, durationMs: 1_500, transport },
+        { ...DEFAULT_ARGS, url, players: 2, durationMs: 20_000, transport },
         probeRealtimeGame,
+        { log: () => {}, until: (bots) => bots.every((b) => b.snapshots > 100 && b.frames > 30) },
       );
       expect(summary.problems).toEqual([]);
       expect(summary.bots.map((b) => b.seat)).toEqual([0, 1]);
       for (const bot of summary.bots) {
         expect(bot.transport).toBe(transport);
-        // 256 snapshots a second for 1.5 s; a loaded CI runner may lose a few.
         expect(bot.snapshots).toBeGreaterThan(100);
         expect(bot.frames).toBeGreaterThan(30);
       }
@@ -421,6 +423,50 @@ describe("bots", () => {
     expect(summary.bots.map((b) => b.seat)).toEqual([1, 2]);
   }, 30_000);
 
+  it("ends the playing time as soon as `until` holds, with each bot's counts so far", async () => {
+    const url = await stack(false);
+    const started = performance.now();
+    const seen: number[] = [];
+    const summary = await runBots(
+      { ...DEFAULT_ARGS, url, players: 2, durationMs: 60_000, transport: "websocket" },
+      probeRealtimeGame,
+      {
+        log: () => {},
+        until: (bots) => {
+          seen.push(bots.length);
+          return bots.every((b) => b.snapshots >= 20);
+        },
+      },
+    );
+    expect(performance.now() - started).toBeLessThan(20_000); // far before the 60 s upper bound
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((n) => n === 2)).toBe(true);
+    expect(summary.problems).toEqual([]);
+    for (const bot of summary.bots) expect(bot.snapshots).toBeGreaterThanOrEqual(20);
+  }, 30_000);
+
+  it("ends the playing time as soon as `until` holds, with each bot's counts so far", async () => {
+    const url = await stack(false);
+    const started = performance.now();
+    const sizes: number[] = [];
+    const summary = await runBots(
+      { ...DEFAULT_ARGS, url, players: 2, durationMs: 60_000, transport: "websocket" },
+      probeRealtimeGame,
+      {
+        log: () => {},
+        until: (bots) => {
+          sizes.push(bots.length);
+          return bots.every((b) => b.snapshots >= 20);
+        },
+      },
+    );
+    expect(performance.now() - started).toBeLessThan(20_000); // far before the 60 s upper bound
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(sizes.every((n) => n === 2)).toBe(true);
+    expect(summary.problems).toEqual([]);
+    for (const bot of summary.bots) expect(bot.snapshots).toBeGreaterThanOrEqual(20);
+  }, 30_000);
+
   it("plays until stopped with --duration=0", async () => {
     const url = await stack(false);
     const controller = new AbortController();
@@ -429,11 +475,14 @@ describe("bots", () => {
       { ...DEFAULT_ARGS, url, players: 1, durationMs: 0, transport: "websocket" },
       probeRealtimeGame,
       {
-        log: (line) => {
-          lines.push(line);
-          if (line.startsWith("playing")) setTimeout(() => controller.abort(), 1_000);
-        },
+        log: (line) => lines.push(line),
         signal: controller.signal,
+        // Only the signal ends a --duration=0 run: it fires on a count of snapshots, not after a
+        // wall-clock second a loaded runner may not fill (#254).
+        until: (bots) => {
+          if ((bots[0]?.snapshots ?? 0) > 100) controller.abort();
+          return false;
+        },
       },
     );
     const summary = await run;
