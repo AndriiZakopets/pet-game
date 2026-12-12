@@ -4,7 +4,9 @@ import { moveBody, overlapsSolid } from "./collide.ts";
 import { type Fx, fromRaw, fx, neg, toNumber } from "./fixed.ts";
 import { INPUT, INPUT_MASK } from "./input.ts";
 import type { Level } from "./level.ts";
+import { compileLevel } from "./level.ts";
 import { levelById } from "./levels/index.ts";
+import { testRoom } from "./levels/test-room.ts";
 import { type SeatState, type Span, bodyBox, restingSeat, stepBody } from "./movement.ts";
 import { TUNING, tickTuning } from "./tuning.ts";
 
@@ -194,6 +196,16 @@ describe("stepBody: jump buffer (100 ms)", () => {
     expect(jumpsAtLanding(1)).toBe(false);
   });
 
+  it("still jumps when the buffered press is released before landing, but cut at once: a hop", () => {
+    // Pressed for one tick 5 ticks before landing: the jump happens, released, so it rises at the jump cut.
+    const hop = trace(drop, landing + 100, (i) => (i + 1 === landing - 5 ? INPUT.jump : 0));
+    expect(hop[landing - 1]?.vy).toBe(neg(t.jumpCutSpeed) + t.gravity);
+    const height = FLOOR_Y - minY(hop.slice(landing - 1));
+    // About 9 px: lower than a tap from the ground (about 11 px), whose first tick rises uncut.
+    expect(height).toBeGreaterThan(fx(8));
+    expect(height).toBeLessThan(fx(10));
+  });
+
   it("counts the buffer down in the air and empties it on the jump", () => {
     const pressed = trace(drop, 3, (i) => (i === 0 ? INPUT.jump : 0));
     expect(pressed.map((s) => s.buffer)).toEqual([t.bufferTicks, t.bufferTicks - 1, t.bufferTicks - 2]);
@@ -338,7 +350,43 @@ describe("stepBody: tick rate (ADR-0005: a tick-rate change is a simVersion bump
     expect(tickTuning(128).bufferTicks).toBe(13);
     expect(tickTuning(128).coyoteTicks).toBe(10);
     expect(tickTuning(128).gravity).toBe(4 * t.gravity);
+    expect(tickTuning(256, TUNING)).toEqual(t);
     expect(TUNING.cornerPx).toBe(6);
+  });
+});
+
+describe("tickTuning: the corner limit", () => {
+  it("refuses a corner of BODY_PX - TILE_PX (8 px) or more, where the assists would need collision checks", () => {
+    expect(tickTuning(256, { ...TUNING, cornerPx: 7 }).corner).toBe(fx(7));
+    expect(() => tickTuning(256, { ...TUNING, cornerPx: 8 })).toThrow(
+      new RangeError("tickTuning: cornerPx 8 must be under 8"),
+    );
+  });
+});
+
+/** test-room with its row-12 platform (x 128 to 224) moved to `row`; its top is then 272 - 16 × row px. */
+const withPlatformOn = (row: number): Level => {
+  const platform = testRoom.tiles[12] ?? "";
+  const empty = testRoom.tiles[13] ?? "";
+  const result = compileLevel({
+    ...testRoom,
+    id: `ledge-${row}`,
+    tiles: testRoom.tiles.map((r, i) => (i === row ? platform : i === 12 ? empty : r)),
+  });
+  if (!result.ok) throw new Error(result.problems.join("; "));
+  return result.level;
+};
+/** Where a body ends after a held jump from the floor at x 236, moving left over the platform. */
+const landsAt = (level: Level): Fx =>
+  last(trace(restingSeat(fx(236), FLOOR_Y), 400, (i) => (i < 200 ? INPUT.jump | INPUT.left : 0), level)).y;
+
+describe("stepBody: reach (design.md → Demo level: the ledge)", () => {
+  it("lands on a ledge 80 px above the floor (5 tiles) with one jump", () => {
+    expect(landsAt(withPlatformOn(12))).toBe(fx(192 - 24));
+  });
+
+  it("does not reach a ledge 96 px above the floor (6 tiles), the height that needs a carrier", () => {
+    expect(landsAt(withPlatformOn(11))).toBe(FLOOR_Y);
   });
 });
 

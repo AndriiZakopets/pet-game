@@ -8,7 +8,8 @@
  *    the ground fills coyote time; each counts down a tick at a time otherwise.
  * 3. **Jump:** a buffered press (this tick's included) jumps while grounded or in coyote time, and
  *    empties both timers. Releasing `jump` while rising faster than the jump cut slows the rise to
- *    it, so a tap jumps lower than a hold (variable jump height).
+ *    it, so a tap jumps lower than a hold (variable jump height). A buffered press released before
+ *    landing still jumps, but the cut applies at once: a hop of about 9 px (to re-tune in #284).
  * 4. **Run:** the horizontal speed approaches the top speed in the held direction at the
  *    acceleration, or zero at the friction; the air rates are lower than the ground ones.
  * 5. **Gravity** up to the terminal speed. The body moves by the mean of the speeds before and after
@@ -74,8 +75,9 @@ const approach = (v: Fx, target: Fx, rate: Fx): Fx =>
 /**
  * Step-up: after a sideways move by `dx` from `box` was stopped at `stopped`, the body climbs onto
  * the blocking tile if its top is at most `corner` above the feet, then moves on. `undefined` when
- * it does not apply. The climb needs no check for a ceiling: the body is 24 px high, so a tile within
- * 6 px above its head would be one it already overlaps.
+ * it does not apply. The climb needs no check for a ceiling: it lines the body's top up 24 px above a
+ * tile edge, and while the climb is under `BODY_PX - TILE_PX` (8 px, which `tickTuning` enforces) the
+ * body already covered every tile row it covers after the climb.
  */
 function stepUp(level: Level, box: Box, stopped: Box, dx: Fx, corner: Fx): Moved | undefined {
   const col = dx > 0 ? (stopped.x + stopped.w) >> TILE_SHIFT : (stopped.x >> TILE_SHIFT) - 1;
@@ -90,8 +92,10 @@ function stepUp(level: Level, box: Box, stopped: Box, dx: Fx, corner: Fx): Moved
 /**
  * Corner correction: a rising head stopped at `stopped` by the tile row above slides sideways by at
  * most `corner` (staying inside `view`) to clear the tiles it clips, then rises on by `rest`
- * (negative). `undefined` when no such slide clears it. The slide itself needs no collision check:
- * a 24 px body moving at most 6 px stays in tile columns it already covers.
+ * (negative). `undefined` when no such slide clears it. The slide itself needs no collision check: it
+ * lines one side of the body up with a tile edge, and while the shift is under `BODY_PX - TILE_PX`
+ * (8 px, which `tickTuning` enforces) a body that needs it covers three tile columns, so after the
+ * slide it covers only columns it already covered.
  */
 function slideAround(level: Level, stopped: Box, rest: Fx, corner: Fx, view: Span): Moved | undefined {
   const row = (stopped.y >> TILE_SHIFT) - 1;

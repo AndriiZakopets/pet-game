@@ -5,13 +5,19 @@
  * rewrite. Pure.
  *
  * The values start from research 001's prototype, which the owner played: run 180 px/s, gravity
- * 1,800 px/s², jump 540 px/s (an 81 px apex: one player cannot reach a ledge a body higher, two can),
- * terminal fall 720 px/s, and the approved assists (6 px corner correction and step-up, 100 ms jump
- * buffer, 80 ms coyote time). Acceleration, friction, the jump cut and the camera speed are new:
+ * 1,800 px/s², jump 540 px/s, terminal fall 720 px/s, and the approved assists (6 px corner
+ * correction and step-up, 100 ms jump buffer, 80 ms coyote time). Reach: one jump lands on a ledge up
+ * to 87 px above the feet (the 81 px apex plus the 6 px step-up), and up to 111 px from a carrier's
+ * head, so a ledge that needs a carrier sits 88 to 111 px above the floor (design.md → Demo level). Acceleration, friction, the jump cut and the camera speed are new:
  * decided by the agent (2026-12-12), owner to confirm in play (#66 → Notes). Changing any value
  * changes what replays play to: bump `SIM_VERSION` (README.md → When the simulation changes).
+ *
+ * Limit: `cornerPx` stays under `BODY_PX - TILE_PX` (8 px); `tickTuning` refuses more. Corner
+ * correction and step-up move the body onto a tile edge without a collision check, which is safe only
+ * while the corner is that short (`movement.ts` → `stepUp`, `slideAround`).
  */
 import { type Fx, fx, perTick } from "./fixed.ts";
+import { BODY_PX, TILE_PX } from "./world.ts";
 
 /** The constants in per-second units: speeds in px/s, accelerations in px/s², lengths in px, times in ms. */
 export const TUNING = {
@@ -40,6 +46,9 @@ export const TUNING = {
   cameraSpeed: 360,
 } as const;
 
+/** A table with `TUNING`'s fields: per-second units. */
+export type Tuning = { readonly [K in keyof typeof TUNING]: number };
+
 /** `TUNING` per tick: speeds in px per tick, accelerations in px per tick², times in whole ticks. */
 export interface TickTuning {
   readonly hz: number;
@@ -61,24 +70,30 @@ export interface TickTuning {
 /** `ms` milliseconds in whole ticks at `hz`, rounded to the nearest (halves up). */
 export const msToTicks = (ms: number, hz: number): number => Math.floor((ms * hz + 500) / 1000);
 
-/** The table converted once to per-tick values at `hz` ticks a second. */
-export function tickTuning(hz: number): TickTuning {
+/**
+ * The table (`TUNING` unless given) converted once to per-tick values at `hz` ticks a second. Throws a
+ * `RangeError` when `cornerPx` is `BODY_PX - TILE_PX` or more (see Limit above).
+ */
+export function tickTuning(hz: number, table: Tuning = TUNING): TickTuning {
+  if (table.cornerPx >= BODY_PX - TILE_PX) {
+    throw new RangeError(`tickTuning: cornerPx ${table.cornerPx} must be under ${BODY_PX - TILE_PX}`);
+  }
   const speed = (v: number): Fx => perTick(fx(v), hz);
   const accel = (a: number): Fx => perTick(perTick(fx(a), hz), hz);
   return {
     hz,
-    runSpeed: speed(TUNING.runSpeed),
-    groundAccel: accel(TUNING.groundAccel),
-    airAccel: accel(TUNING.airAccel),
-    groundFriction: accel(TUNING.groundFriction),
-    airFriction: accel(TUNING.airFriction),
-    gravity: accel(TUNING.gravity),
-    maxFallSpeed: speed(TUNING.maxFallSpeed),
-    jumpSpeed: speed(TUNING.jumpSpeed),
-    jumpCutSpeed: speed(TUNING.jumpCutSpeed),
-    corner: fx(TUNING.cornerPx),
-    bufferTicks: msToTicks(TUNING.bufferMs, hz),
-    coyoteTicks: msToTicks(TUNING.coyoteMs, hz),
-    cameraSpeed: speed(TUNING.cameraSpeed),
+    runSpeed: speed(table.runSpeed),
+    groundAccel: accel(table.groundAccel),
+    airAccel: accel(table.airAccel),
+    groundFriction: accel(table.groundFriction),
+    airFriction: accel(table.airFriction),
+    gravity: accel(table.gravity),
+    maxFallSpeed: speed(table.maxFallSpeed),
+    jumpSpeed: speed(table.jumpSpeed),
+    jumpCutSpeed: speed(table.jumpCutSpeed),
+    corner: fx(table.cornerPx),
+    bufferTicks: msToTicks(table.bufferMs, hz),
+    coyoteTicks: msToTicks(table.coyoteMs, hz),
+    cameraSpeed: speed(table.cameraSpeed),
   };
 }

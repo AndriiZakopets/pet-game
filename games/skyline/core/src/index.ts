@@ -25,7 +25,7 @@ export {
 export { LEVEL_DATA, compileLevels, levelById } from "./levels/index.ts";
 export { type Moved, moveBody, overlapsSolid, solidAt } from "./collide.ts";
 export { INPUT, INPUT_MASK, holds } from "./input.ts";
-export { TUNING, type TickTuning, msToTicks, tickTuning } from "./tuning.ts";
+export { TUNING, type TickTuning, type Tuning, msToTicks, tickTuning } from "./tuning.ts";
 export { type SeatState, type Span, bodyBox, restingSeat, stepBody } from "./movement.ts";
 export { type Camera, inView, initCamera, stepCamera, viewSpan } from "./camera.ts";
 export {

@@ -31,7 +31,7 @@ Numbers marked *tuned* are set in the task that builds the rule; constants live 
 ### Movement and jump
 
 - Fixed 256 Hz tick ([ADR-0005](../../adr/0005-netcode-model.md)); run with acceleration and friction, variable jump height (releasing early cuts the jump), gravity with a terminal speed (*tuned*).
-- Starting values ([#66](https://github.com/AndriiZakopets/pet-game/issues/66), `games/skyline/core/src/tuning.ts`; owner to confirm in play): run 180 px/s, reached in about 0.08 s on the ground; gravity 1,800 px/s²; terminal fall 720 px/s; jump 540 px/s, an 81 px apex (about three bodies), so one player cannot reach a ledge a body higher but a rider on a carrier can; a tap jumps about 11 px.
+- Starting values ([#66](https://github.com/AndriiZakopets/pet-game/issues/66), `games/skyline/core/src/tuning.ts`; owner to confirm in play): run 180 px/s, reached in about 0.08 s on the ground; gravity 1,800 px/s²; terminal fall 720 px/s; jump 540 px/s, an 81 px apex; a tap jumps about 11 px. With the 6 px step-up, one jump lands on a ledge up to 87 px above the feet, and up to 111 px from a carrier's head (see the ledge in the demo level).
 - Assists, with the values the owner approved in play ([research 001 → Stacks and jump rules](../../research/001-netcode-architecture.md#stacks-and-jump-rules-owner-requests)): corner correction and step-up up to 6 px, jump buffer 100 ms, coyote time 80 ms.
 - No two bodies overlap; players are solid to each other.
 
@@ -72,7 +72,7 @@ About two screens wide and one high; the same layout for 2 to 8 players, no coun
 1. **Start:** a flat floor on the left with eight spawn points.
 2. **Pit:** a gap one jump wide. Falling in respawns the player.
 3. **Gate:** past the pit, on the floor, a door as high as the view, so nothing can jump over it. It closes the way to the exit side.
-4. **Ledge:** a shelf on the near side of the gate, holding **button 1**. Its top is out of reach of one jump from the floor but within one jump from a carrier's head. A player on it can step off toward the floor on the near side.
+4. **Ledge:** a shelf on the near side of the gate, holding **button 1**. Its top is out of reach of one jump from the floor but within one jump from a carrier's head: 88 to 111 px above the floor with the starting values (one jump reaches 87 px with the step-up, 111 px from a carrier's head; [#66](https://github.com/AndriiZakopets/pet-game/issues/66)). On the 16 px grid that is a top 96 px (6 tiles) above the floor. A player on it can step off toward the floor on the near side.
 5. **Button 2:** on the floor just beyond the gate.
 6. **Exit:** at the far right, one exit zone big enough for eight bodies.
 
