@@ -11,7 +11,7 @@ Google Cloud infrastructure as code (ADR-0007 → IaC, ADR-0013 → Cost guards,
 | `modules/releases/` | `<project>-releases` bucket (manifests, web archives) and the Docker repository (`releases` in prod, `previews` in nonprod) | |
 | `modules/standard-pool/` | Cloud Run `room-standard` and its runtime account | |
 | `modules/realtime-pool/` | VM `room-realtime`, its network, firewall, account and start/stop roles | |
-| `modules/dns-zone/` | the delegated `<env>.game.snailz3.com` zone with CAA | |
+| `modules/dns-zone/` | the delegated `<env>.game.snailz3.com` zone with CAA and the realtime VM's `rt.` A record (placeholder address, set by the VM at boot) | |
 | `modules/web-hosting/` | Firebase on the project, the default Hosting site, the custom domain | |
 
 Agents never run `tofu apply`, `gcloud` write commands or anything against a real Google Cloud account.

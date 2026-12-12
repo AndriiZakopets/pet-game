@@ -25,3 +25,14 @@ module "environment" {
 
   database_delete_protection = false
 }
+
+# The VM wrote the `rt.` record before OpenTofu managed it (#198). Adopting it keeps the address of a
+# VM that may be running at the apply, where the provider's create would replace the record with the
+# placeholder. Prod's VM had never booted (2026-12-12: its zone answered NXDOMAIN), so prod's record
+# is created. `tofu test` cannot plan an import against mocked providers, so the block applies to
+# the real project only. Remove it once an apply has imported the record.
+import {
+  for_each = var.project_id == "snailz3-game-nonprod" ? toset(["rt"]) : toset([])
+  to       = module.environment.module.dns_zone.google_dns_record_set.rt
+  id       = "projects/${var.project_id}/managedZones/nonprod-game/rrsets/rt.nonprod.game.snailz3.com./A"
+}
