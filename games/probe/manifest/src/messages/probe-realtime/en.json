@@ -1,4 +1,6 @@
 {
+  "probe-realtime.catalog.title": "Probe: squares",
+  "probe-realtime.catalog.description": "The platform's realtime test game: squares run, jump and stand on each other.",
   "probe-realtime.game.label": "Game field: squares",
   "probe-realtime.game.help": "Left and right arrows or A and D move, the up arrow, W or Space jumps. Your square has a thick border."
 }

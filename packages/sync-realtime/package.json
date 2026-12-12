@@ -12,6 +12,9 @@
   "scripts": {
     "test": "vitest run"
   },
+  "dependencies": {
+    "@pet-game/game-contract": "workspace:*"
+  },
   "devDependencies": {
     "@fast-check/vitest": "catalog:",
     "fast-check": "catalog:",

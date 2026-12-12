@@ -1,7 +1,7 @@
 import { BUTTON, EMPTY, SUB, addSquare, step } from "@pet-game/probe-core";
 import { describe, expect, it } from "vitest";
-import en from "./messages/en.json" with { type: "json" };
-import uk from "./messages/uk.json" with { type: "json" };
+import en from "@pet-game/probe-manifest/messages/probe-realtime/en.json" with { type: "json" };
+import uk from "@pet-game/probe-manifest/messages/probe-realtime/uk.json" with { type: "json" };
 import { FIELD, SEAT_COLOURS, buttonOf, drawnSquares, texts } from "./view.ts";
 
 describe("buttonOf", () => {
@@ -50,15 +50,9 @@ describe("drawnSquares", () => {
   });
 });
 
+// The catalogs themselves (same IDs in both, in the namespace, none empty) are the conformance
+// kit's to check, in `@pet-game/probe-definition`.
 describe("texts", () => {
-  it("has the same IDs in both catalogs, all in the game's namespace, none empty", () => {
-    expect(Object.keys(en).toSorted()).toEqual(Object.keys(uk).toSorted());
-    for (const [id, text] of [...Object.entries(uk), ...Object.entries(en)]) {
-      expect(id).toMatch(/^probe-realtime\.[a-z][A-Za-z]*\.[a-z][A-Za-z]*$/);
-      expect(text.trim()).not.toBe("");
-    }
-  });
-
   it("speaks the locale, and Ukrainian for any other", () => {
     expect(texts("en").label).toBe(en["probe-realtime.game.label"]);
     expect(texts("uk").help).toBe(uk["probe-realtime.game.help"]);

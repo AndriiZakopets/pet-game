@@ -4,7 +4,10 @@
  * offers back. It lives in the kit, not in `game-contract`, because only realtime games have it
  * (engineering.md → realtime-only infrastructure is never a platform requirement).
  */
+import type { GameClientModule, GameClientTexts } from "@pet-game/game-contract";
 import type { GameSignal, RealtimeConfig } from "@pet-game/sync-realtime";
+
+export type { GameClientTexts };
 
 /** The seat, the kit's settings from the server's `realtime` welcome, and the game channel. */
 export interface RealtimeLink {
@@ -25,18 +28,8 @@ export interface RealtimeLink {
 /** What the web shell shows around a running game client. */
 export type GameClientStatus = "syncing" | "playing" | "frozen" | "outdated";
 
-/** A game's own strings for the shell's game frame, from the game's message namespace. */
-export interface GameClientTexts {
-  /** The accessible name of the game's surface. */
-  readonly label: string;
-  /** How to play: the controls. */
-  readonly help: string;
-}
-
-/** A realtime game's lazy client bundle. `Host` is the surface it draws on. */
-export interface RealtimeGameClient<Host> {
-  readonly gameId: string;
-  texts(locale: string): GameClientTexts;
+/** A realtime game's lazy client bundle (the contract's `GameClientModule`). `Host` is the surface it draws on. */
+export interface RealtimeGameClient<Host> extends GameClientModule {
   /** Starts drawing and sending inputs; `stop` ends both and closes the game channel's DataChannel. */
   mount(host: Host, link: RealtimeLink, onStatus: (status: GameClientStatus) => void): { stop(): void };
 }

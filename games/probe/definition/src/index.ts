@@ -1,8 +1,10 @@
 /**
- * `probe-realtime`'s definition (ADR-0007 → `games/<id>/definition`): the squares simulation
- * handed to the `sync-realtime` kit. Imported by the realtime room server, the bots and the
- * game's client, never by the lobby (that reads the manifest).
+ * `probe-realtime`'s definition (ADR-0007 → `games/<id>/definition`, the contract's
+ * `GameDefinition`): the squares simulation handed to the `sync-realtime` kit and the snapshot
+ * codec. Imported by the realtime room server, the bots and the game's client, never by the lobby
+ * (that reads the manifest).
  */
+import type { GameDefinition, SnapshotCodec } from "@pet-game/game-contract";
 import {
   EMPTY,
   INPUT_MASK,
@@ -52,3 +54,17 @@ const base: Omit<RealtimeGame<SquaresState>, "isSafePoint"> = {
 };
 
 export const probeRealtimeGame: RealtimeGame<SquaresState> = createProbeRealtimeGame();
+
+/** Snapshot version 1 is the only one so far: `migrate` passes it through and knows no other. */
+export const squaresSnapshot: SnapshotCodec<SquaresState> = {
+  encode: encodeSquares,
+  decode: decodeSquares,
+  migrate: (from, bytes) => (from === probeRealtime.versions.snapshot ? bytes : null),
+};
+
+/** What the realtime room server's registry lists (`apps/room-server-realtime/src/games.ts`). */
+export const probeRealtimeDefinition: GameDefinition<SquaresState, RealtimeGame<SquaresState>> = {
+  manifest: probeRealtime,
+  sync: probeRealtimeGame,
+  snapshot: squaresSnapshot,
+};

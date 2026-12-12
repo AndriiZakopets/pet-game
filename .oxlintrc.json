@@ -26,7 +26,9 @@
     "scripts/backlog-migration/**",
     "**/dist/**",
     "**/coverage/**",
-    "games/skyline/core/lint-fixtures/**"
+    "games/skyline/core/lint-fixtures/**",
+    "games/probe/manifest/lint-fixtures/**",
+    "packages/game-contract/lint-fixtures/**"
   ],
   "overrides": [
     {
@@ -270,6 +272,74 @@
         "no-restricted-imports": "off",
         "no-restricted-globals": "off",
         "no-restricted-properties": "off"
+      }
+    },
+    {
+      "files": ["games/*/manifest/src/**/*.ts", "games/*/manifest/lint-fixtures/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@pet-game/*-core",
+                  "@pet-game/*-definition",
+                  "@pet-game/*-client",
+                  "@pet-game/sync-*",
+                  "@pet-game/room-server",
+                  "@pet-game/transport-*",
+                  "../../**",
+                  "**/apps/**",
+                  "**/prototypes/**"
+                ],
+                "message": "a game's manifest imports neither its core, definition or client nor a sync kit, so the standard room server and the web shell load no simulation (engineering.md → Package boundaries)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "packages/game-contract/lint-fixtures/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@pet-game/*-manifest",
+                  "!@pet-game/release-manifest",
+                  "@pet-game/*-definition",
+                  "@pet-game/*-client",
+                  "@pet-game/probe-*",
+                  "@pet-game/skyline-*",
+                  "**/games/**",
+                  "**/apps/**",
+                  "**/prototypes/**"
+                ],
+                "message": "the platform never imports a game or an app (engineering.md → Package boundaries)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/src/**/*.ts", "apps/web/src/**/*.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@pet-game/*-definition", "@pet-game/probe-core", "@pet-game/skyline-core", "**/games/**"],
+                "message": "the web shell imports a game's manifest and its lazy client, never its core or definition (engineering.md → Package boundaries)"
+              }
+            ]
+          }
+        ]
       }
     }
   ]

@@ -10,8 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@pet-game/game-contract": "workspace:*",
     "@pet-game/probe-definition": "workspace:*",
-    "@pet-game/probe-manifest": "workspace:*",
     "@pet-game/room-protocol": "workspace:*",
     "@pet-game/room-server": "workspace:*",
     "@pet-game/sync-realtime": "workspace:*",

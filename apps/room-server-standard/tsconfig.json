@@ -2,5 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "include": ["src", "build.ts", "vitest.config.ts"],
   "compilerOptions": { "outDir": "dist/tsc", "types": ["node"] },
-  "references": [{ "path": "../../games/probe/manifest" }, { "path": "../../packages/room-server" }]
+  "references": [
+    { "path": "../../games/probe/manifest" },
+    { "path": "../../packages/game-contract" },
+    { "path": "../../packages/room-server" }
+  ]
 }

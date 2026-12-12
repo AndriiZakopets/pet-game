@@ -2,12 +2,12 @@
 // clock, captured log lines and WebSocket clients that record what they receive.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:net";
-import type { GameManifest } from "@pet-game/game-contract";
 import { PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
 import { rawBytes, rawText } from "@pet-game/transport-ws";
 import { WebSocket } from "ws";
 import {
   type RoomServer,
+  type RoomGame,
   type RoomServerOptions,
   type RoomStore,
   createRoomServer,
@@ -25,11 +25,10 @@ export const ORIGIN = "http://localhost:5173";
  */
 export const MESSAGE_TIMEOUT_MS = 15_000;
 
-export const GAME: GameManifest = {
+export const GAME: RoomGame = {
   id: "probe-event",
   players: { min: 1, max: 2 },
   hosting: { pool: "standard" },
-  catalog: { hidden: true },
 };
 
 export interface Harness {

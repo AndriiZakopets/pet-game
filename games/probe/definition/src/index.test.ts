@@ -1,6 +1,9 @@
-import { EMPTY, hashSquares } from "@pet-game/probe-core";
+import { describeGameConformance } from "@pet-game/game-contract/testing";
+import { EMPTY, INPUT_MASK, type SquaresState, hashSquares } from "@pet-game/probe-core";
+import { probeRealtime } from "@pet-game/probe-manifest";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { createProbeRealtimeGame, probeRealtimeGame as game } from "./index.ts";
+import { createProbeRealtimeGame, probeRealtimeGame as game, probeRealtimeDefinition } from "./index.ts";
 
 describe("probeRealtimeGame", () => {
   it("runs the squares at 256 Hz with eight seats", () => {
@@ -26,4 +29,35 @@ describe("probeRealtimeGame", () => {
     expect(every.isSafePoint(EMPTY, 127)).toBe(false);
     expect(createProbeRealtimeGame({ safePointEveryMs: 0 }).isSafePoint(EMPTY, 3)).toBe(true);
   });
+});
+
+describe("probeRealtimeDefinition", () => {
+  it("names the manifest and the kit's game", () => {
+    expect(probeRealtimeDefinition.manifest).toBe(probeRealtime);
+    expect(probeRealtimeDefinition.sync).toBe(game);
+  });
+});
+
+/** Seats join, then each tick gives every seat its buttons; the result is the state after the last tick. */
+const scripts = fc.record({
+  seats: fc.integer({ min: 1, max: 8 }),
+  ticks: fc.array(fc.array(fc.nat({ max: INPUT_MASK }), { minLength: 8, maxLength: 8 }), { maxLength: 300 }),
+});
+
+function play({ seats, ticks }: { seats: number; ticks: number[][] }): SquaresState {
+  let state = game.initialState();
+  for (let seat = 0; seat < seats; seat++) state = game.addPlayer(state, seat);
+  for (const inputs of ticks) state = game.step(state, inputs);
+  return state;
+}
+
+describeGameConformance({
+  manifest: probeRealtime,
+  definition: {
+    definition: probeRealtimeDefinition,
+    states: scripts.map(play),
+    olderSnapshots: [],
+    inputs: scripts,
+    play,
+  },
 });

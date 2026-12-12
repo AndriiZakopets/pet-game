@@ -233,6 +233,10 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm workflows:check
 
+      - name: Package boundaries (scripts/checks/package-boundaries.ts)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm boundaries:check
+
       - name: Tests (affected packages; all when there is no base)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         env:

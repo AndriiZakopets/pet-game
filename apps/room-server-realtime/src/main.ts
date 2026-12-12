@@ -2,15 +2,14 @@
 // games once they start, on the VM in the cloud and on localhost under `pnpm dev`. It creates no
 // rooms: the standard pool hands a starting room off through the room record (ADR-0017).
 import { fileURLToPath } from "node:url";
-import { probeRealtimeGame } from "@pet-game/probe-definition";
-import { probeRealtime } from "@pet-game/probe-manifest";
 import { createRoomServer, jsonLogger, manifestSource, metadataToken, openRoomStore } from "@pet-game/room-server";
 import { createWebRtcTransport } from "@pet-game/transport-webrtc";
 import { parseConfig } from "./config.ts";
-import { gameRuntime, realtimeGame, simVersionsOf } from "./runtime.ts";
+import { REALTIME_GAMES } from "./games.ts";
+import { gameRuntime, simVersionsOf } from "./runtime.ts";
 
 /** The realtime games this build runs, by game id: the runtime's and `--sim-versions`'s one list. */
-const GAMES = new Map([[probeRealtime.id, probeRealtimeGame]]);
+const GAMES = new Map(REALTIME_GAMES.map((game) => [game.manifest.id, game]));
 
 // `main.js --sim-versions` prints the games' simVersions and exits: the release pipeline reads them
 // off the build's own image into its manifest entry (scripts/release/deploy.sh sim-versions).
@@ -46,7 +45,7 @@ const server = createRoomServer({
   build: config.build,
   pool: "realtime",
   publicUrl: config.publicUrl,
-  games: [probeRealtime],
+  games: REALTIME_GAMES.map((game) => game.manifest),
   store: openRoomStore(config.store, config.lineage, token),
   ...(config.manifestUrl === null ? {} : { manifest: { read: manifestSource(config.manifestUrl, { token }) } }),
   allowedOrigins: config.allowedOrigins,
@@ -54,9 +53,7 @@ const server = createRoomServer({
   logger,
   createsRooms: false,
   inGameMoves: config.inGameMoves,
-  runtime: gameRuntime(
-    new Map([...GAMES].map(([id, game]) => [id, realtimeGame(game, { config: config.realtime, onSkip })])),
-  ),
+  runtime: gameRuntime(new Map([...GAMES].map(([id, game]) => [id, game.start({ config: config.realtime, onSkip })]))),
   ...(datagrams === undefined ? {} : { datagrams }),
   ...(config.relaxedLimits ? { limits: RELAXED_LIMITS } : {}),
 });

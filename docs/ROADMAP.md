@@ -42,7 +42,7 @@ Epic [#21](https://github.com/AndriiZakopets/pet-game/issues/21) (Foundation and
 | A4 | Code hosting and CI/CD | [task-4](../backlog/completed/task-4-code-hosting-ci.md) | Done — ADR-0008 Accepted; GitHub Actions, local hooks guard `main` |
 | A5 | Backlog tooling | [task-5](../backlog/completed/task-5-backlog-tooling.md) | Done — ADR-0009 Accepted (GitHub Issues and one Project) |
 | A5a | Migrate the backlog to GitHub Issues and freeze `backlog/` (P0) | [#27](https://github.com/AndriiZakopets/pet-game/issues/27) | Done with its PR — 79 tasks migrated; map in [backlog/MIGRATED.md](../backlog/MIGRATED.md) |
-| A6 | AI development framework | [task-6](../backlog/completed/task-6-ai-dev-framework.md) | Done — ADR-0010 Accepted; Spec Kit trial on the first Phase C feature ([#105](https://github.com/AndriiZakopets/pet-game/issues/105)) |
+| A6 | AI development framework | [task-6](../backlog/completed/task-6-ai-dev-framework.md) | Done — ADR-0010 Accepted; the Spec Kit trial was dropped (owner, 2026-12-12, [#105](https://github.com/AndriiZakopets/pet-game/issues/105)): specs stay in the in-house lane F |
 | A7 | Git workflow (finalize ADR-0003) | [task-7](../backlog/completed/task-7-git-workflow.md) | Done — ADR-0003 Accepted; squash-only merge setting applied by the owner 2026-12-07 ([github-settings.md](runbooks/github-settings.md)) |
 | A8 | Environments and testing strategy (incl. agent testing on real envs) | [task-8](../backlog/completed/task-8-environments-testing.md) | Done — ADR-0011 Accepted |
 | A9 | MCP servers and automation security model | [task-9](../backlog/completed/task-9-mcp-automation.md) | Done — ADR-0012 Accepted; no merge bot. Merging moved to agents after an independent review (ADR-0021, [#117](https://github.com/AndriiZakopets/pet-game/issues/117)); agents use the owner's `gh` login, no GitHub MCP server (ADR-0022, [#33](https://github.com/AndriiZakopets/pet-game/issues/33)) |
@@ -104,7 +104,7 @@ Vertical slices on top of the walking skeleton, each one issue and one focused c
 | [C5](https://github.com/AndriiZakopets/pet-game/milestone/8) | Releases never drop a game: version negotiation, lobbies and joiners during a drain, N-1 suite and rollback drill | C4 |
 | [C6](https://github.com/AndriiZakopets/pet-game/milestone/9) | Round flow and the second sync kit: results, rematch, back to lobby; `sync-event` with a hidden fixture game | C2 |
 
-The first Phase C feature ([#43](https://github.com/AndriiZakopets/pet-game/issues/43), game contract v1, first in C1) is also the GitHub Spec Kit trial ([#105](https://github.com/AndriiZakopets/pet-game/issues/105), ADR-0010); the owner decides afterwards whether Spec Kit stays.
+The first Phase C feature ([#43](https://github.com/AndriiZakopets/pet-game/issues/43), game contract v1, first in C1) ran on the in-house lane F; the GitHub Spec Kit trial planned for it ([#105](https://github.com/AndriiZakopets/pet-game/issues/105), ADR-0010) was dropped (owner, 2026-12-12), so ADR-0010 stays as written.
 
 Accounts, friends and spectating as a feature stay in Phase E.
 
