@@ -430,6 +430,11 @@ run "guard_function" {
   }
 
   assert {
+    condition     = google_project_iam_member.guard_build_gcf_sources.project == "test-prod" && google_project_iam_member.guard_build_gcf_sources.role == "roles/storage.objectViewer" && google_project_iam_member.guard_build_gcf_sources.condition[0].expression == "resource.name.startsWith(\"projects/_/buckets/gcf-v2-sources-\")"
+    error_message = "The build identity reads only Cloud Functions' gcf-v2-sources buckets in prod, never the state bucket."
+  }
+
+  assert {
     condition     = google_project_iam_member.budget_guard_event_receiver.project == "test-prod" && google_project_iam_member.budget_guard_event_receiver.role == "roles/eventarc.eventReceiver" && google_project_iam_member.budget_guard_event_receiver.member == "serviceAccount:mock@test.iam.gserviceaccount.com"
     error_message = "budget-guard receives Eventarc events in prod only."
   }

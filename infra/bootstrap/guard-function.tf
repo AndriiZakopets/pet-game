@@ -78,15 +78,30 @@ resource "google_service_account" "guard_build" {
 }
 
 # Project-wide Artifact Registry writer: the build pushes to `gcf-artifacts`, a repository Google
-# creates on the first deploy, so there is no repository here to scope the grant to. Whether the
-# build also needs read access to Google's own `gcf-v2-sources-*` bucket is unverified: the first
-# apply shows it (runbook step 13).
+# creates on the first deploy, so there is no repository here to scope the grant to.
 resource "google_project_iam_member" "guard_build" {
   for_each = toset(["roles/logging.logWriter", "roles/artifactregistry.writer"])
 
   project = google_project.env["prod"].project_id
   role    = each.value
   member  = google_service_account.guard_build.member
+}
+
+# The deploy copies the source into Google's own bucket `gcf-v2-sources-<project number>-<region>`,
+# which the build then reads; without object read there the build fails with "Access to bucket
+# gcf-v2-sources-… denied" (first apply, 2026-12-12). Google creates that bucket during the deploy,
+# so the grant is project-level, limited by an IAM condition to buckets with that prefix: the state
+# bucket and every other bucket stay out of reach.
+resource "google_project_iam_member" "guard_build_gcf_sources" {
+  project = google_project.env["prod"].project_id
+  role    = "roles/storage.objectViewer"
+  member  = google_service_account.guard_build.member
+
+  condition {
+    title       = "gcf-v2-sources only"
+    description = "Read the source copies Cloud Functions keeps for its builds (#143)."
+    expression  = "resource.name.startsWith(\"projects/_/buckets/gcf-v2-sources-\")"
+  }
 }
 
 resource "google_storage_bucket_iam_member" "guard_build_source" {
@@ -151,6 +166,7 @@ resource "google_cloudfunctions2_function" "budget_guard" {
     google_project_service.env,
     google_project_iam_member.guard_build,
     google_storage_bucket_iam_member.guard_build_source,
+    google_project_iam_member.guard_build_gcf_sources,
     google_project_iam_member.budget_guard_event_receiver,
   ]
 }
