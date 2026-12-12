@@ -178,7 +178,7 @@ The test passes when the log shows `kill switch (SIMULATE_DEACTIVATION): would d
 
 Keeping the guard in the bootstrap stops a routine CI apply from changing its code or settings; it is not a privilege boundary. `deploy-release` is an editor in prod (and can grant roles there), and once the switch is armed any prod editor can trip it by publishing a forged `infra-total` message to `budget-alerts`. The brake is lifted only by you: delete `ops/brake` (or `ops/cloud-run-cap`) in the project's Firestore once the cause is fixed, then mark its error group resolved in Error Reporting. Error Reporting emails only for a new error group or one that comes back after being resolved, so an unresolved group stays silent the next time the brake fires. Do the same after the simulate test.
 
-On the first apply, if the function's build fails with a permission error on a `gcf-v2-sources-*` bucket, `guard-build` also needs object read there (unverified; `infra/bootstrap/guard-function.tf` says so): tell the agent, which adds the grant.
+The function's build reads Google's own `gcf-v2-sources-<project number>-<region>` bucket, so `guard-build` has object read on buckets with that prefix only (an IAM condition; the first apply on 2026-12-12 failed without it, [#143](https://github.com/AndriiZakopets/pet-game/issues/143)).
 
 ## What the bootstrap creates
 
