@@ -113,3 +113,32 @@ test.prop([scenario])("a closed room stays closed", (s) => {
     closed = room.status === "closed";
   }
 });
+
+// The game's player limits (#43, ADR-0017 → Game contract): `players.max` caps the seats at join,
+// `players.min` gates the start, and the platform adds no cap of its own.
+
+test.prop([scenario])("a start succeeds exactly when the host starts a lobby with the game's minimum seated", (s) => {
+  const seen = run(s);
+  for (let i = 1; i < seen.length; i++) {
+    const before = seen[i - 1]?.room;
+    const event = seen[i]?.event;
+    if (before === undefined || event?.type !== "start") continue;
+    const ready = before.members.filter((m) => m.connected && m.seat !== null).length;
+    const allowed = before.status === "lobby" && before.hostId === event.by && ready >= Math.max(1, event.minPlayers);
+    expect(reduceRoom(before, event).ok).toBe(allowed);
+  }
+});
+
+test.prop([fc.integer({ min: 1, max: 64 }), fc.integer({ min: 1, max: 80 })])(
+  "every game's maximum is the only cap on seats: players past it join without a seat",
+  (maxPlayers, players) => {
+    let room = createRoom({ code: CODE, gameId: "probe-event", limits: { maxPlayers, seatHoldMs: 0 }, now: 0 });
+    for (let i = 0; i < players; i++) {
+      const outcome = reduceRoom(room, { type: "join", playerId: `p${i}`, tokenHash: "t", nickname: "N", now: i });
+      expect(outcome.ok).toBe(true);
+      if (outcome.ok) room = outcome.room;
+    }
+    expect(room.members).toHaveLength(players);
+    expect(room.members.filter((m) => m.seat !== null)).toHaveLength(Math.min(players, maxPlayers));
+  },
+);
