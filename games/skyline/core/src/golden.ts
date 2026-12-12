@@ -3,8 +3,16 @@
  * (`golden.test.ts`) and Chromium, Firefox and WebKit (`e2e/replays.spec.ts`)
  * play every file and compare. Pure.
  */
-import { type Replay, type ReplayData, ReplayError, decodeReplay, encodeReplay, runReplay } from "./replay.ts";
-import { hashState, initState } from "./sim.ts";
+import {
+  type Replay,
+  type ReplayData,
+  ReplayError,
+  decodeReplay,
+  encodeReplay,
+  replayStart,
+  runReplay,
+} from "./replay.ts";
+import { hashState } from "./sim.ts";
 
 /** One second at 256 Hz: a checkpoint shows roughly where two runs started to differ. */
 export const CHECKPOINT_EVERY = 256;
@@ -32,7 +40,7 @@ export interface GoldenReplay {
 export function replayHashes(replay: Replay): ReplayHashes {
   const hashes = runReplay(replay);
   return {
-    hash: hashes.at(-1) ?? hashState(initState(replay.levelId, replay.seats)),
+    hash: hashes.at(-1) ?? hashState(replayStart(replay).state),
     checkpoints: hashes.filter((_, i) => (i + 1) % CHECKPOINT_EVERY === 0),
   };
 }
