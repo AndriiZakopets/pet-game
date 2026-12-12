@@ -149,6 +149,7 @@ Every rule above is enforced by a named check, or marked review-only. "Now" exis
 |---|---|---|---|
 | Branches 2: no commits, merges or pushes on `main` | `.githooks/pre-commit`, `pre-merge-commit`, `pre-push`; tests: `sh .githooks/hooks.test.sh` | git | Now (ADR-0008) |
 | Branches 2: no `--no-verify`, `commit -n`, `core.hooksPath` change, `GITLEAKS_BIN` or `SECRET_SCAN_ALLOW_MISSING` on a command line, push to `main` | `.claude/hooks/guard-bash.sh` (PreToolUse on Bash and PowerShell, exit 2); tests: `sh .claude/hooks/guard-bash.test.sh` | Claude Code | Now |
+| Commits carry a GitHub noreply author email (the history is public) | `.githooks/pre-commit` (`git var GIT_AUTHOR_IDENT`); tests: `sh .githooks/hooks.test.sh` | git | Now ([#239](https://github.com/AndriiZakopets/pet-game/issues/239)) |
 | Git hooks enabled in the clone, gitleaks and `node_modules` installed | `.claude/hooks/session-start.sh` warns | Claude Code | Now |
 | Instruction layers: AGENTS.md ≤ 120 lines and ≤ 8 KB; nested ≤ 40 lines | `instruction-budget` check | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |
 | Layers 3: skill frontmatter, `name` = folder, description ≤ 1,024, body ≤ 500 lines | `skill-lint` check | CI | [#100](https://github.com/AndriiZakopets/pet-game/issues/100) |

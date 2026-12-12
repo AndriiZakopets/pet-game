@@ -22,7 +22,10 @@ After cloning, enable the repository's git hooks once:
 
 ```sh
 git config core.hooksPath .githooks
+git config user.email <id>+<login>@users.noreply.github.com   # your GitHub noreply address
 ```
+
+The second line is the commit author address: the repository is public and a commit keeps its author address for good, so the `pre-commit` hook refuses a commit whose author email does not end in `@users.noreply.github.com` ([#239](https://github.com/AndriiZakopets/pet-game/issues/239)). The address is on github.com/settings/emails ("Keep my email addresses private"); the owner's is `37348551+AndriiZakopets@users.noreply.github.com`, and agents' commits use it too. Commits made before 2026-12-11 keep the work address they were made with: rewriting public history is not worth what it breaks ([#239](https://github.com/AndriiZakopets/pet-game/issues/239)). Bots (Dependabot, GitHub Actions) do not run the hooks.
 
 They block commits, local merge commits and pushes (including force-push and deletion) on `main`, so every change goes through a topic branch and a pull request (`gh pr create`); `git pull --ff-only` still works. Never bypass them with `--no-verify`. See [ADR-0008](docs/adr/0008-code-hosting-ci.md). They stay plain `sh` scripts, with no hook runner ([#101](https://github.com/AndriiZakopets/pet-game/issues/101)).
 
@@ -68,7 +71,7 @@ AI agents get their MCP servers from [`.mcp.json`](.mcp.json) (chosen in [ADR-00
 
 Decided in [ADR-0023](docs/adr/0023-license-policy.md) (not legal advice):
 
-- **This project's own code, docs, art, audio, levels and names: all rights reserved.** There is no `LICENSE` file; a license is chosen only if the repository goes public.
+- **This project's own code, docs, art, audio, levels and names: proprietary, all rights reserved** (the owner's decision, 2026-12-12, [#238](https://github.com/AndriiZakopets/pet-game/issues/238)). The repository is public so that it can be read; [`LICENSE`](LICENSE) says that viewing the source grants no right to use, copy, modify or distribute it, for the code and the content alike.
 - **Contributions:** no formal terms (no DCO, no CLA).
 - **Dependencies:** permissive licenses only: `MIT`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `0BSD`, `MPL-2.0` (unmodified, no patches), plus the permissive equivalents `MIT-0`, `BlueOak-1.0.0`, `Python-2.0`, `Unlicense`, `CC0-1.0` and `CC-BY-4.0` (named data packages only); fonts `OFL-1.1`, listed in `CREDITS.md`, with `OFL.txt` kept next to the font files. GPL, LGPL, AGPL and unknown licenses are forbidden. Own workspace packages are `"private": true`, `"license": "UNLICENSED"`. CI enforces the list: `pnpm licenses:check` ([`scripts/licenses/`](scripts/licenses/)). The web build writes the license notices of the packages it ships to `third-party-licenses.txt`, linked from the site's footer.
 - **Third-party assets:** only `CC0-1.0` or `CC-BY-4.0`, each file listed in a `CREDITS.md` next to the assets (file, source URL, author, license); CC BY credits are also shown to players.

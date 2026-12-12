@@ -1,11 +1,13 @@
 #!/bin/sh
 # 1. Block commits on main. Work reaches main only through a GitHub pull request
 #    (AGENTS.md, ADR-0008).
-# 2. Check the format (oxfmt) and lint (oxlint) of the staged files (#101). Check
+# 2. Block a commit whose author email is not a GitHub noreply address: the history
+#    is public, and an address in it cannot be taken back (#239).
+# 3. Check the format (oxfmt) and lint (oxlint) of the staged files (#101). Check
 #    only, never fix and re-stage: re-staging a partly staged file would commit
 #    hunks the author left out. The files are read from the working tree.
 #    oxlint runs without --type-aware here; `pnpm lint` and CI run it with.
-# 3. Scan the staged changes for secrets with gitleaks (#32, .gitleaks.toml).
+# 4. Scan the staged changes for secrets with gitleaks (#32, .gitleaks.toml).
 # Enable once per clone: git config core.hooksPath .githooks
 
 branch=$(git symbolic-ref --short -q HEAD)
@@ -21,6 +23,25 @@ Work reaches main only through a GitHub pull request:
 EOF
   exit 1
 fi
+
+# The author as git will record it: `Name <email> timestamp zone`. A name cannot hold
+# `<` or `>`, so the address is what sits between the first `<` and the next `>`.
+ident=$(git var GIT_AUTHOR_IDENT 2>/dev/null)
+email=${ident#*<}
+email=${email%%>*}
+case $(printf '%s' "$email" | tr 'A-Z' 'a-z') in
+  ?*@users.noreply.github.com) ;;
+  *)
+    cat >&2 <<EOF
+BLOCKED: the commit author email '${email:-unset}' is not a GitHub noreply address.
+The repository is public and a commit keeps its author address for good, so commits use
+the address GitHub gives you (github.com/settings/emails, "Keep my email addresses private").
+Set it for this clone, then commit again:
+  git config user.email <id>+<login>@users.noreply.github.com
+EOF
+    exit 1
+    ;;
+esac
 
 . "$(dirname "$0")/lib/node-tools.sh"
 . "$(dirname "$0")/lib/secret-scan.sh"
