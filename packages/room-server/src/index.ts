@@ -15,6 +15,7 @@ export { type ManifestSource, manifestSource } from "./manifest-source.ts";
 export {
   MANIFEST_POLL_MS,
   type RoomServer,
+  type RoomGame,
   type RoomServerOptions,
   WAKE_INTERVAL_MS,
   createRoomServer,

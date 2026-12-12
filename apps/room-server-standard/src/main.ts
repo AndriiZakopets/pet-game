@@ -1,7 +1,6 @@
 // The standard pool's room server (ADR-0007 → `apps/room-server-standard`): every lobby and
 // event-driven game, on Cloud Run in the cloud and on localhost under `pnpm dev`.
 import { fileURLToPath } from "node:url";
-import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
 import {
   createRoomServer,
   instanceStarter,
@@ -11,6 +10,7 @@ import {
   openRoomStore,
 } from "@pet-game/room-server";
 import { parseConfig } from "./config.ts";
+import { MANIFESTS } from "./games.ts";
 
 /** Local e2e only: every browser context shares one IP, and the suite creates and joins many rooms. */
 const RELAXED_LIMITS = {
@@ -28,7 +28,7 @@ const server = createRoomServer({
   build: config.build,
   pool: "standard",
   publicUrl: config.publicUrl,
-  games: [probeEvent, probeRealtime],
+  games: MANIFESTS,
   // In the cloud the realtime pool is an on-demand VM: start it, and wait up to 90 s (ADR-0007).
   handOff: {
     realtimeUrl: config.realtimeUrl,

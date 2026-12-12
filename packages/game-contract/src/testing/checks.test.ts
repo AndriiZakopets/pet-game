@@ -1,6 +1,12 @@
 // The kit fails a game that breaks the contract: each fixture game here breaks one thing (#43).
 import { describe, expect, it } from "vitest";
-import { checkDefinition, checkManifest, describeGameConformance, sameData } from "./index.ts";
+import {
+  checkDefinition,
+  checkManifest,
+  describeGameConformance,
+  describeManifestConformance,
+  sameData,
+} from "./index.ts";
 import { type Counter, EN, UK, definitionFixtures, manifestWith } from "./fixture-game.ts";
 
 const V2 = manifestWith({ versions: { simVersion: 1, gameProtocol: 1, snapshot: 2 } });
@@ -18,6 +24,7 @@ describe("the conformance kit on a game that conforms", () => {
 
 // The kit's own tests pass on the conforming fixture game, as a game's tests would.
 describeGameConformance({ manifest: V2, definition: definitionFixtures() });
+describeManifestConformance(manifestWith());
 
 describe("the conformance kit on the manifest", () => {
   it("fails a missing uk key", async () => {

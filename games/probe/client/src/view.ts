@@ -1,9 +1,10 @@
 // The probe squares' view, pure: which keys press which buttons, where each square is drawn
 // between two ticks, and the game's own strings (i18n.md rule 8: the `probe-realtime` namespace).
-import type { GameClientTexts } from "@pet-game/sync-realtime/client";
+import type { GameClientTexts } from "@pet-game/game-contract";
 import { BUTTON, RULES, SUB, type SquaresState } from "@pet-game/probe-core";
-import en from "./messages/en.json" with { type: "json" };
-import uk from "./messages/uk.json" with { type: "json" };
+// The catalogs live with the manifest (its `i18n`); the client bundles them for its own strings.
+import en from "@pet-game/probe-manifest/messages/probe-realtime/en.json" with { type: "json" };
+import uk from "@pet-game/probe-manifest/messages/probe-realtime/uk.json" with { type: "json" };
 
 /** `KeyboardEvent.code`, so the keys sit in the same place on every layout (Ukrainian too). */
 const KEYS: Readonly<Record<string, number>> = {

@@ -62,6 +62,10 @@ import {
 } from "./store/types.ts";
 
 /** ADR-0007: every process reads its lineage's manifest at start and every 30 seconds. */
+
+/** The part of a game's manifest a room server needs: seats, seat hold and pool. */
+export type RoomGame = Pick<GameManifest, "id" | "players" | "hosting">;
+
 export const MANIFEST_POLL_MS = 30_000;
 
 export interface RoomServerOptions {
@@ -70,8 +74,8 @@ export interface RoomServerOptions {
   readonly pool: HostPool;
   /** The URL clients reach this process at; written into room records as `location.hostUrl`. */
   readonly publicUrl: string;
-  /** Games rooms can be created for. */
-  readonly games: readonly GameManifest[];
+  /** Games rooms can be created for: their manifests, of which the server reads `RoomGame`. */
+  readonly games: readonly RoomGame[];
   readonly store: RoomStore;
   /** Browser origins allowed to call the API and open the control channel. */
   readonly allowedOrigins: readonly string[];
@@ -738,7 +742,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     }
   }
 
-  async function issueRoom(game: GameManifest): Promise<RoomCode | null> {
+  async function issueRoom(game: RoomGame): Promise<RoomCode | null> {
     for (let attempt = 0; attempt < limits.codeDrawAttempts; attempt++) {
       const code = drawRoomCode(randomBytes(12));
       if (code === null || rooms.has(code)) continue;

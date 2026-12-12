@@ -1,18 +1,16 @@
 // Integration tests of the start hand-off (ADR-0017 → Room runtime; ADR-0007 → `RoomHandoff`):
 // a standard and a realtime room server sharing one store, with a fake game runtime that echoes.
-import type { GameManifest } from "@pet-game/game-contract";
 import { EMPTY_CLOSE_MS } from "@pet-game/room-core";
 import type { ServerMessage } from "@pet-game/room-protocol";
 import { type Server, createServer } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
-import { type GameRuntime, type RoomStore, memoryRoomStore } from "../src/index.ts";
+import { type GameRuntime, type RoomGame, type RoomStore, memoryRoomStore } from "../src/index.ts";
 import { Client, GAME, type Harness, ORIGIN, createRoom, identity, logLines, startServer } from "./harness.ts";
 
-const REALTIME_GAME: GameManifest = {
+const REALTIME_GAME: RoomGame = {
   id: "probe-realtime",
   players: { min: 1, max: 4 },
   hosting: { pool: "realtime" },
-  catalog: { hidden: true },
 };
 
 const WELCOME: ServerMessage = {

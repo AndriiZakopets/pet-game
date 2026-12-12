@@ -398,12 +398,12 @@ importers:
 
   apps/room-server-realtime:
     dependencies:
+      '@pet-game/game-contract':
+        specifier: workspace:*
+        version: link:../../packages/game-contract
       '@pet-game/probe-definition':
         specifier: workspace:*
         version: link:../../games/probe/definition
-      '@pet-game/probe-manifest':
-        specifier: workspace:*
-        version: link:../../games/probe/manifest
       '@pet-game/room-protocol':
         specifier: workspace:*
         version: link:../../packages/room-protocol
@@ -432,6 +432,9 @@ importers:
 
   apps/room-server-standard:
     dependencies:
+      '@pet-game/game-contract':
+        specifier: workspace:*
+        version: link:../../packages/game-contract
       '@pet-game/probe-manifest':
         specifier: workspace:*
         version: link:../../games/probe/manifest
@@ -518,12 +521,18 @@ importers:
 
   games/probe/client:
     dependencies:
+      '@pet-game/game-contract':
+        specifier: workspace:*
+        version: link:../../../packages/game-contract
       '@pet-game/probe-core':
         specifier: workspace:*
         version: link:../core
       '@pet-game/probe-definition':
         specifier: workspace:*
         version: link:../definition
+      '@pet-game/probe-manifest':
+        specifier: workspace:*
+        version: link:../manifest
       '@pet-game/sync-realtime':
         specifier: workspace:*
         version: link:../../../packages/sync-realtime
@@ -546,6 +555,9 @@ importers:
 
   games/probe/definition:
     dependencies:
+      '@pet-game/game-contract':
+        specifier: workspace:*
+        version: link:../../../packages/game-contract
       '@pet-game/probe-core':
         specifier: workspace:*
         version: link:../core
@@ -571,6 +583,16 @@ importers:
       '@pet-game/game-contract':
         specifier: workspace:*
         version: link:../../../packages/game-contract
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.11.0
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   games/skyline/core:
     devDependencies:
@@ -706,6 +728,10 @@ importers:
         version: 8.23.1
 
   packages/sync-realtime:
+    dependencies:
+      '@pet-game/game-contract':
+        specifier: workspace:*
+        version: link:../game-contract
     devDependencies:
       '@fast-check/vitest':
         specifier: 'catalog:'

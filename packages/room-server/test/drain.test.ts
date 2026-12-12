@@ -1,22 +1,20 @@
 // Integration tests of the drain loop and the record's expected-epoch precondition (ADR-0007 →
 // Drain by pull, `RoomHandoff`): processes of two builds share one store and read a manifest the
 // test changes, the way a release moves staging from one build to the next.
-import type { GameManifest } from "@pet-game/game-contract";
 import { EMPTY_CLOSE_MS } from "@pet-game/room-core";
 import type { Release, ReleaseManifest } from "@pet-game/release-manifest";
 import type { ServerMessage } from "@pet-game/room-protocol";
 import { afterEach, describe, expect, it } from "vitest";
-import { type GameRuntime, type RoomSnapshot, type RoomStore, memoryRoomStore } from "../src/index.ts";
+import { type GameRuntime, type RoomGame, type RoomSnapshot, type RoomStore, memoryRoomStore } from "../src/index.ts";
 import { hashToken } from "../src/identity.ts";
 import { Client, GAME, type Harness, createRoom, identity, startServer } from "./harness.ts";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 
-const REALTIME_GAME: GameManifest = {
+const REALTIME_GAME: RoomGame = {
   id: "probe-realtime",
   players: { min: 1, max: 4 },
   hosting: { pool: "realtime" },
-  catalog: { hidden: true },
 };
 
 const WELCOME = {

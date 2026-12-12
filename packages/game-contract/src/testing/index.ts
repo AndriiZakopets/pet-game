@@ -20,22 +20,26 @@ export {
 
 export interface Conformance<S, I> {
   readonly manifest: GameManifest;
-  /** Leave out for a game with no definition yet (a lobby-only game such as `probe-event`). */
-  readonly definition?: DefinitionFixtures<S, I>;
+  readonly definition: DefinitionFixtures<S, I>;
 }
 
-/** Registers the conformance tests of one game. */
-export function describeGameConformance<S, I>({ manifest, definition }: Conformance<S, I>): void {
-  const definitionProblems = () => (definition === undefined ? [] : checkDefinition(manifest, definition));
+/** Registers the manifest's conformance tests, for a game with no definition yet (`probe-event`). */
+export function describeManifestConformance(manifest: GameManifest): void {
   describe(`${manifest.id} conforms to the game contract`, () => {
     it("has a valid manifest, with every message in uk and en", async () => {
       expect(await checkManifest(manifest)).toEqual([]);
     });
-    it.runIf(definition !== undefined)(
-      "has a definition with a lossless snapshot, a migrate chain and pure sync functions",
-      () => {
-        expect(definitionProblems()).toEqual([]);
-      },
-    );
+  });
+}
+
+/** Registers the conformance tests of one game: its manifest and its definition. */
+export function describeGameConformance<S, I>({ manifest, definition }: Conformance<S, I>): void {
+  describe(`${manifest.id} conforms to the game contract`, () => {
+    it("has a valid manifest, with every message in uk and en", async () => {
+      expect(await checkManifest(manifest)).toEqual([]);
+    });
+    it("has a definition with a lossless snapshot, a migrate chain and pure sync functions", () => {
+      expect(checkDefinition(manifest, definition)).toEqual([]);
+    });
   });
 }

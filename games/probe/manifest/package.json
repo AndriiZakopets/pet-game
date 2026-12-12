@@ -4,9 +4,18 @@
   "license": "UNLICENSED",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./messages/*": "./src/messages/*"
+  },
+  "scripts": {
+    "test": "vitest run"
   },
   "dependencies": {
-    "@pet-game/game-contract": "workspace:*"
+    "@pet-game/game-contract": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "fast-check": "catalog:",
+    "vitest": "catalog:"
   }
 }
