@@ -16,7 +16,7 @@ function findRoot(from: string): string {
   }
 }
 const root = findRoot(fileURLToPath(new URL(".", import.meta.url)));
-const fixtures = "games/skyline/core/lint-fixtures";
+const fixtures = "games/hurtom/core/lint-fixtures";
 
 interface Override {
   readonly files: readonly string[];
@@ -30,7 +30,7 @@ interface Diagnostic {
 const config: { ignorePatterns: string[]; overrides: Override[] } = JSON.parse(
   readFileSync(join(root, ".oxlintrc.json"), "utf8"),
 );
-const dir = mkdtempSync(join(tmpdir(), "skyline-purity-"));
+const dir = mkdtempSync(join(tmpdir(), "hurtom-purity-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 /** Lints the fixtures with the root rules; the override globs are anchored with `**\/` because the copy lives elsewhere. */

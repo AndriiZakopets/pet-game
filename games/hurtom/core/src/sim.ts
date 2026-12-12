@@ -29,7 +29,7 @@ export const TICK_TUNING = tickTuning(TICK_HZ);
 /** Terminal fall speed per tick: the fastest a body moves down. */
 export const MAX_FALL_SPEED = TICK_TUNING.maxFallSpeed;
 
-export interface SkylineState {
+export interface HurtomState {
   /** Ticks stepped since the start. */
   readonly tick: number;
   readonly levelId: string;
@@ -41,7 +41,7 @@ export interface SkylineState {
 const FALL_OUT = fx(2 * VIEW_HEIGHT_PX);
 
 /** Every seat's body at rest on its spawn point, the camera centred on them. Throws if `seats` is more than the level's spawn points. */
-export function initState(level: Level, seats: number): SkylineState {
+export function initState(level: Level, seats: number): HurtomState {
   if (seats > level.spawns.length) throw new RangeError(`initState: ${seats} seats, ${level.spawns.length} spawns`);
   const spawns = level.spawns.slice(0, seats);
   return {
@@ -71,7 +71,7 @@ export function respawnPoint(level: Level, camera: Camera): Point {
 }
 
 /** One tick on `level`, which must be the state's level (`RangeError` otherwise). `inputs[seat]` is that seat's held input bits; a missing entry is no input. */
-export function step(level: Level, state: SkylineState, inputs: readonly number[]): SkylineState {
+export function step(level: Level, state: HurtomState, inputs: readonly number[]): HurtomState {
   if (level.id !== state.levelId) throw new RangeError(`step: level ${level.id}, state of level ${state.levelId}`);
   const view = viewSpan(state.camera);
   const bottom = add(fx(level.rows * TILE_PX), FALL_OUT);
@@ -107,7 +107,7 @@ function mix(h: number, n: number): number {
 }
 
 /** A 32-bit hash of every field of the state; equal states hash equal on every engine. */
-export function hashState(state: SkylineState): number {
+export function hashState(state: HurtomState): number {
   let h = mix(0x811c9dc5, state.tick);
   h = mix(h, state.levelId.length);
   for (let i = 0; i < state.levelId.length; i++) h = mix(h, state.levelId.charCodeAt(i));

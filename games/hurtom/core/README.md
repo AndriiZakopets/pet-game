@@ -1,6 +1,6 @@
-# `@pet-game/skyline-core`
+# `@pet-game/hurtom-core`
 
-The first game's functional core (working id `skyline` until [#61](https://github.com/AndriiZakopets/pet-game/issues/61) names the game): its simulation, the fixed-point math it runs on, the runtime level format and the golden replay harness that proves it is deterministic. Pure code only ([engineering.md → Purity rules for core paths](../../../docs/standards/engineering.md#purity-rules-for-core-paths)); the game's rules are in its [design document](../../../docs/games/skyline/design.md).
+The first game's functional core (the game is Гуртом / Hurtom, id `hurtom`): its simulation, the fixed-point math it runs on, the runtime level format and the golden replay harness that proves it is deterministic. Pure code only ([engineering.md → Purity rules for core paths](../../../docs/standards/engineering.md#purity-rules-for-core-paths)); the game's rules are in its [design document](../../../docs/games/hurtom/design.md).
 
 | File | What |
 |---|---|
@@ -24,9 +24,9 @@ The first game's functional core (working id `skyline` until [#61](https://githu
 
 From the repository root:
 
-- `pnpm --filter @pet-game/skyline-core test`: unit, property and golden replay tests on Node, with the coverage gate (100% lines, functions and statements per file, ≥ 95% branches, 100% branches for `src/fixed.ts`).
-- `pnpm --filter @pet-game/skyline-core e2e`: the golden replays in the three browsers (install them once with `pnpm run setup --all`). CI runs it in the `replays` job of `.github/workflows/ci.yml` when this package is affected; the job summary lists each replay's final hash per browser next to the one recorded on Node.
-- `pnpm --filter @pet-game/skyline-core mutation`: StrykerJS on `src/`, failing below a score of 80 ([engineering.md → Testing 4](../../../docs/standards/engineering.md#testing)); the HTML report is `reports/mutation/index.html`. CI does not run it yet ([#99](https://github.com/AndriiZakopets/pet-game/issues/99)). Stryker cannot rerun a fast-check property test (its name carries the seed), so what a property checks needs an example test too for Stryker to count it.
+- `pnpm --filter @pet-game/hurtom-core test`: unit, property and golden replay tests on Node, with the coverage gate (100% lines, functions and statements per file, ≥ 95% branches, 100% branches for `src/fixed.ts`).
+- `pnpm --filter @pet-game/hurtom-core e2e`: the golden replays in the three browsers (install them once with `pnpm run setup --all`). CI runs it in the `replays` job of `.github/workflows/ci.yml` when this package is affected; the job summary lists each replay's final hash per browser next to the one recorded on Node.
+- `pnpm --filter @pet-game/hurtom-core mutation`: StrykerJS on `src/`, failing below a score of 80 ([engineering.md → Testing 4](../../../docs/standards/engineering.md#testing)); the HTML report is `reports/mutation/index.html`. CI does not run it yet ([#99](https://github.com/AndriiZakopets/pet-game/issues/99)). Stryker cannot rerun a fast-check property test (its name carries the seed), so what a property checks needs an example test too for Stryker to count it.
 
 ## Fixed point
 
@@ -56,7 +56,7 @@ Collision (`moveBody`) moves a body along x, then y, visiting every tile column 
 
 ## Movement and the camera
 
-Each tick `step` runs every seat's body (`stepBody`), then the camera (`stepCamera`). The rules are in [design.md → Movement and jump](../../../docs/games/skyline/design.md#movement-and-jump) and [→ Camera](../../../docs/games/skyline/design.md#camera); the order inside a body's tick is in the comment at the top of `src/movement.ts`.
+Each tick `step` runs every seat's body (`stepBody`), then the camera (`stepCamera`). The rules are in [design.md → Movement and jump](../../../docs/games/hurtom/design.md#movement-and-jump) and [→ Camera](../../../docs/games/hurtom/design.md#camera); the order inside a body's tick is in the comment at the top of `src/movement.ts`.
 
 - **Constants:** only in `TUNING` (`src/tuning.ts`), in px/s, px/s², px and ms; `tickTuning(hz)` converts them once (`TICK_TUNING` at 256 Hz). A test runs a jump at 128 and 256 Hz and finds the apex within 1 px, so a tick-rate change is a `SIM_VERSION` bump and a re-tune.
 - **Timers in state:** a seat's `coyote` and `buffer` count ticks, so a snapshot carries them and every screen agrees.
@@ -72,9 +72,9 @@ A **golden replay** is a replay file plus `name` and `expected`: the state hash 
 ### Add a replay from a local game as a golden
 
 1. Play the situation you want to keep in a local game. The game runs locally once it is registered on the realtime pool ([#74](https://github.com/AndriiZakopets/pet-game/issues/74)); that task adds the dump of a room's inputs as a `ReplayData` file. Until then, write the file by hand or with a script (`record.ts scripted` shows how).
-2. Turn it into a golden: `node games/skyline/core/replays/record.ts add <replay.json> "<name>"`. It plays the replay on Node and writes `replays/<name as a slug>.json` with the hashes.
-3. `pnpm format`, then run `pnpm --filter @pet-game/skyline-core test` and `pnpm --filter @pet-game/skyline-core e2e` and commit the file.
+2. Turn it into a golden: `node games/hurtom/core/replays/record.ts add <replay.json> "<name>"`. It plays the replay on Node and writes `replays/<name as a slug>.json` with the hashes.
+3. `pnpm format`, then run `pnpm --filter @pet-game/hurtom-core test` and `pnpm --filter @pet-game/hurtom-core e2e` and commit the file.
 
 ### When the simulation changes
 
-A change to what any replay plays to is a new `SIM_VERSION` (in `src/sim.ts`): replays recorded for another version refuse to play. Bump it, run `node games/skyline/core/replays/record.ts rerecord` to re-record every golden with the same inputs, and say in the PR why the hashes changed. A golden whose hashes change without a version bump is a determinism bug.
+A change to what any replay plays to is a new `SIM_VERSION` (in `src/sim.ts`): replays recorded for another version refuse to play. Bump it, run `node games/hurtom/core/replays/record.ts rerecord` to re-record every golden with the same inputs, and say in the PR why the hashes changed. A golden whose hashes change without a version bump is a determinism bug.

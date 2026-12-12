@@ -12,7 +12,7 @@ import {
   INPUT_MASK,
   MAX_SEATS,
   type SeatState,
-  type SkylineState,
+  type HurtomState,
   TICK_TUNING,
   hashState,
   initState,
@@ -29,12 +29,12 @@ const levelOf = (id: string): Level => {
 const room = levelOf("test-room");
 const steps = levelOf("test-steps");
 
-const run = (level: Level, state: SkylineState, inputs: readonly number[], ticks: number): SkylineState => {
+const run = (level: Level, state: HurtomState, inputs: readonly number[], ticks: number): HurtomState => {
   let s = state;
   for (let i = 0; i < ticks; i++) s = step(level, s, inputs);
   return s;
 };
-const seat0 = (state: SkylineState): SeatState => state.seats[0] ?? restingSeat(fx(-1), fx(-1), -1);
+const seat0 = (state: HurtomState): SeatState => state.seats[0] ?? restingSeat(fx(-1), fx(-1), -1);
 const boxOf = (seat: SeatState) => ({ x: seat.x, y: seat.y, w: BODY_SIZE, h: BODY_SIZE });
 
 describe("initState", () => {
@@ -215,7 +215,7 @@ describe("step: properties", () => {
   test.prop([start, held], { numRuns: 30 })(
     "keeps every body inside the camera's view and the camera inside the level",
     ({ camera, xs }, segments) => {
-      let state: SkylineState = {
+      let state: HurtomState = {
         tick: 0,
         levelId: steps.id,
         camera: { x: fx(camera) },
@@ -240,7 +240,7 @@ describe("step: properties", () => {
 });
 
 describe("hashState", () => {
-  const base: SkylineState = {
+  const base: HurtomState = {
     tick: 5,
     levelId: "level",
     camera: { x: fx(9) },

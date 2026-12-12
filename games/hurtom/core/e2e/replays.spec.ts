@@ -39,7 +39,7 @@ test.beforeAll(async () => {
       write: false,
       minify: false,
       target: "es2024",
-      lib: { entry, formats: ["iife"], name: "skylineCore", fileName: "core" },
+      lib: { entry, formats: ["iife"], name: "hurtomCore", fileName: "core" },
     },
   });
   const first = Array.isArray(output) ? output[0] : output;
@@ -52,9 +52,9 @@ test.beforeAll(async () => {
 test("golden replays hash as recorded", async ({ page, browserName }) => {
   expect(goldens.length).toBeGreaterThan(0);
   await page.setContent("<!doctype html><title>replay</title>");
-  // The bundle defines `skylineCore` (src/index.ts); the last expression plays every golden file.
+  // The bundle defines `hurtomCore` (src/index.ts); the last expression plays every golden file.
   const played: unknown = await page.evaluate(
-    `${bundle};skylineCore.playGoldenFiles(${JSON.stringify(goldens)}).map((r) => ({ name: r.name, hash: r.actual.hash, expected: r.expected.hash, mismatch: r.mismatch }));`,
+    `${bundle};hurtomCore.playGoldenFiles(${JSON.stringify(goldens)}).map((r) => ({ name: r.name, hash: r.actual.hash, expected: r.expected.hash, mismatch: r.mismatch }));`,
   );
   if (!isPlayed(played)) throw new Error(`unexpected result: ${JSON.stringify(played)}`);
   const summary = process.env["GITHUB_STEP_SUMMARY"];

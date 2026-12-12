@@ -5,7 +5,7 @@
  */
 import type { Level } from "./level.ts";
 import { levelById } from "./levels/index.ts";
-import { INPUT_MASK, MAX_SEATS, SIM_VERSION, type SkylineState, hashState, initState, step } from "./sim.ts";
+import { INPUT_MASK, MAX_SEATS, SIM_VERSION, type HurtomState, hashState, initState, step } from "./sim.ts";
 
 /** A replay in memory. */
 export interface Replay {
@@ -123,7 +123,7 @@ function fill(changes: readonly InputChange[], seats: number, ticks: number): nu
  * The replay's level and the state it starts from. Throws `ReplayError` if it was recorded for
  * another `simVersion`, for a level this build does not know or for more seats than the level has.
  */
-export function replayStart(replay: Replay): { readonly level: Level; readonly state: SkylineState } {
+export function replayStart(replay: Replay): { readonly level: Level; readonly state: HurtomState } {
   if (replay.simVersion !== SIM_VERSION) {
     throw new ReplayError(`replay recorded for simVersion ${replay.simVersion}, the simulation is ${SIM_VERSION}`);
   }

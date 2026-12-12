@@ -157,7 +157,7 @@ describe("readWorkspace", () => {
 describe("placeOf", () => {
   it("classifies packages by folder", () => {
     expect(placeOf("packages/room-core")).toEqual({ kind: "platform", name: "room-core" });
-    expect(placeOf("games/skyline/core")).toEqual({ kind: "game", id: "skyline", part: "core" });
+    expect(placeOf("games/hurtom/core")).toEqual({ kind: "game", id: "hurtom", part: "core" });
     expect(placeOf("apps/web")).toEqual({ kind: "app", name: "web" });
     expect(placeOf("scripts")).toEqual({ kind: "other" });
   });

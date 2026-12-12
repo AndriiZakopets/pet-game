@@ -26,13 +26,13 @@
     "scripts/backlog-migration/**",
     "**/dist/**",
     "**/coverage/**",
-    "games/skyline/core/lint-fixtures/**",
+    "games/hurtom/core/lint-fixtures/**",
     "games/probe/manifest/lint-fixtures/**",
     "packages/game-contract/lint-fixtures/**"
   ],
   "overrides": [
     {
-      "files": ["games/skyline/core/src/**/*.ts", "games/skyline/core/lint-fixtures/**/*.ts"],
+      "files": ["games/hurtom/core/src/**/*.ts", "games/hurtom/core/lint-fixtures/**/*.ts"],
       "rules": {
         "import/no-nodejs-modules": "error",
         "no-restricted-imports": [
@@ -266,7 +266,7 @@
       }
     },
     {
-      "files": ["games/skyline/core/src/**/*.test.ts"],
+      "files": ["games/hurtom/core/src/**/*.test.ts"],
       "rules": {
         "import/no-nodejs-modules": "off",
         "no-restricted-imports": "off",
@@ -314,7 +314,7 @@
                   "@pet-game/*-definition",
                   "@pet-game/*-client",
                   "@pet-game/probe-*",
-                  "@pet-game/skyline-*",
+                  "@pet-game/hurtom-*",
                   "**/games/**",
                   "**/apps/**",
                   "**/prototypes/**"
@@ -334,7 +334,7 @@
           {
             "patterns": [
               {
-                "group": ["@pet-game/*-definition", "@pet-game/probe-core", "@pet-game/skyline-core", "**/games/**"],
+                "group": ["@pet-game/*-definition", "@pet-game/probe-core", "@pet-game/hurtom-core", "**/games/**"],
                 "message": "the web shell imports a game's manifest and its lazy client, never its core or definition (engineering.md → Package boundaries)"
               }
             ]

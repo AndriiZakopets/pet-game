@@ -1,12 +1,18 @@
 # First game: design document (MVP demo)
 
-Working id `skyline` until [#61](https://github.com/AndriiZakopets/pet-game/issues/61) names the game. This is the **short document for the demo**: one level that friends play together in production ([#260](https://github.com/AndriiZakopets/pet-game/issues/260)). The full document stays open in [#60](https://github.com/AndriiZakopets/pet-game/issues/60); "After the MVP" lists what the demo leaves to it. Terms are in the [glossary](../../GLOSSARY.md#first-game).
+The game is **Гуртом** (uk) / **Hurtom** (en), id `hurtom` ([Name](#name)). This is the **short document for the demo**: one level that friends play together in production ([#260](https://github.com/AndriiZakopets/pet-game/issues/260)). The full document stays open in [#60](https://github.com/AndriiZakopets/pet-game/issues/60); "After the MVP" lists what the demo leaves to it. Terms are in the [glossary](../../GLOSSARY.md#first-game).
 
 Serves: the engine tasks [#64](https://github.com/AndriiZakopets/pet-game/issues/64)–[#70](https://github.com/AndriiZakopets/pet-game/issues/70) and [#73](https://github.com/AndriiZakopets/pet-game/issues/73), and the demo level [#263](https://github.com/AndriiZakopets/pet-game/issues/263).
 
 ## Originality
 
 The genre and the mechanics come from the references in [VISION → References](../../VISION.md#references); the rules below are our own wording. The game's name, art, audio and levels are original: no names, characters, layouts or assets of an existing game, here or in the repository ([AGENTS.md → Conventions](../../../AGENTS.md#conventions)).
+
+## Name
+
+The owner chose **Гуртом** (uk) / **Hurtom** (en) on 2026-12-12 from the shortlist in [#61](https://github.com/AndriiZakopets/pet-game/issues/61). It means "together, all at once" and says the pillar below. The stable id is `hurtom` (lowercase ASCII: packages `@pet-game/hurtom-*`, folders `games/hurtom` and `docs/games/hurtom`, later the manifest id and URLs). The title lives only in message keys, one per locale ([i18n.md](../../standards/i18n.md)), so the English form can change without touching the id.
+
+Conflict check (2026-12-12, details in the issue): no game or app with the name on Steam, itch.io or the App Store, and no mark in the games classes (9, 41) in the WIPO Global Brand Database, which holds the EU, US and Ukrainian records. The Ukrainian register holds four figurative marks "gurtom" of private holders in classes 35, 36, 38 and 42, among them № 397281 (SaaS, computer platforms, internet chat; registered 2026-11-25). The owner accepted that risk: this is a game for friends, it takes no trademark of its own, and a demand to rename would cost a message-key change and a new display name, not a new id.
 
 ## Pillars
 
@@ -31,7 +37,7 @@ Numbers marked *tuned* are set in the task that builds the rule; constants live 
 ### Movement and jump
 
 - Fixed 256 Hz tick ([ADR-0005](../../adr/0005-netcode-model.md)); run with acceleration and friction, variable jump height (releasing early cuts the jump), gravity with a terminal speed (*tuned*).
-- Starting values ([#66](https://github.com/AndriiZakopets/pet-game/issues/66), `games/skyline/core/src/tuning.ts`; owner to confirm in play): run 180 px/s, reached in about 0.08 s on the ground; gravity 1,800 px/s²; terminal fall 720 px/s; jump 540 px/s, an 81 px apex; a tap jumps about 11 px. With the 6 px step-up, one jump lands on a ledge up to 87 px above the feet, and up to 111 px from a carrier's head (see the ledge in the demo level).
+- Starting values ([#66](https://github.com/AndriiZakopets/pet-game/issues/66), `games/hurtom/core/src/tuning.ts`; owner to confirm in play): run 180 px/s, reached in about 0.08 s on the ground; gravity 1,800 px/s²; terminal fall 720 px/s; jump 540 px/s, an 81 px apex; a tap jumps about 11 px. With the 6 px step-up, one jump lands on a ledge up to 87 px above the feet, and up to 111 px from a carrier's head (see the ledge in the demo level).
 - Assists, with the values the owner approved in play ([research 001 → Stacks and jump rules](../../research/001-netcode-architecture.md#stacks-and-jump-rules-owner-requests)): corner correction and step-up up to 6 px, jump buffer 100 ms, coyote time 80 ms.
 - No two bodies overlap; players are solid to each other.
 
@@ -99,6 +105,7 @@ Recorded on [#260](https://github.com/AndriiZakopets/pet-game/issues/260) (2026-
 | 2026-12-12 | Restart: the host only. Minimum players: 2. |
 | 2026-12-12 | Players differ by colour only in the MVP (a departure from the accessibility baseline, below). |
 | 2026-12-12 | The demo level outline above. |
+| 2026-12-12 | The name is Гуртом / Hurtom, id `hurtom`, with the Ukrpatent "gurtom" marks known and the risk accepted ([Name](#name)). |
 | 2026-12-12 | World: tiles 16 px, bodies 24 × 24 px, view 32 × 18 tiles (512 × 288 px); launch tile kinds empty and solid ([#65](https://github.com/AndriiZakopets/pet-game/issues/65)). |
 
 ### Decided by the agent, owner to confirm
