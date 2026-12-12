@@ -32,11 +32,15 @@ describe("hostCache", () => {
     expect(asked).toHaveLength(1);
   });
 
-  it("resolves a host once for connections opened together", async () => {
-    const { asked, resolve } = counting(async () => [V4]);
+  it("looks a host not warmed up again at each connection, so a new address is seen (#257)", async () => {
+    // The realtime VM gets a new address at each boot and rewrites `rt.`'s A record (TTL 60 s).
+    let address = V4.address;
+    const { asked, resolve } = counting(async () => [{ address, family: 4 }]);
     const cache = hostCache(resolve);
-    await Promise.all([1, 2, 3, 4].map(() => lookupOf(cache, "a.test", {})));
-    expect(asked).toEqual(["a.test"]);
+    expect((await lookupOf(cache, "rt.test", {})).address).toBe("192.0.2.1");
+    address = "198.51.100.7";
+    expect((await lookupOf(cache, "rt.test", {})).address).toBe("198.51.100.7");
+    expect(asked).toEqual(["rt.test", "rt.test"]);
   });
 
   it("answers every address for `all`, and only the family asked for", async () => {

@@ -29,6 +29,15 @@ export function partsOf(
 }
 
 /**
+ * The parts whose B host the bots resolve before the release and keep for the run (#223): B's tag
+ * URL on `run.app`, whose addresses stay the same. Not the realtime part: the VM gets a new address
+ * at each boot (Form B's room start may boot it), so a kept answer can point where nothing listens (#257).
+ */
+export function warmedParts(parts: readonly Part[]): Part[] {
+  return parts.filter((part) => part === "lobby");
+}
+
+/**
  * Whether the realtime room should move to B: B names the simVersion N runs (live-compatibility.md
  * rule 1). N's comes from its manifest entry; a build released before #142 part 3 names none, and
  * then `fallback` (this checkout's) stands in for it.

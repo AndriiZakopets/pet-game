@@ -14,6 +14,7 @@ import {
   partBuild,
   partBuilds,
   partsOf,
+  warmedParts,
   startParts,
   stayedOnN,
   verdictOf,
@@ -50,6 +51,13 @@ describe("partsOf", () => {
     expect(partsOf(null, both)).toEqual([]);
     expect(partsOf(staging(null), both)).toEqual(["lobby"]);
     expect(partsOf(staging({}, false), both)).toEqual([]); // the realtime room is created on the standard pool
+  });
+});
+
+describe("warmedParts (#257)", () => {
+  it("resolves B's host ahead only for the lobby: the realtime VM's address changes at each boot", () => {
+    expect(warmedParts(["lobby", "realtime"])).toEqual(["lobby"]);
+    expect(warmedParts(["realtime"])).toEqual([]);
   });
 });
 

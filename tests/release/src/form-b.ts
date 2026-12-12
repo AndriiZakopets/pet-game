@@ -48,6 +48,7 @@ import {
   judgeParts,
   startParts,
   verdictOf,
+  warmedParts,
 } from "./form-b-parts.ts";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -137,18 +138,18 @@ export function botRun(result: PromiseSettledResult<RunSummary>): BotRun {
 }
 
 /**
- * Resolves the host each part's room moves to (B's tag URL; the realtime candidate's URL) into the
- * bots' DNS cache before the release, so the move makes no lookup on the runner (#223): a lookup
- * there sometimes waited out the resolver's 5 s retry, and Form B counted that as B's resume.
- * Best effort: a host not resolved here is looked up at the move, as before.
+ * Resolves the host the lobby room moves to (B's tag URL) into the bots' DNS cache before the
+ * release, so the move makes no lookup on the runner (#223): a lookup there sometimes waited out the
+ * resolver's 5 s retry, and Form B counted that as B's resume. The realtime part's host is not
+ * resolved ahead (`warmedParts`, #257). Best effort: a host not resolved here is looked up at the move.
  */
 async function warmTargets(parts: readonly Part[], hosts: HostCache): Promise<void> {
-  for (const part of parts) {
+  for (const part of warmedParts(parts)) {
     const build = partBuild(part, process.env);
     const started = performance.now();
     try {
       // Inside the try: a failed `gcloud projects describe` must not keep the release from running.
-      const url = deploy(part === "lobby" ? "tag-url" : "realtime-url", LINEAGE, build);
+      const url = deploy("tag-url", LINEAGE, build);
       await hosts.warm(url);
       log(`${part}: resolved B's host in ${Math.round(performance.now() - started)} ms (${new URL(url).hostname})`);
     } catch (error) {
