@@ -4,11 +4,11 @@
 // two players over the control channel; the room record goes through the lineage's store. release.yml
 // runs it once as the smoke and repeatedly as the 5-minute staging canary.
 //
-// The realtime smoke (`runRealtimeSmoke`, staging only) plays a probe-realtime game with the bots
-// (run.ts) through the start hand-off, so a realtime pool that never answers fails the release
-// (#197). It starts a new room until the game plays or its time is up: a stopped VM boots in about
-// 45 s, and the first start in an environment also waits out the NXDOMAIN its resolvers cached
-// before the VM wrote its `rt.` A record (the zone's negative TTL is 300 s).
+// The realtime smoke (`runRealtimeSmoke`, staging and production) plays a probe-realtime game with
+// the bots (run.ts) through the start hand-off, so a realtime pool that never answers fails the
+// release (#197, #198). It starts a new room until the game plays or its time is up: a stopped VM
+// boots in about 45 s. A zone without its `rt.` A record (OpenTofu creates it, #198) would also make
+// it wait out the NXDOMAIN its resolvers cached (the zone's negative TTL is 300 s).
 import { probeRealtimeGame } from "@pet-game/probe-definition";
 import { probeRealtime } from "@pet-game/probe-manifest";
 import { PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
