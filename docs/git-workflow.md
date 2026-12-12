@@ -8,6 +8,7 @@ Commands for the workflow in [ADR-0003](adr/0003-git-workflow.md) (Accepted 2026
 
 ```sh
 git config core.hooksPath .githooks   # guards main (ADR-0008), scans for secrets, checks commit messages, format and lint; needs gitleaks and node_modules (README → Setup)
+git config user.email <id>+<login>@users.noreply.github.com   # your GitHub noreply address; the pre-commit hook refuses any other author email (#239)
 git config rerere.enabled true        # replays conflict resolutions on repeated rebases
 ```
 

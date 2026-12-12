@@ -1,7 +1,8 @@
 #!/bin/sh
 # Tests for the git hooks in .githooks/: the main guard (ADR-0008, the checks
-# recorded in task-4), the gitleaks secret scan (#32), and the commit message,
-# format and lint checks (#101; they need node_modules: pnpm run setup).
+# recorded in task-4), the author email check (#239), the gitleaks secret scan (#32),
+# and the commit message, format and lint checks (#101; they need node_modules:
+# pnpm run setup).
 # Run: sh .githooks/hooks.test.sh
 # Exit 0 when every case gives the expected result. Works in throwaway repos;
 # the fake secret is built at run time and never written to this repository.
@@ -19,7 +20,8 @@ skipped=0
 # split here so this file itself never contains the pattern.
 fake_key="$(printf 'AK%s' 'IA')Q7XWZ3RLP2TVKMNB"
 
-export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
+# A noreply address, as the pre-commit hook requires of the author (#239).
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=1+test@users.noreply.github.com
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 mkdir "$tmp/nohooks"
 
@@ -161,6 +163,20 @@ expect "32 commit --verbose with #42 only in the diff commits" 0 "" env GIT_EDIT
 expect "32 and still gets Refs: #42" 0 "Refs: #42" msg
 (cd "$tmp/work" && git switch -q main)
 
+# --- author email (pre-commit, #239): only a GitHub noreply address ---
+(cd "$tmp/work" && git switch -q feat/checks && echo author >author.txt && git add author.txt)
+expect "33 a work address is blocked" 1 "not a GitHub noreply address" env GIT_AUTHOR_EMAIL=me@work.example git commit -q -m "feat: author"
+expect "33 the help names the address it saw" 1 "me@work.example" env GIT_AUTHOR_EMAIL=me@work.example git commit -q -m "feat: author"
+expect "33 the help names the fix" 1 "git config user.email <id>+<login>@users.noreply.github.com" env GIT_AUTHOR_EMAIL=me@work.example git commit -q -m "feat: author"
+expect "33 the file stays staged, uncommitted" 0 "author.txt" git diff --cached --name-only
+expect "34 a lookalike domain is blocked" 1 "not a GitHub noreply address" env GIT_AUTHOR_EMAIL=me@users.noreply.github.com.example git commit -q -m "feat: author"
+expect "34 so is the right domain in the name only" 1 "not a GitHub noreply address" env GIT_AUTHOR_NAME=a@users.noreply.github.com GIT_AUTHOR_EMAIL=me@work.example git commit -q -m "feat: author"
+expect "35 the id+login noreply address commits" 0 "" env GIT_AUTHOR_EMAIL=37348551+someone@users.noreply.github.com git commit -q -m "feat: author"
+(cd "$tmp/work" && echo author2 >author2.txt && git add author2.txt)
+expect "35 the older login-only noreply address commits" 0 "" env GIT_AUTHOR_EMAIL=someone@users.noreply.github.com git commit -q -m "feat: author two"
+(cd "$tmp/work" && echo author3 >author3.txt && git add author3.txt)
+expect "35 the address from git config commits" 0 "" env -u GIT_AUTHOR_EMAIL git -c user.email=7+x@users.noreply.github.com commit -q -m "feat: author three"
+(cd "$tmp/work" && git switch -q main)
 
 # --- secret scan ---
 if have_gitleaks; then
