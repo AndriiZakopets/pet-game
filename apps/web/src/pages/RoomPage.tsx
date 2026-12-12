@@ -145,38 +145,63 @@ function Start(props: {
   const section = useRef<HTMLElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const wait = useRef<HTMLParagraphElement>(null);
   const wasStarting = useRef(false);
   const starting = room.status === "starting";
-  // The Start button goes away while the room starts: focus moves to the progress, and back to the
-  // button when the start ends in Lobby (failed or cancelled), but only when it was in this section
-  // (or nowhere) before.
+  const isHost = room.hostId === you;
+  const elapsed = useElapsedSeconds(starting);
+  // A start that ended back in Lobby, until the next one: guests hear it in the live region (the
+  // host hears the alert, or cancelled it themselves).
+  const [ended, setEnded] = useState(false);
+  // The Start button goes away while the room starts: focus moves to the progress, and when the
+  // start ends in Lobby (failed or cancelled) back to the button, or for a guest to the wait text,
+  // but only when it was in this section (or nowhere) before.
   useEffect(() => {
-    const ended = wasStarting.current && !starting;
+    const justEnded = wasStarting.current && !starting;
     wasStarting.current = starting;
+    if (starting) setEnded(false);
+    else if (justEnded) setEnded(true);
     const active = document.activeElement;
     if (active !== null && active !== document.body && !section.current?.contains(active)) return;
     if (starting) status.current?.focus();
-    else if (ended || error !== null) button.current?.focus();
+    else if (justEnded || error !== null) (button.current ?? wait.current)?.focus();
   }, [starting, error]);
   const game = gameById(room.gameId);
   if (game?.hosting.pool !== "realtime" || room.status === "inGame") return null;
   const problem = error === null ? null : FAILURES[error];
+  const announced = announcedSeconds(elapsed);
   return (
     <section ref={section} className="start" aria-labelledby="start-heading">
       <h2 id="start-heading" className="visually-hidden">
         <FormattedMessage id="platform.room.start" />
       </h2>
       {starting ? (
-        <StartingProgress statusRef={status} isHost={room.hostId === you} onCancel={onCancel} />
-      ) : room.hostId === you ? (
+        <StartingProgress statusRef={status} elapsed={elapsed} isHost={isHost} onCancel={onCancel} />
+      ) : isHost ? (
         <Button ref={button} className="button primary" onPress={onStart}>
           <FormattedMessage id={startLabel(error)} />
         </Button>
       ) : (
-        <p>
+        <p ref={wait} tabIndex={-1}>
           <FormattedMessage id="platform.room.waitForHost" />
         </p>
       )}
+      {/*
+       * Mounted in Lobby too, empty, so screen readers know the region before it speaks: the
+       * progress at the start and every ANNOUNCE_EVERY_S seconds (accessibility.md rule 6), and for
+       * a guest the return to Lobby.
+       */}
+      <p role="status" className="visually-hidden" data-testid="starting-announcement">
+        {starting ? (
+          announced === 0 ? (
+            <FormattedMessage id="platform.room.starting" />
+          ) : (
+            <FormattedMessage id="platform.room.startingElapsed" values={{ seconds: announced }} />
+          )
+        ) : (
+          ended && !isHost && <FormattedMessage id="platform.room.startEnded" />
+        )}
+      </p>
       <p role="alert" className="form-error">
         {problem !== null && <FormattedMessage id={problem} />}
       </p>
@@ -184,36 +209,37 @@ function Start(props: {
   );
 }
 
+/** Whole seconds since `running` last turned on, by this page's clock; 0 while it is off. */
+function useElapsedSeconds(running: boolean): number {
+  const [clock, setClock] = useState<{ readonly since: number; readonly now: number } | null>(null);
+  useEffect(() => {
+    if (!running) {
+      setClock(null);
+      return undefined;
+    }
+    const since = Date.now();
+    setClock({ since, now: since });
+    const timer = setInterval(() => setClock({ since, now: Date.now() }), 1_000);
+    return () => clearInterval(timer);
+  }, [running]);
+  return clock === null ? 0 : elapsedSeconds(clock.since, clock.now);
+}
+
 /**
  * "Preparing the game server… N seconds", counted from when this page saw the room start (the
- * server owns the timeout). The visible line updates every second; a polite live region says it at
- * the start and every `ANNOUNCE_EVERY_S` seconds (accessibility.md rule 6).
+ * server owns the timeout), updated every second, and the host's Cancel.
  */
 function StartingProgress(props: {
   readonly statusRef: RefObject<HTMLParagraphElement | null>;
+  readonly elapsed: number;
   readonly isHost: boolean;
   readonly onCancel: () => void;
 }) {
-  const { statusRef, isHost, onCancel } = props;
-  const [since] = useState(() => Date.now());
-  const [now, setNow] = useState(since);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(timer);
-  }, []);
-  const elapsed = elapsedSeconds(since, now);
-  const announced = announcedSeconds(elapsed);
+  const { statusRef, elapsed, isHost, onCancel } = props;
   return (
     <>
       <p ref={statusRef} className="room-status" tabIndex={-1} data-testid="starting-progress">
         <FormattedMessage id="platform.room.startingElapsed" values={{ seconds: elapsed }} />
-      </p>
-      <p role="status" className="visually-hidden" data-testid="starting-announcement">
-        {announced === 0 ? (
-          <FormattedMessage id="platform.room.starting" />
-        ) : (
-          <FormattedMessage id="platform.room.startingElapsed" values={{ seconds: announced }} />
-        )}
       </p>
       {isHost && (
         <Button className="button" onPress={onCancel}>
