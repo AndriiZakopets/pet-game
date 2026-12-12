@@ -44,7 +44,7 @@ Numbers marked *tuned* are set in the task that builds the rule; constants live 
 
 - A **button** is held down while a player stands on it and released when nobody does. (It is the glossary's *plate*; the demo has no toggle.)
 - A **gate** is a solid body linked to one or more buttons. It is open while **any** linked button is held and closes when none is. It opens and closes over a short time (*tuned*) and never crushes: a closing gate that meets a body stops and waits.
-- A held button therefore pins its holder, and the level makes use of that: buttons stand on both sides of the gate, so the one who held it can follow (see the level).
+- A held button therefore pins its holder, and the level makes use of that: buttons stand on both sides of the gate, so each holder can follow once another player holds the other button (see the level).
 
 ### Win
 
@@ -59,7 +59,7 @@ Numbers marked *tuned* are set in the task that builds the rule; constants live 
 
 ### Camera
 
-- One **shared camera**, the same on the server and every screen. It is part of the authoritative state and the snapshot ([VISION → References](../../VISION.md#references)).
+- One **shared camera**, the same on the server and every screen. It is part of the authoritative state and the snapshot (owner decision, [#60](https://github.com/AndriiZakopets/pet-game/issues/60); built in [#66](https://github.com/AndriiZakopets/pet-game/issues/66)).
 - It moves horizontally only; levels are as high as the view. It follows the mean x of the players' bodies, at a capped speed (*tuned*), clamped to the level's ends.
 - Players cannot leave its view: a player at an edge is held at the bound.
 - **Pulling in opposite directions:** while players are held at both edges, the camera holds still. It also holds rather than push a player into a solid tile.
@@ -70,12 +70,20 @@ About two screens wide and one high; the same layout for 2 to 8 players, no coun
 
 1. **Start:** a flat floor on the left with eight spawn points.
 2. **Pit:** a gap one jump wide. Falling in respawns the player.
-3. **Ledge:** past the pit, a ledge too high for one jump, holding **button 1**. A rider must climb from a carrier's head.
-4. **Gate:** beyond the ledge, closing the way to the exit side.
-5. **Button 2:** just beyond the gate, on the floor.
+3. **Gate:** past the pit, on the floor, a door as high as the view, so nothing can jump over it. It closes the way to the exit side.
+4. **Ledge:** a shelf on the near side of the gate, holding **button 1**. Its top is out of reach of one jump from the floor but within one jump from a carrier's head. A player on it can step off toward the floor on the near side.
+5. **Button 2:** on the floor just beyond the gate.
 6. **Exit:** at the far right, one exit zone big enough for eight bodies.
 
-With two players: A carries B up to button 1, the gate opens, A passes and steps on button 2, B jumps down and passes, both reach the exit. With eight, the same, in parallel. Solution replays for 2 and 8 players are [#263](https://github.com/AndriiZakopets/pet-game/issues/263).
+With two players, A and B:
+
+1. Both jump the pit.
+2. A stands on the floor beside the ledge. B jumps onto A's head, then jumps from there onto the ledge. A does not jump, and B is no longer a rider once it has left A's head.
+3. B stands on button 1, so the gate opens.
+4. A walks away from the ledge, through the gate, and stands on button 2. The gate stays open while either button is held.
+5. B steps off the ledge, lands on the floor and walks through the gate; both walk to the exit.
+
+A lone player cannot reach button 1, which needs a carrier, and button 2 is beyond a closed gate. With eight players it is the same in parallel: one holds button 1 while the others pass, one holds button 2 while the holder of button 1 comes down and follows. Solution replays for 2 and 8 players are [#263](https://github.com/AndriiZakopets/pet-game/issues/263).
 
 ## Owner decisions
 
@@ -97,6 +105,7 @@ Recorded on [#260](https://github.com/AndriiZakopets/pet-game/issues/260) (2026-
 - Camera holds while players are at both edges; it never pushes a player into a solid tile.
 - Finishing the level ends the game (Ended, with the results); a rematch replays it.
 - A disconnected player inside the seat hold still counts at the exit; a vacated seat does not (the rule of [#73](https://github.com/AndriiZakopets/pet-game/issues/73), to revisit after play).
+- The level layout: the gate sits on the floor and the ledge beside it, so a rider on the ledge and a carrier on the floor can each hold a button for the other (changed in review of the first outline, which a two-player group could not solve under the stacking rules).
 - Your own body is marked on your screen (a non-colour cue, not for telling others apart).
 
 ## After the MVP
