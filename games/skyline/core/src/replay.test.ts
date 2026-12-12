@@ -38,13 +38,19 @@ const playableArb = fc
   .map(([replay, levelId]) => ({ ...replay, levelId }));
 
 describe("runReplay", () => {
-  test.prop([playableArb])("gives the same hash at every tick when a replay runs twice", (replay) => {
-    const first = runReplay(replay);
-    expect(first).toHaveLength(replay.inputs.length);
-    expect(runReplay(replay)).toEqual(first);
-    // A replay read back from its file plays the same, too.
-    expect(runReplay(decodeReplay(encodeReplay(replay)))).toEqual(first);
-  });
+  test.prop([playableArb])(
+    "gives the same hash at every tick when a replay runs twice",
+    (replay) => {
+      const first = runReplay(replay);
+      expect(first).toHaveLength(replay.inputs.length);
+      expect(runReplay(replay)).toEqual(first);
+      // A replay read back from its file plays the same, too.
+      expect(runReplay(decodeReplay(encodeReplay(replay)))).toEqual(first);
+      // 100 runs of up to 3 s of 8 seats, played three times each: about half a second on a laptop, but
+      // over the 5 s default on a CI runner under coverage.
+    },
+    30_000,
+  );
 
   it("hashes the state after each tick's step", () => {
     const replay: Replay = {
