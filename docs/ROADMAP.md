@@ -104,7 +104,7 @@ Vertical slices on top of the walking skeleton, each one issue and one focused c
 | [C5](https://github.com/AndriiZakopets/pet-game/milestone/8) | Releases never drop a game: version negotiation, lobbies and joiners during a drain, N-1 suite and rollback drill | C4 |
 | [C6](https://github.com/AndriiZakopets/pet-game/milestone/9) | Round flow and the second sync kit: results, rematch, back to lobby; `sync-event` with a hidden fixture game | C2 |
 
-The first Phase C feature ([#43](https://github.com/AndriiZakopets/pet-game/issues/43), game contract v1, first in C1) is also the GitHub Spec Kit trial ([#105](https://github.com/AndriiZakopets/pet-game/issues/105), ADR-0010); the owner decides afterwards whether Spec Kit stays.
+The first Phase C feature ([#43](https://github.com/AndriiZakopets/pet-game/issues/43), game contract v1, first in C1) was to be the GitHub Spec Kit trial ([#105](https://github.com/AndriiZakopets/pet-game/issues/105), ADR-0010); on the MVP track it ran on the in-house lane F, and which feature takes the trial is an owner question on its PR. The owner decides after the trial whether Spec Kit stays.
 
 Accounts, friends and spectating as a feature stay in Phase E.
 

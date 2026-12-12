@@ -11,7 +11,7 @@ Browser platform of casual online games for friends: game catalog, anonymous ses
 - `docs/GLOSSARY.md` — domain terms with the preferred word and words to avoid. Read before naming anything in code or docs.
 - `backlog/README.md` — issue conventions and `gh` commands, including the next-task command (ADR-0009). Read before creating or editing an issue. `backlog/MIGRATED.md` maps old `task-N` names to issues.
 - `docs/adr/` — decisions. Read the relevant ADR before touching anything it covers; draft a new one for any choice that is costly to reverse.
-- `docs/games/` — one folder per game with its design document (`skyline/design.md`: the MVP demo's rules and level; the full document is [#60](https://github.com/AndriiZakopets/pet-game/issues/60)). Read before touching a game's rules, mechanics or levels.
+- `docs/games/` — one folder per game with its design document (`skyline/design.md`: the MVP demo's rules and level; the full document is [#60](https://github.com/AndriiZakopets/pet-game/issues/60)). Read before touching a game's rules, mechanics or levels. A game's packages implement the game contract: `packages/game-contract/README.md` (with "how to add a game").
 - `docs/research/` — research reports. Read `docs/research/README.md` before writing one.
 - `docs/standards/` — the standards below, in full, with how each rule is enforced. Read the matching file when work touches its area; `ai-agents.md` covers how agents work here.
 - `docs/git-workflow.md` — branch, merge, release and hotfix commands (ADR-0003). Read before creating a branch or a PR.
@@ -54,6 +54,6 @@ Each has a full standard in `docs/standards/`.
 Prerequisites and details: `README.md` → Setup.
 
 - **Once per clone:** `git config core.hooksPath .githooks` and `git config user.email <id>+<login>@users.noreply.github.com`. The hooks guard `main`, refuse a commit whose author email is not a GitHub noreply address, scan for secrets with gitleaks (ADR-0008), check the commit message and format and lint staged files (`README.md` → Setup); never bypass them with `--no-verify`.
-- **Code:** `pnpm run setup` once (also installs Chromium; `--all` adds Firefox and WebKit); `pnpm verify` before a PR (format, lint, typecheck, tests, licenses, workflows); `pnpm e2e` for the browser tests; `pnpm dev` for the web shell and both room servers; `pnpm bots` for bots playing a realtime room on that stack; `pnpm test:release` for the deploy-during-game test and live N-1; `pnpm format` to fix.
+- **Code:** `pnpm run setup` once (also installs Chromium; `--all` adds Firefox and WebKit); `pnpm verify` before a PR (format, lint, typecheck, tests, licenses, workflows, package boundaries); `pnpm e2e` for the browser tests; `pnpm dev` for the web shell and both room servers; `pnpm bots` for bots playing a realtime room on that stack; `pnpm test:release` for the deploy-during-game test and live N-1; `pnpm format` to fix.
 - **Docs checks:** `sh scripts/checks/all.sh` (links, ADR index, file policy, previews switch; needs lychee). A new `*.sh` needs `git add --chmod=+x <file>`.
 - **Infrastructure:** `sh infra/check.sh` (OpenTofu format, validate and tests against mocked providers; needs `tofu`). Never `tofu apply` or a `gcloud` write: the owner applies `infra/bootstrap`, CI the environments (`infra/README.md`).

@@ -51,7 +51,7 @@ For the code: [Node](https://nodejs.org/) 26 (the version in [`.node-version`](.
 
 ```sh
 pnpm run setup   # checks Node, installs from the lockfile and Chromium for e2e (`-- --all`: Firefox and WebKit too)
-pnpm verify      # format, lint, typecheck, tests, dependency licenses: what CI's checks job runs
+pnpm verify      # format, lint, typecheck, tests, dependency licenses, workflows, package boundaries: what CI's checks job runs
 pnpm e2e         # builds the web shell, starts both room servers on one store in .local/e2e-rooms/ and runs the Playwright + axe tests in Chromium: what CI's e2e job runs
 pnpm dev         # the web shell at http://localhost:5173 (redirects to /uk/ or /en/), the standard room server at http://localhost:8787 and the realtime room server at http://localhost:8788
 pnpm bots        # bots create a probe-realtime room on `pnpm dev`'s stack, start it and play for 10 s; prints the room's invite link on stderr and a JSON summary on stdout (flags: --room, --duration (0: until Ctrl+C), --players, --transport=webrtc|websocket, --url, --web, --seed)
