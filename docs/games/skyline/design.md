@@ -107,6 +107,7 @@ Recorded on [#260](https://github.com/AndriiZakopets/pet-game/issues/260) (2026-
 - A disconnected player inside the seat hold still counts at the exit; a vacated seat does not (the rule of [#73](https://github.com/AndriiZakopets/pet-game/issues/73), to revisit after play).
 - The level layout: the gate sits on the floor and the ledge beside it, so a rider on the ledge and a carrier on the floor can each hold a button for the other (changed in review of the first outline, which a two-player group could not solve under the stacking rules).
 - Your own body is marked on your screen (a non-colour cue, not for telling others apart).
+- World dimensions ([#65](https://github.com/AndriiZakopets/pet-game/issues/65)): tiles of 16 px, bodies of 24 × 24 px (the player of research 001's prototype) and a view of 32 × 18 tiles (512 × 288 px, 16:9), so a level is 18 tiles high. Launch tile kinds: empty and solid.
 
 ## After the MVP
 
@@ -116,7 +117,7 @@ What the demo leaves to [#60](https://github.com/AndriiZakopets/pet-game/issues/
 - **Camera:** the edge behaviour in play, zoom, a vertical follow, auto-scroll levels.
 - **Scaling:** how levels adapt to the player count, `minPlayers`/`maxPlayers` per level, solvability proofs per count ([#80](https://github.com/AndriiZakopets/pet-game/issues/80)).
 - **Key and door:** one key or several, passing by touch, dropping on a fall ([#71](https://github.com/AndriiZakopets/pet-game/issues/71)).
-- **Crates** and the number of pushers, whether to show it ([#68](https://github.com/AndriiZakopets/pet-game/issues/68)); **moving platforms**, including ones that need N players ([#72](https://github.com/AndriiZakopets/pet-game/issues/72)); toggle buttons and one-way platforms.
+- **Crates** and the number of pushers, whether to show it ([#68](https://github.com/AndriiZakopets/pet-game/issues/68)); **moving platforms**, including ones that need N players ([#72](https://github.com/AndriiZakopets/pet-game/issues/72)); toggle buttons and one-way platforms ([#278](https://github.com/AndriiZakopets/pet-game/issues/278)).
 - **Respawn and restart:** checkpoints, self-respawn, restart rights beyond the host, a team restart as a mode.
 - **Progression:** level count at launch, level groups, level select, a time limit per level.
 - **Players:** a one-player minimum for practice, bots ([#81](https://github.com/AndriiZakopets/pet-game/issues/81)), quick messages ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)).
