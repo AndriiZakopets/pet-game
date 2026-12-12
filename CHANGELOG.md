@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/AndriiZakopets/pet-game/compare/v0.1.2...v0.1.3) (2026-12-12)
+
+
+### Bug Fixes
+
+* **bots:** keep only warmed hosts, never the realtime VM's address ([#265](https://github.com/AndriiZakopets/pet-game/issues/265)) ([2c2deef](https://github.com/AndriiZakopets/pet-game/commit/2c2deefefb8a183a77dcc6519bb78c2890cce65d))
+
 ## [0.1.2](https://github.com/AndriiZakopets/pet-game/compare/v0.1.1...v0.1.2) (2026-12-12)
 
 
