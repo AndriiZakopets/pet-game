@@ -1,6 +1,12 @@
 // Configuration of the standard pool's room server, from flags and environment variables. Pure:
 // `main.ts` passes `process.argv` and `process.env` in.
-import { type FaultInjection, type StoreConfig, parseFaultInjection, parseStoreConfig } from "@pet-game/room-server";
+import {
+  DEFAULT_START_TIMEOUT_MS,
+  type FaultInjection,
+  type StoreConfig,
+  parseFaultInjection,
+  parseStoreConfig,
+} from "@pet-game/room-server";
 
 export interface Config {
   readonly port: number;
@@ -37,7 +43,7 @@ export const DEFAULT_REALTIME_URL = "http://localhost:8788";
 /** The start timeout with a VM to start (ADR-0007: a stopped VM serves rooms 43–46 s after the start call). */
 export const VM_START_TIMEOUT_MS = 90_000;
 /** The start timeout locally, where the realtime room server runs already or not at all. */
-export const LOCAL_START_TIMEOUT_MS = 5_000;
+export const LOCAL_START_TIMEOUT_MS = DEFAULT_START_TIMEOUT_MS;
 
 /**
  * Flags win over environment variables:

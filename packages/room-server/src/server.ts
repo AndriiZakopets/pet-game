@@ -174,8 +174,11 @@ interface LiveRoom {
   handingOff: boolean;
   /** Set while a drain's move waits for the game's next safe point. */
   moving: boolean;
-  /** Counts this room's starts: a readiness wait stops when its start is no longer the current one. */
-  starts: number;
+  /**
+   * Set while a readiness wait runs for this room: one at a time, so a host who cancels and starts
+   * again repeatedly never stacks health checks (the running wait serves the new start).
+   */
+  awaitingHost: boolean;
   /** Where host ready found the realtime pool: the start hand-off's target. */
   handOffTo: { readonly url: string; readonly build: string } | null;
   /**
@@ -481,7 +484,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       handingOff: false,
       moving: false,
       unmovableFor: null,
-      starts: 0,
+      awaitingHost: false,
       handOffTo: null,
       dropped: new Set(),
     };
@@ -542,30 +545,40 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
    * Starting waits for the realtime pool (ADR-0017 → Starting; ADR-0007 → Starting the VM): asks
    * its health at once, so a start to a VM that is up already waits for nothing, then again every
    * `pollMs`, asking the VM to start meanwhile, until the pool answers (host ready) or the start
-   * ends: room-core's tick times it out, or the host cancels it.
+   * ends: room-core's tick times it out at its deadline, the host cancels it, or this process
+   * closes. One wait per room: a start while one runs is served by it.
    */
   async function awaitHost(live: LiveRoom): Promise<void> {
-    live.starts += 1;
-    const start = live.starts;
     const target = options.handOff;
-    const waiting = () =>
-      rooms.get(live.room.code) === live && live.starts === start && live.room.startAttempt?.hostReady === false;
+    const waiting = (): boolean => {
+      const attempt = live.room.startAttempt;
+      if (closed || rooms.get(live.room.code) !== live || attempt === null || attempt.hostReady) return false;
+      // Past the deadline the next tick ends the start; checked here too, so no tick means no wait.
+      return now() < attempt.deadline;
+    };
     if (target === undefined) {
       // Unreachable: a start without a hand-off target is refused before room-core sees it.
       if (waiting()) apply(live, { type: "startFailed", reason: "handOff", now: now() });
       return;
     }
-    while (waiting()) {
-      const url = manifestHandOff?.url ?? target.realtimeUrl;
-      const build = await realtimePool.build(url, HEALTH_ATTEMPT_MS);
-      if (!waiting()) return;
-      if (build !== null) {
-        live.handOffTo = { url, build };
-        apply(live, { type: "hostReady", now: now() });
-        return;
+    if (live.awaitingHost) return;
+    live.awaitingHost = true;
+    try {
+      while (waiting()) {
+        const url = manifestHandOff?.url ?? target.realtimeUrl;
+        const build = await realtimePool.build(url, HEALTH_ATTEMPT_MS);
+        if (!waiting()) return;
+        if (build !== null) {
+          live.handOffTo = { url, build };
+          apply(live, { type: "hostReady", now: now() });
+          return;
+        }
+        wakeRealtime();
+        // Unref'd: a wait never keeps the process alive on its own.
+        await new Promise((resolve) => setTimeout(resolve, target.pollMs ?? HEALTH_POLL_MS).unref());
       }
-      wakeRealtime();
-      await new Promise((resolve) => setTimeout(resolve, target.pollMs ?? HEALTH_POLL_MS));
+    } finally {
+      live.awaitingHost = false;
     }
   }
 
@@ -753,6 +766,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   }
 
   let lastWake = Number.NEGATIVE_INFINITY;
+  /** Set by `close`: readiness waits stop. */
+  let closed = false;
   /** Asks for the realtime VM to start; throttled, never awaited, and never fails the caller. */
   function wakeRealtime(): void {
     if (options.handOff === undefined || now() - lastWake < WAKE_INTERVAL_MS) return;
@@ -779,7 +794,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
         handingOff: false,
         moving: false,
         unmovableFor: null,
-        starts: 0,
+        awaitingHost: false,
         handOffTo: null,
         dropped: new Set(),
       });
@@ -1195,6 +1210,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     pollManifest,
     reportMetrics,
     close: async () => {
+      closed = true;
       clearInterval(poller);
       clearInterval(ticker);
       clearInterval(pruner);

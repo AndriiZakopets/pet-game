@@ -417,6 +417,49 @@ describe("Starting (#50)", () => {
     expect(await host.next(isError)).toEqual({ type: "error", reason: "invalid-state" });
   });
 
+  it("keeps one readiness wait per room when the host cancels and starts again", async () => {
+    // A pool whose health checks hang until released: every wait running would have one in flight.
+    let checks = 0;
+    const { promise: answered, resolve: answer } = Promise.withResolvers<string | null>();
+    const held: RealtimePool = {
+      wake: () => Promise.resolve(),
+      build: () => {
+        checks += 1;
+        return answered;
+      },
+    };
+    const clock = { now: Date.UTC(2026, 11, 8, 12) };
+    const { standard, realtime } = await pools({ clock, tickMs: 10, realtimePool: held, timeoutMs: START_TIMEOUT_MS });
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const host = await ready(standard);
+    await host.join(code);
+    for (let i = 0; i < 5; i++) {
+      host.send({ type: "start" });
+      await host.next(isStatus("starting"));
+      host.send({ type: "cancelStart" });
+      await host.next(isStatus("lobby"));
+    }
+    host.send({ type: "start" });
+    await host.next(isStatus("starting"));
+    expect(checks).toBe(1);
+    answer("test"); // the one wait serves the last start
+    expect(await host.next(isMigrate)).toEqual({ type: "migrate", url: realtime.url });
+  });
+
+  it("stops waiting for the realtime pool when the process closes", async () => {
+    const { standard, fake } = await startingPools(null);
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const host = await ready(standard);
+    await host.join(code);
+    host.send({ type: "start" });
+    await host.next(isStatus("starting"));
+    await waitFor(() => fake.calls.checks >= 2);
+    await standard.close();
+    const checks = fake.calls.checks;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(fake.calls.checks).toBeLessThanOrEqual(checks + 1);
+  });
+
   it("refuses a cancel once the hand-off began", async () => {
     const gated = gatedStore();
     const clock = { now: Date.UTC(2026, 11, 8, 12) };
