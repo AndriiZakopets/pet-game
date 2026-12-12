@@ -343,6 +343,31 @@ describe("bots", () => {
     expect(asked).toEqual(["b-s2.test"]); // the warm-up's lookup only
   }, 30_000);
 
+  it("follow the hand-off to the realtime host at its address now, not an earlier one of the run (#257)", async () => {
+    // The realtime VM gets a new address at each boot. An earlier room of the run looked its host up
+    // while the VM was stopped (the old address, where nothing listens); this room's start boots it.
+    // `localhost` stands in for `rt.`: the standard pool checks its health on the system resolver.
+    const store = memoryRoomStore();
+    const realtimeUrl = (
+      await listen({ pool: "realtime", games: [probeRealtime], store, createsRooms: false, runtime })
+    ).replace("127.0.0.1", "localhost");
+    const url = await listen({ pool: "standard", games: [probeRealtime], store, handOff: { realtimeUrl } });
+    let booted = false;
+    const hosts = hostCache(async (host) => {
+      if (host !== "localhost") throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: "ENOTFOUND" });
+      return [{ address: booted ? "127.0.0.1" : "127.0.0.2", family: 4 }];
+    });
+    await new Promise<void>((done) => hosts.lookup("localhost", {}, () => done()));
+    booted = true;
+    const summary = await runBots(
+      { ...DEFAULT_ARGS, url, players: 2, durationMs: 500, transport: "websocket" },
+      probeRealtimeGame,
+      { log: () => {}, hosts },
+    );
+    expect(summary.problems).toEqual([]);
+    for (const bot of summary.bots) expect(bot.url).toBe(realtimeUrl);
+  }, 30_000);
+
   it("end at once with the server's reject when it speaks no protocol version they do", async () => {
     const http = createHttpServer((request, response) => {
       response.writeHead(201, { "content-type": "application/json" }).end(JSON.stringify({ code: "ABCDEF" }));

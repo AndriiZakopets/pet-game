@@ -36,7 +36,8 @@ export interface RunOptions {
   readonly onPlaying?: () => void;
   /**
    * The host names the bots' WebSockets connect to (`lookup.ts`). Default: a cache of this run's
-   * own. Form B passes one it resolved B's URL into before the release, so a move makes no lookup.
+   * own. Form B passes one it resolved the lobby's B URL into before the release, so that move makes
+   * no lookup; any host not resolved ahead is looked up at each connection (#257).
    */
   readonly hosts?: HostCache;
 }
