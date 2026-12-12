@@ -156,25 +156,29 @@ The bootstrap deploys the guard function `budget-guard` (ADR-0013 → Cost guard
 
 The Functions Framework in `apps/budget-guard/deploy` is updated by hand: Dependabot cannot update an npm project inside the pnpm workspace ([#143](https://github.com/AndriiZakopets/pet-game/issues/143)).
 
-Before arming it, test it with two synthetic messages (they need your login; the agent cannot publish):
+Before arming it, test it with two synthetic messages (they need your login; the agent cannot publish). They go through the Pub/Sub REST API, which works the same in Git Bash on Windows and in a Linux or macOS shell (on macOS, `base64` without `-w0`):
 
 ```sh
 P=snailz3-game-prod N=snailz3-game-nonprod
+publish() { # $1: a budget notification (JSON), sent the way Cloud Billing sends one
+  DATA=$(printf '%s' "$1" | base64 -w0)
+  curl -fsS -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" \
+    "https://pubsub.googleapis.com/v1/projects/$P/topics/budget-alerts:publish" \
+    -d "{\"messages\":[{\"data\":\"$DATA\",\"attributes\":{\"schemaVersion\":\"1.0\",\"budgetId\":\"test\"}}]}"
+}
 # 1. Kill switch, simulated: nothing is detached.
-gcloud pubsub topics publish budget-alerts --project=$P --attribute=schemaVersion=1.0,budgetId=test \
-  --message='{"budgetDisplayName":"infra-total","costAmount":10,"budgetAmount":10,"currencyCode":"USD","costIntervalStart":"2026-12-01T08:00:00Z"}'
+publish '{"budgetDisplayName":"infra-total","costAmount":10,"budgetAmount":10,"currencyCode":"USD","costIntervalStart":"2026-12-01T08:00:00Z"}'
 # 2. The brake in nonprod: sets the real ops/brake in nonprod's Firestore.
-gcloud pubsub topics publish budget-alerts --project=$P --attribute=schemaVersion=1.0,budgetId=test \
-  --message='{"budgetDisplayName":"nonprod","costAmount":1.5,"budgetAmount":1.5,"currencyCode":"USD","costIntervalStart":"2026-12-01T08:00:00Z"}'
+publish '{"budgetDisplayName":"nonprod","costAmount":1.5,"budgetAmount":1.5,"currencyCode":"USD","costIntervalStart":"2026-12-01T08:00:00Z"}'
 # Read what it did (about a minute later).
 gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="budget-guard" AND jsonPayload.component="budget-guard"' \
-  --project=$P --freshness=15m --format='value(jsonPayload.message,jsonPayload.holdsDetachPermission)'
+  --project=$P --freshness=15m --format='value(jsonPayload.message,jsonPayload.holdsDetachPermission,jsonPayload.receivedKeys,jsonPayload.dataKeys)'
 # Lift the test brake.
 curl -fsS -X DELETE -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "x-goog-user-project: $N" \
   "https://firestore.googleapis.com/v1/projects/$N/databases/(default)/documents/ops/brake"
 ```
 
-The test passes when the log shows `kill switch (SIMULATE_DEACTIVATION): would detach billing from <nonprod>` and then `<prod>`, each with `holdsDetachPermission` `true`, and `cost brake on in <nonprod>`. If `holdsDetachPermission` is `false`, Project Billing Manager is not enough: tell the agent, which adds a billing-account role here. Then arm it: set `kill_switch_armed = true` in `infra/bootstrap/terraform.tfvars` through a pull request, and after it merges apply as in [Later changes](#later-changes-to-the-bootstrap). Only for a one-off apply, `export TF_VAR_kill_switch_armed=true` does the same, but a later apply from a fresh shell without it silently disarms the switch; keep the committed value as the source of truth.
+The test passes when the log shows `kill switch (SIMULATE_DEACTIVATION): would detach billing from <nonprod>` and then `<prod>`, each with `holdsDetachPermission` `true`, and `cost brake on in <nonprod>`. If `holdsDetachPermission` is `false`, Project Billing Manager is not enough: tell the agent, which adds a billing-account role here. A line `ignored a message: …` means the guard could not read the notification; its `receivedKeys` and `dataKeys` name what arrived (key names only, never values): give them to the agent. The guard registers itself as a CloudEvent function (`apps/budget-guard/src/main.ts`), because with the signature Cloud Functions chose it got the bare Pub/Sub message and ignored every message (first test, 2026-12-12, [#143](https://github.com/AndriiZakopets/pet-game/issues/143)). Then arm it: set `kill_switch_armed = true` in `infra/bootstrap/terraform.tfvars` through a pull request, and after it merges apply as in [Later changes](#later-changes-to-the-bootstrap). Only for a one-off apply, `export TF_VAR_kill_switch_armed=true` does the same, but a later apply from a fresh shell without it silently disarms the switch; keep the committed value as the source of truth.
 
 Keeping the guard in the bootstrap stops a routine CI apply from changing its code or settings; it is not a privilege boundary. `deploy-release` is an editor in prod (and can grant roles there), and once the switch is armed any prod editor can trip it by publishing a forged `infra-total` message to `budget-alerts`. The brake is lifted only by you: delete `ops/brake` (or `ops/cloud-run-cap`) in the project's Firestore once the cause is fixed, then mark its error group resolved in Error Reporting. Error Reporting emails only for a new error group or one that comes back after being resolved, so an unresolved group stays silent the next time the brake fires. Do the same after the simulate test.
 

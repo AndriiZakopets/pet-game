@@ -1,8 +1,8 @@
 // The guard function (ADR-0013 → Cost guards, items 3–5): the imperative shell around
 // `core/guard.ts`. A Cloud Run function in prod (infra/bootstrap/guard-function.tf) that Eventarc
-// calls with every message on `budget-alerts`. It runs as `budget-guard`, with no dependencies
-// besides the Functions Framework (deploy/package.json), and calls Google's REST APIs with the
-// metadata server's token.
+// calls with every message on `budget-alerts`; `main.ts` registers it with the Functions Framework.
+// It runs as `budget-guard`, with no dependencies besides the Functions Framework
+// (deploy/package.json), and calls Google's REST APIs with the metadata server's token.
 //
 // Environment: PROD_PROJECT, NONPROD_PROJECT, SIMULATE_DEACTIVATION (`false` arms the kill switch).
 // An exception makes Eventarc deliver the message again (retry policy), so only transient API
@@ -14,6 +14,7 @@ import {
   type GuardConfig,
   decide,
   decodeMessage,
+  describeShape,
   detachStep,
   flagFields,
   parseNotification,
@@ -141,7 +142,12 @@ export function createGuard(ports: Ports): (cloudEvent: unknown) => Promise<void
     }
     const parsed = parseNotification(decodeMessage(cloudEvent));
     if ("error" in parsed) {
-      ports.log({ severity: "WARNING", message: `ignored a message: ${parsed.error}`, component: "budget-guard" });
+      ports.log({
+        severity: "WARNING",
+        message: `ignored a message: ${parsed.error}`,
+        component: "budget-guard",
+        ...describeShape(cloudEvent),
+      });
       return;
     }
     const { action, reason } = decide(parsed, config);
@@ -150,7 +156,7 @@ export function createGuard(ports: Ports): (cloudEvent: unknown) => Promise<void
   };
 }
 
-/** The entry point (`build_config.entry_point`). */
+/** The guard over the real ports; `main.ts` registers it as the entry point. */
 export const budgetGuard = createGuard({
   fetch: (url, init) => fetch(url, init),
   log: (line) => console.log(JSON.stringify(line)),

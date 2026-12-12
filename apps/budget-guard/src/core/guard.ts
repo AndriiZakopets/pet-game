@@ -147,8 +147,25 @@ export function reportedError(message: string, fields: Record<string, unknown> =
 }
 
 /**
+ * What an argument looked like, for the log line of an ignored message: its type, its top-level key
+ * names and those of its `data`, sorted. Never a value: a message can carry anything.
+ */
+export function describeShape(value: unknown): Record<string, unknown> {
+  if (Array.isArray(value)) return { receivedType: "array" };
+  const object = record(value);
+  if (object === undefined) return { receivedType: value === null ? "null" : typeof value };
+  const data = record(object["data"]);
+  return {
+    receivedType: "object",
+    receivedKeys: Object.keys(object).toSorted(),
+    ...(data === undefined ? {} : { dataKeys: Object.keys(data).toSorted() }),
+  };
+}
+
+/**
  * The budget notification inside Eventarc's `messagePublished` CloudEvent: `data.message.data`,
- * base64 JSON. `undefined` when any part is missing or does not decode; `parseNotification` then
+ * base64 JSON. The guard gets that CloudEvent only as a registered CloudEvent function
+ * (`../main.ts`); the legacy `event` signature would pass the bare Pub/Sub message instead. `undefined` when any part is missing or does not decode; `parseNotification` then
  * says why it is ignored.
  */
 export function decodeMessage(cloudEvent: unknown): unknown {
