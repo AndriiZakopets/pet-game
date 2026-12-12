@@ -86,9 +86,14 @@ export function checkCatalogs(manifest: GameManifest, catalogs: Readonly<Record<
 
 /** Loads the manifest's lazy catalogs and checks everything about the manifest. */
 export async function checkManifest(manifest: GameManifest): Promise<string[]> {
-  const entries = await Promise.all(LOCALES.map(async (l) => [l, await manifest.i18n.catalogs[l]()] as const));
-  const catalogs = Object.fromEntries(entries) as Record<Locale, MessageCatalog>;
-  return [...checkManifestFields(manifest), ...checkCatalogs(manifest, catalogs)];
+  const [uk, en] = await Promise.all([manifest.i18n.catalogs.uk(), manifest.i18n.catalogs.en()]);
+  return [...checkManifestFields(manifest), ...checkCatalogs(manifest, { uk, en })];
+}
+
+/** The elements of an array or the bytes of a typed array; `null` for any other object. */
+function listOf(value: object): readonly unknown[] | null {
+  if (ArrayBuffer.isView(value)) return [...new Uint8Array(value.buffer, value.byteOffset, value.byteLength)];
+  return Array.isArray(value) ? value : null;
 }
 
 /**
@@ -99,19 +104,18 @@ export async function checkManifest(manifest: GameManifest): Promise<string[]> {
 export function sameData(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  if (ArrayBuffer.isView(a) || ArrayBuffer.isView(b) || Array.isArray(a) || Array.isArray(b)) {
-    const listA = ArrayBuffer.isView(a) ? [...(a as Uint8Array)] : a;
-    const listB = ArrayBuffer.isView(b) ? [...(b as Uint8Array)] : b;
-    if (!Array.isArray(listA) || !Array.isArray(listB) || listA.length !== listB.length) return false;
-    if (a.constructor !== b.constructor) return false;
+  const listA = listOf(a);
+  const listB = listOf(b);
+  if (listA !== null || listB !== null) {
+    if (listA === null || listB === null || listA.length !== listB.length || a.constructor !== b.constructor) {
+      return false;
+    }
     return listA.every((item, i) => sameData(item, listB[i]));
   }
-  const keysA = Object.keys(a);
-  const keysB = Object.keys(b);
-  if (keysA.length !== keysB.length) return false;
-  const recordA = a as Record<string, unknown>;
-  const recordB = b as Record<string, unknown>;
-  return keysA.every((key) => Object.hasOwn(recordB, key) && sameData(recordA[key], recordB[key]));
+  const entriesA = Object.entries(a);
+  const entriesB = new Map(Object.entries(b));
+  if (entriesA.length !== entriesB.size) return false;
+  return entriesA.every(([key, value]) => entriesB.has(key) && sameData(value, entriesB.get(key)));
 }
 
 /** The first counterexample of a property (shrunk), with what it threw if it threw; `null` when it holds. */
@@ -131,7 +135,9 @@ function counterexample<T>(arbitrary: fc.Arbitrary<T>, holds: (value: T) => bool
   const [example] = details.counterexample;
   guarded(example);
   const shown = fc.stringify(example).replace("__proto__:null,", "");
-  return thrown === undefined ? shown : `${shown} (threw ${String(thrown)})`;
+  return thrown === undefined
+    ? shown
+    : `${shown} (threw ${thrown instanceof Error ? thrown.message : JSON.stringify(thrown)})`;
 }
 
 const sameBytes = (a: Uint8Array | null, b: Uint8Array) => a !== null && sameData(a, b);
@@ -151,14 +157,18 @@ export function checkDefinition<S, I>(manifest: GameManifest, fixtures: Definiti
     problems.push(`definition.manifest is "${definition.manifest.id}", not "${manifest.id}"`);
   }
   // The kit's own copy of the version and the seat count, where the kit's game shape has them.
-  const sync = definition.sync as { readonly simVersion?: unknown; readonly maxPlayers?: unknown };
-  if (sync.simVersion !== undefined && sync.simVersion !== manifest.versions.simVersion) {
+  const sync: unknown = definition.sync;
+  const own = (key: string): unknown =>
+    typeof sync === "object" && sync !== null && Object.hasOwn(sync, key) ? Reflect.get(sync, key) : undefined;
+  const simVersion = own("simVersion");
+  const maxPlayers = own("maxPlayers");
+  if (simVersion !== undefined && simVersion !== manifest.versions.simVersion) {
     problems.push(
-      `sync.simVersion ${JSON.stringify(sync.simVersion)} is not versions.simVersion ${manifest.versions.simVersion}`,
+      `sync.simVersion ${JSON.stringify(simVersion)} is not versions.simVersion ${manifest.versions.simVersion}`,
     );
   }
-  if (sync.maxPlayers !== undefined && sync.maxPlayers !== manifest.players.max) {
-    problems.push(`sync.maxPlayers ${JSON.stringify(sync.maxPlayers)} is not players.max ${manifest.players.max}`);
+  if (maxPlayers !== undefined && maxPlayers !== manifest.players.max) {
+    problems.push(`sync.maxPlayers ${JSON.stringify(maxPlayers)} is not players.max ${manifest.players.max}`);
   }
 
   fail(
