@@ -300,7 +300,7 @@ jobs:
     # read-only deploy-preview identity: pull requests from this repository only, never a fork's (the
     # identity's `preview` role is bound to pull_request events, infra/bootstrap/wif.tf), without the
     # state lock, so a plan never blocks release.yml's apply. Dependabot runs get no Actions secrets: without the state
-    # passphrase the plan is skipped with a warning (it needs a Dependabot secret of the same name).
+    # passphrase the plan is skipped with a warning; the owner keeps it that way (#191, github-settings.md).
     # Before release.yml's first apply a root has no state yet, and creating it needs write access:
     # such a root is planned against an empty local state (a CI-only `backend_override.tf`).
     needs: [affected, infra]
