@@ -1,6 +1,16 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
-import { MAX_TICKS, REPLAY_FORMAT, type Replay, ReplayError, decodeReplay, encodeReplay, runReplay } from "./replay.ts";
+import { LEVEL_DATA, levelById } from "./levels/index.ts";
+import {
+  MAX_TICKS,
+  REPLAY_FORMAT,
+  type Replay,
+  ReplayError,
+  decodeReplay,
+  encodeReplay,
+  replayStart,
+  runReplay,
+} from "./replay.ts";
 import { INPUT, INPUT_MASK, MAX_SEATS, SIM_VERSION, hashState, initState, step } from "./sim.ts";
 
 /** Random replays: 1–8 seats, up to 3 s, inputs that stay held for a while as a player's do. */
@@ -22,8 +32,13 @@ const replayArb: fc.Arbitrary<Replay> = fc
     return { simVersion: SIM_VERSION, levelId, seats, inputs };
   });
 
+/** Random replays on the built-in levels. */
+const playableArb = fc
+  .tuple(replayArb, fc.constantFrom(...LEVEL_DATA.map((d) => d.id)))
+  .map(([replay, levelId]) => ({ ...replay, levelId }));
+
 describe("runReplay", () => {
-  test.prop([replayArb])("gives the same hash at every tick when a replay runs twice", (replay) => {
+  test.prop([playableArb])("gives the same hash at every tick when a replay runs twice", (replay) => {
     const first = runReplay(replay);
     expect(first).toHaveLength(replay.inputs.length);
     expect(runReplay(replay)).toEqual(first);
@@ -34,19 +49,39 @@ describe("runReplay", () => {
   it("hashes the state after each tick's step", () => {
     const replay: Replay = {
       simVersion: SIM_VERSION,
-      levelId: "l",
+      levelId: "test-room",
       seats: 2,
       inputs: [
         [INPUT.right, 0],
         [0, 0],
       ],
     };
-    const one = step(initState("l", 2), [INPUT.right, 0]);
-    expect(runReplay(replay)).toEqual([hashState(one), hashState(step(one, [0, 0]))]);
+    const room = levelById("test-room")!;
+    const one = step(room, initState(room, 2), [INPUT.right, 0]);
+    expect(runReplay(replay)).toEqual([hashState(one), hashState(step(room, one, [0, 0]))]);
+  });
+
+  it("starts from the replay's level", () => {
+    const steps = levelById("test-steps")!;
+    const start = replayStart({ simVersion: SIM_VERSION, levelId: "test-steps", seats: 3, inputs: [] });
+    expect(start.level).toBe(steps);
+    expect(start.state).toEqual(initState(steps, 3));
+  });
+
+  it("refuses a replay of a level this build does not know", () => {
+    expect(() => runReplay({ simVersion: SIM_VERSION, levelId: "harness", seats: 1, inputs: [] })).toThrow(
+      new ReplayError('unknown level "harness"'),
+    );
+  });
+
+  it("refuses a replay with more seats than its level has spawn points", () => {
+    expect(() => runReplay({ simVersion: SIM_VERSION, levelId: "test-room", seats: 9, inputs: [] })).toThrow(
+      new ReplayError("9 seats, the level has 8"),
+    );
   });
 
   it("refuses a replay recorded for another simVersion", () => {
-    expect(() => runReplay({ simVersion: SIM_VERSION + 1, levelId: "l", seats: 1, inputs: [] })).toThrow(
+    expect(() => runReplay({ simVersion: SIM_VERSION + 1, levelId: "test-room", seats: 1, inputs: [] })).toThrow(
       new ReplayError(`replay recorded for simVersion ${SIM_VERSION + 1}, the simulation is ${SIM_VERSION}`),
     );
   });

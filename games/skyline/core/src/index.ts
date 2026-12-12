@@ -1,8 +1,33 @@
 export * from "./fixed.ts";
+export * from "./world.ts";
+export {
+  type Button,
+  type ButtonData,
+  type CompileResult,
+  type Gate,
+  type GateData,
+  LEVEL_FORMAT_VERSION,
+  type Level,
+  type LevelData,
+  type LevelDataV0,
+  type LevelObject,
+  MAX_ID,
+  type ObjectData,
+  type PointData,
+  type RectData,
+  TILE,
+  TILE_CHARS,
+  type TileKind,
+  compileLevel,
+  migrateLevel,
+  migrateV0,
+} from "./level.ts";
+export { LEVEL_DATA, compileLevels, levelById } from "./levels/index.ts";
+export { type Moved, moveBody, overlapsSolid, solidAt } from "./collide.ts";
 export {
   INPUT,
   INPUT_MASK,
-  MAX_SEATS,
+  MAX_FALL_SPEED,
   SIM_VERSION,
   type SeatState,
   type SkylineState,
@@ -20,6 +45,7 @@ export {
   ReplayError,
   decodeReplay,
   encodeReplay,
+  replayStart,
   runReplay,
 } from "./replay.ts";
 export {

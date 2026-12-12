@@ -1,11 +1,15 @@
 # `@pet-game/skyline-core`
 
-The first game's functional core (working id `skyline` until [#61](https://github.com/AndriiZakopets/pet-game/issues/61) names the game): its simulation, the fixed-point math it runs on and the golden replay harness that proves it is deterministic. Pure code only ([engineering.md → Purity rules for core paths](../../../docs/standards/engineering.md#purity-rules-for-core-paths)); the game's rules are in its [design document](../../../docs/games/skyline/design.md).
+The first game's functional core (working id `skyline` until [#61](https://github.com/AndriiZakopets/pet-game/issues/61) names the game): its simulation, the fixed-point math it runs on, the runtime level format and the golden replay harness that proves it is deterministic. Pure code only ([engineering.md → Purity rules for core paths](../../../docs/standards/engineering.md#purity-rules-for-core-paths)); the game's rules are in its [design document](../../../docs/games/skyline/design.md).
 
 | File | What |
 |---|---|
 | `src/fixed.ts` | Q16.16 fixed-point numbers |
-| `src/sim.ts` | State, `step` (one 256 Hz tick), `hashState`. Until [#65](https://github.com/AndriiZakopets/pet-game/issues/65) and [#66](https://github.com/AndriiZakopets/pet-game/issues/66) `step` is a placeholder with no game rules |
+| `src/world.ts` | Fixed dimensions: tile, body, view, seats |
+| `src/level.ts` | The runtime level format, its migrations and `compileLevel` |
+| `src/levels/` | The levels as data, compiled by id (`levelById`); two test levels so far |
+| `src/collide.ts` | Bodies against solid tiles: `moveBody`, `overlapsSolid` |
+| `src/sim.ts` | State, `step` (one 256 Hz tick on a level), `hashState`. Until [#66](https://github.com/AndriiZakopets/pet-game/issues/66) `step` is a placeholder body step: walk, gravity, a plain jump, collision |
 | `src/replay.ts` | The replay format, its file encoding and `runReplay` |
 | `src/golden.ts` | Golden replay files: record, read, play and compare |
 | `replays/` | The golden replays and `record.ts`, which writes them |
@@ -30,9 +34,25 @@ Simulation numbers are `Fx`: **Q16.16 in a signed 32-bit integer**, so a value `
 - Use `toNumber` only for drawing, never as simulation input.
 - Plain `+`, `-` and `*` on `Fx` give a `number`, so the types catch most slips; use `add`, `sub`, `mulInt`.
 
+## Levels
+
+A level reaches the core as `LevelData`, plain JSON-shaped data with a `formatVersion` (now 1). However levels are authored ([#63](https://github.com/AndriiZakopets/pet-game/issues/63)), the authoring step emits this format. `compileLevel(data)` takes it as `unknown`, migrates an older version (`migrateLevel`; version 0 is the first draft layout, kept as the migration example) and returns `{ ok: true, level }` or `{ ok: false, problems }` with every problem it found, each naming its field.
+
+- **Coordinates:** whole pixels, y down, (0, 0) at the top-left. A point is a body's top-left corner. Tiles are 16 px, bodies 24 × 24 px, the view 32 × 18 tiles (`src/world.ts`).
+- **`tiles`:** rows top to bottom, one character per tile: `.` empty, `#` solid. Exactly 18 rows (a level is as high as the view) and 32 to 1,024 columns. The sides and top are walls; the bottom is open.
+- **`spawns`:** exactly 8, one per seat, which double as respawn points; **`respawns`:** more respawn points. At every camera position one of them must be in view (design.md → Falling out).
+- **`exit`:** the exit zone, a rectangle inside the level.
+- **`objects`:** `button` and `gate` (a gate lists the buttons that open it) as rectangles with unique ids, inside the level, off solid tiles and not overlapping each other. Their behaviour is [#70](https://github.com/AndriiZakopets/pet-game/issues/70).
+
+A field the format does not know (a misspelt `respwans`, say) is a problem too, at every level of the data.
+
+A change to the layout is a new `formatVersion` with a pure migration from the one before (`MIGRATIONS` in `src/level.ts`) and a test from a fixture of the old version.
+
+Collision (`moveBody`) moves a body along x, then y, visiting every tile column or row its leading edge enters and stopping it flush against the first solid one, so no speed tunnels through a tile. It takes moves of at most one view width a tick on each axis (`MAX_MOVE`) and throws a `RangeError` on a longer one. Property tests check that a body never overlaps a solid tile and that no fall speed passes a one-tile floor (`src/collide.test.ts`).
+
 ## Replays
 
-A replay is `{ simVersion, levelId, seats, inputs }`, where `inputs[t - 1][seat]` holds the input bits (`left` 1, `right` 2, `jump` 4, `interact` 8) that seat holds during tick `t`. On disk it is `ReplayData`: JSON with only the ticks where a seat's input changes, as `[tick, seat, input]`, and a `format` number for the file layout. `decodeReplay` accepts only the one canonical form and throws `ReplayError` on anything else.
+A replay is `{ simVersion, levelId, seats, inputs }`, where `inputs[t - 1][seat]` holds the input bits (`left` 1, `right` 2, `jump` 4, `interact` 8) that seat holds during tick `t`. On disk it is `ReplayData`: JSON with only the ticks where a seat's input changes, as `[tick, seat, input]`, and a `format` number for the file layout. `decodeReplay` accepts only the one canonical form and throws `ReplayError` on anything else. A replay plays on the built-in level its `levelId` names; `runReplay` throws `ReplayError` for a level this build does not know.
 
 A **golden replay** is a replay file plus `name` and `expected`: the state hash after the last tick and after every 256th tick (`checkpoints`, which show roughly where two runs start to differ). Every file in `replays/` is played on Node (`src/golden.test.ts`) and in the three browsers (`e2e/replays.spec.ts`); a hash that differs fails the test and names the replay.
 

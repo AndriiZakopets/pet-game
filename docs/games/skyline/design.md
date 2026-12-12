@@ -98,6 +98,7 @@ Recorded on [#260](https://github.com/AndriiZakopets/pet-game/issues/260) (2026-
 | 2026-12-12 | Restart: the host only. Minimum players: 2. |
 | 2026-12-12 | Players differ by colour only in the MVP (a departure from the accessibility baseline, below). |
 | 2026-12-12 | The demo level outline above. |
+| 2026-12-12 | World: tiles 16 px, bodies 24 × 24 px, view 32 × 18 tiles (512 × 288 px); launch tile kinds empty and solid ([#65](https://github.com/AndriiZakopets/pet-game/issues/65)). |
 
 ### Decided by the agent, owner to confirm
 
@@ -116,7 +117,7 @@ What the demo leaves to [#60](https://github.com/AndriiZakopets/pet-game/issues/
 - **Camera:** the edge behaviour in play, zoom, a vertical follow, auto-scroll levels.
 - **Scaling:** how levels adapt to the player count, `minPlayers`/`maxPlayers` per level, solvability proofs per count ([#80](https://github.com/AndriiZakopets/pet-game/issues/80)).
 - **Key and door:** one key or several, passing by touch, dropping on a fall ([#71](https://github.com/AndriiZakopets/pet-game/issues/71)).
-- **Crates** and the number of pushers, whether to show it ([#68](https://github.com/AndriiZakopets/pet-game/issues/68)); **moving platforms**, including ones that need N players ([#72](https://github.com/AndriiZakopets/pet-game/issues/72)); toggle buttons and one-way platforms.
+- **Crates** and the number of pushers, whether to show it ([#68](https://github.com/AndriiZakopets/pet-game/issues/68)); **moving platforms**, including ones that need N players ([#72](https://github.com/AndriiZakopets/pet-game/issues/72)); toggle buttons and one-way platforms ([#278](https://github.com/AndriiZakopets/pet-game/issues/278)).
 - **Respawn and restart:** checkpoints, self-respawn, restart rights beyond the host, a team restart as a mode.
 - **Progression:** level count at launch, level groups, level select, a time limit per level.
 - **Players:** a one-player minimum for practice, bots ([#81](https://github.com/AndriiZakopets/pet-game/issues/81)), quick messages ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)).

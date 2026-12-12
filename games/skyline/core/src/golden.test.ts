@@ -11,6 +11,7 @@ import {
   recordGolden,
   replayHashes,
 } from "./golden.ts";
+import { levelById } from "./levels/index.ts";
 import { type Replay, ReplayError } from "./replay.ts";
 import { INPUT, SIM_VERSION, TICK_HZ, hashState, initState } from "./sim.ts";
 
@@ -37,7 +38,7 @@ describe("golden replays in replays/ (Node)", () => {
 
 const replay: Replay = {
   simVersion: SIM_VERSION,
-  levelId: "l",
+  levelId: "test-room",
   seats: 1,
   inputs: Array.from({ length: 600 }, (_, t) => [t < 300 ? INPUT.right : INPUT.left]),
 };
@@ -87,7 +88,10 @@ describe("recordGolden and playGolden", () => {
   });
 
   it("hashes the initial state for an empty replay", () => {
-    expect(replayHashes({ ...replay, inputs: [] })).toEqual({ hash: hashState(initState("l", 1)), checkpoints: [] });
+    expect(replayHashes({ ...replay, inputs: [] })).toEqual({
+      hash: hashState(initState(levelById("test-room")!, 1)),
+      checkpoints: [],
+    });
   });
 });
 

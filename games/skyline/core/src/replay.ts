@@ -3,7 +3,9 @@
  * input sequence played through `step`, hashing the state after every tick. The same replay must
  * give the same hashes on Node and in every browser engine. Pure.
  */
-import { INPUT_MASK, MAX_SEATS, SIM_VERSION, hashState, initState, step } from "./sim.ts";
+import type { Level } from "./level.ts";
+import { levelById } from "./levels/index.ts";
+import { INPUT_MASK, MAX_SEATS, SIM_VERSION, type SkylineState, hashState, initState, step } from "./sim.ts";
 
 /** A replay in memory. */
 export interface Replay {
@@ -118,16 +120,29 @@ function fill(changes: readonly InputChange[], seats: number, ticks: number): nu
 }
 
 /**
- * Plays a replay from the start of its level and returns the state hash after every tick
- * (`hashes[t - 1]` after tick `t`). Throws `ReplayError` if it was recorded for another `simVersion`.
+ * The replay's level and the state it starts from. Throws `ReplayError` if it was recorded for
+ * another `simVersion`, for a level this build does not know or for more seats than the level has.
  */
-export function runReplay(replay: Replay): number[] {
+export function replayStart(replay: Replay): { readonly level: Level; readonly state: SkylineState } {
   if (replay.simVersion !== SIM_VERSION) {
     throw new ReplayError(`replay recorded for simVersion ${replay.simVersion}, the simulation is ${SIM_VERSION}`);
   }
-  let state = initState(replay.levelId, replay.seats);
+  const level = levelById(replay.levelId);
+  if (level === undefined) throw new ReplayError(`unknown level ${JSON.stringify(replay.levelId)}`);
+  if (replay.seats > level.spawns.length)
+    throw new ReplayError(`${replay.seats} seats, the level has ${level.spawns.length}`);
+  return { level, state: initState(level, replay.seats) };
+}
+
+/**
+ * Plays a replay from the start of its level and returns the state hash after every tick
+ * (`hashes[t - 1]` after tick `t`). Throws `ReplayError` as `replayStart` does.
+ */
+export function runReplay(replay: Replay): number[] {
+  const start = replayStart(replay);
+  let state = start.state;
   return replay.inputs.map((inputs) => {
-    state = step(state, inputs);
+    state = step(start.level, state, inputs);
     return hashState(state);
   });
 }
