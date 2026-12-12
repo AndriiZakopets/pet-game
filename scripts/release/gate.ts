@@ -6,8 +6,9 @@
 
 /**
  * The branch release-please keeps its Release PR on (ADR-0003 → Branches). It has no component
- * suffix only because release-please-config.json sets `separate-pull-requests: false` (17.12.0
- * would otherwise default to separate PRs for a single package, on `…--components--pet-game`).
+ * suffix because release-please-config.json sets `separate-pull-requests: false` (17.12.0 would
+ * otherwise default to separate PRs for a single package, on `…--components--<component>`) and
+ * `package-name: ""`, without which the merged PR on this branch is never tagged (#233).
  */
 export const RELEASE_PR_BRANCH = "release-please--branches--main";
 

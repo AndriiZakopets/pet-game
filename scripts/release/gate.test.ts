@@ -35,6 +35,20 @@ describe("release gate", () => {
     expect(config).toMatchObject({ "separate-pull-requests": false });
   });
 
+  it("lets release-please tag the Release PR it opens on that branch", () => {
+    // release-please 17.12.0 (build/src/strategies/base.js, buildRelease): a merged Release PR
+    // whose body names no component is tagged only if its branch's component (none, on
+    // release-please--branches--main) equals the package's branch component, which a node package
+    // takes from package.json's name ("pet-game") unless package-name is set. An empty
+    // package-name makes both empty (#233; PR #185 was skipped without it).
+    const config: unknown = JSON.parse(
+      readFileSync(new URL("../../release-please-config.json", import.meta.url), "utf8"),
+    );
+    expect(config).toMatchObject({
+      packages: { ".": { "package-name": "", "include-component-in-tag": false } },
+    });
+  });
+
   it("deploys a PR merge whose last CI run passed", () => {
     expect(decideGate(MERGE, [pr()], [run()])).toEqual({
       kind: "deploy",
