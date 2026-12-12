@@ -40,6 +40,7 @@
   "platform.room.copyFailed": "Couldn’t copy. Select the link and copy it yourself.",
   "platform.room.members": "Members",
   "platform.room.seats": "Seats taken: {taken, number} of {max, number}",
+  "platform.room.seat": "seat {number, number}",
   "platform.room.you": "you",
   "platform.room.host": "host",
   "platform.room.spectator": "spectator",

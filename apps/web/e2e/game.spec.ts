@@ -15,6 +15,7 @@ interface DrawnSquare {
   readonly x: number;
   readonly y: number;
   readonly ground: number;
+  readonly nickname: string | null;
 }
 
 function isSquare(value: unknown): value is DrawnSquare {
@@ -28,7 +29,9 @@ function isSquare(value: unknown): value is DrawnSquare {
     "y" in value &&
     typeof value.y === "number" &&
     "ground" in value &&
-    typeof value.ground === "number"
+    typeof value.ground === "number" &&
+    "nickname" in value &&
+    (value.nickname === null || typeof value.nickname === "string")
   );
 }
 
@@ -92,6 +95,8 @@ test("two players start the squares, and one jumps onto the other", async ({ bro
   for (const page of [host, guest]) {
     await expect(canvas(page)).toHaveAttribute("data-status", "playing", { timeout: 15_000 });
     await expect.poll(async () => (await squares(page)).map((s) => s.seat)).toEqual([0, 1]);
+    // Every player sees each square's nickname above it, from the room's member list.
+    await expect.poll(async () => (await squares(page)).map((s) => s.nickname)).toEqual(["Оля", "Андрій"]);
   }
   for (const page of [host, guest]) await expect(canvas(page)).toBeFocused();
 

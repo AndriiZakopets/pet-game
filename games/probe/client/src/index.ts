@@ -1,8 +1,9 @@
 /**
  * `probe-realtime`'s client bundle (ADR-0007 → `games/<id>/client`), loaded lazily by the web
  * shell once the room is in game: the `sync-realtime` client over the platform's link, the
- * keyboard, and a 2D canvas. The canvas's `data-squares` mirrors what is drawn, for tests and
- * debugging; `data-transport` names the game channel in use.
+ * keyboard, and a 2D canvas. Each square carries its seat number and, above it, its player's
+ * nickname. The canvas's `data-squares` mirrors what is drawn, for tests and debugging;
+ * `data-transport` names the game channel in use.
  */
 import { SUB } from "@pet-game/probe-core";
 import { probeRealtimeGame } from "@pet-game/probe-definition";
@@ -13,7 +14,17 @@ import {
   type RealtimeGameClient,
   type RealtimeLink,
 } from "@pet-game/sync-realtime/client";
-import { FIELD, SEAT_COLOURS, buttonOf, drawnSquares, texts } from "./view.ts";
+import {
+  FIELD,
+  LABEL_MAX_WIDTH,
+  type LabelBox,
+  SEAT_COLOURS,
+  buttonOf,
+  drawnSquares,
+  fitLabel,
+  placeLabels,
+  texts,
+} from "./view.ts";
 
 const SIZE = 40;
 
@@ -21,7 +32,14 @@ function createPeerConnection(): PeerConnectionLike {
   return new RTCPeerConnection();
 }
 
-function draw(context: CanvasRenderingContext2D, squares: ReturnType<typeof drawnSquares>, seat: number | null): void {
+const LABEL_FONT = "600 14px system-ui, sans-serif";
+
+function draw(
+  context: CanvasRenderingContext2D,
+  squares: ReturnType<typeof drawnSquares>,
+  seat: number | null,
+  nicknameOf: (seat: number) => string | null,
+): void {
   context.fillStyle = "#f8fafc";
   context.fillRect(0, 0, FIELD.width, FIELD.height);
   context.fillStyle = "#475569";
@@ -39,6 +57,34 @@ function draw(context: CanvasRenderingContext2D, squares: ReturnType<typeof draw
     }
     context.fillStyle = "#ffffff";
     context.fillText(String(square.seat + 1), square.x + SIZE / 2, square.y + SIZE / 2);
+  }
+  // Nicknames after every square, so a square standing on another never hides a name. `fillText`
+  // draws characters, so a nickname can never become markup; a light halo keeps it readable
+  // over the field and over another square.
+  context.font = LABEL_FONT;
+  context.textBaseline = "alphabetic";
+  context.lineJoin = "round";
+  context.lineWidth = 4;
+  context.strokeStyle = "#f8fafc";
+  context.fillStyle = "#0f172a";
+  const labels = new Map<number, string>();
+  const boxes: LabelBox[] = [];
+  for (const square of squares) {
+    const name = nicknameOf(square.seat);
+    if (name === null) continue;
+    const label = fitLabel(name, LABEL_MAX_WIDTH, (text) => context.measureText(text).width);
+    labels.set(square.seat, label);
+    boxes.push({
+      seat: square.seat,
+      centerX: square.x + SIZE / 2,
+      top: square.y,
+      width: context.measureText(label).width,
+    });
+  }
+  for (const { seat: taken, x, y } of placeLabels(boxes, FIELD.width)) {
+    const label = labels.get(taken) ?? "";
+    context.strokeText(label, x, y);
+    context.fillText(label, x, y);
   }
 }
 
@@ -94,9 +140,15 @@ function mount(
     canvas.dataset["transport"] = client.transport;
     if (drawn !== null) {
       const squares = drawnSquares(drawn.previous, drawn.current, drawn.alpha);
-      if (context !== null) draw(context, squares, link.seat);
+      if (context !== null) draw(context, squares, link.seat, (seat) => link.nicknameOf(seat));
       canvas.dataset["squares"] = JSON.stringify(
-        drawn.current.squares.map((s) => ({ seat: s.seat, x: s.x / SUB, y: s.y / SUB, ground: s.ground })),
+        drawn.current.squares.map((s) => ({
+          seat: s.seat,
+          x: s.x / SUB,
+          y: s.y / SUB,
+          ground: s.ground,
+          nickname: link.nicknameOf(s.seat),
+        })),
       );
     }
     frame = requestAnimationFrame(tick);

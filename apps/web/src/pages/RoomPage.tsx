@@ -1,5 +1,6 @@
 // The lobby, `/<locale>/rooms/<code>` (ADR-0017: the room page is the lobby): the room code, the
-// invite link, every member with host, you, spectator and away in text, and announcements of
+// invite link, every member with their seat number (the number the game draws), host, you,
+// spectator and away in text, and announcements of
 // changes in a live region (accessibility.md rule 6). The connection outlives a language switch:
 // the route element stays mounted while the locale segment changes (i18n.md rule 5).
 import { useEffect, useRef, useState } from "react";
@@ -184,6 +185,7 @@ function InGame(props: {
     <GameView
       gameId={room.gameId}
       seat={seat}
+      members={room.members}
       welcome={welcome}
       connection={connection}
       connected={connected}
@@ -300,6 +302,11 @@ function MemberItem(props: { readonly member: MemberView; readonly isHost: boole
       <span className="nickname" translate="no">
         {member.nickname}
       </span>
+      {member.seat !== null && (
+        <span className="tag seat">
+          <FormattedMessage id="platform.room.seat" values={{ number: member.seat + 1 }} />
+        </span>
+      )}
       {tags.map((id) => (
         <span key={id} className="tag">
           <FormattedMessage id={id} />

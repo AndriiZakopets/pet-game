@@ -9,7 +9,7 @@ import type { GameSignal, RealtimeConfig } from "@pet-game/sync-realtime";
 
 export type { GameClientTexts };
 
-/** The seat, the kit's settings from the server's `realtime` welcome, and the game channel. */
+/** The seat, the kit's settings from the server's `realtime` welcome, the players' nicknames and the game channel. */
 export interface RealtimeLink {
   /** The player's seat; `null` for a spectator. */
   readonly seat: number | null;
@@ -17,6 +17,12 @@ export interface RealtimeLink {
   readonly simVersion: number;
   /** The kit's tunables as the server sent them. */
   readonly config: RealtimeConfig;
+  /**
+   * The nickname of the player in `seat` now, from the room's member list, or `null` for an
+   * empty seat. Read it every frame: it follows joins and leaves without a remount. The server
+   * has validated it (`room-core`'s `normalizeNickname`); draw it as text only, never as markup.
+   */
+  nicknameOf(seat: number): string | null;
   /** Sends a game message over the control channel's WebSocket (binary frame). */
   sendReliable(bytes: Uint8Array<ArrayBuffer>): void;
   sendSignal(signal: GameSignal): void;

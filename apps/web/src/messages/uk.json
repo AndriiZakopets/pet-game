@@ -40,6 +40,7 @@
   "platform.room.copyFailed": "Не вдалося скопіювати. Виділіть посилання й скопіюйте його вручну.",
   "platform.room.members": "Учасники",
   "platform.room.seats": "Зайнято місць: {taken, number} з {max, number}",
+  "platform.room.seat": "місце {number, number}",
   "platform.room.you": "ви",
   "platform.room.host": "ведучий",
   "platform.room.spectator": "глядач",

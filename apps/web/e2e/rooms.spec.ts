@@ -45,6 +45,11 @@ function memberNames(page: Page) {
   return page.locator(".member-list .nickname");
 }
 
+/** The seat tag of seat `number` (1-based, as the game draws it). */
+function seatTag(number: number, locale: Locale = "uk"): string {
+  return MESSAGES[locale]["platform.room.seat"].replace("{number, number}", String(number));
+}
+
 function member(page: Page, nickname: string) {
   return page.locator(".member-list li").filter({ has: page.locator(".nickname", { hasText: nickname }) });
 }
@@ -83,6 +88,13 @@ test("one player creates a room, others join by code and by invite link, and eve
   await expect(friend).toHaveURL(`/uk/rooms/${code}`);
 
   for (const page of [host, guest, friend]) await expect(memberNames(page)).toHaveText(["Оля", "Андрій", "Sam"]);
+  // Each member shows their seat number, the number the game draws on their player.
+  for (const [name, seat] of [
+    ["Оля", 1],
+    ["Андрій", 2],
+    ["Sam", 3],
+  ] as const)
+    await expect(member(guest, name).locator(".seat")).toHaveText(seatTag(seat));
   await expect(member(friend, "Sam")).toContainText(uk["platform.room.you"]);
   await expect(member(friend, "Оля")).toContainText(uk["platform.room.host"]);
 
@@ -164,6 +176,19 @@ test("create needs a valid nickname", async ({ page }) => {
   await expect(nickname).toBeFocused();
   await expect(page.getByText(pattern(en["platform.play.nicknameInvalid"]))).toBeVisible();
   await expect(page).toHaveURL("/en/");
+});
+
+test("the nickname is kept across reloads and shows as text, markup and all", async ({ browser }) => {
+  const host = await newPlayer(browser);
+  const nickname = '<b>Оля</b> & "Sam"';
+  await createRoom(host, nickname);
+  await expect(memberNames(host)).toHaveText([nickname]);
+  await expect(host.locator(".member-list b")).toHaveCount(0);
+
+  // The browser keeps it: the home page asks no new name, the field shows the kept one.
+  await host.goto("/uk/");
+  await host.reload();
+  await expect(host.getByLabel(uk["platform.play.nickname"])).toHaveValue(nickname);
 });
 
 /** The focused element draws an outline of at least 2 CSS px (accessibility.md rule 1). */
