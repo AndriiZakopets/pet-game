@@ -5,7 +5,7 @@
  * drives a fixed-point velocity and position, only so that the golden replays exercise the
  * fixed-point module and the cross-engine check compares real arithmetic. The level format (#65)
  * and movement (#66) replace `SeatState`, `initState` and `step`; each change to what a replay plays
- * to bumps `SIM_VERSION` and re-records the goldens (`replays/README.md`).
+ * to bumps `SIM_VERSION` and re-records the goldens (README.md → When the simulation changes).
  */
 import { type Fx, add, clamp, divInt, fx, mul, mulInt, neg, perTick, ratio } from "./fixed.ts";
 
