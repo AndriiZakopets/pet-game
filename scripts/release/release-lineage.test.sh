@@ -6,7 +6,7 @@
 #   - the realtime candidate's simVersions come off its own image, or from REALTIME_SIM_VERSIONS
 #     (a promotion), and "" names none;
 #   - the web release carries the earlier release's archive and records it;
-#   - staging's smoke also plays a realtime game through the dark build (#197);
+#   - the smoke also plays a realtime game through the dark build (#197), in production too (#198);
 #   - form-b-rerelease.sh re-releases staging's room-server images under Form B to lift an unjudged
 #     hold, and refuses a failed one;
 #   - rollback-drill.sh re-releases them with the fault injected (drill.ts), and deploy.sh refuses
@@ -177,12 +177,13 @@ STANDARD="" WEB="" release 0
 check "a realtime-only release succeeds" grep -q '^staging now runs' "$tmp/out"
 check "a realtime-only release skips the realtime smoke" test "$(grep -c 'game=probe-realtime' "$tmp/calls")" = 0
 
-# A production release never plays a realtime game (#198), and takes staging's simVersions as
-# promote.sh passes them, without running the image.
+# A production release also plays a realtime game through the dark build, with no canary (#198),
+# and takes staging's simVersions as promote.sh passes them, without running the image.
 sed 's/"lineage": "staging"/"lineage": "production"/' "$tmp/start.json" > "$tmp/bucket/production.json"
 REALTIME_SIM_VERSIONS='{"probe-realtime":3}' release 0 production
 check "a production release succeeds" grep -q '^production now runs' "$tmp/out"
-check "a production release skips the realtime smoke" test "$(grep -c 'game=probe-realtime' "$tmp/calls")" = 0
+check "a production release plays a realtime game through the dark build (#198)" grep -q -- '--game=probe-realtime$' "$tmp/calls"
+check "a production release runs no canary" test "$(grep -c -- '--repeat-for=' "$tmp/calls")" = 0
 check "a production release does not read simVersions off the image" test "$(grep -c '^sim-versions' "$tmp/calls")" = 0
 check "a production release records staging's simVersions" test "$(field "$tmp/bucket/production.json" 'deployables.room-server-realtime.simVersions.probe-realtime')" = 3
 
