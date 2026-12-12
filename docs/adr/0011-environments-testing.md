@@ -122,7 +122,7 @@ Facts from the research: node-datachannel has Windows prebuilds; the Firestore e
 | `compat`: live N-1 + deploy-during-game Form A | `pnpm test:release` | | | room server, sync kit, `room-protocol`, `room-core`, transport or game definition affected | | | |
 | Preview deploy | | | | a deployable affected | | | |
 | e2e Chromium (ADR-0027: the full suite on the in-runner stack; a smaller spec of headers, CSP and two players in a room on the preview): flows, axe, keyboard, locale switch, pseudo-locales, browser replay, bot smoke, log artifact | against local | | | `web`, game client or room server affected | | | |
-| Deploy dark + bot smoke | | | | | ✓ | ✓ (realtime only if the VM is running) | |
+| Deploy dark + bot smoke | | | | | ✓ | ✓ (realtime too, waking a stopped VM; 2026-12-12, [#198](https://github.com/AndriiZakopets/pet-game/issues/198)) | |
 | Deploy-during-game Form B + 5-minute bot canary | | | | | room server in release | | |
 | e2e Firefox + WebKit | optional | | | | `web` or game client in release | | |
 | Web smoke + axe on the prepared release | | | | | | `web` in release | |
@@ -284,3 +284,4 @@ N-1 is what production runs for that deployable (`production.json`); before the 
 - 2026-12-10, Form B built in #142 (note under Deploy-during-game test): bots on staging's N through `release-lineage.sh`, assertions 1–4 from the bots' side, 5-minute deadline from the release's end.
 - 2026-12-10, amended by the owner ([#202](https://github.com/AndriiZakopets/pet-game/issues/202)): per-PR previews switched off behind one switch in `ci.yml` (notes under Previews and GitHub Actions); the CI-budget rule holds for everything else.
 - 2026-12-11, amended by the owner ([#216](https://github.com/AndriiZakopets/pet-game/issues/216)): the repository is public; per-PR previews on again, fork PRs never get one (notes under Previews and GitHub Actions).
+- 2026-12-12, amended in [#198](https://github.com/AndriiZakopets/pet-game/issues/198): the production stage runs the realtime smoke too, starting a stopped VM (test matrix row "Deploy dark + bot smoke"); before, it ran only if the VM was running.
