@@ -50,32 +50,60 @@ export interface StartedPart {
 }
 
 /**
+ * Starting a part again in a new room when its run ends or fails before its bots play, while less
+ * than `budgetMs` has passed since its first start. The standard pool gives up on a stopped realtime
+ * VM after 90 s (`start-failed`), and a cold boot can take longer (release runs 48859432693 and
+ * 48864465406, #223); the next room finds the VM up.
+ */
+export interface StartRetry {
+  readonly budgetMs: number;
+  readonly retryMs: number;
+  readonly now: () => number;
+}
+
+/**
  * Starts the parts one after another, `spacingMs` apart, each once the one before plays (or failed).
- * A part whose run ends or fails before its bots play is a problem, never an exception: the release
- * must run anyway, and the bots are judged after it.
+ * A part whose run ends or fails before its bots play is started again within `retry`; after that it
+ * is a problem, never an exception: the release must run anyway, and the bots are judged after it.
  */
 export async function startParts<T extends StartedPart>(
   parts: readonly Part[],
   start: (part: Part) => T,
   wait: (ms: number) => Promise<void>,
   spacingMs: number,
+  retry: StartRetry = { budgetMs: 0, retryMs: 0, now: () => 0 },
 ): Promise<{ running: Map<Part, T>; playing: Part[]; notStarted: Map<Part, string> }> {
   const running = new Map<Part, T>();
   const playing: Part[] = [];
   const notStarted = new Map<Part, string>();
   for (const part of parts) {
     if (running.size > 0) await wait(spacingMs);
-    const started = start(part);
-    running.set(part, started);
-    const failure = await Promise.race([
-      started.playing.then(() => null),
-      started.run.then(
-        () => "their run ended",
-        (error: unknown) => `their run failed: ${error instanceof Error ? error.message : String(error)}`,
-      ),
-    ]);
-    if (failure === null) playing.push(part);
-    else notStarted.set(part, `the ${part} bots did not start playing on staging's N (infrastructure): ${failure}`);
+    const first = retry.now();
+    const failures: string[] = [];
+    for (;;) {
+      const started = start(part);
+      running.set(part, started);
+      const failure = await Promise.race([
+        started.playing.then(() => null),
+        started.run.then(
+          (summary) => `their run ended${summary.problems.length > 0 ? ` (${summary.problems.join("; ")})` : ""}`,
+          (error: unknown) => `their run failed: ${error instanceof Error ? error.message : String(error)}`,
+        ),
+      ]);
+      if (failure === null) {
+        playing.push(part);
+        break;
+      }
+      failures.push(failure);
+      if (retry.now() + retry.retryMs - first >= retry.budgetMs) {
+        notStarted.set(
+          part,
+          `the ${part} bots did not start playing on staging's N (infrastructure): ${failures.join("; then ")}`,
+        );
+        break;
+      }
+      await wait(retry.retryMs);
+    }
   }
   return { running, playing, notStarted };
 }

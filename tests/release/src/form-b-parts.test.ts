@@ -124,6 +124,61 @@ describe("startParts", () => {
   });
 });
 
+/** A part's bots whose run ended before they played, with these problems. */
+function ended(problems: string[]) {
+  return { run: Promise.resolve({ ...SUMMARY, problems }), playing: never };
+}
+
+describe("startParts with a retry (#223)", () => {
+  it("starts a part again in a new room when its run ends before it plays, and lists it once it plays", async () => {
+    let clock = 0;
+    const waits: number[] = [];
+    let attempts = 0;
+    const result = await startParts(
+      ["realtime"],
+      () => {
+        attempts += 1;
+        clock += 91_000; // the standard pool's 90 s wait for a stopped VM, then `start-failed`
+        return attempts === 1 ? ended(["bot 1: error start-failed"]) : { run: never, playing: Promise.resolve() };
+      },
+      async (ms) => {
+        waits.push(ms);
+        clock += ms;
+      },
+      20_000,
+      { budgetMs: 240_000, retryMs: 5_000, now: () => clock },
+    );
+    expect(attempts).toBe(2);
+    expect(waits).toEqual([5_000]);
+    expect(result.playing).toEqual(["realtime"]);
+    expect(result.notStarted).toEqual(new Map());
+  });
+
+  it("stops once the budget is spent, and says why each attempt ended", async () => {
+    let clock = 0;
+    let attempts = 0;
+    const result = await startParts(
+      ["realtime"],
+      () => {
+        attempts += 1;
+        clock += 91_000;
+        return ended([`bot 1: error start-failed (${attempts})`]);
+      },
+      async (ms) => {
+        clock += ms;
+      },
+      0,
+      { budgetMs: 240_000, retryMs: 5_000, now: () => clock },
+    );
+    expect(attempts).toBe(3); // 91 s, 187 s, then 283 s: past 240 s
+    expect(result.notStarted.get("realtime")).toBe(
+      "the realtime bots did not start playing on staging's N (infrastructure): " +
+        "their run ended (bot 1: error start-failed (1)); then their run ended (bot 1: error start-failed (2)); " +
+        "then their run ended (bot 1: error start-failed (3))",
+    );
+  });
+});
+
 describe("arrivedAt", () => {
   const B = "https://b";
 

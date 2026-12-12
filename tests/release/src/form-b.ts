@@ -55,8 +55,13 @@ export const LINEAGE = "staging";
 const DEADLINE_MS = 300_000;
 export const PLAY_AFTER_MS = 10_000;
 export const MAX_RESUME_GAP_MS = 2_000;
-/** The realtime room starts once the standard pool has started the VM, which may be stopped. */
+/**
+ * The realtime room starts once the standard pool has started the VM, which may be stopped. The pool
+ * waits 90 s for it (`start-failed` after), so a part whose start fails is started again in a new
+ * room, `START_RETRY_MS` later, while less than this has passed (form-b-parts.ts → startParts).
+ */
 const START_TIMEOUT_MS = 240_000;
+const START_RETRY_MS = 5_000;
 /**
  * Between the parts' starts: staging keeps the standard pool's join limit (10 a minute per IP,
  * refilled evenly; packages/room-server/src/limits.ts), and the parts join 4 + 7 times from the runner.
@@ -245,6 +250,7 @@ async function main(commit: string, command: readonly string[]): Promise<number>
         (part) => startPart(part, mainUrl, stop.signal, log, hosts),
         (ms) => sleep(ms),
         PART_SPACING_MS,
+        { budgetMs: START_TIMEOUT_MS, retryMs: START_RETRY_MS, now: Date.now },
       );
       log(`bots playing on N: ${bots.playing.join(", ") || "none"}; releasing`);
       return bots.playing;
