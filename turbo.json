@@ -19,6 +19,17 @@
       "outputs": ["dist/**"],
       "cache": false,
       "passThroughEnv": ["GITHUB_SHA"]
+    },
+    "@pet-game/scripts#test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/*/package.json",
+        "$TURBO_ROOT$/packages/*/package.json",
+        "$TURBO_ROOT$/packages/*/lint-fixtures/**",
+        "$TURBO_ROOT$/games/*/*/package.json",
+        "$TURBO_ROOT$/games/*/*/lint-fixtures/**"
+      ],
+      "outputs": []
     }
   }
 }
