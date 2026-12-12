@@ -31,6 +31,7 @@ Numbers marked *tuned* are set in the task that builds the rule; constants live 
 ### Movement and jump
 
 - Fixed 256 Hz tick ([ADR-0005](../../adr/0005-netcode-model.md)); run with acceleration and friction, variable jump height (releasing early cuts the jump), gravity with a terminal speed (*tuned*).
+- Starting values ([#66](https://github.com/AndriiZakopets/pet-game/issues/66), `games/skyline/core/src/tuning.ts`; owner to confirm in play): run 180 px/s, reached in about 0.08 s on the ground; gravity 1,800 px/s²; terminal fall 720 px/s; jump 540 px/s, an 81 px apex; a tap jumps about 11 px. With the 6 px step-up, one jump lands on a ledge up to 87 px above the feet, and up to 111 px from a carrier's head (see the ledge in the demo level).
 - Assists, with the values the owner approved in play ([research 001 → Stacks and jump rules](../../research/001-netcode-architecture.md#stacks-and-jump-rules-owner-requests)): corner correction and step-up up to 6 px, jump buffer 100 ms, coyote time 80 ms.
 - No two bodies overlap; players are solid to each other.
 
@@ -60,9 +61,9 @@ Numbers marked *tuned* are set in the task that builds the rule; constants live 
 ### Camera
 
 - One **shared camera**, the same on the server and every screen. It is part of the authoritative state and the snapshot (owner decision, [#60](https://github.com/AndriiZakopets/pet-game/issues/60); built in [#66](https://github.com/AndriiZakopets/pet-game/issues/66)).
-- It moves horizontally only; levels are as high as the view. It follows the mean x of the players' bodies, at a capped speed (*tuned*), clamped to the level's ends.
+- It moves horizontally only; levels are as high as the view. It follows the mean x of the players' bodies, at a capped speed (360 px/s, twice the run speed), clamped to the level's ends.
 - Players cannot leave its view: a player at an edge is held at the bound.
-- **Pulling in opposite directions:** while players are held at both edges, the camera holds still. It also holds rather than push a player into a solid tile.
+- **The camera never pushes a player.** It goes only as far as keeps every body in view, so a player at one edge holds it, and the others are held at the opposite edge until that player moves. Hence, while players are held at both edges, the camera holds still, and it never pushes anyone into a solid tile.
 
 ## Demo level
 
@@ -71,7 +72,7 @@ About two screens wide and one high; the same layout for 2 to 8 players, no coun
 1. **Start:** a flat floor on the left with eight spawn points.
 2. **Pit:** a gap one jump wide. Falling in respawns the player.
 3. **Gate:** past the pit, on the floor, a door as high as the view, so nothing can jump over it. It closes the way to the exit side.
-4. **Ledge:** a shelf on the near side of the gate, holding **button 1**. Its top is out of reach of one jump from the floor but within one jump from a carrier's head. A player on it can step off toward the floor on the near side.
+4. **Ledge:** a shelf on the near side of the gate, holding **button 1**. Its top is out of reach of one jump from the floor but within one jump from a carrier's head: 88 to 111 px above the floor with the starting values (one jump reaches 87 px with the step-up, 111 px from a carrier's head; [#66](https://github.com/AndriiZakopets/pet-game/issues/66)). On the 16 px grid that is a top 96 px (6 tiles) above the floor. A player on it can step off toward the floor on the near side.
 5. **Button 2:** on the floor just beyond the gate.
 6. **Exit:** at the far right, one exit zone big enough for eight bodies.
 
@@ -103,7 +104,8 @@ Recorded on [#260](https://github.com/AndriiZakopets/pet-game/issues/260) (2026-
 ### Decided by the agent, owner to confirm
 
 - Respawn after about 1 s at the in-view respawn point nearest the camera's centre; no lives; results count respawns.
-- Camera holds while players are at both edges; it never pushes a player into a solid tile.
+- Camera holds while players are at both edges; it never pushes a player into a solid tile. Built as: the camera never pushes a player at all ([#66](https://github.com/AndriiZakopets/pet-game/issues/66)).
+- The movement values and the camera speed above ([#66](https://github.com/AndriiZakopets/pet-game/issues/66)), to re-tune by play.
 - Finishing the level ends the game (Ended, with the results); a rematch replays it.
 - A disconnected player inside the seat hold still counts at the exit; a vacated seat does not (the rule of [#73](https://github.com/AndriiZakopets/pet-game/issues/73), to revisit after play).
 - The level layout: the gate sits on the floor and the ledge beside it, so a rider on the ledge and a carrier on the floor can each hold a button for the other (changed in review of the first outline, which a two-player group could not solve under the stacking rules).

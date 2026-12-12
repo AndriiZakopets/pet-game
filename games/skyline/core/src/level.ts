@@ -407,6 +407,14 @@ function checkLevel(data: LevelData, grid: Grid, problems: string[]): void {
       if (overlaps(bodyAt(p), bodyAt(q))) problems.push(`spawns[${i}]: overlaps spawns[${j}]`);
     });
   });
+  // Players cannot leave the camera's view (design.md → Camera), so every seat starts inside one.
+  const xs = data.spawns.map((p) => p.x);
+  const spread = Math.max(...xs) + BODY_PX - Math.min(...xs);
+  if (spread > VIEW_WIDTH_PX) {
+    problems.push(
+      `spawns: ${spread} px from the leftmost body's left edge to the rightmost's right edge; they fit in one view (${VIEW_WIDTH_PX} px)`,
+    );
+  }
   data.respawns.forEach((p, i) => placePoint(p, `respawns[${i}]`));
   if (!inside(grid, data.exit)) problems.push("exit: outside the level");
   checkObjects(grid, data.objects, problems);

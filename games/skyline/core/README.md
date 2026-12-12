@@ -9,7 +9,11 @@ The first game's functional core (working id `skyline` until [#61](https://githu
 | `src/level.ts` | The runtime level format, its migrations and `compileLevel` |
 | `src/levels/` | The levels as data, compiled by id (`levelById`); two test levels so far |
 | `src/collide.ts` | Bodies against solid tiles: `moveBody`, `overlapsSolid` |
-| `src/sim.ts` | State, `step` (one 256 Hz tick on a level), `hashState`. Until [#66](https://github.com/AndriiZakopets/pet-game/issues/66) `step` is a placeholder body step: walk, gravity, a plain jump, collision |
+| `src/input.ts` | The input bits: `left`, `right`, `jump`, `interact` |
+| `src/tuning.ts` | Every movement and camera constant in one per-second table (`TUNING`) and its per-tick conversion (`tickTuning`) |
+| `src/movement.ts` | One body's tick (`stepBody`): running, jumping, falling and the jump assists |
+| `src/camera.ts` | The shared camera: `initCamera`, `stepCamera`, `viewSpan` |
+| `src/sim.ts` | State, `step` (one 256 Hz tick on a level: every body, then the camera), `hashState` |
 | `src/replay.ts` | The replay format, its file encoding and `runReplay` |
 | `src/golden.ts` | Golden replay files: record, read, play and compare |
 | `replays/` | The golden replays and `record.ts`, which writes them |
@@ -40,7 +44,7 @@ A level reaches the core as `LevelData`, plain JSON-shaped data with a `formatVe
 
 - **Coordinates:** whole pixels, y down, (0, 0) at the top-left. A point is a body's top-left corner. Tiles are 16 px, bodies 24 × 24 px, the view 32 × 18 tiles (`src/world.ts`).
 - **`tiles`:** rows top to bottom, one character per tile: `.` empty, `#` solid. Exactly 18 rows (a level is as high as the view) and 32 to 1,024 columns. The sides and top are walls; the bottom is open.
-- **`spawns`:** exactly 8, one per seat, which double as respawn points; **`respawns`:** more respawn points. At every camera position one of them must be in view (design.md → Falling out).
+- **`spawns`:** exactly 8, one per seat, which double as respawn points, all inside one view (from the leftmost body's left edge to the rightmost's right edge at most 512 px), since players cannot leave the camera's view; **`respawns`:** more respawn points. At every camera position one of them must be in view (design.md → Falling out).
 - **`exit`:** the exit zone, a rectangle inside the level.
 - **`objects`:** `button` and `gate` (a gate lists the buttons that open it) as rectangles with unique ids, inside the level, off solid tiles and not overlapping each other. Their behaviour is [#70](https://github.com/AndriiZakopets/pet-game/issues/70).
 
@@ -49,6 +53,15 @@ A field the format does not know (a misspelt `respwans`, say) is a problem too, 
 A change to the layout is a new `formatVersion` with a pure migration from the one before (`MIGRATIONS` in `src/level.ts`) and a test from a fixture of the old version.
 
 Collision (`moveBody`) moves a body along x, then y, visiting every tile column or row its leading edge enters and stopping it flush against the first solid one, so no speed tunnels through a tile. It takes moves of at most one view width a tick on each axis (`MAX_MOVE`) and throws a `RangeError` on a longer one. Property tests check that a body never overlaps a solid tile and that no fall speed passes a one-tile floor (`src/collide.test.ts`).
+
+## Movement and the camera
+
+Each tick `step` runs every seat's body (`stepBody`), then the camera (`stepCamera`). The rules are in [design.md → Movement and jump](../../../docs/games/skyline/design.md#movement-and-jump) and [→ Camera](../../../docs/games/skyline/design.md#camera); the order inside a body's tick is in the comment at the top of `src/movement.ts`.
+
+- **Constants:** only in `TUNING` (`src/tuning.ts`), in px/s, px/s², px and ms; `tickTuning(hz)` converts them once (`TICK_TUNING` at 256 Hz). A test runs a jump at 128 and 256 Hz and finds the apex within 1 px, so a tick-rate change is a `SIM_VERSION` bump and a re-tune.
+- **Timers in state:** a seat's `coyote` and `buffer` count ticks, so a snapshot carries them and every screen agrees.
+- **Camera:** `state.camera.x` is the view's left edge. It heads for the players' mean x at a capped speed, inside the level and never so far that a body leaves the view; bodies are held between `viewSpan(camera)`'s bounds.
+- **Falling out:** until [#73](https://github.com/AndriiZakopets/pet-game/issues/73), a body far below the level is put back at once on the in-view respawn point nearest the camera's centre (`respawnPoint`).
 
 ## Replays
 

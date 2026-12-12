@@ -284,6 +284,22 @@ describe("compileLevel: a respawn point in view at every camera position (design
   });
 });
 
+describe("compileLevel: spawn points in one view (design.md → Camera)", () => {
+  const wide = { ...base, tiles: floor(2 * VIEW_COLS), respawns: [{ x: 720, y: 248 }] };
+  const spreadTo = (x: number) => ({ ...wide, spawns: [...base.spawns.slice(0, 7), { x, y: 248 }] });
+
+  it("accepts spawn points that span exactly one view", () => {
+    // The first body's left edge is at 8 px: a last one at 496 px ends at 520 px, 512 px later.
+    expect(problemsOf(spreadTo(496))).toEqual([]);
+  });
+
+  it("refuses spawn points one pixel wider than the view", () => {
+    expect(problemsOf(spreadTo(497))).toEqual([
+      "spawns: 513 px from the leftmost body's left edge to the rightmost's right edge; they fit in one view (512 px)",
+    ]);
+  });
+});
+
 describe("formatVersion and migration", () => {
   const v0: LevelDataV0 = {
     formatVersion: 0,
