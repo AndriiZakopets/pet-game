@@ -28,7 +28,7 @@ One line per domain term: the preferred word, what it means here, the words to a
 ## Room lifecycle
 
 - **Lobby → Starting → InGame ⇄ Intermission → Ended → Closed** — the states of `room-core`'s pure room state machine; written capitalized. → [ADR-0017](adr/0017-platform-room-runtime.md)
-- **Starting** — between Lobby and InGame for a realtime-pool game: waits for the VM if it is not ready yet, then the start hand-off; back to Lobby with an error after the 90 s timeout. Avoid: loading, booting. → [ADR-0017](adr/0017-platform-room-runtime.md), [ADR-0007](adr/0007-runtime-and-deploys.md)
+- **Starting** — between Lobby and InGame for a realtime-pool game: waits for the VM if it is not ready yet (host ready), then the start hand-off; back to Lobby with an error after the 90 s timeout, or with none when the host cancels before host ready. The lobby is frozen meanwhile: no kick, no host transfer. Avoid: loading, booting. → [ADR-0017](adr/0017-platform-room-runtime.md), [ADR-0007](adr/0007-runtime-and-deploys.md)
 - **Intermission** — the state between rounds or levels; always a safe point. Avoid: pause, break. → [ADR-0017](adr/0017-platform-room-runtime.md)
 - **safe point** — a moment where the game's `isSafePoint(state)` is true (Intermission always); the only time a room may migrate, and when its room record is written. Avoid: checkpoint, save point. → [ADR-0017](adr/0017-platform-room-runtime.md), [live-compatibility](standards/live-compatibility.md)
 - **draining** — a room's flag, and a process's mode once the release manifest names a newer build for its pool: no new joiners; rooms migrate at their next safe point. Avoid: shutting down. → [ADR-0017](adr/0017-platform-room-runtime.md), [ADR-0007](adr/0007-runtime-and-deploys.md)
