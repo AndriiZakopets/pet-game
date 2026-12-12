@@ -1,6 +1,2 @@
-import type { BuildLabel } from "./build-info.ts";
-
-declare global {
-  /** The build's footer label, baked into the bundle by vite.config.ts (`define`). */
-  const BUILD_LABEL: BuildLabel;
-}
+/** The build's footer name (the short commit), baked into the bundle by vite.config.ts (`define`). */
+declare const BUILD_NAME: string;

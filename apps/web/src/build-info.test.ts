@@ -1,57 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { resolveBuildLabel } from "./build-info.ts";
+import { buildName } from "./build-info.ts";
 
 const COMMIT = "908b0570a1b2c3d4e5f60718293a4b5c6d7e8f90";
+const base = { command: "build", env: {}, gitCommit: COMMIT } as const;
 
-describe("resolveBuildLabel", () => {
-  it("names the release version on a Release PR commit", () => {
-    expect(resolveBuildLabel({ packageVersion: "0.1.4", commit: COMMIT, release: true, serve: false })).toEqual({
-      kind: "release",
-      version: "v0.1.4",
-    });
+describe("buildName", () => {
+  it("is the short commit", () => {
+    expect(buildName(base)).toBe("908b057");
   });
 
-  it("names the short commit on every other build", () => {
-    expect(resolveBuildLabel({ packageVersion: "0.1.3", commit: COMMIT, release: false, serve: false })).toEqual({
-      kind: "build",
-      build: "908b057",
-    });
+  it("marks the dev server", () => {
+    expect(buildName({ ...base, command: "serve" })).toBe("908b057-dev");
   });
 
-  it("marks a dev-server build, even when the release flag is set", () => {
-    expect(resolveBuildLabel({ packageVersion: "0.1.3", commit: COMMIT, release: false, serve: true })).toEqual({
-      kind: "build",
-      build: "908b057-dev",
-    });
-    expect(resolveBuildLabel({ packageVersion: "0.1.4", commit: COMMIT, release: true, serve: true })).toEqual({
-      kind: "build",
-      build: "908b057-dev",
-    });
+  it("takes the commit from git, else from GITHUB_SHA, else says `unknown`", () => {
+    const sha = "ABCDEF0123456789abcdef0123456789abcdef01";
+    expect(buildName({ ...base, env: { GITHUB_SHA: sha } })).toBe("908b057");
+    expect(buildName({ ...base, gitCommit: undefined, env: { GITHUB_SHA: sha } })).toBe("abcdef0");
+    expect(buildName({ ...base, gitCommit: undefined })).toBe("unknown");
+    expect(buildName({ ...base, gitCommit: undefined, command: "serve" })).toBe("unknown-dev");
   });
 
-  it("says `unknown` when there is no usable commit (no git, a tarball)", () => {
-    for (const commit of [undefined, "", "not a commit", "HEAD"])
-      expect(resolveBuildLabel({ packageVersion: "0.1.3", commit, release: false, serve: false })).toEqual({
-        kind: "build",
-        build: "unknown",
-      });
+  it("ignores anything that is not a commit", () => {
+    for (const gitCommit of ["", "not a commit", "HEAD", "908b05"])
+      expect(buildName({ ...base, gitCommit })).toBe("unknown");
   });
 
   it("accepts an abbreviated commit of at least 7 characters", () => {
-    expect(resolveBuildLabel({ packageVersion: "0.1.3", commit: "908B057", release: false, serve: false })).toEqual({
-      kind: "build",
-      build: "908b057",
-    });
-    expect(resolveBuildLabel({ packageVersion: "0.1.3", commit: "908b05", release: false, serve: false })).toEqual({
-      kind: "build",
-      build: "unknown",
-    });
-  });
-
-  it("fails a release build whose version is not X.Y.Z, instead of showing a wrong one", () => {
-    for (const packageVersion of ["", "0.1", "v0.1.4", "0.1.4-rc.1", "latest"])
-      expect(() => resolveBuildLabel({ packageVersion, commit: COMMIT, release: true, serve: false })).toThrow(
-        /release build/,
-      );
+    expect(buildName({ ...base, gitCommit: "908B057" })).toBe("908b057");
   });
 });

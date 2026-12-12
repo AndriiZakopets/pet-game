@@ -18,7 +18,7 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/licenses/**", "$TURBO_ROOT$/scripts/setup/pnpm.ts"],
       "outputs": ["dist/**"],
       "cache": false,
-      "passThroughEnv": ["RELEASE_BUILD", "GITHUB_SHA"]
+      "passThroughEnv": ["GITHUB_SHA"]
     }
   }
 }

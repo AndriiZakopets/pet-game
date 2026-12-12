@@ -33,13 +33,10 @@ async function textInScript(page: Page, script: string): Promise<string[]> {
   }, script);
 }
 
-/** The footer names the build: a version (`v0.1.4`) or a commit (`908b057`, `908b057-dev`), with the locale's wording. */
+/** The footer names the build: a commit (`908b057`, `908b057-dev`, or `unknown` without git), with the locale's wording. */
 function footerPattern(locale: keyof typeof MESSAGES): RegExp {
-  const word = (id: "platform.footer.release" | "platform.footer.build", value: string) =>
-    MESSAGES[locale][id].replace(/\{\w+\}/, value);
-  return new RegExp(
-    `^(?:${word("platform.footer.release", "v\\d+\\.\\d+\\.\\d+")}|${word("platform.footer.build", "(?:[0-9a-f]{7}|unknown)(?:-dev)?")})$`,
-  );
+  const commit = "(?:[0-9a-f]{7}|unknown)(?:-dev)?";
+  return new RegExp(`^${MESSAGES[locale]["platform.footer.build"].replace(/\{\w+\}/, commit)}$`);
 }
 
 async function expectShellIn(page: Page, locale: keyof typeof MESSAGES) {

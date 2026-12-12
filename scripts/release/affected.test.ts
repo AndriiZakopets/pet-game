@@ -25,33 +25,14 @@ describe("affected deployables", () => {
     expect(affectedDeployables(changed)).toEqual(["room-server-realtime"]);
   });
 
-  it("skips release-please's own files, so a Release PR commit releases only the web (it carries the version)", () => {
+  it("skips release-please's own files, so a Release PR commit releases nothing", () => {
     const release = input({
       changedFiles: ["CHANGELOG.md", ".release-please-manifest.json", "package.json"],
       versionOnlyPackageJson: true,
-      // Turborepo is not asked for a Release PR commit (affected-cli.ts), but its answer must not matter.
       turboAffected: ["@pet-game/web", "@pet-game/room-server-standard"],
     });
-    expect(affectedDeployables(release)).toEqual(["web"]);
-    expect(affectedDeployables({ ...release, turboAffected: [] })).toEqual(["web"]);
+    expect(affectedDeployables(release)).toEqual([]);
     expect(affectedDeployables({ ...release, versionOnlyPackageJson: false })).toEqual(["web", "room-server-standard"]);
-  });
-
-  it("releases nothing when release-please's files change without a version bump", () => {
-    expect(
-      affectedDeployables(
-        input({ changedFiles: ["CHANGELOG.md", ".release-please-manifest.json"], versionOnlyPackageJson: false }),
-      ),
-    ).toEqual([]);
-  });
-
-  it("adds the web to what the changes since staging's commit affect", () => {
-    const merged = input({
-      changedFiles: ["CHANGELOG.md", "package.json", "packages/room-server/src/server.ts"],
-      versionOnlyPackageJson: true,
-      turboAffected: ["@pet-game/room-server-standard"],
-    });
-    expect(affectedDeployables(merged)).toEqual(["web", "room-server-standard"]);
   });
 
   it("adds build inputs outside the package graph", () => {

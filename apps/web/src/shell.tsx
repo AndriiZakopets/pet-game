@@ -6,7 +6,6 @@ import { useEffect } from "react";
 import { I18nProvider } from "react-aria-components";
 import { FormattedMessage, IntlProvider } from "react-intl";
 import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router";
-import type { BuildLabel } from "./build-info.ts";
 import { MESSAGES } from "./messages.ts";
 import { LanguageSelect } from "./LanguageSelect.tsx";
 import { DEFAULT_LOCALE, isLocale, localizedPath, pickLocale } from "./locales.ts";
@@ -37,7 +36,7 @@ function LocaleLayout() {
           <Outlet />
         </main>
         <footer className="site-footer">
-          <BuildStamp label={BUILD_LABEL} />
+          <BuildStamp build={BUILD_NAME} />
         </footer>
       </I18nProvider>
     </IntlProvider>
@@ -45,15 +44,11 @@ function LocaleLayout() {
 }
 
 /**
- * Which build runs: the release version or the commit. The value is an identifier, not prose, so
- * it is marked `translate="no"` and keeps its script in both locales (i18n.md).
+ * Which build runs: the commit. The value is an identifier, not prose, so it is marked
+ * `translate="no"` and keeps its script in both locales (i18n.md).
  */
-function BuildStamp({ label }: { readonly label: BuildLabel }) {
-  return label.kind === "release" ? (
-    <FormattedMessage id="platform.footer.release" values={{ version: <span translate="no">{label.version}</span> }} />
-  ) : (
-    <FormattedMessage id="platform.footer.build" values={{ build: <span translate="no">{label.build}</span> }} />
-  );
+function BuildStamp({ build }: { readonly build: string }) {
+  return <FormattedMessage id="platform.footer.build" values={{ build: <span translate="no">{build}</span> }} />;
 }
 
 /** `<html lang>` follows the active locale (i18n.md rule 6). */
