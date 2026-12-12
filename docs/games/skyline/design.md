@@ -1,0 +1,115 @@
+# First game: design document (MVP demo)
+
+Working id `skyline` until [#61](https://github.com/AndriiZakopets/pet-game/issues/61) names the game. This is the **short document for the demo**: one level that friends play together in production ([#260](https://github.com/AndriiZakopets/pet-game/issues/260)). The full document stays open in [#60](https://github.com/AndriiZakopets/pet-game/issues/60); "After the MVP" lists what the demo leaves to it. Terms are in the [glossary](../../GLOSSARY.md#first-game).
+
+Serves: the engine tasks [#64](https://github.com/AndriiZakopets/pet-game/issues/64)–[#70](https://github.com/AndriiZakopets/pet-game/issues/70) and [#73](https://github.com/AndriiZakopets/pet-game/issues/73), and the demo level [#263](https://github.com/AndriiZakopets/pet-game/issues/263).
+
+## Originality
+
+The genre and the mechanics come from the references in [VISION → References](../../VISION.md#references); the rules below are our own wording. The game's name, art, audio and levels are original: no names, characters, layouts or assets of an existing game, here or in the repository ([AGENTS.md → Conventions](../../../AGENTS.md#conventions)).
+
+## Pillars
+
+- **Together or not at all.** Every obstacle needs more than one body, and the level ends only when everyone has arrived.
+- **Cheap mistakes, readable at a glance.** A fall costs a second; the world is simple flat shapes, so eight players stay readable.
+
+## Core loop
+
+2–8 players spawn together, read the level, work out who stands, who holds and who climbs, get everyone past the gate and into the exit. Finishing ends the game with the time and the respawn count; a rematch plays the level again. The demo has no key, so the escort loop of the full game (key, locked door, exit) is not in it.
+
+## Rules
+
+Numbers marked *tuned* are set in the task that builds the rule; constants live per second in one table ([#66](https://github.com/AndriiZakopets/pet-game/issues/66)).
+
+### Players and input
+
+- 2–8 seats (`players: { min: 2, max: 8 }`); the demo level needs two.
+- Input actions: `left`, `right`, `jump`. (`interact` exists in the engine's input set but the demo does not use it.)
+- Every body has the same size and a colour from a fixed eight-colour palette by seat; colour is the only cue (see [After the MVP](#after-the-mvp)). Your own body is marked on your screen so you can find it among eight.
+- Simple coloured shapes, no sound.
+
+### Movement and jump
+
+- Fixed 256 Hz tick ([ADR-0005](../../adr/0005-netcode-model.md)); run with acceleration and friction, variable jump height (releasing early cuts the jump), gravity with a terminal speed (*tuned*).
+- Assists, with the values the owner approved in play ([research 001 → Stacks and jump rules](../../research/001-netcode-architecture.md#stacks-and-jump-rules-owner-requests)): corner correction and step-up up to 6 px, jump buffer 100 ms, coyote time 80 ms.
+- No two bodies overlap; players are solid to each other.
+
+### Stacking
+
+- A player standing on another is a **rider**; it moves with its **carrier** sideways and down, so a tower moves with its bottom player. Any gap (a jump, walking off) detaches it.
+- Nobody lifts anybody: a carrier with a rider on top cannot jump, and nobody can jump into a player falling toward their head from up to 48 px (`FALL_BLOCK`). A rising player stops under a body above.
+- A rider can walk on the carrier's head and jump off it; that is how a short player reaches a high ledge.
+
+### Button and gate
+
+- A **button** is held down while a player stands on it and released when nobody does. (It is the glossary's *plate*; the demo has no toggle.)
+- A **gate** is a solid body linked to one or more buttons. It is open while **any** linked button is held and closes when none is. It opens and closes over a short time (*tuned*) and never crushes: a closing gate that meets a body stops and waits.
+- A held button therefore pins its holder, and the level makes use of that: buttons stand on both sides of the gate, so the one who held it can follow (see the level).
+
+### Win
+
+- The level is complete when **every seated player** stands in the exit zone on the same tick.
+- A vacated seat (after the 60 s seat hold, or a leave) stops counting and its body is removed; a disconnected player inside the hold still counts, and their body idles where it stands so others can still stand on it.
+
+### Falling out, respawn and restart
+
+- A player who falls below the level's bottom **respawns**: after about 1 s, at the level's respawn point that is inside the camera's view and nearest the camera's centre (ties go to the lower x). A level must have a respawn point in view at every camera position; the level compiler checks it ([#65](https://github.com/AndriiZakopets/pet-game/issues/65)). If the point is taken, the player waits until it is free. The start area's spawn points double as respawn points.
+- Only that player respawns. No lives, no score loss; the results show the respawn count.
+- Only the **host** can restart the level; it resets everyone. A player cannot respawn themselves.
+
+### Camera
+
+- One **shared camera**, the same on the server and every screen. It is part of the authoritative state and the snapshot ([VISION → References](../../VISION.md#references)).
+- It moves horizontally only; levels are as high as the view. It follows the mean x of the players' bodies, at a capped speed (*tuned*), clamped to the level's ends.
+- Players cannot leave its view: a player at an edge is held at the bound.
+- **Pulling in opposite directions:** while players are held at both edges, the camera holds still. It also holds rather than push a player into a solid tile.
+
+## Demo level
+
+About two screens wide and one high; the same layout for 2 to 8 players, no count-based scaling. The gate needs one holder at a time, and a lone player cannot finish.
+
+1. **Start:** a flat floor on the left with eight spawn points.
+2. **Pit:** a gap one jump wide. Falling in respawns the player.
+3. **Ledge:** past the pit, a ledge too high for one jump, holding **button 1**. A rider must climb from a carrier's head.
+4. **Gate:** beyond the ledge, closing the way to the exit side.
+5. **Button 2:** just beyond the gate, on the floor.
+6. **Exit:** at the far right, one exit zone big enough for eight bodies.
+
+With two players: A carries B up to button 1, the gate opens, A passes and steps on button 2, B jumps down and passes, both reach the exit. With eight, the same, in parallel. Solution replays for 2 and 8 players are [#263](https://github.com/AndriiZakopets/pet-game/issues/263).
+
+## Owner decisions
+
+Recorded on [#260](https://github.com/AndriiZakopets/pet-game/issues/260) (2026-12-12).
+
+| Date | Decision |
+|---|---|
+| 2026-12-12 | The MVP is a demo of one level, up to 8 players, simple coloured shapes, no sound. |
+| 2026-12-12 | Mechanics: movement, jump, stacking (riders, no lifting), a button and a gate. All players at the exit wins; a fallen player respawns. |
+| 2026-12-12 | Gate: two buttons, one gate, open while either is held. |
+| 2026-12-12 | Camera: follows the players horizontally; players cannot leave its view. |
+| 2026-12-12 | Restart: the host only. Minimum players: 2. |
+| 2026-12-12 | Players differ by colour only in the MVP (a departure from the accessibility baseline, below). |
+| 2026-12-12 | The demo level outline above. |
+
+### Decided by the agent, owner to confirm
+
+- Respawn after about 1 s at the in-view respawn point nearest the camera's centre; no lives; results count respawns.
+- Camera holds while players are at both edges; it never pushes a player into a solid tile.
+- Finishing the level ends the game (Ended, with the results); a rematch replays it.
+- A disconnected player inside the seat hold still counts at the exit; a vacated seat does not (the rule of [#73](https://github.com/AndriiZakopets/pet-game/issues/73), to revisit after play).
+- Your own body is marked on your screen (a non-colour cue, not for telling others apart).
+
+## After the MVP
+
+What the demo leaves to [#60](https://github.com/AndriiZakopets/pet-game/issues/60), the refinement sessions and later tasks:
+
+- **Accessibility deviation:** players are told apart by colour alone, against [`accessibility.md` → Games](../../standards/accessibility.md#games-accessibility-baseline) rule 3. Fixed by [#271](https://github.com/AndriiZakopets/pet-game/issues/271) (skins and a non-colour cue). Rule 5 is met by having no sound; the other rules apply to the demo as written.
+- **Camera:** the edge behaviour in play, zoom, a vertical follow, auto-scroll levels.
+- **Scaling:** how levels adapt to the player count, `minPlayers`/`maxPlayers` per level, solvability proofs per count ([#80](https://github.com/AndriiZakopets/pet-game/issues/80)).
+- **Key and door:** one key or several, passing by touch, dropping on a fall ([#71](https://github.com/AndriiZakopets/pet-game/issues/71)).
+- **Crates** and the number of pushers, whether to show it ([#68](https://github.com/AndriiZakopets/pet-game/issues/68)); **moving platforms**, including ones that need N players ([#72](https://github.com/AndriiZakopets/pet-game/issues/72)); toggle buttons and one-way platforms.
+- **Respawn and restart:** checkpoints, self-respawn, restart rights beyond the host, a team restart as a mode.
+- **Progression:** level count at launch, level groups, level select, a time limit per level.
+- **Players:** a one-player minimum for practice, bots ([#81](https://github.com/AndriiZakopets/pet-game/issues/81)), quick messages ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)).
+- **Presentation:** the game's name ([#61](https://github.com/AndriiZakopets/pet-game/issues/61)), art and audio direction, level authoring ([#63](https://github.com/AndriiZakopets/pet-game/issues/63)).
+- **Out of scope for this game, proposed:** tether, ball, pull and per-player roles; battle and endless modes, which may become separate catalog games (the reference research, [#122](https://github.com/AndriiZakopets/pet-game/issues/122)).
