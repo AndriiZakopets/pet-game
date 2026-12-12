@@ -13,7 +13,7 @@ The owner likes the workflow of the git project (`gitworkflows(7)`): topic branc
 
 - **One live version**, continuous delivery, and releases that never drop a game (`live-compatibility.md`: protocol N/N-1, expand/contract, unfinished work behind flags, so `main` is always releasable).
 - **ADR-0007 (Accepted):** per-PR preview environments for every affected deployable; `release.yml` on `main` builds each image once, deploys **staging** from those digests, runs smoke and canary, and promotes the same digests to production. Staging already sits between `main` and production.
-- **ADR-0008 (Accepted):** GitHub Free, private repository: no protected branches, rulesets, required checks or environment reviewers. *(Public since 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): all of these are offered now and none is on yet; see Protection and required checks.)* `main` is guarded by `.githooks/`; a CI release gate deploys only PR-merged, green commits. Production credentials exist only for `release.yml` on `main`.
+- **ADR-0008 (Accepted):** GitHub Free, private repository: no protected branches, rulesets, required checks or environment reviewers. *(Public since 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): all of these are offered now; since 2026-12-12 ([#231](https://github.com/AndriiZakopets/pet-game/issues/231)) a ruleset guards `main`, with no required checks or environment reviewers; see Protection and required checks.)* `main` is guarded by `.githooks/`; a CI release gate deploys only PR-merged, green commits. Production credentials exist only for `release.yml` on `main`.
 - **Solo developer, AI agents in parallel worktrees.** Agents resolve conflicts by rebasing onto `main`; a conflict inside a CI job stalls until the owner wakes up.
 
 What the draft's `next` would cost here (research → "Checking the proposal"):
@@ -70,7 +70,7 @@ Mapping to git.git: per-PR previews and `try/*` play `seen`; `main` on staging p
 - Agents never merge PRs from `try/*`, never push to `main`, and rebase onto `origin/main` before merging (ADR-0021).
 - `rerere` is recommended in every clone (`git config rerere.enabled true`); it helps repeated rebases. It is not relied on in CI.
 
-### Protection and required checks (GitHub Free; public since 2026-12-11, the ruleset waits for the owner)
+### Protection and required checks (GitHub Free; public since 2026-12-11, ruleset on `main` since 2026-12-12)
 
 | Rule | Enforced by |
 |---|---|
@@ -79,7 +79,7 @@ Mapping to git.git: per-PR previews and `try/*` play `seen`; `main` on staging p
 | PR checks pass before merge | Advisory: the `ci.yml` jobs `affected`, `checks`, `mutation`, `e2e`, `preview`, plus the `pr` job of `pr.yml`: a Conventional Commit title, and no `do-not-merge` label (since [#101](https://github.com/AndriiZakopets/pet-game/issues/101), so it reruns on title and label edits; one job and no run on body-only edits since [#202](https://github.com/AndriiZakopets/pet-game/issues/202)). `preview` runs while the previews switch is on (off in [#202](https://github.com/AndriiZakopets/pet-game/issues/202), on again since [#216](https://github.com/AndriiZakopets/pet-game/issues/216)). Skipped jobs pass. |
 | Linear history | Squash-only merge setting |
 
-If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the same rules become a ruleset on `main`: require a pull request, required status checks above, require linear history, block force pushes and deletion. *(Amended 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): the repository is public, so the trigger has fired; creating the ruleset is a repository setting, left to the owner (`docs/runbooks/github-settings.md` → Public repository). Until then the table above holds.)*
+If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the same rules become a ruleset on `main`: require a pull request, required status checks above, require linear history, block force pushes and deletion. *(Amended 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): the repository is public, so the trigger has fired; creating the ruleset is a repository setting, left to the owner (`docs/runbooks/github-settings.md` → Public repository). Until then the table above holds.)* *(Amended 2026-12-12, [#231](https://github.com/AndriiZakopets/pet-game/issues/231): the owner created ruleset `main`, active on the default branch with no bypass: require a pull request (0 approvals, squash only), require linear history, block force pushes and deletion. Required status checks are left out: a check skipped by `if:` would block every merge, and the release gate and the merge checklist already require green CI. The hooks stay as the local guard.)*
 
 ### Merge method (repository settings, owner action)
 
@@ -131,7 +131,7 @@ If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the sam
 
 - After the first month of real releases: if the Release PR is always merged right after each merge, move to option B.
 - If a hotfix is ever blocked by unreleased work on `main`: introduce `maint` (release-tag-based hotfix branch).
-- If a collaborator joins or ADR-0008's revisit fires: apply the ruleset above.
+- If a collaborator joins: add required status checks to ruleset `main` (applied without them on 2026-12-12, [#231](https://github.com/AndriiZakopets/pet-game/issues/231)).
 
 ## Owner's verdict
 
@@ -152,3 +152,4 @@ If ADR-0008's revisit trigger fires (GitHub Pro or a public repository), the sam
 - 2026-12-10, amended by ADR-0027 (Accepted): Flow step 4 detects the release by its tag (#141).
 - 2026-12-10, [#202](https://github.com/AndriiZakopets/pet-game/issues/202): the PR-checks row names `pr.yml`'s single `pr` job (it was `pr-title` and `do-not-merge`) and the previews switch.
 - 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): the repository is public: previews on again (PR-checks row), and the ruleset under Protection and required checks (heading too) waits for the owner.
+- 2026-12-12, [#231](https://github.com/AndriiZakopets/pet-game/issues/231): the owner created ruleset `main` (Context, Protection heading and note, Consequences).

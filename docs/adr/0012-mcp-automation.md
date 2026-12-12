@@ -9,7 +9,7 @@
 
 Agents should build, deploy and debug without the owner, while production changes only through the pipeline (AGENTS.md). The forces:
 
-- **GitHub Free, private repository:** no rulesets, required checks or auto-merge. *(Amended 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): the repository is public, where Free offers all three; none is turned on yet (owner's call, `docs/runbooks/github-settings.md`), so the rest of this line still holds.)* `main` is guarded by local hooks and by the release gate in `release.yml` (ADR-0008). Any API write skips the hooks.
+- **GitHub Free, private repository:** no rulesets, required checks or auto-merge. *(Amended 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): the repository is public, where Free offers all three; none is turned on yet (owner's call, `docs/runbooks/github-settings.md`), so the rest of this line still holds. Since 2026-12-12 ([#231](https://github.com/AndriiZakopets/pet-game/issues/231)) ruleset `main` refuses direct pushes, force pushes and deletion of `main`, API writes included.)* `main` is guarded by local hooks and by the release gate in `release.yml` (ADR-0008). Any API write skips the hooks.
 - **Agents today use the owner's classic `gh` token** (`repo, workflow, read:org, gist`): every repository, and API writes to `main`.
 - **Agents run as the owner's OS user.** Any credential the owner keeps logged in on the PC is reachable by an agent, so a read-only identity means something only if no stronger credential is stored there.
 - **Prompt injection** reaches agents through web pages, community docs, GitHub content and logs carrying player-controlled strings. MCP servers do not stop it; the agent's permissions limit what it can cause.
@@ -165,3 +165,4 @@ Questions as put to the owner (research 009 → Open questions):
 - 2026-12-06, accepted (see Owner's verdict).
 - 2026-12-10, amended in place ([#155](https://github.com/AndriiZakopets/pet-game/issues/155), ADR-0025's rule): Decision intro, MCP servers table and rules, the agent's GitHub identity, Path from task to production steps 1 and 4 and the gates line, Path step 5's release gate (ADR-0003), and Consequences follow ADR-0021 (agents merge topic PRs after the review loop) and ADR-0022 (the owner's `gh` login, no GitHub MCP server); the backlog-server line follows the accepted ADR-0009.
 - 2026-12-10, amended by ADR-0026: Decision, rule "Branch writes go through `git`".
+- 2026-12-12, [#231](https://github.com/AndriiZakopets/pet-game/issues/231): ruleset `main` created by the owner (note on GitHub Free in Context).
