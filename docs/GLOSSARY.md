@@ -69,6 +69,7 @@ One line per domain term: the preferred word, what it means here, the words to a
 
 - **input delay** (D) — how many ticks ahead a client schedules its own inputs: auto ≈ RTT + 1 tick, capped at 100 ms. Avoid: lag, latency, frame delay. → [ADR-0005](adr/0005-netcode-model.md)
 - **snapshot** — a binary copy of state. Say which: a **netcode snapshot** (exact state each tick with relayed inputs, delta-encoded) or a **room snapshot** (versioned, taken at a safe point for hand-off and crash recovery). Avoid: save, state dump. → [ADR-0005](adr/0005-netcode-model.md), [ADR-0017](adr/0017-platform-room-runtime.md)
+- **golden replay** — a recorded input sequence checked in with the state hashes it must play to; a test plays it on Node and in every browser and fails on any other hash. Avoid: snapshot test. → [engineering.md → Testing](standards/engineering.md#testing), [first game's core](../games/skyline/core/README.md#replays)
 - **keyframe** — a full, not delta-encoded, netcode snapshot, sent on (re)connect. Avoid: full sync, baseline. → [ADR-0005](adr/0005-netcode-model.md)
 
 ## First game

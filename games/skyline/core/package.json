@@ -1,0 +1,25 @@
+{
+  "name": "@pet-game/skyline-core",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --coverage",
+    "e2e": "playwright test",
+    "mutation": "stryker run"
+  },
+  "devDependencies": {
+    "@fast-check/vitest": "catalog:",
+    "@playwright/test": "catalog:",
+    "@stryker-mutator/core": "catalog:",
+    "@stryker-mutator/vitest-runner": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "fast-check": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}
