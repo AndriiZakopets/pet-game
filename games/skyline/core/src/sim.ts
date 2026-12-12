@@ -7,7 +7,7 @@
  * gates (#70) and respawn (#73) follow. Each change to what a replay plays to bumps `SIM_VERSION`
  * and re-records the goldens (README.md → When the simulation changes).
  */
-import { type Camera, inView, initCamera, stepCamera, viewSpan } from "./camera.ts";
+import { type Camera, initCamera, stepCamera, viewSpan } from "./camera.ts";
 import { abs, add, fx, sub } from "./fixed.ts";
 import { INPUT_MASK } from "./input.ts";
 import type { Level } from "./level.ts";
@@ -57,18 +57,17 @@ export function initState(level: Level, seats: number): SkylineState {
 
 /**
  * The respawn point in the camera's view nearest its centre, ties to the lower x (design.md →
- * Falling out). `compileLevel` makes sure one is in view at every camera position and that a level
- * has respawn points (its spawn points count).
+ * Falling out). Simply the point nearest the centre: one in view is at most half a view from it, one
+ * out of view further. `compileLevel` makes sure a level has respawn points (its spawn points count)
+ * and one in view at every camera position.
  */
 export function respawnPoint(level: Level, camera: Camera): Point {
   const centre = add(camera.x, fx((VIEW_WIDTH_PX - BODY_PX) / 2));
-  const before = (a: Point, b: Point): boolean => {
-    const [inA, inB] = [inView(camera, a.x), inView(camera, b.x)];
-    if (inA !== inB) return inA;
-    const [da, db] = [abs(sub(a.x, centre)), abs(sub(b.x, centre))];
-    return da < db || (da === db && a.x < b.x);
-  };
-  return level.respawns.reduce((best, p) => (before(p, best) ? p : best));
+  const distance = (p: Point): number => abs(sub(p.x, centre));
+  return level.respawns.reduce((best, p) => {
+    const d = distance(p) - distance(best);
+    return d < 0 || (d === 0 && p.x < best.x) ? p : best;
+  });
 }
 
 /** One tick on `level`, which must be the state's level (`RangeError` otherwise). `inputs[seat]` is that seat's held input bits; a missing entry is no input. */

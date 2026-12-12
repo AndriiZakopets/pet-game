@@ -50,13 +50,15 @@ describe("initState", () => {
 
   it("refuses more seats than the level has spawn points", () => {
     expect(initState(room, MAX_SEATS).seats).toHaveLength(MAX_SEATS);
-    expect(() => initState(room, MAX_SEATS + 1)).toThrow(RangeError);
+    expect(() => initState(room, MAX_SEATS + 1)).toThrow(new RangeError("initState: 9 seats, 8 spawns"));
   });
 });
 
 describe("step", () => {
   it("refuses a level that is not the state's", () => {
-    expect(() => step(steps, initState(room, 1), [0])).toThrow(RangeError);
+    expect(() => step(steps, initState(room, 1), [0])).toThrow(
+      new RangeError("step: level test-steps, state of level test-room"),
+    );
   });
 
   it("counts ticks and keeps the level", () => {
@@ -141,6 +143,9 @@ describe("step: the shared camera (design.md → Camera)", () => {
   });
 });
 
+/** A point on the floor of the test levels. */
+const p = (x: number) => ({ x: fx(x), y: fx(248) });
+
 describe("respawnPoint", () => {
   it("picks the in-view respawn point nearest the camera's centre", () => {
     // test-steps: spawns at 24 to 248 px and a respawn point at 256 px. The view's centre for a body is camera + 244.
@@ -149,9 +154,11 @@ describe("respawnPoint", () => {
     expect(respawnPoint(steps, { x: fx(-120) })).toEqual({ x: fx(120), y: fx(248) });
   });
 
-  it("breaks a tie toward the lower x", () => {
-    // Centre at 136: the spawn points at 120 and 152 are 16 px away each.
-    expect(respawnPoint(steps, { x: fx(-108) })).toEqual({ x: fx(120), y: fx(248) });
+  it("breaks a tie toward the lower x, whatever the order of the points", () => {
+    // Centre at 136: the points at 120 and 152 are 16 px away each, the one at 50 is 86 px away.
+    const level = { ...steps, respawns: [p(152), p(120), p(50)] };
+    expect(respawnPoint(level, { x: fx(-108) })).toEqual(p(120));
+    expect(respawnPoint({ ...level, respawns: [p(120), p(152)] }, { x: fx(-108) })).toEqual(p(120));
   });
 
   it("falls back to the nearest point out of view when none is in view", () => {
