@@ -296,6 +296,8 @@ jobs:
         if: ${{ needs.plan.outputs.web == 'true' }}
         env:
           BUILD: ${{ steps.id.outputs.build }}
+          # The Release PR commit's bundle names the release version in its footer (#270).
+          RELEASE_BUILD: ${{ needs.gate.outputs.release_pr }}
         run: |
           set -eu
           pnpm --filter @pet-game/web build

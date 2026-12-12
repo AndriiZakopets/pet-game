@@ -16,7 +16,9 @@
     "build": { "outputs": ["dist/**"] },
     "@pet-game/web#build": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/licenses/**", "$TURBO_ROOT$/scripts/setup/pnpm.ts"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**"],
+      "cache": false,
+      "passThroughEnv": ["RELEASE_BUILD", "GITHUB_SHA"]
     }
   }
 }

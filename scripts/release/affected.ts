@@ -1,7 +1,9 @@
 // What a release.yml run deploys (ADR-0008 → Deploy only what changed, as amended by ADR-0003):
 // a deployable is released when Turborepo marks its app package affected since the commit staging
 // last released, or when staging has no entry for it yet. release-please's own files mark nothing
-// affected, so the Release PR commit deploys nothing new. Pure; affected-cli.ts runs git and Turborepo.
+// affected, except that the version bump in the root package.json marks the web: its footer shows
+// the release version (#270), so the Release PR commit builds, stages and promotes the web bundle
+// and nothing else. Pure; affected-cli.ts runs git and Turborepo.
 import { DEPLOYABLES, type Deployable } from "@pet-game/release-manifest";
 
 /** release-please's files (ADR-0003 → Versions); the root package.json counts only for a version-only change. */
@@ -55,6 +57,9 @@ export function affectedDeployables(input: AffectedInput): Deployable[] {
   if (input.base === null) return [...DEPLOYABLES];
   const relevant = relevantFiles(input.changedFiles, input.versionOnlyPackageJson);
   const affected = new Set<Deployable>(DEPLOYABLES.filter((d) => !input.deployed.includes(d)));
+  // The Release PR commit's version bump reaches the footer (#270): the web bundle is built once and
+  // promoted, so the build at the release commit is the one that carries the new version.
+  if (input.versionOnlyPackageJson && input.changedFiles.includes("package.json")) affected.add("web");
   if (relevant.length > 0) {
     for (const name of input.turboAffected) {
       const deployable = APP_PACKAGES[name];
