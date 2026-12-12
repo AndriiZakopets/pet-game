@@ -3,6 +3,7 @@
 import { fileURLToPath } from "node:url";
 import {
   createRoomServer,
+  httpRealtimePool,
   instanceStarter,
   jsonLogger,
   manifestSource,
@@ -29,10 +30,11 @@ const server = createRoomServer({
   pool: "standard",
   publicUrl: config.publicUrl,
   games: MANIFESTS,
-  // In the cloud the realtime pool is an on-demand VM: start it, and wait up to 90 s (ADR-0007).
+  // In the cloud the realtime pool is an on-demand VM: start it, and wait up to the start timeout (ADR-0007: 90 s).
   handOff: {
     realtimeUrl: config.realtimeUrl,
-    ...(config.realtimeVm === null ? {} : { timeoutMs: 90_000, wake: instanceStarter(config.realtimeVm, token) }),
+    timeoutMs: config.startTimeoutMs,
+    pool: httpRealtimePool(config.realtimeVm === null ? {} : { wake: instanceStarter(config.realtimeVm, token) }),
   },
   store: openRoomStore(config.store, config.lineage, token),
   ...(config.manifestUrl === null ? {} : { manifest: { read: manifestSource(config.manifestUrl, { token }) } }),

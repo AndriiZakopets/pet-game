@@ -131,6 +131,8 @@ export function roomFromRecord(record: RoomRecord, now: number): Room {
     code,
     gameId: record.gameId,
     status: record.status,
+    // A start in progress lives in its process only: the reader claims the room or undoes the start.
+    startAttempt: null,
     limits: record.limits,
     hostId: record.hostId,
     members,

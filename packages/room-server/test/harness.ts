@@ -6,6 +6,7 @@ import { PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
 import { rawBytes, rawText } from "@pet-game/transport-ws";
 import { WebSocket } from "ws";
 import {
+  type RealtimePool,
   type RoomServer,
   type RoomGame,
   type RoomServerOptions,
@@ -117,6 +118,31 @@ export async function createRoom(h: Harness, gameId = GAME.id): Promise<string> 
   if (typeof body !== "object" || body === null || !("code" in body) || typeof body.code !== "string")
     throw new Error("no code");
   return body.code;
+}
+
+/**
+ * A fake `RealtimePool` (#50) on the harness clock: its VM is ready from the start (`readyAt`
+ * `-Infinity`), from `readyAt` on, or never (`null`); a ready pool answers with `build`. A wake is
+ * counted and never resolves, so a caller that waited for it would hang.
+ */
+export function fakeRealtimePool(
+  clock: { now: number },
+  readyAt: number | null = Number.NEGATIVE_INFINITY,
+  build = "test",
+) {
+  const calls = { wakes: 0, checks: 0 };
+  const state = { readyAt };
+  const pool: RealtimePool = {
+    wake: () => {
+      calls.wakes += 1;
+      return new Promise<void>(() => {});
+    },
+    build: async () => {
+      calls.checks += 1;
+      return state.readyAt !== null && clock.now >= state.readyAt ? build : null;
+    },
+  };
+  return { pool, calls, state };
 }
 
 /** A browser identity as `apps/web` makes it. */

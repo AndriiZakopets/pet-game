@@ -22,6 +22,8 @@ export interface Config {
   readonly realtimeUrl: string;
   /** The realtime VM this pool starts (`projects/<p>/zones/<z>/instances/<name>`); `null` locally. */
   readonly realtimeVm: string | null;
+  /** How long a start waits for the realtime pool before the room goes back to Lobby (ADR-0007: 90 s for the VM). */
+  readonly startTimeoutMs: number;
   /** The rollback drill's injected fault (staging only; refused on production); `null`: none. */
   readonly fault: FaultInjection | null;
 }
@@ -32,11 +34,16 @@ export const DEFAULT_PORT = 8787;
 export const DEFAULT_HOST = "127.0.0.1";
 /** `apps/room-server-realtime` under `pnpm dev`. */
 export const DEFAULT_REALTIME_URL = "http://localhost:8788";
+/** The start timeout with a VM to start (ADR-0007: a stopped VM serves rooms 43–46 s after the start call). */
+export const VM_START_TIMEOUT_MS = 90_000;
+/** The start timeout locally, where the realtime room server runs already or not at all. */
+export const LOCAL_START_TIMEOUT_MS = 5_000;
 
 /**
  * Flags win over environment variables:
  * `--port=` / `PORT`, `HOST`, `--store=file|memory|firestore|emulator` / `ROOM_STORE` (Firestore: `GOOGLE_CLOUD_PROJECT`, `FIRESTORE_EMULATOR_HOST`), `--store-dir=` / `ROOM_STORE_DIR`,
- * `ALLOWED_ORIGINS` (comma-separated), `REALTIME_URL`, `REALTIME_VM`, `MANIFEST_URL`, `BUILD`, `LINEAGE`, `PUBLIC_URL`, `TRUST_PROXY=1`,
+ * `ALLOWED_ORIGINS` (comma-separated), `REALTIME_URL`, `REALTIME_VM`, `REALTIME_START_TIMEOUT_MS` (default 90 s with
+ * `REALTIME_VM`, else 5 s), `MANIFEST_URL`, `BUILD`, `LINEAGE`, `PUBLIC_URL`, `TRUST_PROXY=1`,
  * `FAULT_INJECTION=<gameId>:<rooms>` (the rollback drill; refused when `LINEAGE` is `production`). `--relaxed-limits` (a flag
  * only, so no deployed environment variable can turn it on) raises the per-IP create, join and connection
  * limits for local e2e runs.
@@ -74,6 +81,16 @@ export function parseConfig(
     .map((o) => o.trim())
     .filter((o) => o !== "");
   const lineage = env["LINEAGE"] ?? "local";
+  const realtimeVm = env["REALTIME_VM"] === undefined || env["REALTIME_VM"] === "" ? null : env["REALTIME_VM"];
+  const timeoutText = env["REALTIME_START_TIMEOUT_MS"];
+  const startTimeoutMs =
+    timeoutText === undefined || timeoutText === ""
+      ? realtimeVm === null
+        ? LOCAL_START_TIMEOUT_MS
+        : VM_START_TIMEOUT_MS
+      : Number(timeoutText);
+  if (!Number.isInteger(startTimeoutMs) || startTimeoutMs <= 0 || startTimeoutMs > 600_000)
+    throw new Error(`invalid REALTIME_START_TIMEOUT_MS ${timeoutText ?? ""}; give milliseconds, at most 600000`);
   return {
     port,
     host: env["HOST"] ?? DEFAULT_HOST,
@@ -86,7 +103,8 @@ export function parseConfig(
     store,
     manifestUrl,
     realtimeUrl: env["REALTIME_URL"] ?? DEFAULT_REALTIME_URL,
-    realtimeVm: env["REALTIME_VM"] === undefined || env["REALTIME_VM"] === "" ? null : env["REALTIME_VM"],
+    realtimeVm,
+    startTimeoutMs,
     fault: parseFaultInjection(env["FAULT_INJECTION"], lineage),
   };
 }

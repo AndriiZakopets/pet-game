@@ -41,6 +41,8 @@ export type ClientMessage =
   | { type: "transferHost"; playerId: string }
   /** Host only, in Lobby: start the game. */
   | { type: "start" }
+  /** Host only, while Starting and before the hand-off begins: back to Lobby (added in protocol 1, #50). */
+  | { type: "cancelStart" }
   | { type: "rtc"; signal: RtcSignal };
 
 /** Why a request failed; the client shows a localized message for each. */
@@ -56,7 +58,7 @@ export type ErrorReason =
   /** The request does not fit the room's state, e.g. a start outside Lobby. */
   | "invalid-state"
   | "not-enough-players"
-  /** The start hand-off failed; the room is back in Lobby. */
+  /** The start timed out or its hand-off failed; the room is back in Lobby and the host may try again. */
   | "start-failed";
 
 /** Why the server ended this connection's membership or presence. */

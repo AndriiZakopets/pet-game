@@ -34,6 +34,7 @@ export const clientMessageSchema = z.toZod<ClientMessage>()(
     z.strictObject({ type: z.literal("kick"), playerId }),
     z.strictObject({ type: z.literal("transferHost"), playerId }),
     z.strictObject({ type: z.literal("start") }),
+    z.strictObject({ type: z.literal("cancelStart") }),
     z.strictObject({
       type: z.literal("rtc"),
       signal: z.discriminatedUnion("kind", [
