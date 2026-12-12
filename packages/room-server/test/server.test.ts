@@ -588,6 +588,32 @@ describe("file RoomStore", () => {
     }
   });
 
+  it("answers a join after a store read that takes longer than 2 s (a stalled disk; #266)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "rooms-"));
+    try {
+      const path = join(dir, "rooms");
+      const clock = { now: Date.UTC(2026, 11, 8, 12) };
+      h = await startServer({ store: fileRoomStore(path), clock });
+      const code = await createRoom(h);
+      await h.close();
+
+      const files = fileRoomStore(path);
+      const stalled: RoomStore = {
+        ...files,
+        get: async (c) => {
+          await new Promise((resolve) => setTimeout(resolve, 2_500));
+          return files.get(c);
+        },
+      };
+      h = await startServer({ store: stalled, clock });
+      const { message } = await (await ready()).join(code);
+      expect(message).toMatchObject({ type: "room", room: { code } });
+    } finally {
+      await h.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("deletes closed records 24 h after closing and never reissues a held code", async () => {
     const dir = await mkdtemp(join(tmpdir(), "rooms-"));
     try {
