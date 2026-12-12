@@ -1,3 +1,5 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -91,6 +93,7 @@ describe("checkBoundaries", () => {
     ]);
     expect(checkBoundaries(withDeps("apps/web", [], ["games/g/core"]))).toEqual([
       expect.stringContaining("never its core or definition"),
+      "@pet-game/apps-web reaches @pet-game/games-g-core other than through a game's client",
     ]);
     // A platform package the shell uses that pulled a core in would break the platform rule too.
     const leaky = withDeps("packages/room-core", ["games/g/core"]);
@@ -107,6 +110,47 @@ describe("checkBoundaries", () => {
     expect(checkBoundaries(throughManifest)).toContain(
       "@pet-game/apps-room-server-standard reaches the client @pet-game/games-g-client",
     );
+  });
+});
+
+describe("checkBoundaries on dev dependencies", () => {
+  it("fails the standard room server with a client in its dev dependencies, which its bundle would pull in", () => {
+    expect(checkBoundaries(withDeps("apps/room-server-standard", [], ["games/g/client"]))).toEqual([
+      "@pet-game/apps-room-server-standard reaches the client @pet-game/games-g-client",
+    ]);
+  });
+
+  it("fails the web shell reaching a definition through a package in its dev dependencies", () => {
+    // The shell lists a (broken) game's manifest under devDependencies only; that manifest depends on the definition.
+    const workspace = withDeps("games/g/manifest", ["games/g/definition"]).map((p) =>
+      p.dir === "apps/web" ? { ...p, runtime: [], dev: ["@pet-game/games-g-manifest"] } : p,
+    );
+    expect(checkBoundaries(workspace)).toContain(
+      "@pet-game/apps-web reaches @pet-game/games-g-definition other than through a game's client",
+    );
+  });
+});
+
+describe("readWorkspace", () => {
+  it("counts optional and peer dependencies as runtime ones", () => {
+    const dir = mkdtempSync(join(tmpdir(), "boundaries-"));
+    try {
+      writeFileSync(join(dir, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+      mkdirSync(join(dir, "apps/a"), { recursive: true });
+      writeFileSync(
+        join(dir, "apps/a/package.json"),
+        JSON.stringify({
+          name: "a",
+          dependencies: { b: "1" },
+          optionalDependencies: { c: "1" },
+          peerDependencies: { d: "1" },
+          devDependencies: { e: "1" },
+        }),
+      );
+      expect(readWorkspace(dir)).toEqual([{ dir: "apps/a", name: "a", runtime: ["b", "c", "d"], dev: ["e"] }]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

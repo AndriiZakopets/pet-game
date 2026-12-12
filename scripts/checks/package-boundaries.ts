@@ -10,7 +10,7 @@ export interface WorkspacePackage {
   /** The folder, relative to the repository root, with `/`. */
   readonly dir: string;
   readonly name: string;
-  /** `dependencies` and `peerDependencies`: what the package needs at run time. */
+  /** `dependencies`, `optionalDependencies` and `peerDependencies`: what the package needs at run time. */
   readonly runtime: readonly string[];
   readonly dev: readonly string[];
 }
@@ -33,14 +33,19 @@ const isGame = (p: Place, part?: string) => p.kind === "game" && (part === undef
 const isPlatform = (p: Place, name: (n: string) => boolean) => p.kind === "platform" && name(p.name);
 const SIM_PARTS = new Set(["core", "definition", "client"]);
 
-/** Every workspace package `from` reaches through runtime dependencies, not entering a package `stop` holds for. */
+/**
+ * Every workspace package `from` reaches: its own runtime and dev dependencies, then runtime
+ * dependencies onward, not entering a package `stop` holds for.
+ */
 function reachable(
   from: WorkspacePackage,
   byName: ReadonlyMap<string, WorkspacePackage>,
   stop: (p: WorkspacePackage) => boolean,
 ): WorkspacePackage[] {
   const seen = new Map<string, WorkspacePackage>();
-  const queue = [...from.runtime];
+  // The app's own dev dependencies count too: a bundler (esbuild, Vite) pulls in whatever the app
+  // imports, whichever field lists it. Past the first step only runtime dependencies are followed.
+  const queue = [...from.runtime, ...from.dev];
   for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
     const next = byName.get(name);
     if (next === undefined || seen.has(name)) continue;
@@ -144,7 +149,11 @@ export function readWorkspace(root: string): WorkspacePackage[] {
       {
         dir,
         name: json.name,
-        runtime: [...names(field("dependencies")), ...names(field("peerDependencies"))],
+        runtime: [
+          ...names(field("dependencies")),
+          ...names(field("optionalDependencies")),
+          ...names(field("peerDependencies")),
+        ],
         dev: names(field("devDependencies")),
       },
     ];

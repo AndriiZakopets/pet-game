@@ -57,7 +57,7 @@
                   "@pet-game/transport-*",
                   "**/prototypes/**"
                 ],
-                "message": "core paths import only other core code (engineering.md \u2192 Purity rules 1\u20132, Package boundaries)"
+                "message": "core paths import only other core code (engineering.md → Purity rules 1–2, Package boundaries)"
               }
             ]
           }
@@ -66,83 +66,83 @@
           "error",
           {
             "name": "Date",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "performance",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "setTimeout",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "setInterval",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "setImmediate",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "queueMicrotask",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "requestAnimationFrame",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "fetch",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "WebSocket",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "XMLHttpRequest",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "localStorage",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "sessionStorage",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "indexedDB",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "window",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "document",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "navigator",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "globalThis",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "process",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "console",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           },
           {
             "name": "crypto",
-            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md \u2192 Purity rules 3)"
+            "message": "no ambient effects in core: time, randomness and IDs come in as inputs (engineering.md → Purity rules 3)"
           }
         ],
         "no-restricted-properties": [
@@ -150,117 +150,117 @@
           {
             "object": "Math",
             "property": "random",
-            "message": "no randomness in core: a seeded generator comes in as input (engineering.md \u2192 Purity rules 4)"
+            "message": "no randomness in core: a seeded generator comes in as input (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "acos",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "acosh",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "asin",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "asinh",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "atan",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "atanh",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "atan2",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "cbrt",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "cos",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "cosh",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "exp",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "expm1",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "hypot",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "log",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "log1p",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "log10",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "log2",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "pow",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "sin",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "sinh",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "tan",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           },
           {
             "object": "Math",
             "property": "tanh",
-            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md \u2192 Purity rules 4)"
+            "message": "implementation-approximated, may differ between engines: use integer or fixed-point math (engineering.md → Purity rules 4)"
           }
         ]
       }
@@ -293,7 +293,7 @@
                   "**/apps/**",
                   "**/prototypes/**"
                 ],
-                "message": "a game's manifest imports neither its core, definition or client nor a sync kit, so the standard room server and the web shell load no simulation (engineering.md \u2192 Package boundaries)"
+                "message": "a game's manifest imports neither its core, definition or client nor a sync kit, so the standard room server and the web shell load no simulation (engineering.md → Package boundaries)"
               }
             ]
           }
@@ -319,7 +319,7 @@
                   "**/apps/**",
                   "**/prototypes/**"
                 ],
-                "message": "the platform never imports a game or an app (engineering.md \u2192 Package boundaries)"
+                "message": "the platform never imports a game or an app (engineering.md → Package boundaries)"
               }
             ]
           }
@@ -335,7 +335,7 @@
             "patterns": [
               {
                 "group": ["@pet-game/*-definition", "@pet-game/probe-core", "@pet-game/skyline-core", "**/games/**"],
-                "message": "the web shell imports a game's manifest and its lazy client, never its core or definition (engineering.md \u2192 Package boundaries)"
+                "message": "the web shell imports a game's manifest and its lazy client, never its core or definition (engineering.md → Package boundaries)"
               }
             ]
           }

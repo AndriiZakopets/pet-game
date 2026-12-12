@@ -61,11 +61,10 @@ import {
   roomFromRecord,
 } from "./store/types.ts";
 
-/** ADR-0007: every process reads its lineage's manifest at start and every 30 seconds. */
-
 /** The part of a game's manifest a room server needs: seats, seat hold and pool. */
 export type RoomGame = Pick<GameManifest, "id" | "players" | "hosting">;
 
+/** ADR-0007: every process reads its lineage's manifest at start and every 30 seconds. */
 export const MANIFEST_POLL_MS = 30_000;
 
 export interface RoomServerOptions {
