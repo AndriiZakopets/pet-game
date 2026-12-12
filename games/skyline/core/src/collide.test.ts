@@ -1,6 +1,6 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
-import { moveBody, overlapsSolid, solidAt } from "./collide.ts";
+import { MAX_MOVE, moveBody, overlapsSolid, solidAt } from "./collide.ts";
 import { type Fx, fromRaw, fx, neg } from "./fixed.ts";
 import { type Level, TILE, type TileKind } from "./level.ts";
 import { MAX_FALL_SPEED } from "./sim.ts";
@@ -110,6 +110,16 @@ describe("moveBody", () => {
     const moved = moveBody(room, start, fromRaw(fx(3) + 7), fx(0));
     expect(moved.box.x).toBe(fx(23) + 12352);
     expect(moveBody(room, moved.box, fx(100), fx(0)).box.x).toBe(fx(4 * TILE_PX - 10));
+  });
+
+  it("takes moves up to one view a tick on each axis and refuses longer ones", () => {
+    expect(MAX_MOVE).toBe(fx(512));
+    expect(moveBody(room, box(10, 10, 8, 8), MAX_MOVE, neg(MAX_MOVE)).box).toEqual(box(120, 0, 8, 8));
+    const longer = fromRaw(MAX_MOVE + 1);
+    expect(() => moveBody(room, box(10, 10), longer, fx(0))).toThrow(RangeError);
+    expect(() => moveBody(room, box(10, 10), neg(longer), fx(0))).toThrow(RangeError);
+    expect(() => moveBody(room, box(10, 10), fx(0), longer)).toThrow(RangeError);
+    expect(() => moveBody(room, box(10, 10), fx(0), neg(longer))).toThrow(RangeError);
   });
 
   it("never mutates the box it is given", () => {

@@ -134,8 +134,8 @@ const V0_CHARS = [".", "#"];
 
 /**
  * `formatVersion` 0 → 1: number rows become strings (an unknown number becomes `?`, which the v1
- * check reports as an unknown tile kind) and `respawns` starts empty. Fields it does not recognise
- * pass through for the v1 checks to report.
+ * check reports as an unknown tile kind) and `respawns` starts empty. Every other field passes
+ * through unchanged, so the v1 checks report one they do not know.
  */
 export function migrateV0(v0: object): Fields {
   const grid: unknown = Reflect.get(v0, "grid");
@@ -168,6 +168,21 @@ export function migrateLevel(data: object): object | string {
 // --- Structure: the fields and their types -------------------------------------------------------
 
 const isInt = (value: unknown): value is number => Number.isInteger(value);
+
+/** Reports each field of `value` that is not in `known`, so a misspelt field never passes silently. */
+function checkKnownKeys(value: object, known: readonly string[], path: string, problems: string[]): void {
+  for (const key of Object.keys(value)) {
+    if (!known.includes(key)) problems.push(`${path}unknown field ${JSON.stringify(key)}`);
+  }
+}
+
+const LEVEL_KEYS = ["formatVersion", "id", "tiles", "spawns", "respawns", "exit", "objects"];
+const POINT_KEYS = ["x", "y"];
+const RECT_KEYS = ["x", "y", "w", "h"];
+const OBJECT_KEYS: Readonly<Record<ObjectData["kind"], readonly string[]>> = {
+  button: ["kind", "id", ...RECT_KEYS],
+  gate: ["kind", "id", ...RECT_KEYS, "buttons"],
+};
 const isId = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= MAX_ID;
 
@@ -176,6 +191,7 @@ function checkPoint(value: unknown, path: string, problems: string[]): PointData
     problems.push(`${path}: a point is { x, y } in whole pixels`);
     return undefined;
   }
+  checkKnownKeys(value, POINT_KEYS, `${path}: `, problems);
   return { x: value["x"], y: value["y"] };
 }
 
@@ -224,6 +240,7 @@ function checkObject(value: unknown, path: string, problems: string[]): ObjectDa
     problems.push(`${path}: id is a string of 1 to ${MAX_ID} characters`);
     return undefined;
   }
+  checkKnownKeys(value, OBJECT_KEYS[kind], `${path}: `, problems);
   const rect = checkRect(value, path, problems);
   if (rect === undefined) return undefined;
   if (kind === "button") return { kind, id, ...rect };
@@ -240,6 +257,7 @@ function checkFields(data: object, problems: string[]): LevelData | undefined {
   const [id, tiles, spawns, respawns, exit, objects] = ["id", "tiles", "spawns", "respawns", "exit", "objects"].map(
     (key): unknown => Reflect.get(data, key),
   );
+  checkKnownKeys(data, LEVEL_KEYS, "", problems);
   if (!isId(id)) problems.push(`id: a string of 1 to ${MAX_ID} characters`);
   if (!Array.isArray(tiles) || tiles.length === 0 || !tiles.every((row) => typeof row === "string")) {
     problems.push("tiles: a non-empty list of rows, each a string");
@@ -248,7 +266,10 @@ function checkFields(data: object, problems: string[]): LevelData | undefined {
   const respawnList = checkList(respawns, "respawns", problems, (v, p) => checkPoint(v, p, problems));
   let exitRect: RectData | undefined;
   if (exit === undefined) problems.push("exit: no exit zone");
-  else exitRect = checkRect(exit, "exit", problems);
+  else {
+    exitRect = checkRect(exit, "exit", problems);
+    if (isFields(exit)) checkKnownKeys(exit, RECT_KEYS, "exit: ", problems);
+  }
   const objectList = checkList(objects, "objects", problems, (v, p) => checkObject(v, p, problems));
   if (problems.length > before || !isId(id) || !Array.isArray(tiles) || exitRect === undefined) return undefined;
   return {

@@ -1,7 +1,7 @@
 /**
  * The world's fixed dimensions, in pixels of the simulation (design.md → Rules). Pure constants.
  *
- * Decided by agent (2026-12-12), owner to confirm in #65: a 16 px tile, a 24 px body (the player of
+ * Owner decision (2026-12-12, #65; design.md → Owner decisions): a 16 px tile, a 24 px body (the player of
  * research 001's prototype) and a 32 × 18 tile view (512 × 288 px, 16:9). Changing any of them
  * changes what replays play to: bump `SIM_VERSION` (README.md → When the simulation changes).
  */

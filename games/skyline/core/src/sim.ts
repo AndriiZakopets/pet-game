@@ -81,8 +81,9 @@ function stepSeat(level: Level, seat: SeatState, index: number, input: number): 
   return { input, x: moved.box.x, y: moved.box.y, vx, vy };
 }
 
-/** One tick on `level`. `inputs[seat]` is that seat's held input bits; a missing entry is no input. */
+/** One tick on `level`, which must be the state's level (`RangeError` otherwise). `inputs[seat]` is that seat's held input bits; a missing entry is no input. */
 export function step(level: Level, state: SkylineState, inputs: readonly number[]): SkylineState {
+  if (level.id !== state.levelId) throw new RangeError(`step: level ${level.id}, state of level ${state.levelId}`);
   return {
     tick: state.tick + 1,
     levelId: state.levelId,

@@ -98,6 +98,7 @@ Recorded on [#260](https://github.com/AndriiZakopets/pet-game/issues/260) (2026-
 | 2026-12-12 | Restart: the host only. Minimum players: 2. |
 | 2026-12-12 | Players differ by colour only in the MVP (a departure from the accessibility baseline, below). |
 | 2026-12-12 | The demo level outline above. |
+| 2026-12-12 | World: tiles 16 px, bodies 24 × 24 px, view 32 × 18 tiles (512 × 288 px); launch tile kinds empty and solid ([#65](https://github.com/AndriiZakopets/pet-game/issues/65)). |
 
 ### Decided by the agent, owner to confirm
 
@@ -107,7 +108,6 @@ Recorded on [#260](https://github.com/AndriiZakopets/pet-game/issues/260) (2026-
 - A disconnected player inside the seat hold still counts at the exit; a vacated seat does not (the rule of [#73](https://github.com/AndriiZakopets/pet-game/issues/73), to revisit after play).
 - The level layout: the gate sits on the floor and the ledge beside it, so a rider on the ledge and a carrier on the floor can each hold a button for the other (changed in review of the first outline, which a two-player group could not solve under the stacking rules).
 - Your own body is marked on your screen (a non-colour cue, not for telling others apart).
-- World dimensions ([#65](https://github.com/AndriiZakopets/pet-game/issues/65)): tiles of 16 px, bodies of 24 × 24 px (the player of research 001's prototype) and a view of 32 × 18 tiles (512 × 288 px, 16:9), so a level is 18 tiles high. Launch tile kinds: empty and solid.
 
 ## After the MVP
 

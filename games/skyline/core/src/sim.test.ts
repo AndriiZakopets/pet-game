@@ -50,6 +50,10 @@ describe("initState", () => {
 });
 
 describe("step (placeholder body step until #66)", () => {
+  it("refuses a level that is not the state's", () => {
+    expect(() => step(steps, initState(room, 1), [0])).toThrow(RangeError);
+  });
+
   it("counts ticks and keeps the level", () => {
     const state = step(room, initState(room, 1), [0]);
     expect(state.tick).toBe(1);

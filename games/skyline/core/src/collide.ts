@@ -10,9 +10,14 @@
  * Raw arithmetic: tile indices and edges are computed on the `Fx` raw integers, which stay far
  * below 2^31 for levels up to `MAX_COLS`; results go back through `fromRaw`, which checks the range.
  */
-import { type Fx, fromRaw } from "./fixed.ts";
+import { type Fx, fromRaw, fx, neg } from "./fixed.ts";
 import { type Level, TILE } from "./level.ts";
-import { type Box, TILE_RAW, TILE_SHIFT } from "./world.ts";
+import { type Box, TILE_RAW, TILE_SHIFT, VIEW_WIDTH_PX } from "./world.ts";
+
+/** The longest move `moveBody` takes on each axis: one view width, far above any speed the game reaches. */
+export const MAX_MOVE: Fx = fx(VIEW_WIDTH_PX);
+
+const tooLong = (d: Fx): boolean => d > MAX_MOVE || d < neg(MAX_MOVE);
 
 /** Whether the tile at `col`, `row` blocks a body. Outside the level the sides and top block; below it nothing does. */
 export function solidAt(level: Level, col: number, row: number): boolean {
@@ -73,8 +78,14 @@ function sweep(
  * Moves a box by `dx`, `dy` against the level's solid tiles: along x first, then y, each stopped
  * flush against the first solid tile in its way. A box that does not overlap a solid tile before
  * the move does not overlap one after it.
+ *
+ * Precondition: |dx| and |dy| are at most `MAX_MOVE` (one view a tick), so the raw edge
+ * arithmetic stays far from 32-bit overflow; a larger move throws a `RangeError`.
  */
 export function moveBody(level: Level, box: Box, dx: Fx, dy: Fx): Moved {
+  if (tooLong(dx) || tooLong(dy)) {
+    throw new RangeError(`moveBody: move ${dx}, ${dy} (raw) is longer than one view`);
+  }
   const [r0, r1] = span(box.y, box.h);
   const columnSolid = (col: number): boolean => {
     for (let row = r0; row <= r1; row++) if (solidAt(level, col, row)) return true;

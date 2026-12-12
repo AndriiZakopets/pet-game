@@ -44,9 +44,11 @@ A level reaches the core as `LevelData`, plain JSON-shaped data with a `formatVe
 - **`exit`:** the exit zone, a rectangle inside the level.
 - **`objects`:** `button` and `gate` (a gate lists the buttons that open it) as rectangles with unique ids, inside the level, off solid tiles and not overlapping each other. Their behaviour is [#70](https://github.com/AndriiZakopets/pet-game/issues/70).
 
+A field the format does not know (a misspelt `respwans`, say) is a problem too, at every level of the data.
+
 A change to the layout is a new `formatVersion` with a pure migration from the one before (`MIGRATIONS` in `src/level.ts`) and a test from a fixture of the old version.
 
-Collision (`moveBody`) moves a body along x, then y, visiting every tile column or row its leading edge enters and stopping it flush against the first solid one, so no speed tunnels through a tile. Property tests check that a body never overlaps a solid tile and that no fall speed passes a one-tile floor (`src/collide.test.ts`).
+Collision (`moveBody`) moves a body along x, then y, visiting every tile column or row its leading edge enters and stopping it flush against the first solid one, so no speed tunnels through a tile. It takes moves of at most one view width a tick on each axis (`MAX_MOVE`) and throws a `RangeError` on a longer one. Property tests check that a body never overlaps a solid tile and that no fall speed passes a one-tile floor (`src/collide.test.ts`).
 
 ## Replays
 

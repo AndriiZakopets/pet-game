@@ -208,6 +208,20 @@ describe("compileLevel refuses an invalid level and names the problem", () => {
     expect(problemsOf(data).some((p) => p.includes(problem))).toBe(true);
   });
 
+  it.each<[string, unknown, string]>([
+    ["a misspelt level field", { ...base, respwans: [] }, 'unknown field "respwans"'],
+    ["an unknown point field", { ...base, respawns: [{ x: 200, y: 100, z: 1 }] }, 'respawns[0]: unknown field "z"'],
+    ["an unknown exit field", { ...base, exit: { ...base.exit, depth: 1 } }, 'exit: unknown field "depth"'],
+    ["a button with links", objects({ ...button, buttons: ["b1"] }), 'objects[0]: unknown field "buttons"'],
+    [
+      "an unknown gate field",
+      objects(button, { kind: "gate", id: "g", x: 1, y: 1, w: 4, h: 4, buttons: ["b1"], open: true }),
+      'objects[1]: unknown field "open"',
+    ],
+  ])("names %s", (_, data, problem) => {
+    expect(problemsOf(data)).toEqual([problem]);
+  });
+
   it("lists every problem, not only the first", () => {
     const problems = problemsOf({ ...base, id: "", spawns: "x", objects: [1, 2] });
     expect(problems).toEqual([
