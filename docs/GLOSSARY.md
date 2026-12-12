@@ -73,7 +73,7 @@ One line per domain term: the preferred word, what it means here, the words to a
 
 ## First game
 
-Working id `skyline` until #61 names it. Rules land in its design document (#60); the reference's mechanics are in [research 015](research/015-pico-park-mechanics.md).
+Working id `skyline` until #61 names it. The demo's rules are in [its design document](games/skyline/design.md); the full one is #60. The reference's mechanics are in [research 015](research/015-pico-park-mechanics.md).
 
 - **level** — one puzzle with spawn points, an exit and objects; levels come in **level groups** that each introduce one mechanic. Avoid: stage, map, world (for a group). → [research 015](research/015-pico-park-mechanics.md)
 - **mechanic** — a recurring rule or object players must use (key, crate, plate, platform). Avoid: gimmick, feature. → [research 015](research/015-pico-park-mechanics.md)
@@ -82,9 +82,9 @@ Working id `skyline` until #61 names it. Rules land in its design document (#60)
 - **key carrier** — the player holding the level's key; shown by a non-colour marker. Avoid: key holder, owner. → [research 015](research/015-pico-park-mechanics.md)
 - **exit** — the door or zone every seated player must reach to complete the level; a locked door needs the key first. Avoid: goal, finish. → [research 015](research/015-pico-park-mechanics.md)
 - **crate** — a pushable body; a heavy crate moves only when `pushersNeeded` players push it the same way. Avoid: block, box. → [research 015](research/015-pico-park-mechanics.md)
-- **plate / button / gate** — a plate is held down while something stands on it; a button toggles on interact; a gate is a solid body they open and close. Avoid: switch, pressure pad, barrier. → [research 015](research/015-pico-park-mechanics.md)
+- **plate / button / gate** — a plate is held down while something stands on it; a button toggles on interact; a gate is a solid body they open and close. In the MVP demo the held kind is called a button and a gate is open while any linked button is held ([design](games/skyline/design.md#button-and-gate)). Avoid: switch, pressure pad, barrier. → [research 015](research/015-pico-park-mechanics.md)
 - **moving platform** — a solid or one-way platform on a path that carries what stands on it. Avoid: elevator; "lift" for the platform (it reads as lifting a player). → [research 015](research/015-pico-park-mechanics.md)
-- **respawn / team restart** — one fallen player returns at a respawn point / the whole level resets for everyone; which one the game uses is the owner's call (#60). Avoid: death, lives, checkpoint. → [research 015](research/015-pico-park-mechanics.md)
+- **respawn / team restart** — one fallen player returns at a respawn point / the whole level resets for everyone; the demo respawns the fallen player and only the host restarts the level ([design](games/skyline/design.md#falling-out-respawn-and-restart)); a team restart as a mode is open in #60. Avoid: death, lives, checkpoint. → [research 015](research/015-pico-park-mechanics.md)
 - **escort loop** — the first game's core loop: the group gets the key carrier to the key, then to the locked door, and everyone to the exit. Avoid: key run. → [research 015](research/015-pico-park-mechanics.md)
 - **quick message** — a preset, localized message a player sends to the room instead of typing (an open question for the platform, #106). Avoid: emote, chat. → [research 015](research/015-pico-park-mechanics.md)
 - **tether** — a link that keeps players within a distance of each other; proposed out of launch scope (owner to confirm in #108). Avoid: rope, chain. → [research 015](research/015-pico-park-mechanics.md)
