@@ -4,6 +4,7 @@
     "e2e",
     "e2e-preview",
     "src/messages/*.json",
+    "src/build-info.ts",
     "vite.config.ts",
     "vitest.config.ts",
     "playwright.config.ts",

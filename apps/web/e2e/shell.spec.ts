@@ -33,6 +33,12 @@ async function textInScript(page: Page, script: string): Promise<string[]> {
   }, script);
 }
 
+/** The footer names the build: a commit (`908b057`, `908b057-dev`, or `unknown` without git), with the locale's wording. */
+function footerPattern(locale: keyof typeof MESSAGES): RegExp {
+  const commit = "(?:[0-9a-f]{7}|unknown)(?:-dev)?";
+  return new RegExp(`^${MESSAGES[locale]["platform.footer.build"].replace(/\{\w+\}/, commit)}$`);
+}
+
 async function expectShellIn(page: Page, locale: keyof typeof MESSAGES) {
   const messages = MESSAGES[locale];
   await expect(page).toHaveURL(`/${locale}/`);
@@ -40,7 +46,7 @@ async function expectShellIn(page: Page, locale: keyof typeof MESSAGES) {
   await expect(page).toHaveTitle(messages["platform.home.title"]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(messages["platform.home.title"]);
   await expect(page.getByText(messages["platform.home.intro"])).toBeVisible();
-  await expect(page.getByRole("link", { name: messages["platform.footer.licenses"] })).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toHaveText(footerPattern(locale));
   await expect(page.getByRole("button", { name: messages["platform.locale.label"] })).toBeVisible();
   expect(await textInScript(page, locale === "uk" ? LATIN : CYRILLIC)).toEqual([]);
 }
@@ -122,11 +128,8 @@ test("the home page is usable keyboard-only with a visible focus indicator", asy
   const englishButton = page.getByRole("button", { name: en["platform.locale.label"] });
   await expect(englishButton).toBeFocused();
 
-  // Tab moves through the room controls (#138) to the footer link, then leaves the page: no
-  // keyboard trap. WebKit skips links on Tab by default (Safari's "Press Tab to highlight each
-  // item" setting is off, and Playwright's WebKit on Windows has no Option+Tab), so there the last
-  // stop on the page is the Join button.
-  const licenses = page.getByRole("link", { name: en["platform.footer.licenses"] });
+  // Tab moves through the room controls (#138), then leaves the page: no keyboard trap. The footer
+  // has nothing to focus, so the Join button is the last stop in every browser.
   const joinButton = page.getByRole("button", { name: en["platform.play.join"] });
   for (const control of [
     page.getByLabel(en["platform.play.nickname"]),
@@ -138,13 +141,7 @@ test("the home page is usable keyboard-only with a visible focus indicator", asy
     await expect(control).toBeFocused();
     await expectVisibleFocus(page);
   }
-  if (browserName !== "webkit") {
-    await page.keyboard.press("Tab");
-    await expect(licenses).toBeFocused();
-    await expectVisibleFocus(page);
-  }
   await page.keyboard.press("Tab");
-  await expect(licenses).not.toBeFocused();
   await expect(joinButton).not.toBeFocused();
   // Shift+Tab comes back into the page. Headless Firefox resumes from the last text caret (the
   // code field) once focus has left the document, so there only "back on a page control" holds.
@@ -152,10 +149,6 @@ test("the home page is usable keyboard-only with a visible focus indicator", asy
     await page.keyboard.press("Shift+Tab");
     expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
     return;
-  }
-  if (browserName !== "webkit") {
-    await page.keyboard.press("Shift+Tab");
-    await expect(licenses).toBeFocused();
   }
   await page.keyboard.press("Shift+Tab");
   await expect(joinButton).toBeFocused();
@@ -226,12 +219,11 @@ test("a path without a locale keeps its rest under the picked locale", async ({ 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(uk["platform.notFound.title"]);
 });
 
-test("the build ships the third-party licenses file, linked from the footer", async ({ page, request }) => {
+test("the build ships the third-party licenses file, which no page links to", async ({ page, request }) => {
+  // The notices must ship with the code (ADR-0023), a visible link is not required (#270).
   await page.goto("/en/");
-  const link = page.getByRole("link", { name: en["platform.footer.licenses"] });
-  const href = await link.getAttribute("href");
-  expect(href).toBe("/third-party-licenses.txt");
-  const response = await request.get(href ?? "");
+  await expect(page.locator('a[href*="third-party-licenses"]')).toHaveCount(0);
+  const response = await request.get("/third-party-licenses.txt");
   expect(response.ok()).toBe(true);
   const text = await response.text();
   for (const name of ["react", "react-dom", "react-aria-components", "react-intl", "react-router"])

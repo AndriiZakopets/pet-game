@@ -36,13 +36,19 @@ function LocaleLayout() {
           <Outlet />
         </main>
         <footer className="site-footer">
-          <a href="/third-party-licenses.txt">
-            <FormattedMessage id="platform.footer.licenses" />
-          </a>
+          <BuildStamp build={BUILD_NAME} />
         </footer>
       </I18nProvider>
     </IntlProvider>
   );
+}
+
+/**
+ * Which build runs: the commit. The value is an identifier, not prose, so it is marked
+ * `translate="no"` and keeps its script in both locales (i18n.md).
+ */
+function BuildStamp({ build }: { readonly build: string }) {
+  return <FormattedMessage id="platform.footer.build" values={{ build: <span translate="no">{build}</span> }} />;
 }
 
 /** `<html lang>` follows the active locale (i18n.md rule 6). */

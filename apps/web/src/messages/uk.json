@@ -2,7 +2,7 @@
   "platform.home.title": "Ігри для друзів",
   "platform.home.intro": "Незабаром тут з’являться ігри, у які можна грати з друзями просто в браузері.",
   "platform.locale.label": "Мова",
-  "platform.footer.licenses": "Ліцензії стороннього програмного забезпечення",
+  "platform.footer.build": "Збірка {build}",
   "platform.notFound.title": "Сторінку не знайдено",
   "platform.notFound.home": "На головну",
   "platform.play.heading": "Грати з друзями",
