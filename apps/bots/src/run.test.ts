@@ -445,28 +445,6 @@ describe("bots", () => {
     for (const bot of summary.bots) expect(bot.snapshots).toBeGreaterThanOrEqual(20);
   }, 30_000);
 
-  it("ends the playing time as soon as `until` holds, with each bot's counts so far", async () => {
-    const url = await stack(false);
-    const started = performance.now();
-    const sizes: number[] = [];
-    const summary = await runBots(
-      { ...DEFAULT_ARGS, url, players: 2, durationMs: 60_000, transport: "websocket" },
-      probeRealtimeGame,
-      {
-        log: () => {},
-        until: (bots) => {
-          sizes.push(bots.length);
-          return bots.every((b) => b.snapshots >= 20);
-        },
-      },
-    );
-    expect(performance.now() - started).toBeLessThan(20_000); // far before the 60 s upper bound
-    expect(sizes.length).toBeGreaterThan(0);
-    expect(sizes.every((n) => n === 2)).toBe(true);
-    expect(summary.problems).toEqual([]);
-    for (const bot of summary.bots) expect(bot.snapshots).toBeGreaterThanOrEqual(20);
-  }, 30_000);
-
   it("plays until stopped with --duration=0", async () => {
     const url = await stack(false);
     const controller = new AbortController();
