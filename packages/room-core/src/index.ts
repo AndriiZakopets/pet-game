@@ -31,6 +31,8 @@ export {
   type RoomOutcome,
   type RoomRejection,
   type RoomStatus,
+  type StartAttempt,
+  type StartFailure,
   createRoom,
   reduceRoom,
 } from "./room.ts";
