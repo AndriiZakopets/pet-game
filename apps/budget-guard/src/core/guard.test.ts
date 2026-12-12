@@ -5,6 +5,7 @@ import {
   KILL_SWITCH_BUDGET,
   decide,
   decodeMessage,
+  describeShape,
   detachStep,
   flagFields,
   parseNotification,
@@ -204,6 +205,40 @@ describe("decodeMessage", () => {
     expect(decodeMessage(wrap(encode("{not json")))).toBeUndefined();
   });
 
+  it("decodes the CloudEvent the Functions Framework builds from Eventarc's binary-mode request", () => {
+    // `cloudevent` signature: the ce-* headers become the attributes, the JSON body becomes `data`.
+    const n = { budgetDisplayName: "nonprod", costAmount: 1.5, budgetAmount: 1.5 };
+    const data = encode(JSON.stringify(n));
+    const cloudEvent = {
+      specversion: "1.0",
+      type: "google.cloud.pubsub.topic.v1.messagePublished",
+      source: "//pubsub.googleapis.com/projects/pg-prod/topics/budget-alerts",
+      id: "1",
+      time: "2026-12-12T10:00:00Z",
+      datacontenttype: "application/json",
+      data: {
+        message: {
+          attributes: { schemaVersion: "1.0", budgetId: "test" },
+          data,
+          messageId: "1",
+          message_id: "1",
+          publishTime: "2026-12-12T10:00:00Z",
+          publish_time: "2026-12-12T10:00:00Z",
+        },
+        subscription: "projects/pg-prod/subscriptions/eventarc-sub",
+      },
+    };
+    expect(decodeMessage(cloudEvent)).toEqual(n);
+  });
+
+  it("is undefined for the legacy `event` signature's first argument, the bare Pub/Sub message (#143)", () => {
+    // What the guard got on 2026-12-12 before it registered as a CloudEvent function.
+    const data = encode(JSON.stringify({ budgetDisplayName: "nonprod", costAmount: 1.5, budgetAmount: 1.5 }));
+    expect(decodeMessage({ "@type": "type.googleapis.com/google.pubsub.v1.PubsubMessage", data, attributes: {} })).toBe(
+      undefined,
+    );
+  });
+
   test.prop([fc.anything()])("never throws, whatever arrives", (event) => {
     expect(() => decodeMessage(event)).not.toThrow();
     expect(() => decodeMessage(wrap(event))).not.toThrow();
@@ -211,5 +246,31 @@ describe("decodeMessage", () => {
 
   test.prop([fc.string()])("never throws on any string as data", (data) => {
     expect(() => decodeMessage(wrap(data))).not.toThrow();
+  });
+});
+
+describe("describeShape", () => {
+  it("names the top-level keys and those of `data`, sorted, never a value", () => {
+    const secret = encode(JSON.stringify({ budgetDisplayName: "prod" }));
+    const shape = describeShape({ data: secret, attributes: { budgetId: "b-1" }, "@type": "t" });
+    expect(shape).toEqual({ receivedType: "object", receivedKeys: ["@type", "attributes", "data"] });
+    expect(JSON.stringify(shape)).not.toContain(secret);
+    expect(JSON.stringify(shape)).not.toContain("b-1");
+    expect(describeShape({ id: "1", data: { subscription: "s", message: {} } })).toEqual({
+      receivedType: "object",
+      receivedKeys: ["data", "id"],
+      dataKeys: ["message", "subscription"],
+    });
+  });
+
+  it("names only the type of anything that is not an object", () => {
+    expect(describeShape(undefined)).toEqual({ receivedType: "undefined" });
+    expect(describeShape(null)).toEqual({ receivedType: "null" });
+    expect(describeShape([1, 2])).toEqual({ receivedType: "array" });
+    expect(describeShape("text")).toEqual({ receivedType: "string" });
+  });
+
+  test.prop([fc.anything()])("never throws", (value) => {
+    expect(() => describeShape(value)).not.toThrow();
   });
 });

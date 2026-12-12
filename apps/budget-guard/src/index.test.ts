@@ -109,6 +109,24 @@ describe("budgetGuard shell", () => {
     ]);
   });
 
+  it("names the received argument's keys, never its values, when it ignores a message (#143)", async () => {
+    const g = fakeGoogle();
+    const data = Buffer.from(JSON.stringify(notification("prod", 7, 7)), "utf8").toString("base64");
+    // The legacy `event` signature passes the bare Pub/Sub message instead of the CloudEvent.
+    await createGuard({ fetch: g.fetch, log: g.log, env, now })({ data, attributes: { budgetId: "b-1" } });
+    expect(g.calls).toEqual([]);
+    expect(g.lines).toEqual([
+      {
+        severity: "WARNING",
+        message: "ignored a message: not a JSON object",
+        component: "budget-guard",
+        receivedType: "object",
+        receivedKeys: ["attributes", "data"],
+      },
+    ]);
+    expect(JSON.stringify(g.lines)).not.toContain(data);
+  });
+
   it("throws on a failed Firestore write, so Eventarc delivers the message again", async () => {
     const g = fakeGoogle(503);
     await expect(

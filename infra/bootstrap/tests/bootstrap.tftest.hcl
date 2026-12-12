@@ -415,8 +415,13 @@ run "guard_function" {
   }
 
   assert {
-    condition     = alltrue([for f in ["package.json", "package-lock.json", "src/index.ts", "src/core/guard.ts"] : contains(keys(local.guard_source_files), f)]) && length(local.guard_source_files) == 4
+    condition     = alltrue([for f in ["package.json", "package-lock.json", "src/main.ts", "src/index.ts", "src/core/guard.ts"] : contains(keys(local.guard_source_files), f)]) && length(local.guard_source_files) == 5
     error_message = "The source archive holds the function's package.json and sources, no tests."
+  }
+
+  assert {
+    condition     = jsondecode(file("${local.guard_source_dir}/${local.guard_source_files["package.json"]}")).main == "src/main.ts" && contains(keys(local.guard_source_files), "src/main.ts")
+    error_message = "The archived package.json starts the function at src/main.ts, which registers it as a CloudEvent function (#143)."
   }
 
   assert {

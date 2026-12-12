@@ -16,10 +16,12 @@ variable "kill_switch_armed" {
 
 locals {
   guard_source_dir = "${path.module}/../../apps/budget-guard"
-  # The files the function runs, at the paths its package.json names; tests stay out.
+  # The files the function runs, at the paths its package.json names; tests stay out. Its `main`,
+  # src/main.ts, registers the guard as a CloudEvent function (#143).
   guard_source_files = {
     "package.json"      = "deploy/package.json"
     "package-lock.json" = "deploy/package-lock.json"
+    "src/main.ts"       = "src/main.ts"
     "src/index.ts"      = "src/index.ts"
     "src/core/guard.ts" = "src/core/guard.ts"
   }
