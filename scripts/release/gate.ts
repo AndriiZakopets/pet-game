@@ -1,7 +1,7 @@
 // The release gate (ADR-0008 → Release gate, narrowed by ADR-0003): release.yml deploys a commit
 // on `main` only if a pull request merge produced it (a squash commit counts) and that PR's CI run
-// passed. A Release PR commit has no PR CI run (release-please opens it with the default token),
-// so it is gated on the `ci.yml` run of its push to `main`. A commit no PR produced raises the
+// passed. A Release PR commit has no PR CI run it can rely on (release-please opens it as a bot, so GitHub
+// holds its runs for approval), so it is gated on the `ci.yml` run of its push to `main`. A commit no PR produced raises the
 // alarm. Pure: check-gate.ts gathers the facts with `gh` and acts on the decision.
 
 /**

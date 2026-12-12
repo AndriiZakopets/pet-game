@@ -71,6 +71,8 @@ gh pr list --label "autorelease: pending"
 gh pr merge <number> --squash
 ```
 
+Before merging, approve the Release PR's held `ci` and `pr` runs (GitHub waits for approval on a bot's pull request); ignoring them is safe, the release gate still waits for the push run ([runbook](runbooks/release-and-rollback.md) → "A Release PR's checks wait for approval").
+
 That creates tag `vX.Y.Z` and a GitHub Release; the same push-to-`main` run of `release.yml` finds the tag at its commit and promotes the staged builds to production. If that promotion failed, a manual run retries it once staging is green at the tag commit or its parent:
 
 ```sh
