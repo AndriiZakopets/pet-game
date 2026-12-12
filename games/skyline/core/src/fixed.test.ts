@@ -63,7 +63,7 @@ describe("fx", () => {
   });
 
   it.each([32768, -32769, 0.5, Number.NaN, Number.POSITIVE_INFINITY])("rejects %d", (n) => {
-    expect(() => fx(n)).toThrow(RangeError);
+    expect(() => fx(n)).toThrow(new RangeError(`fx: ${n} is not an integer in range`));
   });
 });
 
@@ -75,7 +75,7 @@ describe("fromRaw", () => {
   });
 
   it.each([2 ** 31, -(2 ** 31) - 1, 1.5, Number.NaN])("rejects %d", (n) => {
-    expect(() => fromRaw(n)).toThrow(RangeError);
+    expect(() => fromRaw(n)).toThrow(new RangeError(`fromRaw: ${n} is not a 32-bit integer`));
   });
 });
 
@@ -105,6 +105,10 @@ describe("ratio", () => {
     expect(() => ratio(num, den)).toThrow(RangeError);
   });
 
+  it.each([0, 0.5])("names a bad denominator %d", (den) => {
+    expect(() => ratio(1, den)).toThrow(new RangeError(`ratio: bad denominator ${den}`));
+  });
+
   test.prop([fc.integer({ min: -32768, max: 32767 }), fc.integer({ min: 1, max: 1_000_000 })])(
     "is floor(num / den) in 1/65536 steps",
     (num, den) => {
@@ -121,11 +125,18 @@ describe("perTick", () => {
   });
 
   it.each([0, -1, 1.5])("rejects the tick rate %d", (hz) => {
-    expect(() => perTick(ONE, hz)).toThrow(RangeError);
+    expect(() => perTick(ONE, hz)).toThrow(new RangeError(`perTick: bad tick rate ${hz}`));
   });
 });
 
 describe("add, sub, neg", () => {
+  it("add and subtract", () => {
+    expect(add(fx(3), fx(1))).toBe(fx(4));
+    expect(sub(fx(3), fx(1))).toBe(fx(2));
+    expect(add(fxOf(FX_MAX), fxOf(1))).toBe(FX_MIN);
+    expect(sub(fxOf(FX_MIN), fxOf(1))).toBe(FX_MAX);
+  });
+
   test.prop([raw, raw])("wrap to 32 bits like integer arithmetic", (a, b) => {
     expect(add(fxOf(a), fxOf(b))).toBe(wrap(BigInt(a) + BigInt(b)));
     expect(sub(fxOf(a), fxOf(b))).toBe(wrap(BigInt(a) - BigInt(b)));
@@ -166,7 +177,7 @@ describe("mulInt", () => {
   });
 
   it.each([0.5, 2 ** 31, Number.NaN])("rejects the factor %d", (n) => {
-    expect(() => mulInt(ONE, n)).toThrow(RangeError);
+    expect(() => mulInt(ONE, n)).toThrow(new RangeError(`mulInt: ${n} is not a 32-bit integer`));
   });
 });
 
@@ -201,7 +212,7 @@ describe("div", () => {
   });
 
   it("rejects division by zero", () => {
-    expect(() => div(ONE, fxOf(0))).toThrow(RangeError);
+    expect(() => div(ONE, fxOf(0))).toThrow(new RangeError("div: division by zero"));
   });
 });
 
@@ -222,7 +233,7 @@ describe("divInt", () => {
   );
 
   it.each([0, 0.5, 2 ** 31])("rejects the divisor %d", (n) => {
-    expect(() => divInt(ONE, n)).toThrow(RangeError);
+    expect(() => divInt(ONE, n)).toThrow(new RangeError(`divInt: bad divisor ${n}`));
   });
 });
 
@@ -274,11 +285,17 @@ describe("abs, sign, min, max, clamp", () => {
   });
 
   it("clamp rejects an empty range", () => {
-    expect(() => clamp(ONE, fx(3), fx(0))).toThrow(RangeError);
+    expect(() => clamp(ONE, fx(3), fx(0))).toThrow(new RangeError("clamp: empty range"));
+    expect(clamp(ONE, fx(3), fx(3))).toBe(fx(3)); // a one-value range is not empty
   });
 });
 
 describe("toNumber", () => {
+  it("gives the value as a float", () => {
+    expect(toNumber(ratio(3, 2))).toBe(1.5);
+    expect(toNumber(fxOf(-1))).toBe(-1 / 65536);
+  });
+
   test.prop([raw])("is the exact value as a float, for rendering", (a) => {
     expect(toNumber(fxOf(a))).toBe(a / 65536);
   });

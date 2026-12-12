@@ -75,6 +75,17 @@ describe("recordGolden and playGolden", () => {
     expect(playGolden(roundTrip(tampered)).mismatch).toBe("walk: 2 checkpoints, 0 recorded");
   });
 
+  it("accepts hashes from 0 to 2^32 - 1", () => {
+    for (const hash of [0, 0xffffffff]) {
+      expect(
+        decodeGolden({ ...recordGolden("walk", replay), expected: { hash, checkpoints: [hash] } }).expected,
+      ).toEqual({
+        hash,
+        checkpoints: [hash],
+      });
+    }
+  });
+
   it("hashes the initial state for an empty replay", () => {
     expect(replayHashes({ ...replay, inputs: [] })).toEqual({ hash: hashState(initState("l", 1)), checkpoints: [] });
   });
@@ -84,11 +95,13 @@ describe("decodeGolden", () => {
   const valid = recordGolden("walk", replay);
 
   it.each([
-    ["not an object", null, "a golden replay has a name and expected hashes"],
+    ["null", null, "a golden replay has a name and expected hashes"],
+    ["a string", "walk", "a golden replay has a name and expected hashes"],
     ["no name", { ...valid, name: undefined }, "bad golden replay name"],
     ["an empty name", { ...valid, name: "" }, "bad golden replay name"],
     ["no expected hashes", { name: "walk" }, "a golden replay has a name and expected hashes"],
     ["expected null", { ...valid, expected: null }, "walk: bad expected hashes"],
+    ["expected a number", { ...valid, expected: 5 }, "walk: bad expected hashes"],
     ["no final hash", { ...valid, expected: { checkpoints: [] } }, "walk: bad expected hashes"],
     ["no checkpoints", { ...valid, expected: { hash: 1 } }, "walk: bad expected hashes"],
     ["a negative hash", { ...valid, expected: { hash: -1, checkpoints: [] } }, "walk: bad expected hashes"],

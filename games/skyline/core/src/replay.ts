@@ -57,7 +57,7 @@ export function encodeReplay(replay: Replay): ReplayData {
 }
 
 const isInt = (value: unknown, lo: number, hi: number): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value >= lo && value <= hi;
+  Number.isInteger(value) && Number(value) >= lo && Number(value) <= hi;
 
 const field = (record: object, key: string): unknown => Reflect.get(record, key);
 
@@ -83,21 +83,21 @@ export function decodeReplay(value: unknown): Replay {
 
   const held: number[] = Array.from({ length: seats }, () => 0);
   const valid: InputChange[] = [];
-  let lastTick = 0;
-  let lastSeat = -1;
+  /** `tick × MAX_SEATS + seat` of the previous change: each change's must be larger. */
+  let lastKey = 0;
   for (const change of changes as unknown[]) {
     if (!Array.isArray(change) || change.length !== 3) throw new ReplayError("a change is [tick, seat, input]");
     const [tick, seat, input] = change as unknown[];
     if (!isInt(tick, 1, ticks) || !isInt(seat, 0, seats - 1) || !isInt(input, 0, INPUT_MASK)) {
       throw new ReplayError(`change out of range: ${JSON.stringify(change)}`);
     }
-    if (tick < lastTick || (tick === lastTick && seat <= lastSeat)) {
+    const key = tick * MAX_SEATS + seat;
+    if (key <= lastKey) {
       throw new ReplayError(`changes out of order at ${JSON.stringify(change)}`);
     }
     if (input === held[seat]) throw new ReplayError(`change repeats the held input: ${JSON.stringify(change)}`);
     held[seat] = input;
-    lastTick = tick;
-    lastSeat = seat;
+    lastKey = key;
     valid.push([tick, seat, input]);
   }
   return { simVersion, levelId, seats, inputs: fill(valid, seats, ticks) };

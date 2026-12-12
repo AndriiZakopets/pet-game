@@ -30,6 +30,8 @@ infra/modules/**/.terraform.lock.hcl
 # Test artifacts
 playwright-report/
 test-results/
+.stryker-tmp/
+**/reports/mutation/
 
 # Local agent settings
 .claude/settings.local.json

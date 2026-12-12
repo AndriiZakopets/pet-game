@@ -43,7 +43,7 @@ export function recordGolden(name: string, replay: Replay): GoldenData {
 }
 
 const isUint32 = (value: unknown): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
+  Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 0xffffffff;
 
 /** Reads a parsed golden file. Throws `ReplayError` on anything else. */
 export function decodeGolden(value: unknown): GoldenReplay {

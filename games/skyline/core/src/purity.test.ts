@@ -2,13 +2,20 @@
 // `lint-fixtures/`. The root `.oxlintrc.json` ignores that directory, so `pnpm lint` stays green;
 // this test lints it with a copy of the root config that differs only in not ignoring it.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 
-const root = fileURLToPath(new URL("../../../../", import.meta.url));
+/** The repository root: the nearest directory up with pnpm-workspace.yaml (Stryker runs this test from a copy of the package). */
+function findRoot(from: string): string {
+  for (let dir = from; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, "pnpm-workspace.yaml"))) return dir;
+    if (dirname(dir) === dir) throw new Error("repository root not found");
+  }
+}
+const root = findRoot(fileURLToPath(new URL(".", import.meta.url)));
 const fixtures = "games/skyline/core/lint-fixtures";
 
 interface Override {

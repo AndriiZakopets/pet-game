@@ -118,13 +118,13 @@ export const round = (a: Fx): number => Math.floor((a + HALF) / SCALE) | 0;
 /** |a|, wrapped (|FX_MIN| is FX_MIN, as with 32-bit integers). */
 export const abs = (a: Fx): Fx => asFx(Math.abs(a) | 0);
 export const sign = (a: Fx): number => (a > 0 ? 1 : a < 0 ? -1 : 0);
-export const min = (a: Fx, b: Fx): Fx => (a < b ? a : b);
-export const max = (a: Fx, b: Fx): Fx => (a > b ? a : b);
+export const min = (a: Fx, b: Fx): Fx => asFx(Math.min(a, b));
+export const max = (a: Fx, b: Fx): Fx => asFx(Math.max(a, b));
 
 /** `a` held within `[lo, hi]`. Throws when `lo > hi`. */
 export function clamp(a: Fx, lo: Fx, hi: Fx): Fx {
   if (lo > hi) throw new RangeError("clamp: empty range");
-  return a < lo ? lo : a > hi ? hi : a;
+  return min(max(a, lo), hi);
 }
 
 /** The exact value as a float, for rendering and display only; never feed it back into the simulation. */

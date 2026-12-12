@@ -95,6 +95,11 @@ describe("encodeReplay and decodeReplay", () => {
 
   const valid = { format: REPLAY_FORMAT, simVersion: 1, levelId: "l", seats: 2, ticks: 3, changes: [[2, 1, 3]] };
 
+  it("accepts a levelId of 64 characters and the last seat", () => {
+    const id = "x".repeat(64);
+    expect(decodeReplay({ ...valid, levelId: id, seats: 8, changes: [[1, 7, 1]] }).levelId).toBe(id);
+  });
+
   it("decodes a valid file", () => {
     expect(decodeReplay(valid)).toEqual({
       simVersion: 1,
