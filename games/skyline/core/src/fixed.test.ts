@@ -132,7 +132,7 @@ describe("add, sub, neg", () => {
   });
 
   it("negates, and FX_MIN wraps to itself", () => {
-    expect(neg(ONE)).toBe(-ONE);
+    expect(neg(ONE)).toBe(-65536);
     expect(neg(fxOf(0))).toBe(0);
     expect(neg(fxOf(FX_MIN))).toBe(FX_MIN);
   });

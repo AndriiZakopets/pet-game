@@ -21,17 +21,21 @@ declare const fxBrand: unique symbol;
 /** A Q16.16 fixed-point value. Make one with `fx`, `ratio` or `fromRaw`, never with a cast. */
 export type Fx = number & { readonly [fxBrand]: true };
 
+/** The one place a number becomes an `Fx`; every caller has made sure it is a 32-bit integer. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the brand's constructor: callers wrap or check the range first
+const asFx = (n: number): Fx => n as Fx;
+
 const FRACTION_BITS = 16;
 const SCALE = 1 << FRACTION_BITS; // 65536
 
 /** 1.0 */
-export const ONE = SCALE as Fx;
+export const ONE = asFx(SCALE);
 /** 0.5 */
-export const HALF = (SCALE >> 1) as Fx;
+export const HALF = asFx(SCALE >> 1);
 /** The largest value, 32,767.99998. */
-export const FX_MAX = 0x7fffffff as Fx;
+export const FX_MAX = asFx(0x7fffffff);
 /** The smallest value, −32,768. */
-export const FX_MIN = -0x80000000 as Fx;
+export const FX_MIN = asFx(-0x80000000);
 
 const INT_MAX = 32767;
 const INT_MIN = -32768;
@@ -49,13 +53,13 @@ const floorDiv = (n: number, d: number): number => Math.floor(n / d) + 0;
 /** The integer `n` as a fixed-point value. Throws unless `n` is an integer from −32,768 to 32,767. */
 export function fx(n: number): Fx {
   if (!Number.isInteger(n) || n < INT_MIN || n > INT_MAX) throw new RangeError(`fx: ${n} is not an integer in range`);
-  return (n * SCALE) as Fx;
+  return asFx(n * SCALE);
 }
 
 /** A raw 32-bit integer (for example from a snapshot) read as a fixed-point value. */
 export function fromRaw(n: number): Fx {
   if (!isInt32(n)) throw new RangeError(`fromRaw: ${n} is not a 32-bit integer`);
-  return n as Fx;
+  return asFx(n);
 }
 
 /** `num / den`, rounded down to 1/65,536: the way to write a constant such as 1.5 (`ratio(3, 2)`). */
@@ -70,9 +74,9 @@ export function perTick(perSecond: Fx, hz: number): Fx {
   return divInt(perSecond, hz);
 }
 
-export const add = (a: Fx, b: Fx): Fx => ((a + b) | 0) as Fx;
-export const sub = (a: Fx, b: Fx): Fx => ((a - b) | 0) as Fx;
-export const neg = (a: Fx): Fx => (-a | 0) as Fx;
+export const add = (a: Fx, b: Fx): Fx => asFx((a + b) | 0);
+export const sub = (a: Fx, b: Fx): Fx => asFx((a - b) | 0);
+export const neg = (a: Fx): Fx => asFx((0 - a) | 0);
 
 /** `a × b`, rounded down. */
 export function mul(a: Fx, b: Fx): Fx {
@@ -80,7 +84,7 @@ export function mul(a: Fx, b: Fx): Fx {
   // Both products stay below 2^47, where doubles are exact; dividing by 65536 is exact too.
   const high = a >> FRACTION_BITS;
   const low = a & (SCALE - 1);
-  return ((high * b + Math.floor((low * b) / SCALE)) | 0) as Fx;
+  return asFx((high * b + Math.floor((low * b) / SCALE)) | 0);
 }
 
 /** `a × n` for a 32-bit integer `n`, wrapped to 32 bits. */
@@ -89,19 +93,19 @@ export function mulInt(a: Fx, n: number): Fx {
   // Split as in `mul` so every partial product stays below 2^48, where doubles are exact.
   const high = a >> FRACTION_BITS;
   const low = a & (SCALE - 1);
-  return ((((high * n) | 0) * SCALE + low * n) | 0) as Fx;
+  return asFx((((high * n) | 0) * SCALE + low * n) | 0);
 }
 
 /** `a / b`, rounded down. Throws on division by zero. */
 export function div(a: Fx, b: Fx): Fx {
   if (b === 0) throw new RangeError("div: division by zero");
-  return (floorDiv(a * SCALE, b) | 0) as Fx;
+  return asFx(floorDiv(a * SCALE, b) | 0);
 }
 
 /** `a / n` for a non-zero 32-bit integer `n`, rounded down. */
 export function divInt(a: Fx, n: number): Fx {
   if (!isInt32(n) || n === 0) throw new RangeError(`divInt: bad divisor ${n}`);
-  return (floorDiv(a, n) | 0) as Fx;
+  return asFx(floorDiv(a, n) | 0);
 }
 
 /** The largest integer ≤ `a`. */
@@ -112,7 +116,7 @@ export const ceil = (a: Fx): number => Math.ceil(a / SCALE) | 0; // | 0: never -
 export const round = (a: Fx): number => Math.floor((a + HALF) / SCALE) | 0;
 
 /** |a|, wrapped (|FX_MIN| is FX_MIN, as with 32-bit integers). */
-export const abs = (a: Fx): Fx => (Math.abs(a) | 0) as Fx;
+export const abs = (a: Fx): Fx => asFx(Math.abs(a) | 0);
 export const sign = (a: Fx): number => (a > 0 ? 1 : a < 0 ? -1 : 0);
 export const min = (a: Fx, b: Fx): Fx => (a < b ? a : b);
 export const max = (a: Fx, b: Fx): Fx => (a > b ? a : b);
