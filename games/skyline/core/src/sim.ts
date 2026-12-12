@@ -1,93 +1,99 @@
 /**
  * The first game's simulation: state, one fixed tick and the state hash. Pure.
  *
- * **A placeholder body step until #66.** Each seat's body starts at its level's spawn point, walks
- * at a constant speed while `left` or `right` is held, falls under gravity up to a terminal speed,
- * jumps at a fixed speed when `jump` is pressed on the ground, and collides with the level's solid
- * tiles (`collide.ts`, #65). Bodies pass through each other and through objects. Movement (#66)
- * replaces the body step and its constants; stacking (#67), gates (#70) and respawn (#73) follow.
- * Each change to what a replay plays to bumps `SIM_VERSION` and re-records the goldens
- * (README.md → When the simulation changes).
+ * Each tick every seat's body runs, jumps and falls (`movement.ts`, #66) against the level's solid
+ * tiles (`collide.ts`, #65), held inside the shared camera's view, and then the camera follows the
+ * bodies (`camera.ts`). Bodies still pass through each other and through objects: stacking (#67),
+ * gates (#70) and respawn (#73) follow. Each change to what a replay plays to bumps `SIM_VERSION`
+ * and re-records the goldens (README.md → When the simulation changes).
  */
-import { moveBody } from "./collide.ts";
-import { type Fx, add, fromRaw, fx, min, mulInt, neg, perTick } from "./fixed.ts";
+import { type Camera, inView, initCamera, stepCamera, viewSpan } from "./camera.ts";
+import { abs, add, fx, sub } from "./fixed.ts";
+import { INPUT_MASK } from "./input.ts";
 import type { Level } from "./level.ts";
-import { BODY_SIZE, type Box, TILE_PX, VIEW_HEIGHT_PX } from "./world.ts";
+import { type SeatState, restingSeat, stepBody } from "./movement.ts";
+import { tickTuning } from "./tuning.ts";
+import { BODY_PX, type Point, TILE_PX, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from "./world.ts";
 
 export { MAX_SEATS } from "./world.ts";
+export { INPUT, INPUT_MASK } from "./input.ts";
+export type { SeatState } from "./movement.ts";
+export type { Camera } from "./camera.ts";
 
 /** The version of the simulation rules; a replay plays only on the version it was recorded for. */
-export const SIM_VERSION = 2;
+export const SIM_VERSION = 3;
 /** Fixed tick rate (ADR-0005). */
 export const TICK_HZ = 256;
-
-/** Input actions as bits (design.md → Players and input; `interact` is in the set but unused by the demo). */
-export const INPUT = { left: 1, right: 2, jump: 4, interact: 8 } as const;
-/** Every input bit; other bits are not input. */
-export const INPUT_MASK = 0b1111;
-
-export interface SeatState {
-  /** The input held during the last tick. */
-  readonly input: number;
-  /** The body's top-left corner and velocity (per tick), y down. */
-  readonly x: Fx;
-  readonly y: Fx;
-  readonly vx: Fx;
-  readonly vy: Fx;
-}
+/** The constants of `tuning.ts` per tick at `TICK_HZ`. */
+export const TICK_TUNING = tickTuning(TICK_HZ);
+/** Terminal fall speed per tick: the fastest a body moves down. */
+export const MAX_FALL_SPEED = TICK_TUNING.maxFallSpeed;
 
 export interface SkylineState {
   /** Ticks stepped since the start. */
   readonly tick: number;
   readonly levelId: string;
+  readonly camera: Camera;
   readonly seats: readonly SeatState[];
 }
 
-// Placeholder constants (#66 tunes the real ones), per second and converted to per tick once.
-const WALK_SPEED = perTick(fx(120), TICK_HZ);
-const GRAVITY = perTick(perTick(fx(1800), TICK_HZ), TICK_HZ);
-const JUMP_SPEED = perTick(fx(500), TICK_HZ);
-/** Terminal fall speed per tick: the fastest a body moves down. */
-export const MAX_FALL_SPEED = perTick(fx(600), TICK_HZ);
-/** A body this far below the level's bottom goes back to its spawn point (a stand-in for respawn, #73). */
+/** A body this far below the level's bottom respawns (a stand-in for the respawn rules of #73). */
 const FALL_OUT = fx(2 * VIEW_HEIGHT_PX);
-const STEP_DOWN = fromRaw(1);
 
-/** Every seat's body at rest on its spawn point. Throws if `seats` is more than the level's spawn points. */
+/** Every seat's body at rest on its spawn point, the camera centred on them. Throws if `seats` is more than the level's spawn points. */
 export function initState(level: Level, seats: number): SkylineState {
   if (seats > level.spawns.length) throw new RangeError(`initState: ${seats} seats, ${level.spawns.length} spawns`);
+  const spawns = level.spawns.slice(0, seats);
   return {
     tick: 0,
     levelId: level.id,
-    seats: level.spawns.slice(0, seats).map((p) => ({ input: 0, x: p.x, y: p.y, vx: fx(0), vy: fx(0) })),
+    camera: initCamera(
+      level,
+      spawns.map((p) => p.x),
+    ),
+    seats: spawns.map((p) => restingSeat(p.x, p.y)),
   };
 }
 
-const bodyBox = (seat: SeatState): Box => ({ x: seat.x, y: seat.y, w: BODY_SIZE, h: BODY_SIZE });
-
-function stepSeat(level: Level, seat: SeatState, index: number, input: number): SeatState {
-  const box = bodyBox(seat);
-  const grounded = moveBody(level, box, fx(0), STEP_DOWN).hitY;
-  const push = ((input & INPUT.right) !== 0 ? 1 : 0) - ((input & INPUT.left) !== 0 ? 1 : 0);
-  const vx = mulInt(WALK_SPEED, push);
-  const jumped = grounded && (input & INPUT.jump) !== 0 && (seat.input & INPUT.jump) === 0;
-  const fall = jumped ? neg(JUMP_SPEED) : min(add(seat.vy, GRAVITY), MAX_FALL_SPEED);
-  const moved = moveBody(level, box, vx, fall);
-  const vy = moved.hitY ? fx(0) : fall;
-  const spawn = level.spawns[index]; // always there: initState gives a seat only per spawn point
-  if (spawn !== undefined && moved.box.y > add(fx(level.rows * TILE_PX), FALL_OUT)) {
-    return { input, x: spawn.x, y: spawn.y, vx: fx(0), vy: fx(0) };
-  }
-  return { input, x: moved.box.x, y: moved.box.y, vx, vy };
+/**
+ * The respawn point in the camera's view nearest its centre, ties to the lower x (design.md →
+ * Falling out). `compileLevel` makes sure one is in view at every camera position and that a level
+ * has respawn points (its spawn points count).
+ */
+export function respawnPoint(level: Level, camera: Camera): Point {
+  const centre = add(camera.x, fx((VIEW_WIDTH_PX - BODY_PX) / 2));
+  const before = (a: Point, b: Point): boolean => {
+    const [inA, inB] = [inView(camera, a.x), inView(camera, b.x)];
+    if (inA !== inB) return inA;
+    const [da, db] = [abs(sub(a.x, centre)), abs(sub(b.x, centre))];
+    return da < db || (da === db && a.x < b.x);
+  };
+  return level.respawns.reduce((best, p) => (before(p, best) ? p : best));
 }
 
 /** One tick on `level`, which must be the state's level (`RangeError` otherwise). `inputs[seat]` is that seat's held input bits; a missing entry is no input. */
 export function step(level: Level, state: SkylineState, inputs: readonly number[]): SkylineState {
   if (level.id !== state.levelId) throw new RangeError(`step: level ${level.id}, state of level ${state.levelId}`);
+  const view = viewSpan(state.camera);
+  const bottom = add(fx(level.rows * TILE_PX), FALL_OUT);
+  const seats = state.seats.map((seat, i) => {
+    const input = (inputs[i] ?? 0) & INPUT_MASK;
+    const moved = stepBody(level, TICK_TUNING, seat, input, view);
+    if (moved.y <= bottom) return moved;
+    // Stand-in until #73: back at once to the in-view respawn point nearest the camera's centre.
+    const point = respawnPoint(level, state.camera);
+    return restingSeat(point.x, point.y, input);
+  });
   return {
     tick: state.tick + 1,
     levelId: state.levelId,
-    seats: state.seats.map((seat, i) => stepSeat(level, seat, i, (inputs[i] ?? 0) & INPUT_MASK)),
+    camera: stepCamera(
+      level,
+      state.camera,
+      seats.map((s) => s.x),
+      TICK_TUNING.cameraSpeed,
+    ),
+    seats,
   };
 }
 
@@ -106,6 +112,7 @@ export function hashState(state: SkylineState): number {
   let h = mix(0x811c9dc5, state.tick);
   h = mix(h, state.levelId.length);
   for (let i = 0; i < state.levelId.length; i++) h = mix(h, state.levelId.charCodeAt(i));
+  h = mix(h, state.camera.x);
   h = mix(h, state.seats.length);
   for (const seat of state.seats) {
     h = mix(h, seat.input);
@@ -113,6 +120,8 @@ export function hashState(state: SkylineState): number {
     h = mix(h, seat.y);
     h = mix(h, seat.vx);
     h = mix(h, seat.vy);
+    h = mix(h, seat.coyote);
+    h = mix(h, seat.buffer);
   }
   return h >>> 0;
 }

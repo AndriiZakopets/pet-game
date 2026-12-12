@@ -4,7 +4,7 @@
 //   node games/skyline/core/replays/record.ts scripted                   the scripted goldens (seeded random and fixed input)
 // then `pnpm format`. Each golden is `<name as a slug>.json`.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { INPUT, INPUT_MASK, SIM_VERSION, TICK_HZ } from "../src/sim.ts";
+import { INPUT, INPUT_MASK, MAX_SEATS, SIM_VERSION, TICK_HZ } from "../src/sim.ts";
 import { type Replay, decodeReplay } from "../src/replay.ts";
 import { type GoldenData, decodeGolden, recordGolden } from "../src/golden.ts";
 
@@ -49,21 +49,26 @@ function scripted(levelId: string, seed: number, seconds: number, seats: number)
   return { simVersion: SIM_VERSION, levelId, seats, inputs };
 }
 
-/** `ticks` ticks of holding right and pressing jump every other tick: hops right whenever on the ground. */
-const hop = (ticks: number): (readonly [number, number])[] =>
+/**
+ * `hops` hops right: right and jump held for 158 ticks (past the apex, 77 ticks after the jump, so
+ * releasing does not cut it), then right alone for 2 ticks, so the next press jumps on landing.
+ */
+const hop = (hops: number): (readonly [number, number])[] =>
   Array.from(
-    { length: ticks / 2 },
+    { length: hops },
     () =>
       [
-        [1, INPUT.right | INPUT.jump],
-        [1, INPUT.right],
+        [158, INPUT.right | INPUT.jump],
+        [2, INPUT.right],
       ] as const,
   ).flat();
 
-/** One seat holding `script[i][1]` for `script[i][0]` ticks, in order. */
-function holding(levelId: string, script: readonly (readonly [ticks: number, input: number])[]): Replay {
-  const inputs = script.flatMap(([ticks, input]) => Array.from({ length: ticks }, () => [input]));
-  return { simVersion: SIM_VERSION, levelId, seats: 1, inputs };
+/** Every one of `seats` seats holding `script[i][1]` for `script[i][0]` ticks, in order. */
+function holding(levelId: string, script: readonly (readonly [ticks: number, input: number])[], seats = 1): Replay {
+  const inputs = script.flatMap(([ticks, input]) =>
+    Array.from({ length: ticks }, () => Array.from({ length: seats }, () => input)),
+  );
+  return { simVersion: SIM_VERSION, levelId, seats, inputs };
 }
 
 const [command, file, name] = process.argv.slice(2);
@@ -77,10 +82,12 @@ if (command === "add" && file !== undefined && name !== undefined) {
 } else if (command === "scripted") {
   write("two seats, 100 s", scripted("test-steps", 64, 100, 2));
   write("eight seats, 30 s", scripted("test-room", 2026, 30, 8));
-  // test-steps: seat 0 hops up the steps, drops onto the top one, walks off its far end and falls to the floor.
-  write("a body falls", holding("test-steps", [...hop(880), [100, 0], [60, INPUT.right], [150, 0]]));
+  // test-steps: seat 0 hops up the steps onto the top one, stops, walks off its far end and falls to the floor.
+  write("a body falls", holding("test-steps", [...hop(4), [100, 0], [60, INPUT.right], [150, 0]]));
   // test-steps: seat 0 hops up the steps into the wall and slides down it, still pushing into it.
-  write("a body slides along a wall", holding("test-steps", [...hop(920), [200, INPUT.right]]));
+  write("a body slides along a wall", holding("test-steps", [...hop(5), [200, INPUT.right]]));
+  // test-steps: all eight seats hop right together, so the shared camera follows them to the wall.
+  write("eight seats hop right", holding("test-steps", [...hop(6), [100, 0]], MAX_SEATS));
 } else {
   console.error("usage: record.ts add <replay.json> <name> | rerecord | scripted");
   process.exitCode = 1;
