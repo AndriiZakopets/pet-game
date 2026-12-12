@@ -3,7 +3,7 @@
 // spectator and away in text, and announcements of
 // changes in a live region (accessibility.md rule 6). The connection outlives a language switch:
 // the route element stays mounted while the locale segment changes (i18n.md rule 5).
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { FormattedMessage } from "react-intl";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
@@ -14,6 +14,7 @@ import { DEFAULT_LOCALE } from "../locales.ts";
 import type { MessageId } from "../messages.ts";
 import { type Announcement, announcements } from "../room/announce.ts";
 import { gameById } from "../games.ts";
+import { announcedSeconds, elapsedSeconds, startLabel } from "../room/starting.ts";
 import { type RoomConnection, useRoomConnection } from "../room/connection.ts";
 import type { Failure, RealtimeWelcome, RoomState } from "../room/state.ts";
 import { useTitle } from "../title.ts";
@@ -64,7 +65,7 @@ export function RoomPage() {
 function Lobby({ code, locale }: { readonly code: RoomCode; readonly locale: string }) {
   const identity = useIdentity();
   const navigate = useNavigate();
-  const { state, leave, startGame, connection } = useRoomConnection(code, identity);
+  const { state, leave, startGame, cancelStart, connection } = useRoomConnection(code, identity);
   const room = state.phase === "joined" || state.phase === "reconnecting" ? state.room : null;
   const you = state.phase === "joined" || state.phase === "reconnecting" ? state.you : null;
 
@@ -93,7 +94,13 @@ function Lobby({ code, locale }: { readonly code: RoomCode; readonly locale: str
       )}
       {room !== null && you !== null && (
         <>
-          <Start room={room} you={you} error={state.phase === "joined" ? state.error : null} onStart={startGame} />
+          <Start
+            room={room}
+            you={you}
+            error={state.phase === "joined" ? state.error : null}
+            onStart={startGame}
+            onCancel={cancelStart}
+          />
           {(state.phase === "joined" || state.phase === "reconnecting") &&
             state.realtime !== null &&
             connection !== null && (
@@ -123,25 +130,33 @@ function Lobby({ code, locale }: { readonly code: RoomCode; readonly locale: str
   );
 }
 
-/** Lobby → Starting: the host's Start button, the guests' wait, and why a start failed. */
+/**
+ * Lobby → Starting: the host's Start button, the guests' wait, the progress while the game server
+ * gets ready (with the host's Cancel), and why a start failed, with "Try again" for the host.
+ */
 function Start(props: {
   readonly room: RoomView;
   readonly you: string;
   readonly error: ErrorReason | null;
   readonly onStart: () => void;
+  readonly onCancel: () => void;
 }) {
-  const { room, you, error, onStart } = props;
+  const { room, you, error, onStart, onCancel } = props;
   const section = useRef<HTMLElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const wasStarting = useRef(false);
   const starting = room.status === "starting";
-  // The Start button goes away while the room starts: focus moves to the status, and back to the
-  // button if the start fails, but only when it was in this section (or nowhere) before.
+  // The Start button goes away while the room starts: focus moves to the progress, and back to the
+  // button when the start ends in Lobby (failed or cancelled), but only when it was in this section
+  // (or nowhere) before.
   useEffect(() => {
+    const ended = wasStarting.current && !starting;
+    wasStarting.current = starting;
     const active = document.activeElement;
     if (active !== null && active !== document.body && !section.current?.contains(active)) return;
     if (starting) status.current?.focus();
-    else if (error !== null) button.current?.focus();
+    else if (ended || error !== null) button.current?.focus();
   }, [starting, error]);
   const game = gameById(room.gameId);
   if (game?.hosting.pool !== "realtime" || room.status === "inGame") return null;
@@ -152,12 +167,10 @@ function Start(props: {
         <FormattedMessage id="platform.room.start" />
       </h2>
       {starting ? (
-        <p ref={status} role="status" className="room-status" tabIndex={-1}>
-          <FormattedMessage id="platform.room.starting" />
-        </p>
+        <StartingProgress statusRef={status} isHost={room.hostId === you} onCancel={onCancel} />
       ) : room.hostId === you ? (
         <Button ref={button} className="button primary" onPress={onStart}>
-          <FormattedMessage id="platform.room.start" />
+          <FormattedMessage id={startLabel(error)} />
         </Button>
       ) : (
         <p>
@@ -168,6 +181,46 @@ function Start(props: {
         {problem !== null && <FormattedMessage id={problem} />}
       </p>
     </section>
+  );
+}
+
+/**
+ * "Preparing the game server… N seconds", counted from when this page saw the room start (the
+ * server owns the timeout). The visible line updates every second; a polite live region says it at
+ * the start and every `ANNOUNCE_EVERY_S` seconds (accessibility.md rule 6).
+ */
+function StartingProgress(props: {
+  readonly statusRef: RefObject<HTMLParagraphElement | null>;
+  readonly isHost: boolean;
+  readonly onCancel: () => void;
+}) {
+  const { statusRef, isHost, onCancel } = props;
+  const [since] = useState(() => Date.now());
+  const [now, setNow] = useState(since);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(timer);
+  }, []);
+  const elapsed = elapsedSeconds(since, now);
+  const announced = announcedSeconds(elapsed);
+  return (
+    <>
+      <p ref={statusRef} className="room-status" tabIndex={-1} data-testid="starting-progress">
+        <FormattedMessage id="platform.room.startingElapsed" values={{ seconds: elapsed }} />
+      </p>
+      <p role="status" className="visually-hidden" data-testid="starting-announcement">
+        {announced === 0 ? (
+          <FormattedMessage id="platform.room.starting" />
+        ) : (
+          <FormattedMessage id="platform.room.startingElapsed" values={{ seconds: announced }} />
+        )}
+      </p>
+      {isHost && (
+        <Button className="button" onPress={onCancel}>
+          <FormattedMessage id="platform.room.cancelStart" />
+        </Button>
+      )}
+    </>
   );
 }
 
