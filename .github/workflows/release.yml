@@ -420,6 +420,7 @@ jobs:
     needs: [gate, release-please, staging]
     if: ${{ !cancelled() && needs.staging.result == 'success' && needs.release-please.outputs.tag_at_head == 'true' }}
     runs-on: ubuntu-latest
+    # Deploy, smokes (the realtime one waits up to 8 min for a stopped VM, #198) and promote; no canary.
     timeout-minutes: 30
     permissions:
       contents: read
