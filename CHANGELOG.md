@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/AndriiZakopets/pet-game/compare/v0.1.0...v0.1.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **ci:** keep release-please's manifest out of the format check ([#228](https://github.com/AndriiZakopets/pet-game/issues/228)) ([4ed873d](https://github.com/AndriiZakopets/pet-game/commit/4ed873dba13b7dbc9ce81ab2911a2936b45e1046))
+* **release:** let release-please tag the merged Release PR ([#235](https://github.com/AndriiZakopets/pet-game/issues/235)) ([ef99347](https://github.com/AndriiZakopets/pet-game/commit/ef9934715924f53137a56bcae2cd951d8d0dda94))
+
 ## 0.1.0 (2026-12-11)
 
 
