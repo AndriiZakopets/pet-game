@@ -394,6 +394,11 @@ run "alert_email_given" {
 run "guard_function" {
   command = plan
 
+  # terraform.tfvars arms the switch (#143); this run checks the unarmed default.
+  variables {
+    kill_switch_armed = false
+  }
+
   assert {
     condition     = google_cloudfunctions2_function.budget_guard.project == "test-prod" && google_cloudfunctions2_function.budget_guard.event_trigger[0].event_type == "google.cloud.pubsub.topic.v1.messagePublished" && google_cloudfunctions2_function.budget_guard.event_trigger[0].pubsub_topic == "projects/test-prod/topics/budget-alerts"
     error_message = "The guard function runs in prod on every budget-alerts message."
@@ -411,7 +416,7 @@ run "guard_function" {
 
   assert {
     condition     = google_cloudfunctions2_function.budget_guard.service_config[0].environment_variables["SIMULATE_DEACTIVATION"] == "true" && google_cloudfunctions2_function.budget_guard.service_config[0].environment_variables["PROD_PROJECT"] == "test-prod" && google_cloudfunctions2_function.budget_guard.service_config[0].environment_variables["NONPROD_PROJECT"] == "test-nonprod"
-    error_message = "The kill switch simulates until it is armed."
+    error_message = "Unarmed, the kill switch simulates."
   }
 
   assert {

@@ -6,7 +6,8 @@
 # any prod editor can trip it by publishing a forged message to `budget-alerts` (runbook step 13).
 #
 # Kill switch: SIMULATE_DEACTIVATION stays on until the owner sets kill_switch_armed after the
-# simulate test in nonprod (runbook → The guard function).
+# simulate test in nonprod (runbook → The guard function). Armed in terraform.tfvars since
+# 2026-12-12, when that test passed (#143).
 
 variable "kill_switch_armed" {
   description = "Arms the kill switch (SIMULATE_DEACTIVATION=false): at G it unlinks billing from both projects. Only after the simulate test."
