@@ -50,38 +50,42 @@ export interface StartedPart {
 }
 
 /**
- * Starting a part again in a new room when its run ends or fails before its bots play, while less
- * than `budgetMs` has passed since its first start. The standard pool gives up on a stopped realtime
+ * Starting a part again in a new room when its run ends or fails before its bots play, at most
+ * `maxAttempts` times in all and within `budgetMs` of its first start: each attempt gets only the
+ * time left (`start`'s `startTimeoutMs`), so a part never waits longer than `budgetMs`. The standard pool gives up on a stopped realtime
  * VM after 90 s (`start-failed`), and a cold boot can take longer (release runs 48859432693 and
  * 48864465406, #223); the next room finds the VM up.
  */
 export interface StartRetry {
   readonly budgetMs: number;
+  readonly maxAttempts: number;
   readonly retryMs: number;
   readonly now: () => number;
 }
 
 /**
  * Starts the parts one after another, `spacingMs` apart, each once the one before plays (or failed).
- * A part whose run ends or fails before its bots play is started again within `retry`; after that it
+ * A part whose run ends or fails before its bots play is started again within `retry` (without one,
+ * `start` is called once, with no time limit of its own); after that it
  * is a problem, never an exception: the release must run anyway, and the bots are judged after it.
  */
 export async function startParts<T extends StartedPart>(
   parts: readonly Part[],
-  start: (part: Part) => T,
+  start: (part: Part, startTimeoutMs?: number) => T,
   wait: (ms: number) => Promise<void>,
   spacingMs: number,
-  retry: StartRetry = { budgetMs: 0, retryMs: 0, now: () => 0 },
+  retry?: StartRetry,
 ): Promise<{ running: Map<Part, T>; playing: Part[]; notStarted: Map<Part, string> }> {
   const running = new Map<Part, T>();
   const playing: Part[] = [];
   const notStarted = new Map<Part, string>();
   for (const part of parts) {
     if (running.size > 0) await wait(spacingMs);
-    const first = retry.now();
+    const first = retry?.now() ?? 0;
+    const left = () => (retry === undefined ? 0 : first + retry.budgetMs - retry.now());
     const failures: string[] = [];
     for (;;) {
-      const started = start(part);
+      const started = retry === undefined ? start(part) : start(part, Math.max(1, left()));
       running.set(part, started);
       const failure = await Promise.race([
         started.playing.then(() => null),
@@ -95,7 +99,7 @@ export async function startParts<T extends StartedPart>(
         break;
       }
       failures.push(failure);
-      if (retry.now() + retry.retryMs - first >= retry.budgetMs) {
+      if (retry === undefined || failures.length >= retry.maxAttempts || left() <= retry.retryMs) {
         notStarted.set(
           part,
           `the ${part} bots did not start playing on staging's N (infrastructure): ${failures.join("; then ")}`,

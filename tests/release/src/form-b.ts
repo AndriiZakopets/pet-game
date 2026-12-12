@@ -58,10 +58,13 @@ export const MAX_RESUME_GAP_MS = 2_000;
 /**
  * The realtime room starts once the standard pool has started the VM, which may be stopped. The pool
  * waits 90 s for it (`start-failed` after), so a part whose start fails is started again in a new
- * room, `START_RETRY_MS` later, while less than this has passed (form-b-parts.ts → startParts).
+ * room, `START_RETRY_MS` later, up to `START_ATTEMPTS` rooms, each with only the time left of this
+ * (form-b-parts.ts → startParts): a part's start never takes longer than this.
  */
 const START_TIMEOUT_MS = 240_000;
 const START_RETRY_MS = 5_000;
+/** Bounds the rooms a part that fails fast creates (the standard pool's join limit: 10 a minute per IP). */
+const START_ATTEMPTS = 3;
 /**
  * Between the parts' starts: staging keeps the standard pool's join limit (10 a minute per IP,
  * refilled evenly; packages/room-server/src/limits.ts), and the parts join 4 + 7 times from the runner.
@@ -142,9 +145,10 @@ export function botRun(result: PromiseSettledResult<RunSummary>): BotRun {
 async function warmTargets(parts: readonly Part[], hosts: HostCache): Promise<void> {
   for (const part of parts) {
     const build = partBuild(part, process.env);
-    const url = deploy(part === "lobby" ? "tag-url" : "realtime-url", LINEAGE, build);
     const started = performance.now();
     try {
+      // Inside the try: a failed `gcloud projects describe` must not keep the release from running.
+      const url = deploy(part === "lobby" ? "tag-url" : "realtime-url", LINEAGE, build);
       await hosts.warm(url);
       log(`${part}: resolved B's host in ${Math.round(performance.now() - started)} ms (${new URL(url).hostname})`);
     } catch (error) {
@@ -160,6 +164,7 @@ export function startPart(
   stop: AbortSignal,
   say: (line: string) => void = log,
   hosts: HostCache = hostCache(),
+  startTimeoutMs: number = START_TIMEOUT_MS,
 ) {
   const where = new Map<number, { url: string; at: number }>();
   const playing = Promise.withResolvers<void>();
@@ -177,7 +182,7 @@ export function startPart(
     {
       log: (line) => say(`${part}: ${line}`),
       signal: stop,
-      startTimeoutMs: START_TIMEOUT_MS,
+      startTimeoutMs,
       lobby: part === "lobby",
       onMigrate: (bot, to) => where.set(bot, { url: to, at: Date.now() }),
       onPlaying: () => playing.resolve(),
@@ -247,10 +252,10 @@ async function main(commit: string, command: readonly string[]): Promise<number>
       await warmTargets(parts, hosts);
       bots = await startParts(
         parts,
-        (part) => startPart(part, mainUrl, stop.signal, log, hosts),
+        (part, startTimeoutMs) => startPart(part, mainUrl, stop.signal, log, hosts, startTimeoutMs),
         (ms) => sleep(ms),
         PART_SPACING_MS,
-        { budgetMs: START_TIMEOUT_MS, retryMs: START_RETRY_MS, now: Date.now },
+        { budgetMs: START_TIMEOUT_MS, maxAttempts: START_ATTEMPTS, retryMs: START_RETRY_MS, now: Date.now },
       );
       log(`bots playing on N: ${bots.playing.join(", ") || "none"}; releasing`);
       return bots.playing;
