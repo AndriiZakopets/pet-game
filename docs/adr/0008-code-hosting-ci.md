@@ -148,7 +148,7 @@ The owner wants deploys to work this way (2026-12-05). How the images are split 
 
 **Revisit if**
 
-- **A collaborator joins** who will not use the hooks, or `main` is ever changed outside a PR: buy GitHub Pro (about $4/month) for rulesets and required checks, or make the repository public. *(Amended 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): it is public; rulesets and required checks are free and wait for the owner, `docs/runbooks/github-settings.md`.)*
+- **A collaborator joins** who will not use the hooks, or `main` is ever changed outside a PR: buy GitHub Pro (about $4/month) for rulesets and required checks, or make the repository public. *(Amended 2026-12-11, [#216](https://github.com/AndriiZakopets/pet-game/issues/216): it is public; rulesets and required checks are free and wait for the owner, `docs/runbooks/github-settings.md`. Since 2026-12-12 ([#231](https://github.com/AndriiZakopets/pet-game/issues/231)) ruleset `main` is active, without required checks.)*
 - **Actions usage stays above 80 %** (an early look: the monthly check and GitHub's 90/100 % email, ADR-0013): the owner weighs GitHub Pro ($18 of compute ≈ 3,000 minutes, plus rulesets) against a public repository (free minutes on standard runners); CI scope is not cut. *(Amended by ADR-0011, 2026-12-06: the precondition "after the mitigations" is dropped.)*
 - **GitHub changes Free-plan limits.**
 
@@ -169,3 +169,4 @@ The owner wants deploys to work this way (2026-12-05). How the images are split 
 - 2026-12-10, amended by ADR-0027 (Accepted): Pipeline shape items 1 (full checkouts) and 4 (the preview's smaller e2e spec) (#141).
 - 2026-12-10, amended by the owner ([#202](https://github.com/AndriiZakopets/pet-game/issues/202)): the CI-minute rule's exception for per-PR previews (switched off).
 - 2026-12-11, amended by the owner ([#216](https://github.com/AndriiZakopets/pet-game/issues/216)): the repository is public; previews on again; credentialed jobs skip fork PRs (Hosting and CI, Pipeline shape item 4, the CI-minute rule).
+- 2026-12-12, [#231](https://github.com/AndriiZakopets/pet-game/issues/231): ruleset `main` created by the owner (note under Revisit triggers).
