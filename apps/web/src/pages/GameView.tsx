@@ -1,13 +1,17 @@
 // The game frame of a room in game (ADR-0017): loads the game's client lazily, gives it the
 // room's game channel and a canvas, and shows the game's status around it. The canvas takes the
-// keyboard when focused; the game's own strings name it and explain the controls. While the
+// keyboard when focused; the game's own strings name it and explain the controls. The game reads
+// each seat's nickname from the member list as it is now, so a join or a leave needs no remount;
+// the lobby's member list beside it names every seat in text. While the
 // control channel reconnects the frame stays, frozen, so the player keeps their place and focus.
 import { useEffect, useId, useRef, useState } from "react";
 import { FormattedMessage } from "react-intl";
+import type { MemberView } from "@pet-game/room-protocol";
 import type { GameClientStatus, RealtimeGameClient, RealtimeLink } from "@pet-game/sync-realtime/client";
 import { realtimeClientLoader } from "../games.ts";
 import type { MessageId } from "../messages.ts";
 import type { RoomConnection } from "../room/connection.ts";
+import { nicknameInSeat } from "../room/seats.ts";
 import type { RealtimeWelcome } from "../room/state.ts";
 
 type Loaded =
@@ -27,6 +31,8 @@ const STATUS: Readonly<Record<GameClientStatus | "loading" | "failed", MessageId
 export interface GameViewProps {
   readonly gameId: string;
   readonly seat: number | null;
+  /** The room's members now: the game draws each seat's nickname. */
+  readonly members: readonly MemberView[];
   readonly welcome: RealtimeWelcome;
   readonly connection: RoomConnection;
   /** False while the control channel reconnects: the game shows as frozen. */
@@ -34,12 +40,14 @@ export interface GameViewProps {
   readonly locale: string;
 }
 
-export function GameView({ gameId, seat, welcome, connection, connected, locale }: GameViewProps) {
+export function GameView({ gameId, seat, members, welcome, connection, connected, locale }: GameViewProps) {
   const [loaded, setLoaded] = useState<Loaded>({ phase: "loading" });
   const [status, setStatus] = useState<GameClientStatus>("syncing");
   const canvas = useRef<HTMLCanvasElement>(null);
   const focused = useRef(false);
   const helpId = useId();
+  const roster = useRef(members);
+  roster.current = members;
 
   useEffect(() => {
     const load = realtimeClientLoader(gameId);
@@ -60,7 +68,12 @@ export function GameView({ gameId, seat, welcome, connection, connected, locale 
   useEffect(() => {
     const surface = canvas.current;
     if (loaded.phase !== "ready" || surface === null) return () => {};
-    const link: RealtimeLink = { seat, ...welcome, ...connection.game };
+    const link: RealtimeLink = {
+      seat,
+      ...welcome,
+      ...connection.game,
+      nicknameOf: (taken) => nicknameInSeat(roster.current, taken),
+    };
     const game = loaded.client.mount(surface, link, setStatus);
     // The game takes focus once, when it first appears; a later remount leaves focus alone.
     if (!focused.current) {
