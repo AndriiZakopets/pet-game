@@ -9,7 +9,7 @@
 //
 // Counted: the game's own payload (state codec and input codec) and an estimate of the transport's
 // per-packet headers (research 001). Not yet: the sync-realtime framing around the payload (tick,
-// acks, relayed inputs), which #69's second PR moves onto these codecs and measures on the wire.
+// acks, relayed inputs), which #74 moves onto these codecs and measures on the wire.
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";

@@ -103,6 +103,8 @@ function mount(
   const client = new RealtimeClient({
     game: probeRealtimeGame,
     config: link.config,
+    channelVersion: link.channelVersion,
+    simVersion: link.simVersion,
     seat: link.seat,
     sendReliable: (bytes) => link.sendReliable(bytes),
     sendSignal: (signal) => link.sendSignal(signal),

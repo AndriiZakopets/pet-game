@@ -5,10 +5,21 @@
 import type { RtcSignal, ServerMessage } from "@pet-game/room-protocol";
 import type { RoomSnapshot } from "./store/types.ts";
 
+/** One member's connection as a running game sees it. */
+export interface GameClient {
+  /** Unique per connection in this process: a reconnect is a new connection. */
+  readonly id: number;
+  /** The room protocol version the connection negotiated, which is also its game channel version. */
+  readonly protocol: number;
+}
+
 /** What a running game sends through the room server. */
 export interface GameOutput {
-  /** Sends one game message to every connected member of the room. */
-  readonly broadcast: (bytes: Uint8Array) => void;
+  /**
+   * Sends a game message to every connected member of the room: `encode` gives the bytes for one
+   * connection (in its protocol version), or `null` to send it nothing.
+   */
+  readonly sendEach: (encode: (to: GameClient) => Uint8Array | null) => void;
 }
 
 /** One room's game, running in this process. */
@@ -18,10 +29,17 @@ export interface RunningGame {
   /** The seated players; called whenever the room's members change. */
   setSeats(seats: readonly number[]): void;
   /**
-   * A game message from a member (`seat` `null`: a spectator); `reply` answers on the same channel.
-   * Returns why the message was dropped (the room server logs it), or `null`.
+   * A game message from a member's connection `from` (`seat` `null`: a spectator); `reply`
+   * answers on the same channel. Returns why the message was dropped (the room server logs it), or `null`.
    */
-  receive(seat: number | null, bytes: Uint8Array, reply: (bytes: Uint8Array) => void): "too-large" | "invalid" | null;
+  receive(
+    from: GameClient,
+    seat: number | null,
+    bytes: Uint8Array,
+    reply: (bytes: Uint8Array) => void,
+  ): "too-large" | "invalid" | null;
+  /** A member's connection closed or was replaced; absent: the game keeps nothing per connection. */
+  disconnect?(connection: number): void;
   /**
    * Stops the game at its next safe point and resolves with its snapshot there (a release moves the
    * room then, ADR-0017 → Safe points and migration). `null`: no move, and the game runs on, because

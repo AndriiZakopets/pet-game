@@ -187,10 +187,10 @@ export class Client {
     return new Client(socket);
   }
 
-  /** Opens a connection and completes the handshake. */
-  static async ready(h: Harness): Promise<Client> {
+  /** Opens a connection and completes the handshake, in `protocol` (this build's by default). */
+  static async ready(h: Harness, protocol = PROTOCOL_VERSION): Promise<Client> {
     const client = await Client.open(h);
-    client.send({ type: "hello", protocol: { min: PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "test" });
+    client.send({ type: "hello", protocol: { min: protocol, max: protocol }, build: "test" });
     await client.next((m) => m.type === "welcome");
     return client;
   }

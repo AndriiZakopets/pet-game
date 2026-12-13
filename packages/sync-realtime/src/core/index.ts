@@ -9,7 +9,9 @@ export {
   MAX_RELAYED,
   MAX_SEATS,
   MAX_STATE_BYTES,
+  GAME_CHANNEL_VERSION,
   MESSAGE_TYPE,
+  MIN_GAME_CHANNEL_VERSION,
   type PingMessage,
   type PongMessage,
   type SeatInputsView,
@@ -21,6 +23,7 @@ export {
 export {
   type SeatInputs,
   type ServerRoom,
+  acknowledge,
   advance,
   createServerRoom,
   resumeServerRoom,
