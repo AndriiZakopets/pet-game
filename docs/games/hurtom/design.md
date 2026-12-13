@@ -132,5 +132,5 @@ What the demo leaves to [#60](https://github.com/AndriiZakopets/pet-game/issues/
 - **Respawn and restart:** checkpoints, self-respawn, restart rights beyond the host, a team restart as a mode.
 - **Progression:** level count at launch, level groups, level select, a time limit per level.
 - **Players:** a one-player minimum for practice, bots ([#81](https://github.com/AndriiZakopets/pet-game/issues/81)), quick messages ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)).
-- **Presentation:** the game's name ([#61](https://github.com/AndriiZakopets/pet-game/issues/61)), art and audio direction, level authoring ([#63](https://github.com/AndriiZakopets/pet-game/issues/63)).
+- **Presentation:** the game's name ([#61](https://github.com/AndriiZakopets/pet-game/issues/61)), art and audio direction, level authoring ([#63](https://github.com/AndriiZakopets/pet-game/issues/63): hand-written data for the demo, ADR-0019 Proposed).
 - **Out of scope for this game, proposed:** tether, ball, pull and per-player roles; battle and endless modes, which may become separate catalog games (the reference research, [#122](https://github.com/AndriiZakopets/pet-game/issues/122)).

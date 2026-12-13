@@ -43,7 +43,7 @@ Simulation numbers are `Fx`: **Q16.16 in a signed 32-bit integer**, so a value `
 
 ## Levels
 
-A level reaches the core as `LevelData`, plain JSON-shaped data with a `formatVersion` (now 1). However levels are authored ([#63](https://github.com/AndriiZakopets/pet-game/issues/63)), the authoring step emits this format. `compileLevel(data)` takes it as `unknown`, migrates an older version (`migrateLevel`; version 0 is the first draft layout, kept as the migration example) and returns `{ ok: true, level }` or `{ ok: false, problems }` with every problem it found, each naming its field.
+A level reaches the core as `LevelData`, plain JSON-shaped data with a `formatVersion` (now 1). Levels are hand-written in this format for now; a later editor step ([#63](https://github.com/AndriiZakopets/pet-game/issues/63), ADR-0019 Proposed) would convert into it. `compileLevel(data)` takes it as `unknown`, migrates an older version (`migrateLevel`; version 0 is the first draft layout, kept as the migration example) and returns `{ ok: true, level }` or `{ ok: false, problems }` with every problem it found, each naming its field.
 
 - **Coordinates:** whole pixels, y down, (0, 0) at the top-left. A point is a body's top-left corner. Tiles are 16 px, bodies 24 × 24 px, the view 32 × 18 tiles (`src/world.ts`).
 - **`tiles`:** rows top to bottom, one character per tile: `.` empty, `#` solid. Exactly 18 rows (a level is as high as the view) and 32 to 1,024 columns. The sides and top are walls; the bottom is open.
