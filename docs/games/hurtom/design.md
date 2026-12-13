@@ -108,6 +108,7 @@ Recorded on [#260](https://github.com/AndriiZakopets/pet-game/issues/260) (2026-
 | 2026-12-12 | The demo level outline above. |
 | 2026-12-12 | The name is Гуртом / Hurtom, id `hurtom`, with the Ukrpatent "gurtom" marks known and the risk accepted ([Name](#name)). |
 | 2026-12-12 | World: tiles 16 px, bodies 24 × 24 px, view 32 × 18 tiles (512 × 288 px); launch tile kinds empty and solid ([#65](https://github.com/AndriiZakopets/pet-game/issues/65)). |
+| 2026-12-13 | Netcode: the 256 Hz tick with snapshots at 128 Hz (every second tick, as ADR-0005 allows), so the egress stays within 0.5 GB per 8-player room-hour counted on the wire, transport headers included ([#69](https://github.com/AndriiZakopets/pet-game/issues/69)). |
 
 ### Decided by the agent, owner to confirm
 

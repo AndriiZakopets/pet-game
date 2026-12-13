@@ -52,6 +52,27 @@ export {
   replayStart,
   runReplay,
 } from "./replay.ts";
+export { type DecodeError, type Decoded } from "./codec/bytes.ts";
+export {
+  INPUT_CODEC_VERSION,
+  type InputFrame,
+  MAX_FRAME_INPUTS,
+  MAX_INPUT_BYTES,
+  decodeInputs,
+  encodeInputs,
+} from "./codec/input.ts";
+export {
+  MAX_DELTA_GAP,
+  MAX_SNAPSHOT_BYTES,
+  SEAT_FIELDS,
+  SNAPSHOT_CODEC_VERSION,
+  decodeSnapshot,
+  encodeDelta,
+  encodeKeyframe,
+  encodeSnapshot,
+  migrateSnapshot,
+  snapshotIsDelta,
+} from "./codec/snapshot.ts";
 export {
   CHECKPOINT_EVERY,
   type GoldenData,

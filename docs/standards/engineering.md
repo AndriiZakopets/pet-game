@@ -110,7 +110,7 @@ Realtime games follow ADR-0005 through the `sync-realtime` kit (ADR-0017): one a
 
 Budget: **at most 0.5 GB per 8-player room-hour**. At that rate five 8-player rooms for 2 hours every evening stay inside Standard tier's 200 GiB of free egress. Full snapshots measured 1.7 GB in task-14.
 
-**Wire-size check** ([#102](https://github.com/AndriiZakopets/pet-game/issues/102)): a deterministic test plays a recorded 8-player session through `sync-realtime`'s encoder and fails if the projected egress exceeds 0.5 GB per room-hour. It writes bytes per tick to the job summary; a change that grows them by more than 5% against `main` says so in its PR (checked by comparing with the stored baseline).
+**Wire-size check** ([#102](https://github.com/AndriiZakopets/pet-game/issues/102)): a deterministic test plays a recorded 8-player session through `sync-realtime`'s encoder and fails if the projected egress exceeds 0.5 GB per room-hour. It writes bytes per tick to the job summary; a change that grows them by more than 5% against `main` says so in its PR (checked by comparing with the stored baseline). The budget counts wire bytes, transport headers included (owner, 2026-12-13, [#69](https://github.com/AndriiZakopets/pet-game/issues/69)); the first game sends snapshots at 128 Hz to stay within it. Until that check exists, the first game's codecs are measured this way, payload plus estimated headers, in `games/hurtom/core/src/codec/egress.test.ts` (baseline `games/hurtom/core/egress-baseline.json`).
 
 ## Performance budgets
 
