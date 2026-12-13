@@ -1,5 +1,6 @@
 import { fc, test } from "@fast-check/vitest";
 import { createRoom, isRoomCode, reduceRoom } from "@pet-game/room-core";
+import { GAME_CHANNEL_VERSION, MIN_GAME_CHANNEL_VERSION } from "@pet-game/sync-realtime";
 import { describe, expect, it } from "vitest";
 import {
   IDENTITY_TOKEN_PATTERN,
@@ -14,6 +15,10 @@ describe("negotiateProtocol", () => {
   it("accepts the current version and N-1", () => {
     expect(negotiateProtocol({ min: PROTOCOL_VERSION, max: PROTOCOL_VERSION })).toBe(PROTOCOL_VERSION);
     expect(negotiateProtocol({ min: MIN_PROTOCOL_VERSION, max: MIN_PROTOCOL_VERSION })).toBe(MIN_PROTOCOL_VERSION);
+  });
+
+  it("is the game channel's version range: a connection's protocol is also its game channel version", () => {
+    expect([MIN_PROTOCOL_VERSION, PROTOCOL_VERSION]).toEqual([MIN_GAME_CHANNEL_VERSION, GAME_CHANNEL_VERSION]);
   });
 
   it.each([

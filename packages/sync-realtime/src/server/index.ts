@@ -8,10 +8,13 @@ import {
   type RealtimeConfig,
   type RealtimeGame,
   type ServerRoom,
+  acknowledge,
   advance,
   createServerRoom,
   decodeGameMessage,
   encodeGameMessage,
+  GAME_CHANNEL_VERSION,
+  MIN_GAME_CHANNEL_VERSION,
   msToTicks,
   receiveInputs,
   resumeServerRoom,
@@ -27,11 +30,22 @@ export type DroppedMessage = "too-large" | "invalid";
 /** A late loop catches up at most this many ticks at once; further behind, it skips ahead. */
 const MAX_CATCH_UP_TICKS = 64;
 
+/** One client connection of the room, as the room server knows it. */
+export interface GameConnection {
+  /** Unique per connection: a reconnect is a new connection, with no acknowledgement yet. */
+  readonly id: number;
+  /** The game channel version: the room protocol version the connection negotiated. */
+  readonly version: number;
+}
+
 export interface RealtimeRoomOptions<S> {
   readonly game: RealtimeGame<S>;
   readonly config: RealtimeConfig;
-  /** Sends a netcode snapshot to every client of the room. */
-  readonly broadcast: (bytes: Uint8Array) => void;
+  /**
+   * Sends a netcode snapshot to every client of the room: `encode` gives the bytes for one
+   * connection (in its game channel version), or `null` to send it nothing.
+   */
+  readonly sendEach: (encode: (to: GameConnection) => Uint8Array | null) => void;
   /** A monotonic clock in milliseconds (`performance.now`). */
   readonly now?: () => number;
   /** Told when the loop fell behind and skipped ticks. */
@@ -49,11 +63,21 @@ export interface RealtimeRoom<S> {
   /** The seated players (GLOSSARY → seat); others watch. */
   setSeats(seats: readonly number[]): void;
   /**
-   * One game message from a client. `seat` is the sender's seat, or `null` for a spectator,
-   * whose inputs are ignored; `reply` answers the sender on the channel the message came on.
+   * One game message from a client, decoded in its connection's game channel version. `seat` is
+   * the sender's seat, or `null` for a spectator, whose inputs are ignored but whose
+   * acknowledgements count; `reply` answers the sender on the channel the message came on.
    * Returns why the message was dropped, or `null` when it was taken.
    */
-  receive(seat: number | null, bytes: Uint8Array, reply: (bytes: Uint8Array) => void): DroppedMessage | null;
+  receive(
+    from: GameConnection,
+    seat: number | null,
+    bytes: Uint8Array,
+    reply: (bytes: Uint8Array) => void,
+  ): DroppedMessage | null;
+  /** The latest snapshot tick a connection acknowledged; `null` before its first (a keyframe is due). */
+  acknowledged(connection: number): number | null;
+  /** A connection closed: its acknowledgement is forgotten. */
+  disconnect(connection: number): void;
   /** The last simulated tick and its state. */
   current(): ServerRoom<S>;
   /**
@@ -68,7 +92,7 @@ export interface RealtimeRoom<S> {
 }
 
 export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeRoom<S> {
-  const { game, config, broadcast } = options;
+  const { game, config, sendEach } = options;
   const now = options.now ?? (() => performance.now());
   const tickMs = 1_000 / game.tickHz;
   const idleTicks = msToTicks(config.idleAfterMs, game.tickHz);
@@ -83,6 +107,8 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
   /** Waiting for the next safe point; set until the loop freezes there. */
   let freezing: ((frozen: ServerRoom<S> | null) => void) | null = null;
   let frozen = false;
+  /** Each connection's latest acknowledged snapshot tick (game channel 2). */
+  let acks: ReadonlyMap<number, number> = new Map();
 
   /** The server's fractional tick now. */
   const serverTick = (t: number) => (t - start) / tickMs;
@@ -96,7 +122,18 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
     while (room.tick < due) {
       const began = options.onTick === undefined ? 0 : now();
       room = advance(game, room, idleTicks);
-      if (room.tick % config.snapshotEvery === 0) broadcast(encodeGameMessage(snapshotOf(game, room)));
+      if (room.tick % config.snapshotEvery === 0) {
+        const snapshot = snapshotOf(game, room);
+        const byVersion = new Map<number, Uint8Array>();
+        sendEach((to) => {
+          let bytes = byVersion.get(to.version);
+          if (bytes === undefined) {
+            bytes = encodeGameMessage(snapshot, to.version);
+            byVersion.set(to.version, bytes);
+          }
+          return bytes;
+        });
+      }
       options.onTick?.(now() - began);
       if (freezing !== null && game.isSafePoint(room.state, room.tick)) {
         frozen = true;
@@ -120,16 +157,27 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
     setSeats(seats) {
       room = setSeats(game, room, seats);
     },
-    receive(seat, bytes, reply) {
+    receive(from, seat, bytes, reply) {
       if (bytes.length > MAX_CLIENT_MESSAGE_BYTES) return "too-large";
-      const message = decodeGameMessage(bytes);
+      if (from.version < MIN_GAME_CHANNEL_VERSION || from.version > GAME_CHANNEL_VERSION) return "invalid";
+      const message = decodeGameMessage(bytes, from.version);
       if (message === null) return "invalid";
       if (message.type === "ping") {
-        reply(encodeGameMessage({ type: "pong", clientTime: message.clientTime, serverTick: serverTick(now()) }));
+        const pong = { type: "pong", clientTime: message.clientTime, serverTick: serverTick(now()) } as const;
+        reply(encodeGameMessage(pong, from.version));
       } else if (message.type === "inputs") {
-        if (seat !== null) room = receiveInputs(game, room, seat, message.firstTick, message.buttons, maxAheadTicks);
+        if (message.ack !== undefined) acks = acknowledge(acks, from.id, message.ack, room.tick);
+        if (seat !== null && message.buttons.length > 0)
+          room = receiveInputs(game, room, seat, message.firstTick, message.buttons, maxAheadTicks);
       } else return "invalid"; // a server message (pong, snapshot) from a client
       return null;
+    },
+    acknowledged: (connection) => acks.get(connection) ?? null,
+    disconnect(connection) {
+      if (!acks.has(connection)) return;
+      const next = new Map(acks);
+      next.delete(connection);
+      acks = next;
     },
     current: () => room,
     freezeAtSafePoint() {

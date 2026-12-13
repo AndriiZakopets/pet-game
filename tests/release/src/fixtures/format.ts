@@ -81,10 +81,15 @@ export function sampleState(): { readonly tick: number; readonly state: SquaresS
   return { tick: 1_280, state };
 }
 
-/** One example of every game-channel message; the snapshot's state is opaque bytes to the channel. */
+/**
+ * One example of every game-channel message of the current protocol version; the snapshot's state
+ * is opaque bytes to the channel. Version 2 adds the acknowledgement (alone, too, as a spectator
+ * sends it), a held input relayed as one run, and the delta snapshot's base.
+ */
 export function gameMessages(): GameMessage[] {
   return [
-    { type: "inputs", firstTick: 1_279, buttons: [0, 2, 6] },
+    { type: "inputs", firstTick: 1_279, buttons: [0, 2, 6], ack: 1_276 },
+    { type: "inputs", firstTick: 0, buttons: [], ack: 1_280 },
     { type: "ping", clientTime: 1234.5 },
     { type: "pong", clientTime: 1234.5, serverTick: 1281.25 },
     {
@@ -93,9 +98,11 @@ export function gameMessages(): GameMessage[] {
       seats: [
         { seat: 0, applied: 2, relayed: [2, null, 6] },
         { seat: 1, applied: 1, relayed: [] },
+        { seat: 3, applied: 4, relayed: [4, 4, 4, 4, 4, 4, 4, 4, null, null, 1] },
       ],
       state: new Uint8Array([2, 0, 0, 1, 0, 0, 255, 128]),
     },
+    { type: "snapshot", tick: 1_282, base: 1_280, seats: [], state: new Uint8Array([0, 7]) },
   ];
 }
 
@@ -161,7 +168,7 @@ export function protocolFiles(): Record<string, string> {
     }),
     "game.json": json(
       gameMessages().map((message) => ({
-        bytes: base64(encodeGameMessage(message)),
+        bytes: base64(encodeGameMessage(message, PROTOCOL_VERSION)),
         message: message.type === "snapshot" ? { ...message, state: base64(message.state) } : message,
       })),
     ),
