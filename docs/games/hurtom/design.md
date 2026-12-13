@@ -118,7 +118,7 @@ Recorded on [#260](https://github.com/AndriiZakopets/pet-game/issues/260) (2026-
 - A disconnected player inside the seat hold still counts at the exit; a vacated seat does not (the rule of [#73](https://github.com/AndriiZakopets/pet-game/issues/73), to revisit after play).
 - The level layout: the gate sits on the floor and the ledge beside it, so a rider on the ledge and a carrier on the floor can each hold a button for the other (changed in review of the first outline, which a two-player group could not solve under the stacking rules).
 - Your own body is marked on your screen (a non-colour cue, not for telling others apart).
-- Stacking details ([#67](https://github.com/AndriiZakopets/pet-game/issues/67)): bodies move lowest first, so the result never depends on seat order; a rider across two carriers follows the left one sideways and the slower one down; a tower cannot step up; while someone stands on the respawn point, a fallen player waits below the level (until [#73](https://github.com/AndriiZakopets/pet-game/issues/73)).
+- Stacking details ([#67](https://github.com/AndriiZakopets/pet-game/issues/67)): bodies move lowest first, so the result never depends on seat order; a rider across two carriers follows the left one sideways and the slower one down; a tower cannot step up; a jump pressed while loaded is ignored, not buffered, so a carrier does not jump the moment its rider leaves; a rider that jumps off a walking tower keeps only its own sideways speed, not the carrier's; while someone stands on the respawn point, a fallen player (and anyone landing on them) waits below the level (until [#73](https://github.com/AndriiZakopets/pet-game/issues/73)).
 
 ## After the MVP
 

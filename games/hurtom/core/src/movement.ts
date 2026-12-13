@@ -10,9 +10,9 @@
  *    the ground fills coyote time; each counts down a tick at a time otherwise.
  * 3. **Jump:** a buffered press (this tick's included) jumps while grounded or in coyote time, and
  *    empties both timers. Nobody lifts anybody: a body with a rider on its head, or with a body
- *    falling toward its head from up to `fallBlock` above, does not jump. Releasing `jump` while
- *    rising faster than the jump cut slows the rise to it, so a tap jumps lower than a hold (variable
- *    jump height). A buffered press released before landing still jumps, but the cut applies at
+ *    falling toward its head from up to `fallBlock` above, does not jump, and its jump buffer
+ *    empties (the press is ignored, not kept). Releasing `jump` while rising faster than the jump cut
+ *    slows the rise to it, so a tap jumps lower than a hold (variable jump height). A buffered press released before landing still jumps, but the cut applies at
  *    once: a hop of about 9 px (to re-tune in #284).
  * 4. **Run:** the horizontal speed approaches the top speed in the held direction at the
  *    acceleration, or zero at the friction; the air rates are lower than the ground ones.
@@ -171,7 +171,8 @@ function intend(level: Level, t: TickTuning, body: Body, bodies: readonly Body[]
   const holdsJump = holds(input, INPUT.jump);
   const pressed = holdsJump && !holds(seat.input, INPUT.jump);
   const jumped = (pressed || seat.buffer > 0) && (grounded || seat.coyote > 0) && !loaded;
-  const buffer = jumped ? 0 : pressed ? t.bufferTicks : Math.max(0, seat.buffer - 1);
+  // A loaded body's press is ignored, not kept for later: no jump the moment the rider leaves.
+  const buffer = jumped || loaded ? 0 : pressed ? t.bufferTicks : Math.max(0, seat.buffer - 1);
   const coyote = jumped ? 0 : grounded ? t.coyoteTicks : Math.max(0, seat.coyote - 1);
 
   const dir = (holds(input, INPUT.right) ? 1 : 0) - (holds(input, INPUT.left) ? 1 : 0);

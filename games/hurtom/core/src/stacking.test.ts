@@ -187,13 +187,15 @@ describe("stepBodies: nobody lifts anybody", () => {
     expect(stepBodies(room, t, [at(300, FLOOR_Y), at(323, FLOOR_Y - 24)], [INPUT.jump, 0], open)[0]?.vy).toBe(0);
   });
 
-  it("jumps on landing (jump buffer) once the rider has left", () => {
-    // Pressed while loaded: the buffer keeps the press, so it jumps as soon as the rider jumps off.
-    const run = trace(tower(2, 300), 3, (i) => [i === 0 ? INPUT.jump : 0, i === 1 ? INPUT.jump : 0]);
-    expect(seat(run[0], 0).vy).toBe(0);
-    expect(seat(run[0], 0).buffer).toBe(t.bufferTicks);
-    expect(seat(run[1], 0).vy).toBe(0);
-    expect(seat(run[2], 0).vy).toBeLessThan(0);
+  it("ignores a press while loaded instead of buffering it: no jump the moment the rider leaves", () => {
+    const run = trace(tower(2, 300), 30, (i) => [i === 0 ? INPUT.jump : 0, i === 1 ? INPUT.jump : 0]);
+    expect(seat(run[0], 0)).toMatchObject({ vy: 0, buffer: 0 });
+    expect(run.every((bodies) => seat(bodies, 0).vy === 0)).toBe(true);
+    // A body falling toward the head loads it the same way.
+    const loadedByFall = trace([at(300, FLOOR_Y), { ...at(300, FLOOR_Y - 34), vy: fx(1) }], 1, () => [INPUT.jump, 0]);
+    expect(seat(loadedByFall[0], 0)).toMatchObject({ vy: 0, buffer: 0 });
+    // A fresh press after the rider has gone jumps.
+    expect(stepBodies(room, t, [seat(lastOf(run), 0)], [INPUT.jump], open)[0]?.vy).toBeLessThan(0);
   });
 
   it("ignores a jump into a body falling toward the head from up to 48 px (FALL_BLOCK)", () => {

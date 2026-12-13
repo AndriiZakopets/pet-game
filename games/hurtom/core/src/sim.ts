@@ -8,10 +8,10 @@
  * and re-records the goldens (README.md → When the simulation changes).
  */
 import { type Camera, initCamera, stepCamera, viewSpan } from "./camera.ts";
-import { abs, add, fx, sub } from "./fixed.ts";
+import { type Fx, abs, add, fx, sub } from "./fixed.ts";
 import { INPUT_MASK } from "./input.ts";
 import type { Level } from "./level.ts";
-import { overlaps } from "./contact.ts";
+import { overlaps, standsOn } from "./contact.ts";
 import { type SeatState, bodyBox, restingSeat, stepBodies } from "./movement.ts";
 import { tickTuning } from "./tuning.ts";
 import { BODY_PX, type Point, TILE_PX, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from "./world.ts";
@@ -72,12 +72,26 @@ export function respawnPoint(level: Level, camera: Camera): Point {
 }
 
 /**
+ * Which bodies have fallen out: below `bottom`, or standing on a body that has (lowest first, so a
+ * body landing on a waiting body waits too instead of playing on far below the level).
+ */
+function fallenOut(seats: readonly SeatState[], bottom: Fx): boolean[] {
+  const out = seats.map((s) => s.y > bottom);
+  const boxes = seats.map(bodyBox);
+  const order = boxes.map((box, i) => ({ box, i })).toSorted((a, b) => b.box.y - a.box.y || a.box.x - b.box.x);
+  for (const { box, i } of order) {
+    if (!out[i]) out[i] = order.some((o) => out[o.i] === true && standsOn(box, o.box));
+  }
+  return out;
+}
+
+/**
  * One tick on `level`, which must be the state's level (`RangeError` otherwise). `inputs[seat]` is that
  * seat's held input bits; a missing entry is no input.
  *
- * Every body moves at once (`stepBodies`). A body far below the level is put back on the respawn
- * point (`respawnPoint`), lowest first, once no body stands in the way; until then it holds still
- * where it is, so a respawn never overlaps a body (a stand-in for #73).
+ * Every body moves at once (`stepBodies`). A body far below the level, or standing on one, is put back
+ * on the respawn point (`respawnPoint`), lowest first, once no body stands in the way; until then it
+ * holds still where it is, so a respawn never overlaps a body (a stand-in for #73).
  */
 export function step(level: Level, state: HurtomState, inputs: readonly number[]): HurtomState {
   if (level.id !== state.levelId) throw new RangeError(`step: level ${level.id}, state of level ${state.levelId}`);
@@ -89,14 +103,15 @@ export function step(level: Level, state: HurtomState, inputs: readonly number[]
     state.seats,
     masked,
     viewSpan(state.camera),
-    state.seats.map((s) => s.y > bottom),
+    fallenOut(state.seats, bottom),
   );
   const point = respawnPoint(level, state.camera);
   const spot = bodyBox(point);
   const out = [...moved];
+  const fell = fallenOut(moved, bottom);
   const fallen = moved
     .map((seat, i) => ({ seat, i }))
-    .filter(({ seat }) => seat.y > bottom)
+    .filter(({ i }) => fell[i] === true)
     .toSorted((a, b) => b.seat.y - a.seat.y || a.seat.x - b.seat.x);
   for (const { seat, i } of fallen) {
     if (out.some((o) => overlaps(bodyBox(o), spot))) continue;
