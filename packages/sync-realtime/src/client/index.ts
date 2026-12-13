@@ -72,6 +72,18 @@ export interface RealtimeClientOptions<S> {
   readonly createPeerConnection?: () => PeerConnectionLike;
   /** A monotonic clock in milliseconds. */
   readonly now: () => number;
+  /**
+   * The game channel version of this connection: the room protocol version the handshake
+   * negotiated (`welcome.protocol`). 1 when absent.
+   */
+  readonly channelVersion?: number;
+  /**
+   * The room's `simVersion`, from the server's `realtime` message. When it differs from the game's,
+   * the client refuses the snapshot stream and reports `outdated`: a state, and above all a delta,
+   * decoded under other rules would be wrong without an error (a game's codec may read its tuning).
+   * The game's own `simVersion` when absent.
+   */
+  readonly simVersion?: number;
 }
 
 export type Transport = "websocket" | "webrtc";
@@ -81,7 +93,9 @@ export type ClientStatus =
   | "syncing"
   | "playing"
   /** No snapshot for `freezeMs`: drawn frozen with "reconnecting" (ADR-0005 → Decision 5). */
-  | "frozen";
+  | "frozen"
+  /** The room runs another `simVersion`: snapshots are refused until the page reloads. */
+  | "outdated";
 
 export interface Frame<S> extends Simulated<S> {
   /** How far between `previous` and `current` to draw, 0–1 (ADR-0005: interpolate between ticks). */
@@ -115,6 +129,8 @@ export class RealtimeClient<S> {
   private peer: PeerConnectionLike | null = null;
   private channel: DataChannelLike | null = null;
   private stopped = false;
+  /** The latest snapshot tick sent to the server as acknowledged (game channel 2). */
+  private ackedTick: number | null = null;
   snapshotsReceived = 0;
 
   constructor(options: RealtimeClientOptions<S>) {
@@ -126,7 +142,18 @@ export class RealtimeClient<S> {
     return this.channel?.readyState === "open" ? "webrtc" : "websocket";
   }
 
+  /** The game channel version this client speaks. */
+  get channelVersion(): number {
+    return this.options.channelVersion ?? 1;
+  }
+
+  /** Whether the room's `simVersion` is the game's; otherwise the snapshot stream is refused. */
+  get outdated(): boolean {
+    return (this.options.simVersion ?? this.options.game.simVersion) !== this.options.game.simVersion;
+  }
+
   get status(): ClientStatus {
+    if (this.outdated) return "outdated";
     if (this.lastSnapshotAt === null || this.clock.samples.length === 0) return "syncing";
     return this.options.now() - this.lastSnapshotAt > this.options.config.freezeMs ? "frozen" : "playing";
   }
@@ -140,12 +167,12 @@ export class RealtimeClient<S> {
 
   /** A binary game message from the server, on either channel. */
   receive(bytes: Uint8Array): void {
-    const message = decodeGameMessage(bytes);
+    const message = decodeGameMessage(bytes, this.channelVersion);
     if (message === null) return;
     if (message.type === "pong") {
       const pong = { sentAt: message.clientTime, receivedAt: this.options.now(), serverTick: message.serverTick };
       this.clock = addClockSample(this.clock, pong, this.options.game.tickHz);
-    } else if (message.type === "snapshot") {
+    } else if (message.type === "snapshot" && !this.outdated) {
       const before = this.model;
       this.model = receiveSnapshot(this.options.game, this.model, message);
       if (this.model !== before) {
@@ -179,7 +206,7 @@ export class RealtimeClient<S> {
     if (serverTick === null || this.model.base === null) return null;
     // The present never goes back, even when a better clock sample moves the estimate.
     this.presentTick = Math.max(this.presentTick, Math.floor(serverTick));
-    this.scheduleOwn(buttons);
+    if (!this.scheduleOwn(buttons)) this.maybeAcknowledge();
     const simulated = simulateTo(game, this.model, this.presentTick, msToTicks(1_000, game.tickHz));
     if (simulated === null) return null;
     const alpha = Math.min(1, Math.max(0, serverTick - this.presentTick));
@@ -208,16 +235,32 @@ export class RealtimeClient<S> {
     const every = this.clock.samples.length < WARM_UP_SAMPLES ? WARM_UP_PING_MS : this.options.config.pingEveryMs;
     if (now - this.lastPingAt < every) return;
     this.lastPingAt = now;
-    this.send(encodeGameMessage({ type: "ping", clientTime: now }));
+    this.send(encodeGameMessage({ type: "ping", clientTime: now }, this.channelVersion));
   }
 
-  private scheduleOwn(buttons: number): void {
+  /** The acknowledgement for the next input message (game channel 2): the latest snapshot's tick. */
+  private ack(): { ack: number } | Record<string, never> {
+    const tick = this.model.base?.tick;
+    if (this.channelVersion < 2 || tick === undefined) return {};
+    this.ackedTick = tick;
+    return { ack: tick };
+  }
+
+  /** On game channel 2, acknowledges a snapshot no input message has acknowledged yet (a spectator's only message). */
+  private maybeAcknowledge(): void {
+    const tick = this.model.base?.tick;
+    if (this.channelVersion < 2 || tick === undefined || tick === this.ackedTick) return;
+    this.send(encodeGameMessage({ type: "inputs", firstTick: 0, buttons: [], ...this.ack() }, this.channelVersion));
+  }
+
+  /** Schedules and sends the own inputs that became due; whether an input message went out. */
+  private scheduleOwn(buttons: number): boolean {
     const { seat, game, config } = this.options;
-    if (seat === null) return;
+    if (seat === null) return false;
     const delay = inputDelayTicks(this.rttMs ?? 0, game.tickHz, config.inputDelayCapMs);
     const target = this.presentTick + delay;
     const from = this.scheduledUpTo === null ? target : this.scheduledUpTo + 1;
-    if (from > target) return; // the delay shrank: those ticks are already scheduled
+    if (from > target) return false; // the delay shrank: those ticks are already scheduled
     const bits = buttons & game.inputMask;
     const fresh: number[] = [];
     for (let tick = Math.max(from, target - MAX_INPUTS + 1); tick <= target; tick++) {
@@ -232,7 +275,10 @@ export class RealtimeClient<S> {
     const first = Math.min(...this.sent.keys());
     const repeated: number[] = [];
     for (let tick = first; tick <= target; tick++) repeated.push(this.sent.get(tick) ?? bits);
-    this.send(encodeGameMessage({ type: "inputs", firstTick: first, buttons: repeated }));
+    this.send(
+      encodeGameMessage({ type: "inputs", firstTick: first, buttons: repeated, ...this.ack() }, this.channelVersion),
+    );
+    return true;
   }
 
   private async openDataChannel(create: () => PeerConnectionLike): Promise<void> {

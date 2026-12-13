@@ -1,7 +1,7 @@
 // Integration tests of the start hand-off (ADR-0017 → Room runtime; ADR-0007 → `RoomHandoff`):
 // a standard and a realtime room server sharing one store, with a fake game runtime that echoes.
 import { EMPTY_CLOSE_MS } from "@pet-game/room-core";
-import type { ServerMessage } from "@pet-game/room-protocol";
+import { MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
 import { type Server, createServer } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -45,7 +45,10 @@ const WELCOME: ServerMessage = {
   },
 };
 
-/** A runtime whose game broadcasts the seats when they change and answers [seat, ...bytes]. */
+/**
+ * A runtime whose game sends the seats when they change and answers [seat, ...bytes]. Sent 0xbc,
+ * it sends every connection its protocol version instead.
+ */
 function echoRuntime() {
   const events: string[] = [];
   const runtime: GameRuntime = {
@@ -54,14 +57,19 @@ function echoRuntime() {
       events.push(`start ${gameId}`);
       return {
         welcome: WELCOME,
-        setSeats: (seats) => output.broadcast(Uint8Array.from([0xff, ...seats])),
-        receive: (seat, bytes, reply) => {
+        setSeats: (seats) => output.sendEach(() => Uint8Array.from([0xff, ...seats])),
+        receive: (_from, seat, bytes, reply) => {
           if (bytes[0] === 0xde) return "invalid";
+          if (bytes[0] === 0xbc) {
+            output.sendEach((to) => Uint8Array.from([0xbc, to.protocol]));
+            return null;
+          }
           reply(Uint8Array.from([seat ?? 0xee, ...bytes]));
           return null;
         },
         // Two ticks a call: what the metrics line's tick p99 reads.
         drainTickDurations: () => [0.25, 1.5],
+        disconnect: () => events.push("disconnect"),
         stop: () => events.push("stop"),
       };
     },
@@ -115,11 +123,14 @@ async function pools(
   return { store, standard, realtime, events: echo.events };
 }
 
-async function ready(h: Harness): Promise<Client> {
-  const client = await Client.ready(h);
+async function ready(h: Harness, protocol?: number): Promise<Client> {
+  const client = await Client.ready(h, protocol);
   clients.push(client);
   return client;
 }
+
+/** The protocol versions the echo game sent a client in answer to 0xbc. */
+const tagged = (c: Client) => c.binary.filter((b) => b[0] === 0xbc).map((b) => b[1]);
 
 const isMigrate = (m: ServerMessage): m is Extract<ServerMessage, { type: "migrate" }> => m.type === "migrate";
 
@@ -174,6 +185,30 @@ describe("start hand-off", () => {
     expect(await movedGuest.next((m) => m.type === "realtime")).toEqual(WELCOME);
     movedGuest.socket.send(Uint8Array.from([9]));
     await waitFor(() => movedGuest.binary.some((b) => b[0] === 1 && b[1] === 9));
+  });
+
+  it("sends each connection the game's bytes in its own protocol, and tells the game who left", async () => {
+    const { standard, realtime, events } = await pools();
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const hostWho = identity("Оля");
+    const guestWho = identity("Andrii");
+    const host = await ready(standard);
+    await host.join(code, hostWho);
+    const guest = await ready(standard);
+    await guest.join(code, guestWho);
+    host.send({ type: "start" });
+    await host.next(isMigrate);
+
+    const current = await ready(realtime);
+    await current.join(code, hostWho);
+    const previous = await ready(realtime, MIN_PROTOCOL_VERSION);
+    await previous.join(code, guestWho);
+    current.socket.send(Uint8Array.from([0xbc]));
+    await waitFor(() => tagged(current).length > 0 && tagged(previous).length > 0);
+    expect([tagged(current), tagged(previous)]).toEqual([[PROTOCOL_VERSION], [MIN_PROTOCOL_VERSION]]);
+    expect(events).not.toContain("disconnect");
+    previous.socket.close();
+    await waitFor(() => events.includes("disconnect"));
   });
 
   it("asks the HTTP pool's VM to start on a realtime room's creation, and a start waits until /health answers", async () => {

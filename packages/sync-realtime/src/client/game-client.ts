@@ -15,6 +15,11 @@ export interface RealtimeLink {
   readonly seat: number | null;
   readonly tickHz: number;
   readonly simVersion: number;
+  /**
+   * The game channel version of the connection: the room protocol version its handshake
+   * negotiated (live-compatibility.md rule 2). Pass it to `RealtimeClient` as `channelVersion`.
+   */
+  readonly channelVersion: number;
   /** The kit's tunables as the server sent them. */
   readonly config: RealtimeConfig;
   /**

@@ -4,7 +4,13 @@
 // start hand-off) it follows the room to the realtime pool. Once the game runs, the same socket
 // carries the game channel: binary frames, and the WebRTC signals for the DataChannel.
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { type ClientMessage, PROTOCOL_VERSION, type RtcSignal, type ServerMessage } from "@pet-game/room-protocol";
+import {
+  type ClientMessage,
+  MIN_PROTOCOL_VERSION,
+  PROTOCOL_VERSION,
+  type RtcSignal,
+  type ServerMessage,
+} from "@pet-game/room-protocol";
 import { controlChannelUrl, loadConfig } from "../config.ts";
 import type { BrowserIdentity } from "../identity.ts";
 import { INITIAL, MAX_ATTEMPTS, type RoomState, backoffMs, dropped, isFinal, receive } from "./state.ts";
@@ -53,6 +59,12 @@ export class RoomConnection {
   cancelStart(): void {
     this.send({ type: "cancelStart" });
   }
+
+  /**
+   * The protocol version the current socket's handshake negotiated (`welcome`), which is also its
+   * game channel version (`RealtimeLink.channelVersion`); the oldest the build speaks before then.
+   */
+  protocol = MIN_PROTOCOL_VERSION;
 
   /** The game channel over this socket, for the game client (`RealtimeLink`). */
   readonly game = {
@@ -107,6 +119,7 @@ export class RoomConnection {
       }
       if (typeof event.data !== "string") return;
       const message: ServerMessage = JSON.parse(event.data);
+      if (message.type === "welcome") this.protocol = message.protocol;
       if (message.type === "rtc") for (const listener of this.signalListeners) listener(message.signal);
       const next = receive(this.state, message);
       if (next.phase === "joined") this.attempts = 0;
