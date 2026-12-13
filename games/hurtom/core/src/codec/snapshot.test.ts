@@ -1,0 +1,290 @@
+import { fc, test } from "@fast-check/vitest";
+import { describe, expect, it } from "vitest";
+import { fromRaw } from "../fixed.ts";
+import { INPUT, INPUT_MASK } from "../input.ts";
+import { type Level, MAX_ID } from "../level.ts";
+import { levelById } from "../levels/index.ts";
+import { type HurtomState, type SeatState, TICK_TUNING, hashState, initState, step } from "../sim.ts";
+import { MAX_COLS, MAX_SEATS, TILE_RAW, VIEW_COLS } from "../world.ts";
+import { MAX_U32 } from "./bytes.ts";
+import {
+  MAX_DELTA_GAP,
+  MAX_SNAPSHOT_BYTES,
+  SEAT_FIELDS,
+  SNAPSHOT_CODEC_VERSION,
+  decodeSnapshot,
+  encodeDelta,
+  encodeKeyframe,
+  encodeSnapshot,
+  migrateSnapshot,
+  snapshotIsDelta,
+} from "./snapshot.ts";
+
+const I32 = { min: -0x8000_0000, max: 0x7fff_ffff };
+const MAX_CAMERA_X = (MAX_COLS - VIEW_COLS) * TILE_RAW;
+
+const seatArb: fc.Arbitrary<SeatState> = fc
+  .record({
+    input: fc.integer({ min: 0, max: INPUT_MASK }),
+    x: fc.integer({ min: 0, max: MAX_COLS * TILE_RAW }),
+    y: fc.integer(I32),
+    vx: fc.oneof(fc.integer({ min: -100_000, max: 100_000 }), fc.integer(I32)),
+    vy: fc.oneof(fc.integer({ min: -100_000, max: 100_000 }), fc.integer(I32)),
+    coyote: fc.integer({ min: 0, max: TICK_TUNING.coyoteTicks }),
+    buffer: fc.integer({ min: 0, max: TICK_TUNING.bufferTicks }),
+  })
+  .map((s) => ({ ...s, x: fromRaw(s.x), y: fromRaw(s.y), vx: fromRaw(s.vx), vy: fromRaw(s.vy) }));
+
+/** Any state the codec carries. */
+const stateArb: fc.Arbitrary<HurtomState> = fc
+  .record({
+    tick: fc.integer({ min: 0, max: MAX_U32 - MAX_DELTA_GAP }),
+    levelId: fc.string({ minLength: 1, maxLength: MAX_ID, unit: "binary" }),
+    camera: fc.integer({ min: 0, max: MAX_CAMERA_X }),
+    seats: fc.array(seatArb, { maxLength: MAX_SEATS }),
+  })
+  .map((s) => ({ ...s, camera: { x: fromRaw(s.camera) } }));
+
+/** A later state of the same level and seats: each field kept, predicted or new. */
+const pairArb: fc.Arbitrary<[HurtomState, HurtomState]> = stateArb.chain((base) =>
+  fc
+    .record({
+      gap: fc.integer({ min: 1, max: MAX_DELTA_GAP }),
+      camera: fc.option(fc.integer({ min: 0, max: MAX_CAMERA_X }), { nil: undefined }),
+      seats: fc.tuple(...base.seats.map(() => fc.tuple(seatArb, fc.array(fc.nat(2), { minLength: 7, maxLength: 7 })))),
+    })
+    .map(({ gap, camera, seats }): [HurtomState, HurtomState] => {
+      const next = base.seats.map((from, i) => {
+        const [fresh, pick] = nth(seats, i);
+        const out: Record<keyof SeatState, number> = { ...from };
+        for (const [bit, f] of SEAT_FIELDS.entries()) out[f.key] = pick[bit] === 0 ? from[f.key] : fresh[f.key];
+        // Sometimes exactly where the prediction puts it.
+        if (pick[3] === 2) out.x = (from.x + Math.imul(gap, out.vx)) | 0;
+        if (pick[4] === 2) out.y = (from.y + Math.imul(gap, out.vy)) | 0;
+        if (out.x < 0 || out.x > MAX_COLS * TILE_RAW) out.x = from.x;
+        return { ...out, x: fromRaw(out.x), y: fromRaw(out.y), vx: fromRaw(out.vx), vy: fromRaw(out.vy) };
+      });
+      return [
+        base,
+        {
+          ...base,
+          tick: base.tick + gap,
+          camera: camera === undefined ? base.camera : { x: fromRaw(camera) },
+          seats: next,
+        },
+      ];
+    }),
+);
+
+/** The item at `i`; throws when there is none (a broken test, not a codec failure). */
+function nth<T>(list: readonly T[], i: number): T {
+  const item = list[i];
+  if (item === undefined) throw new Error(`no item ${i}`);
+  return item;
+}
+
+function testRoom(): Level {
+  const level = levelById("test-room");
+  if (level === undefined) throw new Error("test-room level missing");
+  return level;
+}
+
+/** States of a real run: 8 seats on the test room, with the inputs given per tick. */
+function run(ticks: number, inputOf: (tick: number, seat: number) => number): HurtomState[] {
+  const level = testRoom();
+  let state = initState(level, MAX_SEATS);
+  const states = [state];
+  for (let t = 0; t < ticks; t++) {
+    state = step(
+      level,
+      state,
+      Array.from({ length: MAX_SEATS }, (_, s) => inputOf(t, s)),
+    );
+    states.push(state);
+  }
+  return states;
+}
+
+/** The test room's first state: 8 bodies at rest. */
+const START = nth(
+  run(0, () => 0),
+  0,
+);
+const START_SEAT = nth(START.seats, 0);
+
+/** The decoded state and its hash, to compare with the state itself. */
+const decodedAs = (bytes: Uint8Array, base: HurtomState | null) => {
+  const result = decodeSnapshot(bytes, base);
+  return { size: bytes.length <= MAX_SNAPSHOT_BYTES, result, hash: result.ok ? hashState(result.value) : null };
+};
+const expected = (state: HurtomState) => ({ size: true, result: { ok: true, value: state }, hash: hashState(state) });
+
+/** The bytes a decoded snapshot encodes back to; the bytes themselves when they are refused. */
+function reencoded(bytes: Uint8Array, base: HurtomState | null): Uint8Array {
+  const result = decodeSnapshot(bytes, base);
+  if (!result.ok) return bytes;
+  return base !== null && snapshotIsDelta(bytes) === true
+    ? encodeDelta(base, result.value)
+    : encodeKeyframe(result.value);
+}
+
+/** Bytes as a list, to name a failing case. */
+const label = (bytes: Uint8Array) => [...bytes].join(",");
+
+/** Delta and keyframe headers with the given body bytes. */
+const d = (...rest: number[]) => new Uint8Array([(SNAPSHOT_CODEC_VERSION << 1) | 1, ...rest]);
+const k = (...rest: number[]) => new Uint8Array([SNAPSHOT_CODEC_VERSION << 1, ...rest]);
+
+describe("snapshot codec: keyframes", () => {
+  test.prop([stateArb])("decode(encodeKeyframe(state)) is the state", (state) => {
+    expect(decodedAs(encodeKeyframe(state), null)).toEqual(expected(state));
+    expect(snapshotIsDelta(encodeKeyframe(state))).toBe(false);
+  });
+
+  it("encodes the start of the test room in under 128 bytes", () => {
+    const bytes = encodeKeyframe(START);
+    expect(bytes[0]).toBe(SNAPSHOT_CODEC_VERSION << 1);
+    expect(bytes.length).toBeLessThan(128);
+    expect(decodedAs(bytes, null)).toEqual(expected(START));
+  });
+
+  it("throws on a state outside the format", () => {
+    const s = START;
+    const seat = START_SEAT;
+    for (const bad of [
+      { ...s, tick: -1 },
+      { ...s, tick: MAX_U32 + 1 },
+      { ...s, levelId: "" },
+      { ...s, levelId: "x".repeat(MAX_ID + 1) },
+      { ...s, camera: { x: fromRaw(-1) } },
+      { ...s, camera: { x: fromRaw(MAX_CAMERA_X + 1) } },
+      { ...s, seats: Array.from({ length: MAX_SEATS + 1 }, () => seat) },
+      { ...s, seats: [{ ...seat, input: INPUT_MASK + 1 }] },
+      { ...s, seats: [{ ...seat, coyote: TICK_TUNING.coyoteTicks + 1 }] },
+      { ...s, seats: [{ ...seat, x: fromRaw(-1) }] },
+    ]) {
+      expect(() => encodeKeyframe(bad)).toThrow(RangeError);
+    }
+  });
+});
+
+describe("snapshot codec: deltas", () => {
+  test.prop([pairArb])("decode(encodeDelta(base, state), base) is the state", ([base, state]) => {
+    const bytes = encodeDelta(base, state);
+    expect(decodedAs(bytes, base)).toEqual(expected(state));
+    expect(snapshotIsDelta(bytes)).toBe(true);
+    expect(encodeSnapshot(state, base)).toEqual(bytes);
+  });
+
+  it("round-trips a real run against the previous tick and against a tick 10 back", () => {
+    const states = run(
+      1_024,
+      (t, s) => [INPUT.right, INPUT.right | INPUT.jump, INPUT.left, 0][((t >> 6) + s) % 4] ?? 0,
+    );
+    const wrong: string[] = [];
+    for (const [t, state] of states.entries()) {
+      for (const back of [1, 10]) {
+        const base = nth(states, Math.max(0, t - back));
+        const result = decodeSnapshot(encodeSnapshot(state, base), base);
+        if (!result.ok || hashState(result.value) !== hashState(state)) wrong.push(`tick ${t}, ${back} back`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("costs 3 bytes when nothing changed, and nothing more for a body running at top speed", () => {
+    const base = START;
+    expect(encodeDelta(base, { ...base, tick: base.tick + 1 }).length).toBe(3);
+    const seat = START_SEAT;
+    const runner = { ...seat, vx: TICK_TUNING.runSpeed, x: fromRaw(seat.x + TICK_TUNING.runSpeed) };
+    const from = { ...base, seats: [{ ...seat, vx: TICK_TUNING.runSpeed }, ...base.seats.slice(1)] };
+    const next = { ...from, tick: from.tick + 1, seats: [runner, ...base.seats.slice(1)] };
+    expect(encodeDelta(from, next).length).toBe(3);
+  });
+
+  it("falls back to a keyframe when a delta cannot carry the state", () => {
+    const b = START;
+    for (const state of [
+      { ...b, tick: b.tick + MAX_DELTA_GAP + 1 },
+      { ...b, tick: b.tick },
+      { ...b, tick: b.tick + 1, levelId: "other" },
+      { ...b, tick: b.tick + 1, seats: b.seats.slice(1) },
+    ]) {
+      expect(() => encodeDelta(b, state)).toThrow(RangeError);
+      expect(snapshotIsDelta(encodeSnapshot(state, b))).toBe(false);
+    }
+    expect(snapshotIsDelta(encodeSnapshot(b))).toBe(false);
+  });
+});
+
+describe("snapshot codec: hostile bytes", () => {
+  test.prop([fc.uint8Array({ maxLength: 120 }), fc.option(stateArb, { nil: null })])(
+    "any bytes decode to a snapshot that re-encodes to them, or a typed error, never a throw",
+    (bytes, base) => {
+      expect(reencoded(bytes, base)).toEqual(bytes);
+    },
+  );
+
+  test.prop([pairArb, fc.nat(), fc.integer({ min: 0, max: 255 }), fc.boolean()])(
+    "a valid snapshot with one byte changed or cut decodes to a re-encodable state or is refused",
+    ([base, state], at, value, delta) => {
+      const bytes = delta ? encodeDelta(base, state) : encodeKeyframe(state);
+      const changed = bytes.slice();
+      changed[at % bytes.length] = value;
+      for (const b of [changed, bytes.subarray(0, at % bytes.length)]) {
+        expect(reencoded(b, base)).toEqual(b);
+      }
+    },
+  );
+
+  it("refuses each malformed snapshot with its reason", () => {
+    const base = START;
+    const kf = [...encodeKeyframe(base)];
+    const cases: [Uint8Array, HurtomState | null, string][] = [
+      [new Uint8Array(MAX_SNAPSHOT_BYTES + 1), null, "too-long"],
+      [new Uint8Array(), null, "truncated"],
+      [new Uint8Array([(SNAPSHOT_CODEC_VERSION + 1) << 1]), null, "version"],
+      [new Uint8Array([...kf, 0]), null, "trailing"],
+      [new Uint8Array(kf.slice(0, -1)), null, "truncated"],
+      [k(0, 0), null, "range"], // empty level id
+      [k(0, MAX_ID + 1), null, "range"],
+      [k(0, 1, 0xff, 0xff, 0x04), null, "range"], // code unit past 0xffff
+      [k(0, 1, 65, 1), null, "range"], // camera -1
+      [k(0, 1, 65, 0, MAX_SEATS + 1), null, "range"],
+      [k(0, 1, 65, 0, 1, 2 * (INPUT_MASK + 1)), null, "range"],
+      [d(1, 0), null, "base"],
+      [d(0, 0), base, "range"],
+      [d(0x81, 0x08, 0), base, "range"], // gap 1,025,
+      [d(1, 0x80, 0x04), base, "base"], // a change bit past the seats
+      [d(1, 1, 0), base, "malformed"], // camera change of 0
+      [d(1, 1, 1), base, "range"], // camera -1 raw
+      [d(1, 1), base, "truncated"],
+      [d(1, 2, 0), base, "malformed"], // empty field mask
+      [d(1, 2, 0x80, 0x01), base, "malformed"], // field mask past the fields
+      [d(1, 2, 1, 0), base, "malformed"], // input change of 0
+      [d(1, 2, 1, 2 * (INPUT_MASK + 1)), base, "range"],
+      [d(1, 2, 1), base, "truncated"],
+      [d(1, 2), base, "truncated"],
+      [d(1, 0, 0), base, "trailing"],
+      [d(1), base, "truncated"],
+    ];
+    expect(cases.map(([bytes, b]) => [label(bytes), decodeSnapshot(bytes, b)])).toEqual(
+      cases.map(([bytes, , error]) => [label(bytes), { ok: false, error }]),
+    );
+    expect(decodeSnapshot(d(1, 0), { ...base, tick: MAX_U32 })).toEqual({ ok: false, error: "base" });
+  });
+
+  it("knows a delta from a keyframe only for its own version", () => {
+    expect(snapshotIsDelta(new Uint8Array())).toBeNull();
+    expect(snapshotIsDelta(new Uint8Array([0]))).toBeNull();
+  });
+});
+
+describe("migrateSnapshot", () => {
+  it("passes the current version through and knows no other", () => {
+    const bytes = new Uint8Array([1, 2]);
+    expect(migrateSnapshot(SNAPSHOT_CODEC_VERSION, bytes)).toBe(bytes);
+    expect(migrateSnapshot(0, bytes)).toBeNull();
+    expect(migrateSnapshot(SNAPSHOT_CODEC_VERSION + 1, bytes)).toBeNull();
+  });
+});

@@ -17,6 +17,11 @@ The first game's functional core (the game is Гуртом / Hurtom, id `hurtom`
 | `src/sim.ts` | State, `step` (one 256 Hz tick on a level: every body, then the camera), `hashState` |
 | `src/replay.ts` | The replay format, its file encoding and `runReplay` |
 | `src/golden.ts` | Golden replay files: record, read, play and compare |
+| `src/codec/bytes.ts` | The codecs' byte pieces: bounded writer, reader, varints, zigzag, `DecodeError` |
+| `src/codec/input.ts` | The input codec: one display frame's inputs, bit-packed (`encodeInputs`, `decodeInputs`) |
+| `src/codec/snapshot.ts` | The snapshot codec: keyframes and deltas (`encodeSnapshot`, `decodeSnapshot`, `SEAT_FIELDS`) |
+| `src/codec/egress.test.ts`, `egress-baseline.json` | The egress test and the bytes it compares with |
+| `fixtures/codec/` | The codecs' fixtures per version and `record.ts`, which writes them |
 | `replays/` | The golden replays and `record.ts`, which writes them |
 | `e2e/replays.spec.ts` | The goldens in Chromium, Firefox and WebKit |
 | `bench/tick.ts` | The 8-player tick benchmark |
@@ -66,6 +71,25 @@ Each tick `step` runs every seat's body (`stepBodies`), then the camera (`stepCa
 - **Camera:** `state.camera.x` is the view's left edge. It heads for the players' mean x at a capped speed, inside the level and never so far that a body leaves the view; bodies are held between `viewSpan(camera)`'s bounds.
 - **Stacking:** bodies are solid to each other ([design.md → Stacking](../../../docs/games/hurtom/design.md#stacking)). Each body decides its intent from where every body stands at the start of the tick; then they move one at a time, lowest first (y descending, then x ascending), each against the tiles and the others where they stand by then, so no two bodies ever overlap. Two bodies cannot tie on that order, so the result does not depend on the order of the seats (a property test permutes them). A body whose feet are exactly on another's head, sharing some width, is its rider: it is carried by its carrier's sideways move and falls with it, from the positions alone, so the state has no support fields.
 - **Falling out:** until [#73](https://github.com/AndriiZakopets/pet-game/issues/73), a body far below the level is put back on the in-view respawn point nearest the camera's centre (`respawnPoint`); while a body stands on that point it waits, held still (and so does a body that lands on a waiting body), so a respawn never overlaps a body.
+
+## Wire codecs
+
+What the game sends between client and server ([engineering.md → Netcode](../../../docs/standards/engineering.md#netcode-summary): compact binary, delta against the last acknowledged state, at most 0.5 GB per 8-player room-hour). Both decoders take any bytes and return `{ ok: true, value }` or `{ ok: false, error }` with a `DecodeError` (`too-long`, `truncated`, `trailing`, `version`, `malformed`, `range`, `base`); they never throw and refuse bytes longer than the format's largest message before reading them. Every message has one encoding, so a decoded message re-encodes to the same bytes (fuzzed with fast-check in `src/codec/*.test.ts`).
+
+- **Input codec** (`src/codec/input.ts`): one message per display frame: the codec version, the first tick, the count (1 to 64) and the 4-bit inputs two to a byte, at most `MAX_INPUT_BYTES` (39).
+- **Snapshot codec** (`src/codec/snapshot.ts`): a keyframe (the whole state; also the room snapshot's bytes, `migrateSnapshot`), or a delta against a base state the caller names. A delta carries the gap in ticks, a change mask over the camera and the seats and, per changed seat, a field mask and each field's difference from its prediction. Values are exact, never rounded: the client re-simulates from the snapshot and its state hash must match. The layout is in the comment at the top of the file.
+- **Egress:** `src/codec/egress.test.ts` plays 8 scripted bots for 60 s on `test-steps`, counts the bytes per channel, projects them to a room-hour, prints a table (and writes it to the CI job summary) and fails when the snapshot payload passes 0.5 GB per room-hour or a channel grows more than 5% over `egress-baseline.json`. A change that grows them updates the baseline and states the growth in its PR. The `sync-realtime` framing is not counted until the kit carries these codecs (#69's second PR).
+
+### How a mechanic adds state without breaking N-1
+
+A room runs on one version, but a release keeps the previous one readable (live-compatibility.md rules 2 and 6):
+
+1. Add the field: a seat's field is a row of `SEAT_FIELDS` (its key, range and prediction, if any, from fields above it); other state is a new part of the keyframe and of the delta's change mask, after the existing ones. Keep the state hash (`hashState`) covering it.
+2. Bump `SNAPSHOT_CODEC_VERSION`, keep the previous version's layout readable in `decodeSnapshot` (the new field takes the value it had before the mechanic existed) and lift the previous version's keyframes in `migrateSnapshot`.
+3. Record the new version's fixtures (`node games/hurtom/core/fixtures/codec/record.ts`, then `pnpm format`); the older versions' files never change, and `src/codec/fixtures.test.ts` decodes every version.
+4. Run the egress test, update `egress-baseline.json` and state the growth in the PR.
+
+A change to the rules also bumps `SIM_VERSION` (below), independently of the codec's version.
 
 ## Replays
 
