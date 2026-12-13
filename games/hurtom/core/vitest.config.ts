@@ -6,6 +6,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
+    // The whole-state properties (seat order, stacking) take well under a second locally but can pass
+    // Vitest's default 5 s under coverage on a shared CI runner (#295).
+    testTimeout: 30_000,
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
