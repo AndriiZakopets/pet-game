@@ -29,7 +29,7 @@ Decided by agent (2026-12-13), owner to confirm: the "now" step (it is what #263
 
 - #263 starts at once with no new tooling; the first level is written the way `test-steps.ts` is.
 - Until step 2, a friend who does not code cannot make a level, and objects are placed in pixels by hand; the game's own renderer ([#75](https://github.com/AndriiZakopets/pet-game/issues/75)) and `pnpm dev` are the preview.
-- Step 2 adds an editor on the author's machine, never in the repository's lockfile or the client bundle; the converted data stays under the repository's own licence. ADR-0023 covers "dependencies … bundled or run, development tools included": this ADR reads an editor installed by a contributor as outside that rule (Tiled is GPL). If the owner reads it the other way, Tiled is out and step 2 uses LDtk (MIT).
+- Step 2 adds an editor on the author's machine, never in the repository's lockfile or the client bundle; the converted data stays under the repository's own licence. ADR-0023 covers "dependencies … bundled or run, development tools included": this ADR reads an editor installed by a contributor as outside that rule (Tiled is GPL). If the owner reads it the other way, Tiled is out and step 2 uses LDtk (MIT). If the owner confirms the reading, ADR-0023 gets a one-line clarification in its revision log at the accept step (`accept-adr`).
 - Each new object kind costs one change to `LevelData`, `compileLevel` and its tests; under step 2 also a Tiled class definition and a converter case.
 - Follow-ups:
   - [#292](https://github.com/AndriiZakopets/pet-game/issues/292): the Tiled project, the converter with tests, the freshness check, the formatter and file-policy check for `.tmj`, deletion of `prototypes/level-authoring/`, contributor README.
