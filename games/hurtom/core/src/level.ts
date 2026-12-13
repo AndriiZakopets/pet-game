@@ -2,7 +2,7 @@
  * The runtime level format and its compiler (#65). Pure.
  *
  * A level arrives as `LevelData`: plain JSON-shaped data, versioned by `formatVersion`. However it
- * was authored (hand-written for now; a later editor step is ADR-0019, Proposed), its converter emits this format. `compileLevel` takes it as `unknown`,
+ * was authored (drawn in Tiled and converted, ADR-0019; test fixtures are hand-written), its converter emits this format. `compileLevel` takes it as `unknown`,
  * migrates an older version, checks every field and rule below and returns either the compiled
  * `Level` (positions in `Fx`, tiles as a flat grid) or every problem it found, each naming its field.
  * It checks the data itself, as `decodeReplay` does, so the core needs no schema library.

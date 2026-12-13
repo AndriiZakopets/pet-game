@@ -2,8 +2,8 @@
 
 - Issue: #63
 - Date: 2026-12-13
-- Outcome: Proposed [ADR-0019](../adr/0019-level-authoring.md); the owner decides. The issue's deliverable list calls this file `065-level-authoring.md` (its old task number); the next free number is 018, per [`README.md`](README.md).
-- Prototype: [`prototypes/level-authoring/`](../../prototypes/level-authoring/README.md) (throwaway; the follow-up issue below deletes it)
+- Outcome: [ADR-0019](../adr/0019-level-authoring.md), Accepted 2026-12-13. **Owner decision: option B, Tiled from the start**, not the recommendation below (hand-written for the demo, Tiled later); the analysis stays as written. The issue's deliverable list calls this file `065-level-authoring.md` (its old task number); the next free number is 018, per [`README.md`](README.md).
+- Prototype: [`prototypes/level-authoring/`](../../prototypes/level-authoring/README.md) (throwaway; [#292](https://github.com/AndriiZakopets/pet-game/issues/292) builds the real converter from it and deletes it)
 
 ## Question
 
@@ -112,6 +112,8 @@ What it is: a level editor page in the web app (paint tiles, place objects, link
 
 ## Recommendation
 
+> **Owner decision (2026-12-13):** option B, Tiled now. The converter (#292) comes before the demo level (#263), the GPL editor on a contributor's machine is allowed under ADR-0023, and the 15-minute try is moot. The recommendation below is the agent's original one and is kept as the record; ADR-0019 states what was decided.
+
 Two steps, so the demo does not wait for a tool.
 
 1. **Now, through the MVP demo ([#263](https://github.com/AndriiZakopets/pet-game/issues/263)) and until a trigger fires: Option A.** The authored format is the runtime `LevelData` itself, hand-written, validated by `compileLevel`. Nothing to build; nothing between the author and the validator. This is also what #263 already assumes.
@@ -123,6 +125,8 @@ This keeps the owner's earlier lean ("author in Tiled, convert with a pure, test
 The follow-up is [#292](https://github.com/AndriiZakopets/pet-game/issues/292) (see the ADR).
 
 ## Open questions for the owner
+
+Answered 2026-12-13 on PR #293: (1) option B, Tiled now; (2) yes, an editor on a contributor's machine is allowed under ADR-0023; (3) moot, Tiled is chosen.
 
 1. **Now or later for Tiled?** A now (recommended), B now, A only with no editor planned, or D. See the PR's Owner questions.
 2. **Is an editor on a contributor's machine a "dependency … run" under ADR-0023?** My reading: no, the rule covers what the repository, the lockfile and the bundle contain. If you read it the other way, Tiled (GPL) is out and LDtk (MIT) is the editor of the later step.

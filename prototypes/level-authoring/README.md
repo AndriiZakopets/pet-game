@@ -1,6 +1,6 @@
 # level-authoring (throwaway spike for #63)
 
-Answers: can a level drawn in Tiled reach the game's real `compileLevel`, and what do the authored forms look like? Not product code: nothing imports it, and `.oxlintrc.json` and `.oxfmtrc.json` ignore it. Deleted by [#292](https://github.com/AndriiZakopets/pet-game/issues/292). Findings: `docs/research/018-level-authoring.md`; decision: `docs/adr/0019-level-authoring.md`.
+Answers: can a level drawn in Tiled reach the game's real `compileLevel`, and what do the authored forms look like? Not product code: nothing imports it, and `.oxlintrc.json` and `.oxfmtrc.json` ignore it. [#292](https://github.com/AndriiZakopets/pet-game/issues/292) builds the real converter from `src/tmj.ts` and then deletes this folder. Findings: `docs/research/018-level-authoring.md`; decision: `docs/adr/0019-level-authoring.md`.
 
 - `levels/small.hand.json`: the small level (8 spawns, a crate, two buttons, a gate, a moving platform with a path, an exit) as hand-written runtime data.
 - `levels/small.tmj`: the same level in the Tiled map format. **Not saved by Tiled**: `src/make-tmj.ts` writes it from the hand-written file, following the documented format and the layout of Tiled's JSON writer. It names a tileset file (`tiles.tsj`) that is not included, so Tiled cannot open it as is.
