@@ -1,13 +1,15 @@
 // The egress test (#69; engineering.md → Netcode: at most 0.5 GB per 8-player room-hour). Eight
-// scripted bots play 60 s on a test level; every tick each client gets a snapshot (a delta against
-// the state it acknowledged), every display frame each client sends its inputs. Bytes are counted
-// per channel, projected to a room-hour, printed (and written to the CI job summary) and compared
+// scripted bots play 60 s on a test level at the 256 Hz tick; every second tick (128 Hz, the
+// owner's decision of 2026-12-13 on #69) each client gets a snapshot (a delta against the snapshot it
+// acknowledged), every display frame each client sends its inputs. Bytes are counted per channel,
+// projected to a room-hour with the estimated transport headers, printed (and written to the CI job
+// summary), checked against the budget (wire bytes, headers included) and compared
 // with `egress-baseline.json`: a change that moves them by more than 5% either way fails until the
 // baseline is updated in the same PR, which states the change.
 //
-// Counted: the game's own payload (state codec and input codec). Not yet: the sync-realtime
-// framing around it (tick, acks, relayed inputs), which #69's second PR moves onto these codecs,
-// and the transport's per-packet headers, printed beside it as an estimate (research 001).
+// Counted: the game's own payload (state codec and input codec) and an estimate of the transport's
+// per-packet headers (research 001). Not yet: the sync-realtime framing around the payload (tick,
+// acks, relayed inputs), which #69's second PR moves onto these codecs and measures on the wire.
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -26,8 +28,14 @@ const DISPLAY_HZ = 60;
 const BUDGET = 0.5e9;
 /** A WebRTC DataChannel packet's headers: IP, UDP, DTLS, SCTP, AES-GCM (research 001 → per-packet header overhead). */
 const HEADER_BYTES = 93;
-/** Snapshot deltas are taken against the previous tick (a reliable transport) and one round trip back (≈ 50 ms). */
-const ACK_LAGS = [1, 13] as const;
+/** A snapshot every this many ticks: 128 Hz (owner, 2026-12-13; ADR-0005 → Snapshots allows it). */
+const SNAPSHOT_EVERY = 2;
+const SNAPSHOT_HZ = TICK_HZ / SNAPSHOT_EVERY;
+/**
+ * Snapshot deltas, in ticks back: against the previous snapshot (a reliable transport) and against
+ * the one acknowledged a round trip earlier (≈ 50 ms; 14 ticks, the nearest snapshot at or past it).
+ */
+const ACK_LAGS = [SNAPSHOT_EVERY, 14] as const;
 /** How far a channel may drift from the baseline, either way, before the baseline must be updated. */
 const DRIFT_ALLOWED = 0.05;
 const BASELINE = resolve(import.meta.dirname, "../../egress-baseline.json");
@@ -98,12 +106,14 @@ function measure(): {
   for (const lag of ACK_LAGS) {
     let total = 0;
     let largest = 0;
-    for (let t = 1; t <= TICKS; t++) {
+    let count = 0;
+    for (let t = SNAPSHOT_EVERY; t <= TICKS; t += SNAPSHOT_EVERY) {
       const bytes = encodeSnapshot(nth(states, t), nth(states, Math.max(0, t - lag))).length;
       total += bytes;
       largest = Math.max(largest, bytes);
+      count++;
     }
-    snapshot[lag] = total / TICKS;
+    snapshot[lag] = total / count;
     snapshotMax[lag] = largest;
   }
 
@@ -134,29 +144,33 @@ const gb = (bytes: number): string => `${(bytes / 1e9).toFixed(3)} GB`;
 const change = (now: number, before: number): string =>
   `${now >= before ? "+" : ""}${(((now - before) / before) * 100).toFixed(1)}%`;
 
-describe("egress: 8 bots, 60 s on test-steps, 256 Hz ticks and snapshots", () => {
+describe("egress: 8 bots, 60 s on test-steps, 256 Hz ticks, 128 Hz snapshots", () => {
   const result = measure();
   const baseline: Baseline = JSON.parse(readFileSync(BASELINE, "utf8"));
 
-  it("projects the game's snapshot payload under 0.5 GB per room-hour and prints the figures", () => {
+  it("projects snapshots with their headers under 0.5 GB per room-hour and prints the figures", () => {
     const lines = [
       `| Channel | Bytes per message (mean, max) | Against egress-baseline.json | Per 8-player room-hour |`,
       `|---|---|---|---|`,
       ...ACK_LAGS.map((lag) => {
         const bytes = result.snapshot[lag] ?? 0;
         const before = baseline.snapshotBytesPerTick[lag] ?? bytes;
-        return `| Snapshots, delta ${lag} tick(s) back (server → client) | ${bytes.toFixed(2)}, ${result.snapshotMax[lag]} | ${change(bytes, before)} | ${gb(perRoomHour(bytes, TICK_HZ))} |`;
+        return `| Snapshots, delta ${lag} ticks back (server → client) | ${bytes.toFixed(2)}, ${result.snapshotMax[lag]} | ${change(bytes, before)} | ${gb(perRoomHour(bytes, SNAPSHOT_HZ))} |`;
       }),
       `| Inputs, one message per ${DISPLAY_HZ} Hz frame (client → server) | ${result.input.toFixed(2)} | ${change(result.input, baseline.inputBytesPerFrame)} | ${gb(perRoomHour(result.input, DISPLAY_HZ))} |`,
       `| Keyframe (on connect) | ${result.keyframe} | | |`,
-      `| Transport headers, ${HEADER_BYTES} B per snapshot packet (estimate) | ${HEADER_BYTES} | | ${gb(perRoomHour(HEADER_BYTES, TICK_HZ))} |`,
+      `| Transport headers, ${HEADER_BYTES} B per snapshot packet (estimate) | ${HEADER_BYTES} | | ${gb(perRoomHour(HEADER_BYTES, SNAPSHOT_HZ))} |`,
+      ...ACK_LAGS.map(
+        (lag) =>
+          `| **Server → clients on the wire**, delta ${lag} ticks back, headers included | | | **${gb(perRoomHour((result.snapshot[lag] ?? 0) + HEADER_BYTES, SNAPSHOT_HZ))}** |`,
+      ),
     ];
     const report = [
       `### Hurtom egress (#69)`,
       "",
       ...lines,
       "",
-      "Budget: 0.5 GB per 8-player room-hour, server → clients. The sync kit's framing is not counted yet.",
+      `Budget: 0.5 GB per 8-player room-hour, server → clients on the wire, headers included; snapshots at ${SNAPSHOT_HZ} Hz. The sync kit's framing is not counted yet.`,
       "",
     ].join("\n");
     console.log(report);
@@ -164,7 +178,7 @@ describe("egress: 8 bots, 60 s on test-steps, 256 Hz ticks and snapshots", () =>
     if (summary !== undefined) appendFileSync(summary, `${report}\n`);
 
     for (const lag of ACK_LAGS)
-      expect(perRoomHour(result.snapshot[lag] ?? Infinity, TICK_HZ)).toBeLessThanOrEqual(BUDGET);
+      expect(perRoomHour((result.snapshot[lag] ?? Infinity) + HEADER_BYTES, SNAPSHOT_HZ)).toBeLessThanOrEqual(BUDGET);
   });
 
   it("stays within 5% of the committed baseline on every channel", () => {

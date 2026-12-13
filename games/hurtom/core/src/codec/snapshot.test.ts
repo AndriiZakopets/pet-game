@@ -66,8 +66,8 @@ const pairArb: fc.Arbitrary<[HurtomState, HurtomState]> = stateArb.chain((base) 
         const out: Record<keyof SeatState, number> = { ...from };
         for (const [bit, f] of SEAT_FIELDS.entries()) out[f.key] = pick[bit] === 0 ? from[f.key] : fresh[f.key];
         // Sometimes exactly where the prediction puts it.
-        if (pick[X_FIELD] === 2) out.x = (from.x + Math.imul(gap, out.vx)) | 0;
-        if (pick[Y_FIELD] === 2) out.y = (from.y + Math.imul(gap, out.vy)) | 0;
+        if (pick[X_FIELD] === 2) out.x = (from.x + (Math.imul(gap, (from.vx + out.vx) | 0) >> 1)) | 0;
+        if (pick[Y_FIELD] === 2) out.y = (from.y + (Math.imul(gap, (from.vy + out.vy) | 0) >> 1)) | 0;
         if (out.x < 0 || out.x > MAX_COLS * TILE_RAW) out.x = from.x;
         return { ...out, x: fromRaw(out.x), y: fromRaw(out.y), vx: fromRaw(out.vx), vy: fromRaw(out.vy) };
       });

@@ -18,10 +18,10 @@
  *   prediction (signed, never 0). A delta keeps the base's level and seats; anything else is a
  *   keyframe (`encodeSnapshot` picks).
  *
- * Predictions: a position is predicted from the base's position and the new velocity over the gap,
- * every other value is predicted unchanged. So a body at rest costs nothing, one running at top
- * speed costs its seat's mask byte only, and one in a jump costs its vertical speed and a small
- * position correction.
+ * Predictions: a position moves by the mean of the base's and the new speed over the gap; a
+ * vertical speed other than 0 gains gravity each tick up to the terminal speed; every other value is
+ * predicted unchanged. So a body at rest or running at top speed costs
+ * nothing, and one falling freely costs at most a small position correction.
  *
  * Every byte string has at most one meaning and every state one encoding: the decoder refuses a
  * padded varint, a mask bit for an unchanged value, an unknown kind or bytes left over.
@@ -47,7 +47,7 @@ import {
 
 /** The snapshot codec's version; the high seven bits of every snapshot's first byte. */
 export const SNAPSHOT_CODEC_VERSION = 1;
-/** A delta's base is at most this many ticks older than its state (4 s at 256 Hz). */
+/** A delta's base is at most this many ticks older than its state (4 s at the 256 Hz tick). */
 export const MAX_DELTA_GAP = 1024;
 
 const KEYFRAME = 0;
@@ -72,15 +72,29 @@ interface SeatField {
 }
 
 /**
+ * The vertical speed `gap` ticks after `vy`: unchanged at 0 (a body on the ground or a head, the
+ * common case), otherwise gravity added each tick up to the terminal speed (a body in the air).
+ */
+const falling = (vy: number, gap: number): number =>
+  vy === 0 ? 0 : Math.min((vy + Math.imul(gap, TICK_TUNING.gravity)) | 0, TICK_TUNING.maxFallSpeed);
+
+/**
+ * A position `gap` ticks on, moving from speed `from` to speed `to` at a steady rate: the mean of
+ * the two speeds over the gap, exact for a constant speed and close for a constant acceleration.
+ */
+const travelled = (at: number, from: number, to: number, gap: number): number =>
+  (at + (Math.imul(gap, (from + to) | 0) >> 1)) | 0;
+
+/**
  * A seat's fields in wire order. A prediction may read only fields above its own, which the decoder
  * has by then: the velocities come before the positions they predict.
  */
 export const SEAT_FIELDS: readonly SeatField[] = [
   { key: "input", min: 0, max: INPUT_MASK },
   { key: "vx", min: I32_MIN, max: I32_MAX },
-  { key: "vy", min: I32_MIN, max: I32_MAX },
-  { key: "x", min: 0, max: MAX_BODY_X, predict: (base, next, gap) => (base.x + Math.imul(gap, next.vx)) | 0 },
-  { key: "y", min: I32_MIN, max: I32_MAX, predict: (base, next, gap) => (base.y + Math.imul(gap, next.vy)) | 0 },
+  { key: "vy", min: I32_MIN, max: I32_MAX, predict: (base, _next, gap) => falling(base.vy, gap) },
+  { key: "x", min: 0, max: MAX_BODY_X, predict: (base, next, gap) => travelled(base.x, base.vx, next.vx, gap) },
+  { key: "y", min: I32_MIN, max: I32_MAX, predict: (base, next, gap) => travelled(base.y, base.vy, next.vy, gap) },
   { key: "coyote", min: 0, max: TICK_TUNING.coyoteTicks },
   { key: "buffer", min: 0, max: TICK_TUNING.bufferTicks },
 ];
