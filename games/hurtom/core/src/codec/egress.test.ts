@@ -2,8 +2,8 @@
 // scripted bots play 60 s on a test level; every tick each client gets a snapshot (a delta against
 // the state it acknowledged), every display frame each client sends its inputs. Bytes are counted
 // per channel, projected to a room-hour, printed (and written to the CI job summary) and compared
-// with `egress-baseline.json`: a change that grows them by more than 5% fails until the baseline
-// is updated in the same PR, which states the growth.
+// with `egress-baseline.json`: a change that moves them by more than 5% either way fails until the
+// baseline is updated in the same PR, which states the change.
 //
 // Counted: the game's own payload (state codec and input codec). Not yet: the sync-realtime
 // framing around it (tick, acks, relayed inputs), which #69's second PR moves onto these codecs,
@@ -28,7 +28,8 @@ const BUDGET = 0.5e9;
 const HEADER_BYTES = 93;
 /** Snapshot deltas are taken against the previous tick (a reliable transport) and one round trip back (≈ 50 ms). */
 const ACK_LAGS = [1, 13] as const;
-const GROWTH_ALLOWED = 0.05;
+/** How far a channel may drift from the baseline, either way, before the baseline must be updated. */
+const DRIFT_ALLOWED = 0.05;
 const BASELINE = resolve(import.meta.dirname, "../../egress-baseline.json");
 
 interface Baseline {
@@ -139,7 +140,7 @@ describe("egress: 8 bots, 60 s on test-steps, 256 Hz ticks and snapshots", () =>
 
   it("projects the game's snapshot payload under 0.5 GB per room-hour and prints the figures", () => {
     const lines = [
-      `| Channel | Bytes per message (mean, max) | Against main's baseline | Per 8-player room-hour |`,
+      `| Channel | Bytes per message (mean, max) | Against egress-baseline.json | Per 8-player room-hour |`,
       `|---|---|---|---|`,
       ...ACK_LAGS.map((lag) => {
         const bytes = result.snapshot[lag] ?? 0;
@@ -166,17 +167,22 @@ describe("egress: 8 bots, 60 s on test-steps, 256 Hz ticks and snapshots", () =>
       expect(perRoomHour(result.snapshot[lag] ?? Infinity, TICK_HZ)).toBeLessThanOrEqual(BUDGET);
   });
 
-  it("grows no channel by more than 5% against the committed baseline", () => {
-    for (const lag of ACK_LAGS) {
-      const before = baseline.snapshotBytesPerTick[lag];
-      expect(before, `egress-baseline.json has no figure for an ack lag of ${lag}`).toBeDefined();
-      expect(
+  it("stays within 5% of the committed baseline on every channel", () => {
+    const channels: [string, number | undefined, number | undefined][] = [
+      ...ACK_LAGS.map((lag): [string, number | undefined, number | undefined] => [
+        `snapshots ${lag} tick(s) back`,
         result.snapshot[lag],
-        `snapshots ${lag} tick(s) back grew: update egress-baseline.json and state the growth in the PR`,
-      ).toBeLessThanOrEqual((before ?? 0) * (1 + GROWTH_ALLOWED));
-    }
-    expect(result.input, "inputs grew: update egress-baseline.json and state the growth in the PR").toBeLessThanOrEqual(
-      baseline.inputBytesPerFrame * (1 + GROWTH_ALLOWED),
-    );
+        baseline.snapshotBytesPerTick[lag],
+      ]),
+      ["inputs", result.input, baseline.inputBytesPerFrame],
+    ];
+    // Growth fails so a PR states it; a drop fails too, so a stale baseline cannot hide later growth.
+    const off = channels
+      .filter(
+        ([, now, before]) =>
+          now === undefined || before === undefined || Math.abs(now - before) > before * DRIFT_ALLOWED,
+      )
+      .map(([name, now, before]) => `${name}: ${now} bytes, baseline ${before}`);
+    expect(off, "update egress-baseline.json and state the change in the PR").toEqual([]);
   });
 });

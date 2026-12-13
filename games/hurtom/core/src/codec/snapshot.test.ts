@@ -45,13 +45,20 @@ const stateArb: fc.Arbitrary<HurtomState> = fc
   })
   .map((s) => ({ ...s, camera: { x: fromRaw(s.camera) } }));
 
+const X_FIELD = SEAT_FIELDS.findIndex((f) => f.key === "x");
+const Y_FIELD = SEAT_FIELDS.findIndex((f) => f.key === "y");
+
 /** A later state of the same level and seats: each field kept, predicted or new. */
 const pairArb: fc.Arbitrary<[HurtomState, HurtomState]> = stateArb.chain((base) =>
   fc
     .record({
       gap: fc.integer({ min: 1, max: MAX_DELTA_GAP }),
       camera: fc.option(fc.integer({ min: 0, max: MAX_CAMERA_X }), { nil: undefined }),
-      seats: fc.tuple(...base.seats.map(() => fc.tuple(seatArb, fc.array(fc.nat(2), { minLength: 7, maxLength: 7 })))),
+      seats: fc.tuple(
+        ...base.seats.map(() =>
+          fc.tuple(seatArb, fc.array(fc.nat(2), { minLength: SEAT_FIELDS.length, maxLength: SEAT_FIELDS.length })),
+        ),
+      ),
     })
     .map(({ gap, camera, seats }): [HurtomState, HurtomState] => {
       const next = base.seats.map((from, i) => {
@@ -59,8 +66,8 @@ const pairArb: fc.Arbitrary<[HurtomState, HurtomState]> = stateArb.chain((base) 
         const out: Record<keyof SeatState, number> = { ...from };
         for (const [bit, f] of SEAT_FIELDS.entries()) out[f.key] = pick[bit] === 0 ? from[f.key] : fresh[f.key];
         // Sometimes exactly where the prediction puts it.
-        if (pick[3] === 2) out.x = (from.x + Math.imul(gap, out.vx)) | 0;
-        if (pick[4] === 2) out.y = (from.y + Math.imul(gap, out.vy)) | 0;
+        if (pick[X_FIELD] === 2) out.x = (from.x + Math.imul(gap, out.vx)) | 0;
+        if (pick[Y_FIELD] === 2) out.y = (from.y + Math.imul(gap, out.vy)) | 0;
         if (out.x < 0 || out.x > MAX_COLS * TILE_RAW) out.x = from.x;
         return { ...out, x: fromRaw(out.x), y: fromRaw(out.y), vx: fromRaw(out.vx), vy: fromRaw(out.vy) };
       });

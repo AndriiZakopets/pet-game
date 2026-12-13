@@ -21,7 +21,7 @@ The first game's functional core (the game is Гуртом / Hurtom, id `hurtom`
 | `src/codec/input.ts` | The input codec: one display frame's inputs, bit-packed (`encodeInputs`, `decodeInputs`) |
 | `src/codec/snapshot.ts` | The snapshot codec: keyframes and deltas (`encodeSnapshot`, `decodeSnapshot`, `SEAT_FIELDS`) |
 | `src/codec/egress.test.ts`, `egress-baseline.json` | The egress test and the bytes it compares with |
-| `fixtures/codec/` | The codecs' fixtures per version and `record.ts`, which writes them |
+| `fixtures/codec/` | The codecs' fixtures, per codec and version (`snapshot/v<k>/`, `input/v<k>/`), and `record.ts`, which writes them |
 | `replays/` | The golden replays and `record.ts`, which writes them |
 | `e2e/replays.spec.ts` | The goldens in Chromium, Firefox and WebKit |
 | `bench/tick.ts` | The 8-player tick benchmark |
@@ -78,16 +78,18 @@ What the game sends between client and server ([engineering.md → Netcode](../.
 
 - **Input codec** (`src/codec/input.ts`): one message per display frame: the codec version, the first tick, the count (1 to 64) and the 4-bit inputs two to a byte, at most `MAX_INPUT_BYTES` (39).
 - **Snapshot codec** (`src/codec/snapshot.ts`): a keyframe (the whole state; also the room snapshot's bytes, `migrateSnapshot`), or a delta against a base state the caller names. A delta carries the gap in ticks, a change mask over the camera and the seats and, per changed seat, a field mask and each field's difference from its prediction. Values are exact, never rounded: the client re-simulates from the snapshot and its state hash must match. The layout is in the comment at the top of the file.
-- **Egress:** `src/codec/egress.test.ts` plays 8 scripted bots for 60 s on `test-steps`, counts the bytes per channel, projects them to a room-hour, prints a table (and writes it to the CI job summary) and fails when the snapshot payload passes 0.5 GB per room-hour or a channel grows more than 5% over `egress-baseline.json`. A change that grows them updates the baseline and states the growth in its PR. The `sync-realtime` framing is not counted until the kit carries these codecs (#69's second PR).
+- **Egress:** `src/codec/egress.test.ts` plays 8 scripted bots for 60 s on `test-steps`, counts the bytes per channel, projects them to a room-hour, prints a table (and writes it to the CI job summary) and fails when the snapshot payload passes 0.5 GB per room-hour or a channel moves more than 5% either way from `egress-baseline.json`. A change that moves them updates the baseline and states the change in its PR. The `sync-realtime` framing is not counted until the kit carries these codecs (#69's second PR).
 
 ### How a mechanic adds state without breaking N-1
 
-A room runs on one version, but a release keeps the previous one readable (live-compatibility.md rules 2 and 6):
+The keyframe is also the room snapshot (`migrateSnapshot`), so a new layout follows expand/contract ([live-compatibility.md](../../../docs/standards/live-compatibility.md) rule 6: version N must still read what N+1 writes, so a rollback can restore the room; #57's release suite checks that N restores a snapshot N+1 wrote). Rule 2 (the wire protocol accepts N-1) applies to the netcode messages too. So it takes two releases:
 
-1. Add the field: a seat's field is a row of `SEAT_FIELDS` (its key, range and prediction, if any, from fields above it); other state is a new part of the keyframe and of the delta's change mask, after the existing ones. Keep the state hash (`hashState`) covering it.
-2. Bump `SNAPSHOT_CODEC_VERSION`, keep the previous version's layout readable in `decodeSnapshot` (the new field takes the value it had before the mechanic existed) and lift the previous version's keyframes in `migrateSnapshot`.
-3. Record the new version's fixtures (`node games/hurtom/core/fixtures/codec/record.ts`, then `pnpm format`); the older versions' files never change, and `src/codec/fixtures.test.ts` decodes every version.
-4. Run the egress test, update `egress-baseline.json` and state the growth in the PR.
+1. **Release 1, read the new version:** add the field (a seat's field is a row of `SEAT_FIELDS`: its key, range and prediction, if any, from fields above it; other state is a new part of the keyframe and of the delta's change mask, after the existing ones; keep `hashState` covering it) and teach `decodeSnapshot` and `migrateSnapshot` to read the new codec version, while every encoder still writes the current one.
+2. **Release 2, write it:** bump `SNAPSHOT_CODEC_VERSION` so the encoders write the new layout. The decoder keeps reading the old version (the field takes the value it had before the mechanic existed) for as long as a room or a peer on it may exist.
+3. In each release, record the fixtures (`node games/hurtom/core/fixtures/codec/record.ts`, then `pnpm format`) and run `src/codec/fixtures.test.ts`, which decodes every committed version. A version's files never change once it has shipped; that is review-only until #57 freezes the fixtures, and version 1 may be re-recorded until it first ships.
+4. Run the egress test, update `egress-baseline.json` and state the change in the PR.
+
+The input codec follows the same two steps with `INPUT_CODEC_VERSION` and its own fixture folder.
 
 A change to the rules also bumps `SIM_VERSION` (below), independently of the codec's version.
 
