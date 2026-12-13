@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.2.0](https://github.com/AndriiZakopets/pet-game/compare/v0.1.3...v0.2.0) (2026-12-13)
+
+
+### Features
+
+* **game-contract:** add the game contract in code with a conformance kit and boundary checks ([#282](https://github.com/AndriiZakopets/pet-game/issues/282)) ([3f2dc4f](https://github.com/AndriiZakopets/pet-game/commit/3f2dc4f5eb9e158767718a897cf72426461300d1))
+* **hurtom:** add player stacking: riders, towers and the no-lifting rule ([#290](https://github.com/AndriiZakopets/pet-game/issues/290)) ([9fb04cc](https://github.com/AndriiZakopets/pet-game/commit/9fb04cc3aa4200d6bc0b18b61928a26a8ac9e022))
+* **hurtom:** add the bounded input codec and the delta snapshot codec with an egress test ([#291](https://github.com/AndriiZakopets/pet-game/issues/291)) ([61a3995](https://github.com/AndriiZakopets/pet-game/commit/61a3995ffd4267b79acea7c1251a4edded093f7b))
+* **rooms:** pre-start the realtime VM and harden Starting with host ready, timeout and cancel ([#287](https://github.com/AndriiZakopets/pet-game/issues/287)) ([ad22ab8](https://github.com/AndriiZakopets/pet-game/commit/ad22ab8acef1e234288fe421c571c7f71deb9365))
+* **skyline:** add movement, the jump assists and the shared camera to the core ([#285](https://github.com/AndriiZakopets/pet-game/issues/285)) ([beda4ed](https://github.com/AndriiZakopets/pet-game/commit/beda4ed1aee69e0b322904644bc7232c744cdf76))
+* **skyline:** add the game core package with fixed-point math and a golden replay harness ([#276](https://github.com/AndriiZakopets/pet-game/issues/276)) ([2d5e833](https://github.com/AndriiZakopets/pet-game/commit/2d5e833d51ec7ad8825f988c2098bd3bc01ac76b))
+* **skyline:** add the runtime level format and solid-tile collision ([#281](https://github.com/AndriiZakopets/pet-game/issues/281)) ([422c111](https://github.com/AndriiZakopets/pet-game/commit/422c111a91604109591e1254be693a802d8354f8))
+* **web:** show nicknames in the game and seat numbers in the lobby ([#286](https://github.com/AndriiZakopets/pet-game/issues/286)) ([98a1c1f](https://github.com/AndriiZakopets/pet-game/commit/98a1c1fc0b5314cf77acd7486b973881c9c9e5d7))
+* **web:** show the build commit in the footer, drop the third-party licenses link ([#275](https://github.com/AndriiZakopets/pet-game/issues/275)) ([8faf0e9](https://github.com/AndriiZakopets/pet-game/commit/8faf0e9c75db2ebb3d7fe2d42a3e01fa344b6908))
+
+
+### Bug Fixes
+
+* **hurtom:** give the core tests a 30 s timeout for slow CI runners ([#296](https://github.com/AndriiZakopets/pet-game/issues/296)) ([b945595](https://github.com/AndriiZakopets/pet-game/commit/b9455959e49d033d05904250fd6fc1e3a82714d7))
+* **tests:** wait for events, not the clock, in the room-server restart and bots tests ([#268](https://github.com/AndriiZakopets/pet-game/issues/268)) ([6deb78e](https://github.com/AndriiZakopets/pet-game/commit/6deb78e2e5646a0a828eab304c7038dae5ceaef8))
+
 ## [0.1.3](https://github.com/AndriiZakopets/pet-game/compare/v0.1.2...v0.1.3) (2026-12-12)
 
 
