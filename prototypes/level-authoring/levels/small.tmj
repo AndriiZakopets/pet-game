@@ -1,0 +1,277 @@
+{
+    "compressionlevel": -1,
+    "height": 18,
+    "infinite": false,
+    "layers": [
+        {
+            "data": [
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+                1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+            ],
+            "height": 18,
+            "id": 1,
+            "name": "tiles",
+            "opacity": 1,
+            "type": "tilelayer",
+            "visible": true,
+            "width": 32,
+            "x": 0,
+            "y": 0
+        },
+        {
+            "draworder": "topdown",
+            "id": 2,
+            "name": "objects",
+            "objects": [
+                {
+                    "class": "spawn",
+                    "height": 0,
+                    "id": 1,
+                    "name": "spawn0",
+                    "point": true,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 0,
+                    "x": 24,
+                    "y": 248
+                },
+                {
+                    "class": "spawn",
+                    "height": 0,
+                    "id": 2,
+                    "name": "spawn1",
+                    "point": true,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 0,
+                    "x": 56,
+                    "y": 248
+                },
+                {
+                    "class": "spawn",
+                    "height": 0,
+                    "id": 3,
+                    "name": "spawn2",
+                    "point": true,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 0,
+                    "x": 88,
+                    "y": 248
+                },
+                {
+                    "class": "spawn",
+                    "height": 0,
+                    "id": 4,
+                    "name": "spawn3",
+                    "point": true,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 0,
+                    "x": 120,
+                    "y": 248
+                },
+                {
+                    "class": "spawn",
+                    "height": 0,
+                    "id": 5,
+                    "name": "spawn4",
+                    "point": true,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 0,
+                    "x": 152,
+                    "y": 248
+                },
+                {
+                    "class": "spawn",
+                    "height": 0,
+                    "id": 6,
+                    "name": "spawn5",
+                    "point": true,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 0,
+                    "x": 184,
+                    "y": 248
+                },
+                {
+                    "class": "spawn",
+                    "height": 0,
+                    "id": 7,
+                    "name": "spawn6",
+                    "point": true,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 0,
+                    "x": 216,
+                    "y": 248
+                },
+                {
+                    "class": "spawn",
+                    "height": 0,
+                    "id": 8,
+                    "name": "spawn7",
+                    "point": true,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 0,
+                    "x": 248,
+                    "y": 248
+                },
+                {
+                    "class": "exit",
+                    "height": 64,
+                    "id": 9,
+                    "name": "exit",
+                    "point": false,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 96,
+                    "x": 400,
+                    "y": 208
+                },
+                {
+                    "class": "gate",
+                    "height": 272,
+                    "id": 10,
+                    "name": "g1",
+                    "point": false,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 16,
+                    "x": 320,
+                    "y": 0
+                },
+                {
+                    "class": "crate",
+                    "height": 24,
+                    "id": 11,
+                    "name": "c1",
+                    "point": false,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 24,
+                    "x": 96,
+                    "y": 248
+                },
+                {
+                    "class": "platform",
+                    "height": 8,
+                    "id": 12,
+                    "name": "lift",
+                    "point": false,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 48,
+                    "x": 224,
+                    "y": 224,
+                    "properties": [
+                        {
+                            "name": "path",
+                            "type": "object",
+                            "value": 13
+                        }
+                    ]
+                },
+                {
+                    "class": "path",
+                    "height": 0,
+                    "id": 13,
+                    "name": "lift-path",
+                    "point": false,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 0,
+                    "x": 224,
+                    "y": 224,
+                    "polyline": [
+                        {
+                            "x": 0,
+                            "y": 0
+                        },
+                        {
+                            "x": 0,
+                            "y": -96
+                        }
+                    ]
+                },
+                {
+                    "class": "button",
+                    "height": 8,
+                    "id": 14,
+                    "name": "b1",
+                    "point": false,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 32,
+                    "x": 160,
+                    "y": 264,
+                    "properties": [
+                        {
+                            "name": "opens",
+                            "type": "object",
+                            "value": 10
+                        }
+                    ]
+                },
+                {
+                    "class": "button",
+                    "height": 8,
+                    "id": 15,
+                    "name": "b2",
+                    "point": false,
+                    "rotation": 0,
+                    "visible": true,
+                    "width": 32,
+                    "x": 256,
+                    "y": 264,
+                    "properties": [
+                        {
+                            "name": "opens",
+                            "type": "object",
+                            "value": 12
+                        }
+                    ]
+                }
+            ],
+            "opacity": 1,
+            "type": "objectgroup",
+            "visible": true,
+            "x": 0,
+            "y": 0
+        }
+    ],
+    "nextlayerid": 3,
+    "nextobjectid": 16,
+    "orientation": "orthogonal",
+    "renderorder": "right-down",
+    "tiledversion": "1.11.2",
+    "tileheight": 16,
+    "tilesets": [
+        {
+            "firstgid": 1,
+            "source": "tiles.tsj"
+        }
+    ],
+    "tilewidth": 16,
+    "type": "map",
+    "version": "1.10",
+    "width": 32
+}

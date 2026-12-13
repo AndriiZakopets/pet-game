@@ -44,3 +44,4 @@ Sources (accessed 2026-12-07): [choosealicense.com: No license](https://chooseal
 ## Revision log
 
 - 2026-12-12, amended by the owner ([#238](https://github.com/AndriiZakopets/pet-game/issues/238)): Decision 1 now names the root `LICENSE` (all rights reserved, code and content) instead of "no `LICENSE` file"; the Revisit-if note records the choice made after the repository went public.
+- 2026-12-13, clarified by the owner ([#63](https://github.com/AndriiZakopets/pet-game/issues/63), [ADR-0019](0019-level-authoring.md)): a GPL editor (Tiled) used only on a contributor's machine, never in the repository, the lockfile or the client bundle, is not a dependency under Decision 3 and is allowed.
