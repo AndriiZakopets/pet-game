@@ -13,7 +13,12 @@ import { createHash } from "node:crypto";
 import { EMPTY, SIM_VERSION, type SquaresState, addSquare, hashSquares, step } from "@pet-game/probe-core";
 import { encodeSquares } from "@pet-game/probe-definition";
 import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
-import { type ClientMessage, PROTOCOL_VERSION, type ServerMessage } from "@pet-game/room-protocol";
+import {
+  type ClientMessage,
+  MIN_PROTOCOL_VERSION,
+  PROTOCOL_VERSION,
+  type ServerMessage,
+} from "@pet-game/room-protocol";
 import type { RoomRecord } from "@pet-game/room-server";
 import { type GameMessage, encodeGameMessage } from "@pet-game/sync-realtime";
 
@@ -24,7 +29,7 @@ const CODE = "HU4Q4X";
 /** One example of every control message, each direction. */
 export const CONTROL: { readonly client: readonly ClientMessage[]; readonly server: readonly ServerMessage[] } = {
   client: [
-    { type: "hello", protocol: { min: PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "web-1" },
+    { type: "hello", protocol: { min: MIN_PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "web-1" },
     { type: "join", code: CODE, playerId: PLAYER, identityToken: "AAAAAAAAAAAAAAAAAAAAAA", nickname: "Оля" },
     { type: "leave" },
     { type: "kick", playerId: OTHER },

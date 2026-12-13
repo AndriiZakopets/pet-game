@@ -76,10 +76,10 @@ export function checkLive(run: LiveRun): string[] {
       `build A's bots on build B exited with ${String(run.oldClient.exitCode)}: ${run.oldClient.problems.join("; ") || "no summary"} (N-1 check 1)`,
     );
 
-  // 2. A new client on the old servers: plays while A accepts B's version (A speaks N and N-1; the
-  // bots offer B's only), else ends with A's reject.
+  // 2. A new client on the old servers: plays while A and B share a version (each speaks its N and
+  // N-1, clients offer both), else ends with A's reject.
   const { a, b } = run.protocol;
-  if (negotiateProtocol({ min: b, max: b }, { min: Math.max(1, a - 1), max: a }) !== null)
+  if (negotiateProtocol({ min: Math.max(1, b - 1), max: b }, { min: Math.max(1, a - 1), max: a }) !== null)
     problems.push(...run.newClient.problems.map((p) => `build B's bots on build A: ${p} (N-1 check 2)`));
   else if (!run.newClient.problems.some((p) => p.includes("rejected protocol-unsupported")))
     problems.push(
