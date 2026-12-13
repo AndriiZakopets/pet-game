@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_HOST, DEFAULT_PORT, DEFAULT_REALTIME_URL, LOCAL_ORIGINS, parseConfig } from "./config.ts";
+import {
+  DEFAULT_HOST,
+  DEFAULT_PORT,
+  DEFAULT_REALTIME_URL,
+  LOCAL_ORIGINS,
+  LOCAL_START_TIMEOUT_MS,
+  VM_START_TIMEOUT_MS,
+  parseConfig,
+} from "./config.ts";
 
 const FILE = "/repo/.local/rooms";
 
@@ -18,6 +26,7 @@ describe("parseConfig", () => {
       manifestUrl: null,
       realtimeUrl: DEFAULT_REALTIME_URL,
       realtimeVm: null,
+      startTimeoutMs: LOCAL_START_TIMEOUT_MS,
       fault: null,
     });
   });
@@ -32,6 +41,19 @@ describe("parseConfig", () => {
     const vm = "projects/p-nonprod/zones/europe-central2-a/instances/room-realtime";
     expect(parseConfig([], { REALTIME_VM: vm }, FILE).realtimeVm).toBe(vm);
     expect(parseConfig([], { REALTIME_VM: "" }, FILE).realtimeVm).toBeNull();
+  });
+
+  it("waits 90 s for a VM it starts and 5 s locally, unless REALTIME_START_TIMEOUT_MS says otherwise", () => {
+    const vm = "projects/p-nonprod/zones/europe-central2-a/instances/room-realtime";
+    expect(VM_START_TIMEOUT_MS).toBe(90_000);
+    expect(parseConfig([], { REALTIME_VM: vm }, FILE).startTimeoutMs).toBe(VM_START_TIMEOUT_MS);
+    expect(parseConfig([], {}, FILE).startTimeoutMs).toBe(LOCAL_START_TIMEOUT_MS);
+    expect(parseConfig([], { REALTIME_VM: vm, REALTIME_START_TIMEOUT_MS: "120000" }, FILE).startTimeoutMs).toBe(
+      120_000,
+    );
+    expect(parseConfig([], { REALTIME_START_TIMEOUT_MS: "" }, FILE).startTimeoutMs).toBe(LOCAL_START_TIMEOUT_MS);
+    for (const bad of ["0", "-1", "1.5", "soon", "600001"])
+      expect(() => parseConfig([], { REALTIME_START_TIMEOUT_MS: bad }, FILE)).toThrow(/REALTIME_START_TIMEOUT_MS/);
   });
 
   it("reads the environment", () => {

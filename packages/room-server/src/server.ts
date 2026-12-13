@@ -51,7 +51,8 @@ import { LIMITS, type Limits } from "./limits.ts";
 import { type Logger, throttle } from "./log.ts";
 import { type GameMinute, METRICS_INTERVAL_MS, METRICS_MESSAGE, addSamples, metricsLines } from "./metrics.ts";
 import { createRoomRequestSchema, parseClientMessage } from "./protocol-schema.ts";
-import type { DatagramPeer, DatagramTransport, GameRuntime, RunningGame } from "./ports.ts";
+import type { DatagramPeer, DatagramTransport, GameRuntime, RealtimePool, RunningGame } from "./ports.ts";
+import { httpRealtimePool } from "./realtime-pool.ts";
 import {
   type RoomSnapshot,
   type RoomLocation,
@@ -93,13 +94,19 @@ export interface RoomServerOptions {
   readonly handOff?: {
     /** The realtime pool's public URL; its `/health` must answer with `pool: "realtime"`. */
     readonly realtimeUrl: string;
-    /** How long the start waits for the realtime pool's health check (ADR-0007: 90 s on the VM). */
+    /**
+     * How long a start waits for the realtime pool before the room goes back to Lobby (ADR-0007:
+     * 90 s on the VM; default `DEFAULT_START_TIMEOUT_MS`). room-core's tick enforces it.
+     */
     readonly timeoutMs?: number;
     /**
-     * Starts the realtime VM (ADR-0007 → Starting the VM): called when a room for a realtime game
-     * is created, and again while a start waits for the pool, at most once per `WAKE_INTERVAL_MS`.
+     * The realtime pool (default: `httpRealtimePool()`, which starts nothing). Its VM is asked to
+     * start when a room for a realtime game is created, and again while a start waits for the pool,
+     * at most once per `WAKE_INTERVAL_MS` (ADR-0007 → Starting the VM).
      */
-    readonly wake?: () => Promise<void>;
+    readonly pool?: RealtimePool;
+    /** The pause between two health checks while a start waits (default `HEALTH_POLL_MS`). */
+    readonly pollMs?: number;
   };
   /** Realtime pool: runs the games of rooms that begin here. */
   readonly runtime?: GameRuntime;
@@ -168,6 +175,13 @@ interface LiveRoom {
   /** Set while a drain's move waits for the game's next safe point. */
   moving: boolean;
   /**
+   * Set while a readiness wait runs for this room: one at a time, so a host who cancels and starts
+   * again repeatedly never stacks health checks (the running wait serves the new start).
+   */
+  awaitingHost: boolean;
+  /** Where host ready found the realtime pool: the start hand-off's target. */
+  handOffTo: { readonly url: string; readonly build: string } | null;
+  /**
    * The drain target this room's game gave no snapshot for (too large): it is not frozen again for
    * that build. Cleared when the drain ends, so a later release tries. (A game never ends and starts
    * again in one `LiveRoom`: each game start builds a new one, with this `null`.)
@@ -224,24 +238,14 @@ function seatsOf(room: Room): number[] {
   return room.members.flatMap((m) => (m.seat === null ? [] : [m.seat]));
 }
 
-/** Checks the realtime pool answers. Its build, or `null` when it does not in time. */
 /** How often the standard pool may ask for the realtime VM to start (a no-op while it runs). */
 export const WAKE_INTERVAL_MS = 30_000;
-/** One health check while a start waits for the realtime pool; it is repeated until the start timeout. */
+/** How long a start waits for the realtime pool when the options name no timeout (a local stack). */
+export const DEFAULT_START_TIMEOUT_MS = 5_000;
+/** One health check while a start waits for the realtime pool. */
 const HEALTH_ATTEMPT_MS = 5_000;
-
-async function realtimeBuild(url: string, timeoutMs: number): Promise<string | null> {
-  try {
-    const response = await fetch(`${url}/health`, { signal: AbortSignal.timeout(timeoutMs) });
-    const body: unknown = await response.json();
-    if (!response.ok || typeof body !== "object" || body === null) return null;
-    if (!("pool" in body) || body.pool !== "realtime" || !("build" in body) || typeof body.build !== "string")
-      return null;
-    return body.build;
-  } catch {
-    return null;
-  }
-}
+/** The pause between two health checks while a start waits. */
+const HEALTH_POLL_MS = 1_000;
 
 export function createRoomServer(options: RoomServerOptions): RoomServer {
   const { logger, store } = options;
@@ -252,6 +256,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   const allowedOrigins = new Set(options.allowedOrigins);
   const location: RoomLocation = { pool: options.pool, hostUrl: options.publicUrl, build: options.build };
   const hashIp = createIpHasher(now);
+  const realtimePool = options.handOff?.pool ?? httpRealtimePool();
   const logOnce = throttle(10_000, now);
 
   const rooms = new Map<RoomCode, LiveRoom>();
@@ -409,7 +414,9 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     for (const effect of effects) {
       if (effect.type === "persist") persist(live);
       else if (effect.type === "broadcast") broadcast(live);
+      else if (effect.type === "awaitHost") void awaitHost(live);
       else if (effect.type === "handOff") void handOff(live);
+      else if (effect.type === "startFailed") startFailed(live, effect.reason);
       else if (effect.type === "closed") {
         logger.log("INFO", "room closed", { roomId: code, reason: effect.reason });
         for (const client of live.connections.values()) detach(client, "closed");
@@ -477,6 +484,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       handingOff: false,
       moving: false,
       unmovableFor: null,
+      awaitingHost: false,
+      handOffTo: null,
       dropped: new Set(),
     };
     rooms.set(restored.room.code, restored);
@@ -486,14 +495,14 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       // has no hand-off target, so a Start there answers start-failed: the players make a new room
       // (moving a room back to the standard pool is #28's release migration).
       startGame(restored);
-      if (restored.game === null) apply(restored, { type: "startFailed", now: now() });
+      if (restored.game === null) apply(restored, { type: "startFailed", reason: "handOff", now: now() });
       else {
         apply(restored, { type: "begin", now: now() });
         logger.log("INFO", "room hand-off claimed", { roomId, epoch: restored.epoch });
       }
     } else if (restored.room.status === "starting") {
       // A start that never reached the other pool (this process stopped mid hand-off): back to Lobby.
-      apply(restored, { type: "startFailed", now: now() });
+      apply(restored, { type: "startFailed", reason: "handOff", now: now() });
       logger.log("WARNING", "unfinished start hand-off undone", { roomId });
     } else {
       logger.log("INFO", "room restored from its record", { roomId });
@@ -533,10 +542,64 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   }
 
   /**
-   * The start hand-off (ADR-0017 → Room runtime; ADR-0007 → `RoomHandoff` through the record):
-   * the record names the realtime pool as the room's location with the next epoch, every member
-   * is told to `migrate`, and the room leaves this process. The realtime pool claims it on the
-   * first join. If the pool does not answer, the room goes back to Lobby and the host hears why.
+   * Starting waits for the realtime pool (ADR-0017 → Starting; ADR-0007 → Starting the VM): asks
+   * its health at once, so a start to a VM that is up already waits for nothing, then again every
+   * `pollMs`, asking the VM to start meanwhile, until the pool answers (host ready) or the start
+   * ends: room-core's tick times it out at its deadline, the host cancels it, or this process
+   * closes. One wait per room: a start while one runs is served by it.
+   */
+  async function awaitHost(live: LiveRoom): Promise<void> {
+    const target = options.handOff;
+    const waiting = (): boolean => {
+      const attempt = live.room.startAttempt;
+      if (closed || rooms.get(live.room.code) !== live || attempt === null || attempt.hostReady) return false;
+      // Past the deadline the next tick ends the start; checked here too, so no tick means no wait.
+      return now() < attempt.deadline;
+    };
+    if (target === undefined) {
+      // Unreachable: a start without a hand-off target is refused before room-core sees it.
+      if (waiting()) apply(live, { type: "startFailed", reason: "handOff", now: now() });
+      return;
+    }
+    if (live.awaitingHost) return;
+    live.awaitingHost = true;
+    try {
+      while (waiting()) {
+        const url = manifestHandOff?.url ?? target.realtimeUrl;
+        const build = await realtimePool.build(url, HEALTH_ATTEMPT_MS);
+        if (!waiting()) return;
+        if (build !== null) {
+          live.handOffTo = { url, build };
+          apply(live, { type: "hostReady", now: now() });
+          return;
+        }
+        wakeRealtime();
+        // Unref'd: a wait never keeps the process alive on its own.
+        await new Promise((resolve) => setTimeout(resolve, target.pollMs ?? HEALTH_POLL_MS).unref());
+      }
+    } finally {
+      live.awaitingHost = false;
+    }
+  }
+
+  /** The start went back to Lobby (room-core): the host hears it and can try again. */
+  function startFailed(live: LiveRoom, reason: "timeout" | "handOff"): void {
+    logger.log("WARNING", "start hand-off failed", { roomId: live.room.code, reason });
+    // The realtime pool did not answer in time (stopped by a cost guard, or not up): the start is
+    // refused for capacity, the dashboard's busy count (ADR-0013 → Signals; #51 adds its reasons).
+    if (reason === "timeout")
+      logger.log("WARNING", "lobby busy", { game: live.room.gameId, reason: "realtime-unavailable" });
+    const host = live.room.hostId === null ? undefined : live.connections.get(live.room.hostId);
+    if (host !== undefined) send(host, { type: "error", reason: "start-failed" });
+  }
+
+  /**
+   * The start hand-off (ADR-0017 → Room runtime; ADR-0007 → `RoomHandoff` through the record),
+   * once the realtime pool is ready: the record names the realtime pool as the room's location with
+   * the next epoch, every member is told to `migrate`, and the room leaves this process. The
+   * realtime pool claims it on the first join. A member who misses the `migrate` (a closed tab, a
+   * slow network) is sent on by the record when they come back. If the write fails, the room goes
+   * back to Lobby and the host hears why.
    *
    * The realtime record is the last write this process makes for the room: it runs in the room's
    * write chain and `persist` stops once it is queued. It carries the expected-epoch precondition,
@@ -544,43 +607,25 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
    */
   async function handOff(live: LiveRoom): Promise<void> {
     const code = live.room.code;
-    const target =
-      options.handOff === undefined
-        ? undefined
-        : { realtimeUrl: manifestHandOff?.url ?? options.handOff.realtimeUrl, timeoutMs: options.handOff.timeoutMs };
-    const build = target === undefined ? null : await awaitRealtime(target.realtimeUrl, target.timeoutMs ?? 5_000);
-    if (rooms.get(code) !== live || live.room.status !== "starting") return;
-    let failure: "no-target" | "health" | "write" | null =
-      target === undefined ? "no-target" : build === null ? "health" : null;
-    if (target !== undefined && build !== null) {
-      const to: RoomLocation = { pool: "realtime", hostUrl: target.realtimeUrl, build };
-      live.handingOff = true;
-      const write = live.writes.then(() =>
-        store.put(recordFromRoom(live.room, to, null, live.epoch + 1), { epoch: live.epoch, location }),
-      );
-      live.writes = write.then(
-        () => undefined,
-        () => undefined,
-      );
-      try {
-        if (!(await write)) return await evict(live);
-      } catch (error) {
-        failure = "write";
-        logger.log("ERROR", "room record write failed", { roomId: code, error: String(error) });
-      }
-    }
-    if (target === undefined || failure !== null) {
-      logger.log("WARNING", "start hand-off failed", { roomId: code, reason: failure ?? "no-target" });
-      // The realtime pool did not answer in time (stopped by a cost guard, or not up): the start is
-      // refused for capacity, the dashboard's busy count (ADR-0013 → Signals; #51 adds its reasons).
-      if (failure === "health")
-        logger.log("WARNING", "lobby busy", { game: live.room.gameId, reason: "realtime-unavailable" });
+    const target = live.handOffTo;
+    if (target === null || rooms.get(code) !== live || live.room.status !== "starting") return;
+    const to: RoomLocation = { pool: "realtime", hostUrl: target.url, build: target.build };
+    live.handingOff = true;
+    const write = live.writes.then(() =>
+      store.put(recordFromRoom(live.room, to, null, live.epoch + 1), { epoch: live.epoch, location }),
+    );
+    live.writes = write.then(
+      () => undefined,
+      () => undefined,
+    );
+    try {
+      if (!(await write)) return await evict(live);
+    } catch (error) {
+      logger.log("ERROR", "room record write failed", { roomId: code, error: String(error) });
       live.handingOff = false;
       // Everyone left during the write and the room closed: save that close, skipped meanwhile.
       if (rooms.get(code) !== live) return persist(live);
-      apply(live, { type: "startFailed", now: now() });
-      const host = live.room.hostId === null ? undefined : live.connections.get(live.room.hostId);
-      if (host !== undefined) send(host, { type: "error", reason: "start-failed" });
+      apply(live, { type: "startFailed", reason: "handOff", now: now() });
       return;
     }
     if (rooms.get(code) !== live) {
@@ -592,7 +637,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     rooms.delete(code);
     for (const client of live.connections.values()) {
       client.member = null;
-      send(client, { type: "migrate", url: target.realtimeUrl });
+      send(client, { type: "migrate", url: target.url });
       client.connection.close(1000, "migrate");
     }
     live.connections.clear();
@@ -721,24 +766,15 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   }
 
   let lastWake = Number.NEGATIVE_INFINITY;
-  /** Asks for the realtime VM to start; throttled, and never fails the caller. */
+  /** Set by `close`: readiness waits stop. */
+  let closed = false;
+  /** Asks for the realtime VM to start; throttled, never awaited, and never fails the caller. */
   function wakeRealtime(): void {
-    const wake = options.handOff?.wake;
-    if (wake === undefined || now() - lastWake < WAKE_INTERVAL_MS) return;
+    if (options.handOff === undefined || now() - lastWake < WAKE_INTERVAL_MS) return;
     lastWake = now();
-    wake().catch((error: unknown) => logger.log("WARNING", "realtime VM start failed", { error: String(error) }));
-  }
-
-  /** The realtime pool's build, asked until it answers or `timeoutMs` passes (the VM may be booting). */
-  async function awaitRealtime(url: string, timeoutMs: number): Promise<string | null> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      const remaining = deadline - Date.now();
-      const build = await realtimeBuild(url, Math.max(1, Math.min(HEALTH_ATTEMPT_MS, remaining)));
-      if (build !== null || Date.now() + 1_000 >= deadline) return build;
-      wakeRealtime();
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
-    }
+    realtimePool
+      .wake()
+      .catch((error: unknown) => logger.log("WARNING", "realtime VM start failed", { error: String(error) }));
   }
 
   async function issueRoom(game: RoomGame): Promise<RoomCode | null> {
@@ -758,6 +794,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
         handingOff: false,
         moving: false,
         unmovableFor: null,
+        awaitingHost: false,
+        handOffTo: null,
         dropped: new Set(),
       });
       logger.log("INFO", "room created", { roomId: code, game: game.id });
@@ -851,8 +889,10 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       const game = games.get(live.room.gameId);
       if (game?.hosting.pool !== "realtime" || options.handOff === undefined)
         return send(client, { type: "error", reason: "start-failed" });
-      event = { type: "start", by: member.playerId, minPlayers: game.players.min, now: t };
-    } else if (message.type === "leave") event = { type: "leave", playerId: member.playerId, now: t };
+      const timeoutMs = options.handOff.timeoutMs ?? DEFAULT_START_TIMEOUT_MS;
+      event = { type: "start", by: member.playerId, minPlayers: game.players.min, timeoutMs, now: t };
+    } else if (message.type === "cancelStart") event = { type: "cancelStart", by: member.playerId, now: t };
+    else if (message.type === "leave") event = { type: "leave", playerId: member.playerId, now: t };
     else if (message.type === "kick") event = { type: "kick", by: member.playerId, target: message.playerId, now: t };
     else event = { type: "transferHost", by: member.playerId, target: message.playerId, now: t };
     const rejection = apply(live, event);
@@ -1170,6 +1210,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     pollManifest,
     reportMetrics,
     close: async () => {
+      closed = true;
       clearInterval(poller);
       clearInterval(ticker);
       clearInterval(pruner);

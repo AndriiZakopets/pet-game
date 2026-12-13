@@ -49,6 +49,11 @@ export class RoomConnection {
     this.send({ type: "start" });
   }
 
+  /** The host takes the start back while the room waits for the game server (Starting → Lobby). */
+  cancelStart(): void {
+    this.send({ type: "cancelStart" });
+  }
+
   /** The game channel over this socket, for the game client (`RealtimeLink`). */
   readonly game = {
     sendReliable: (bytes: Uint8Array<ArrayBuffer>): void => {
@@ -133,7 +138,13 @@ export class RoomConnection {
 export function useRoomConnection(
   code: string,
   identity: BrowserIdentity,
-): { state: RoomState; leave: () => void; startGame: () => void; connection: RoomConnection | null } {
+): {
+  state: RoomState;
+  leave: () => void;
+  startGame: () => void;
+  cancelStart: () => void;
+  connection: RoomConnection | null;
+} {
   const [connection, setConnection] = useState<RoomConnection | null>(null);
   useEffect(() => {
     const next = new RoomConnection(code, identity);
@@ -142,7 +153,13 @@ export function useRoomConnection(
     return () => next.stop();
   }, [code, identity]);
   const state = useSyncExternalStore(connection?.subscribe ?? noSubscribe, connection?.getState ?? initialState);
-  return { state, leave: () => connection?.leave(), startGame: () => connection?.startGame(), connection };
+  return {
+    state,
+    leave: () => connection?.leave(),
+    startGame: () => connection?.startGame(),
+    cancelStart: () => connection?.cancelStart(),
+    connection,
+  };
 }
 
 const noSubscribe = () => () => {};

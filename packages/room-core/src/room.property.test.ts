@@ -22,8 +22,18 @@ const eventShape = fc.oneof(
   fc.record({ type: fc.constant("kick" as const), by: playerId, target: playerId }),
   fc.record({ type: fc.constant("transferHost" as const), by: playerId, target: playerId }),
   fc.record({ type: fc.constant("tick" as const) }),
-  fc.record({ type: fc.constant("start" as const), by: playerId, minPlayers: fc.integer({ min: 1, max: 3 }) }),
-  fc.record({ type: fc.constant("startFailed" as const) }),
+  fc.record({
+    type: fc.constant("start" as const),
+    by: playerId,
+    minPlayers: fc.integer({ min: 1, max: 3 }),
+    timeoutMs: fc.integer({ min: 0, max: 120_000 }),
+  }),
+  fc.record({ type: fc.constant("hostReady" as const) }),
+  fc.record({ type: fc.constant("cancelStart" as const), by: playerId }),
+  fc.record({
+    type: fc.constant("startFailed" as const),
+    reason: fc.constantFrom("timeout" as const, "handOff" as const),
+  }),
   fc.record({ type: fc.constant("begin" as const) }),
 );
 
@@ -142,3 +152,37 @@ test.prop([fc.integer({ min: 1, max: 64 }), fc.integer({ min: 1, max: 80 })])(
     expect(room.members.filter((m) => m.seat !== null)).toHaveLength(Math.min(players, maxPlayers));
   },
 );
+
+test.prop([scenario])("a start attempt exists only while Starting", (s) => {
+  for (const { room } of run(s)) if (room.startAttempt !== null) expect(room.status).toBe("starting");
+});
+
+test.prop([scenario])("a start never outlives its deadline before host ready: a tick past it ends it", (s) => {
+  const seen = run(s);
+  for (let i = 1; i < seen.length; i++) {
+    const before = seen[i - 1]?.room;
+    const next = seen[i];
+    if (before === undefined || next?.event?.type !== "tick") continue;
+    const attempt = before.startAttempt;
+    if (attempt === null || attempt.hostReady || next.event.now < attempt.deadline) continue;
+    expect(next.room.status).not.toBe("starting");
+  }
+});
+
+test.prop([scenario])("the lobby is frozen while Starting, and a start ends with the same members", (s) => {
+  const seen = run(s);
+  for (let i = 1; i < seen.length; i++) {
+    const before = seen[i - 1]?.room;
+    const next = seen[i];
+    if (before === undefined || next?.event === null || next?.event === undefined) continue;
+    if (before.status !== "starting") continue;
+    const { event } = next;
+    if (event.type === "kick" || event.type === "transferHost") expect(reduceRoom(before, event).ok).toBe(false);
+    if (event.type === "cancelStart" || event.type === "startFailed") {
+      expect(next.room.members.map((m) => [m.playerId, m.seat])).toEqual(
+        before.members.map((m) => [m.playerId, m.seat]),
+      );
+      expect(next.room.hostId).toBe(before.hostId);
+    }
+  }
+});

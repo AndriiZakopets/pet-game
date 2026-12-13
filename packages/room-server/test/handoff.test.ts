@@ -4,8 +4,25 @@ import { EMPTY_CLOSE_MS } from "@pet-game/room-core";
 import type { ServerMessage } from "@pet-game/room-protocol";
 import { type Server, createServer } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
-import { type GameRuntime, type RoomGame, type RoomStore, memoryRoomStore } from "../src/index.ts";
-import { Client, GAME, type Harness, ORIGIN, createRoom, identity, logLines, startServer } from "./harness.ts";
+import {
+  type GameRuntime,
+  type RealtimePool,
+  type RoomGame,
+  type RoomStore,
+  httpRealtimePool,
+  memoryRoomStore,
+} from "../src/index.ts";
+import {
+  Client,
+  GAME,
+  type Harness,
+  ORIGIN,
+  createRoom,
+  fakeRealtimePool,
+  identity,
+  logLines,
+  startServer,
+} from "./harness.ts";
 
 const REALTIME_GAME: RoomGame = {
   id: "probe-realtime",
@@ -61,7 +78,14 @@ afterEach(async () => {
 });
 
 async function pools(
-  options: { realtimeUrl?: string; store?: RoomStore; clock?: { now: number }; tickMs?: number } = {},
+  options: {
+    realtimeUrl?: string;
+    store?: RoomStore;
+    clock?: { now: number };
+    tickMs?: number;
+    realtimePool?: RealtimePool;
+    timeoutMs?: number;
+  } = {},
 ) {
   const store = options.store ?? memoryRoomStore();
   const echo = echoRuntime();
@@ -79,7 +103,12 @@ async function pools(
     pool: {
       pool: "standard",
       games: [GAME, REALTIME_GAME],
-      handOff: { realtimeUrl: options.realtimeUrl ?? realtime.url, timeoutMs: 1_000 },
+      handOff: {
+        realtimeUrl: options.realtimeUrl ?? realtime.url,
+        timeoutMs: options.timeoutMs ?? 1_000,
+        pollMs: 10,
+        ...(options.realtimePool === undefined ? {} : { pool: options.realtimePool }),
+      },
     },
   });
   harnesses.push(standard);
@@ -147,7 +176,7 @@ describe("start hand-off", () => {
     await waitFor(() => movedGuest.binary.some((b) => b[0] === 1 && b[1] === 9));
   });
 
-  it("starts the realtime VM when a realtime room is created, and a start waits until the pool answers", async () => {
+  it("asks the HTTP pool's VM to start on a realtime room's creation, and a start waits until /health answers", async () => {
     // A stand-in for the VM: its port is taken now, and it answers /health only once started.
     const vm: Server = createServer((request, response) => {
       response.setHeader("content-type", "application/json");
@@ -168,9 +197,11 @@ describe("start hand-off", () => {
         handOff: {
           realtimeUrl: url,
           timeoutMs: 15_000,
-          wake: async () => {
-            wakes++;
-          },
+          pool: httpRealtimePool({
+            wake: async () => {
+              wakes++;
+            },
+          }),
         },
       },
     });
@@ -192,21 +223,6 @@ describe("start hand-off", () => {
     expect(await host.next(isMigrate)).toEqual({ type: "migrate", url });
     await new Promise((resolve) => vm.close(resolve));
   }, 20_000);
-
-  it("goes back to Lobby and tells the host when the realtime pool does not answer", async () => {
-    const { standard } = await pools({ realtimeUrl: "http://127.0.0.1:9" });
-    const code = await createRoom(standard, REALTIME_GAME.id);
-    const host = await ready(standard);
-    await host.join(code);
-    host.send({ type: "start" });
-    expect(await host.next((m) => m.type === "error")).toEqual({ type: "error", reason: "start-failed" });
-    expect(await host.next((m) => m.type === "room" && m.room.status === "lobby")).toBeDefined();
-    // The dashboard's busy count (ADR-0013 → Signals).
-    const busy = logLines(standard).filter((l) => l.message === "lobby busy");
-    expect(busy).toEqual([
-      expect.objectContaining({ severity: "WARNING", game: REALTIME_GAME.id, reason: "realtime-unavailable" }),
-    ]);
-  });
 
   it("logs the realtime pool's metrics line: the game's rooms, players, messages, reconnects and tick p99", async () => {
     const { standard, realtime } = await pools();
@@ -287,6 +303,214 @@ describe("start hand-off", () => {
     const client = await ready(standard);
     client.socket.send(Uint8Array.from([1]));
     expect(await client.closed).toBe(1003);
+  });
+});
+
+const START_TIMEOUT_MS = 90_000;
+
+/** Both pools on one fake clock, the standard pool waiting for a fake realtime pool (#50). */
+async function startingPools(readyAt: number | null = Number.NEGATIVE_INFINITY) {
+  const clock = { now: Date.UTC(2026, 11, 8, 12) };
+  const fake = fakeRealtimePool(clock, readyAt);
+  const both = await pools({ clock, tickMs: 10, realtimePool: fake.pool, timeoutMs: START_TIMEOUT_MS });
+  return { ...both, clock, fake };
+}
+
+const isError = (m: ServerMessage) => m.type === "error";
+const isStatus = (status: string) => (m: ServerMessage) => m.type === "room" && m.room.status === status;
+
+describe("Starting (#50)", () => {
+  it("asks for the VM start once when a realtime lobby is created, without waiting for it", async () => {
+    const { standard, fake } = await startingPools();
+    // The fake's wake never resolves: the create answers anyway.
+    await createRoom(standard, REALTIME_GAME.id);
+    expect(fake.calls.wakes).toBe(1);
+    await createRoom(standard, REALTIME_GAME.id);
+    expect(fake.calls.wakes).toBe(1); // the VM is starting already (throttled)
+    await createRoom(standard, GAME.id);
+    expect(fake.calls.wakes).toBe(1); // a standard-pool game needs no VM
+  });
+
+  it("hands off at once when the VM is ready at start: one health check, no wait", async () => {
+    const { standard, realtime, fake } = await startingPools();
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const who = identity();
+    const host = await ready(standard);
+    await host.join(code, who);
+    const started = performance.now();
+    host.send({ type: "start" });
+    expect(await host.next(isMigrate)).toEqual({ type: "migrate", url: realtime.url });
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(fake.calls.checks).toBe(1);
+    const moved = await ready(realtime);
+    expect((await moved.join(code, who)).message).toMatchObject({ room: { status: "inGame" } });
+  });
+
+  it("waits while the VM boots, asking it to start again, and hands off once it is ready", async () => {
+    const { standard, realtime, clock, fake } = await startingPools(null);
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    expect(fake.calls.wakes).toBe(1);
+    const host = await ready(standard);
+    await host.join(code);
+    host.send({ type: "start" });
+    expect(await host.next(isStatus("starting"))).toBeDefined();
+    await waitFor(() => fake.calls.checks >= 2);
+    clock.now += 45_000; // past WAKE_INTERVAL_MS, under the start timeout
+    await waitFor(() => fake.calls.wakes === 2);
+    fake.state.readyAt = clock.now; // the VM serves rooms now
+    expect(await host.next(isMigrate)).toEqual({ type: "migrate", url: realtime.url });
+  });
+
+  it("goes back to Lobby after the start timeout with every member and seat, tells the host, and lets them retry", async () => {
+    const { store, standard, realtime, clock, fake } = await startingPools(null);
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const host = await ready(standard);
+    await host.join(code, identity("Оля"));
+    const guest = await ready(standard);
+    await guest.join(code, identity("Andrii"));
+    host.send({ type: "start" });
+    const before = await host.next(isStatus("starting"));
+    clock.now += START_TIMEOUT_MS - 1;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(standard.logs.some((l) => l.includes("start hand-off failed"))).toBe(false);
+    clock.now += 1;
+    expect(await host.next(isError)).toEqual({ type: "error", reason: "start-failed" });
+    const after = await host.next(isStatus("lobby"));
+    if (after.type !== "room" || before.type !== "room") throw new Error("not a room view");
+    expect(after.room.members).toEqual(before.room.members);
+    expect(after.room.hostId).toBe(before.room.hostId);
+    expect(guest.received.filter(isError)).toEqual([]); // only the host hears it
+    expect(await store.get(code)).toMatchObject({ status: "lobby", location: { pool: "standard" } });
+    // The dashboard's busy count (ADR-0013 → Signals).
+    expect(logLines(standard).filter((l) => l.message === "lobby busy")).toEqual([
+      expect.objectContaining({ severity: "WARNING", game: REALTIME_GAME.id, reason: "realtime-unavailable" }),
+    ]);
+    // The readiness wait stopped with the start.
+    const checks = fake.calls.checks;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(fake.calls.checks).toBeLessThanOrEqual(checks + 1);
+
+    // Try again, with the VM up this time.
+    fake.state.readyAt = clock.now;
+    host.send({ type: "start" });
+    expect(await host.next(isMigrate)).toEqual({ type: "migrate", url: realtime.url });
+  });
+
+  it("lets the host cancel while waiting, with no error, and refuses a guest's cancel", async () => {
+    const { standard, fake } = await startingPools(null);
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const host = await ready(standard);
+    await host.join(code);
+    const guest = await ready(standard);
+    await guest.join(code);
+    host.send({ type: "start" });
+    await host.next(isStatus("starting"));
+    guest.send({ type: "cancelStart" });
+    expect(await guest.next(isError)).toEqual({ type: "error", reason: "not-host" });
+    host.send({ type: "cancelStart" });
+    expect(await host.next(isStatus("lobby"))).toBeDefined();
+    const checks = fake.calls.checks;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(fake.calls.checks).toBeLessThanOrEqual(checks + 1); // the wait stopped
+    expect(host.received.filter(isError)).toEqual([]);
+    host.send({ type: "cancelStart" }); // nothing to cancel in Lobby
+    expect(await host.next(isError)).toEqual({ type: "error", reason: "invalid-state" });
+  });
+
+  it("keeps one readiness wait per room when the host cancels and starts again", async () => {
+    // A pool whose health checks hang until released: every wait running would have one in flight.
+    let checks = 0;
+    const { promise: answered, resolve: answer } = Promise.withResolvers<string | null>();
+    const held: RealtimePool = {
+      wake: () => Promise.resolve(),
+      build: () => {
+        checks += 1;
+        return answered;
+      },
+    };
+    const clock = { now: Date.UTC(2026, 11, 8, 12) };
+    const { standard, realtime } = await pools({ clock, tickMs: 10, realtimePool: held, timeoutMs: START_TIMEOUT_MS });
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const host = await ready(standard);
+    await host.join(code);
+    for (let i = 0; i < 5; i++) {
+      host.send({ type: "start" });
+      await host.next(isStatus("starting"));
+      host.send({ type: "cancelStart" });
+      await host.next(isStatus("lobby"));
+    }
+    host.send({ type: "start" });
+    await host.next(isStatus("starting"));
+    expect(checks).toBe(1);
+    answer("test"); // the one wait serves the last start
+    expect(await host.next(isMigrate)).toEqual({ type: "migrate", url: realtime.url });
+  });
+
+  it("stops waiting for the realtime pool when the process closes", async () => {
+    const { standard, fake } = await startingPools(null);
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const host = await ready(standard);
+    await host.join(code);
+    host.send({ type: "start" });
+    await host.next(isStatus("starting"));
+    await waitFor(() => fake.calls.checks >= 2);
+    await standard.close();
+    const checks = fake.calls.checks;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(fake.calls.checks).toBeLessThanOrEqual(checks + 1);
+  });
+
+  it("refuses a cancel once the hand-off began", async () => {
+    const gated = gatedStore();
+    const clock = { now: Date.UTC(2026, 11, 8, 12) };
+    const { standard, realtime } = await pools({ store: gated.store, clock, tickMs: 10 });
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const host = await ready(standard);
+    await host.join(code);
+    host.send({ type: "start" });
+    await waitFor(gated.isHeld);
+    host.send({ type: "cancelStart" });
+    expect(await host.next(isError)).toEqual({ type: "error", reason: "invalid-state" });
+    gated.release();
+    expect(await host.next(isMigrate)).toEqual({ type: "migrate", url: realtime.url });
+  });
+
+  it("refuses a kick and a host transfer while Starting", async () => {
+    const { standard } = await startingPools(null);
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const host = await ready(standard);
+    await host.join(code);
+    const guestWho = identity("Andrii");
+    const guest = await ready(standard);
+    await guest.join(code, guestWho);
+    host.send({ type: "start" });
+    await host.next(isStatus("starting"));
+    host.send({ type: "kick", playerId: guestWho.playerId });
+    expect(await host.next(isError)).toEqual({ type: "error", reason: "invalid-state" });
+    host.send({ type: "transferHost", playerId: guestWho.playerId });
+    expect(await host.next(isError)).toEqual({ type: "error", reason: "invalid-state" });
+  });
+
+  it("sends a member who missed the migrate on to the VM through the room record", async () => {
+    const { standard, realtime } = await startingPools();
+    const code = await createRoom(standard, REALTIME_GAME.id);
+    const guestWho = identity("Andrii");
+    const host = await ready(standard);
+    await host.join(code, identity("Оля"));
+    const guest = await ready(standard);
+    await guest.join(code, guestWho);
+    guest.close(); // the guest's tab closes before the start
+    host.send({ type: "start" });
+    expect(await host.next(isMigrate)).toEqual({ type: "migrate", url: realtime.url });
+    const back = await ready(standard);
+    back.send({ type: "join", code, ...guestWho });
+    expect(await back.next(isMigrate)).toEqual({ type: "migrate", url: realtime.url });
+    const resumed = await ready(realtime);
+    expect((await resumed.join(code, guestWho)).message).toMatchObject({
+      type: "room",
+      you: guestWho.playerId,
+      room: { status: "inGame" },
+    });
   });
 });
 

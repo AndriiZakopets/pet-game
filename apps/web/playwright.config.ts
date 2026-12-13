@@ -1,6 +1,7 @@
 import { rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
+import { NO_VM_PORT, NO_VM_START_TIMEOUT_MS } from "./e2e/no-vm.ts";
 
 // End-to-end tests of the built shell and both room servers (ADR-0006, ADR-0011 level 8). `pnpm e2e` runs Chromium,
 // as CI does on pull requests; `pnpm --filter @pet-game/web e2e:all` runs all three browsers
@@ -44,6 +45,15 @@ export default defineConfig({
     {
       command: `node ../room-server-realtime/src/main.ts --store-dir=${STORE_DIR} --relaxed-limits`,
       url: "http://localhost:8788/health",
+      reuseExistingServer: !ci,
+      timeout: 30_000,
+    },
+    // A standard room server whose realtime pool never answers, so a started room stays Starting
+    // until its timeout (e2e/starting.spec.ts reaches it by rewriting the page's config.json).
+    {
+      command: `node ../room-server-standard/src/main.ts --port=${NO_VM_PORT} --store=memory --relaxed-limits`,
+      url: `http://localhost:${NO_VM_PORT}/health`,
+      env: { REALTIME_URL: "http://127.0.0.1:9", REALTIME_START_TIMEOUT_MS: String(NO_VM_START_TIMEOUT_MS) },
       reuseExistingServer: !ci,
       timeout: 30_000,
     },

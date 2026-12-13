@@ -149,3 +149,41 @@ test("two players start the squares, and one jumps onto the other", async ({ bro
   const { violations } = await new AxeBuilder({ page: host }).withTags(WCAG_22_AA).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" | ")}`)).toEqual([]);
 });
+
+// #50: a guest who misses the `migrate` (a slow network, a closed tab) still reaches the game: its
+// control channel to the standard pool drops right where the `migrate` would arrive, the client
+// reconnects there, and the room record sends it on to the realtime pool.
+test("a guest who misses the migrate follows the room record to the game", async ({ browser }) => {
+  const host = await newPlayer(browser);
+  await host.goto("/uk/?game=probe-realtime");
+  await host.getByLabel(uk["platform.play.nickname"]).fill("Оля");
+  await host.getByRole("button", { name: uk["platform.play.create"] }).click();
+  await expect(host).toHaveURL(/\/uk\/rooms\/[23456789A-HJKMNP-Z]{6}$/);
+  const code = new URL(host.url()).pathname.split("/").at(-1) ?? "";
+
+  const guest = await newPlayer(browser);
+  let dropped = 0;
+  await guest.routeWebSocket(/:8787\//, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((message) => {
+      if (dropped === 0 && typeof message === "string" && message.includes('"type":"migrate"')) {
+        dropped += 1;
+        void ws.close();
+        void server.close();
+        return;
+      }
+      ws.send(message);
+    });
+  });
+  await guest.goto(`/uk/join/${code}`);
+  await guest.getByLabel(uk["platform.play.nickname"]).fill("Андрій");
+  await guest.getByRole("button", { name: uk["platform.join.submit"] }).click();
+  await expect(guest.getByText(uk["platform.room.waitForHost"])).toBeVisible();
+
+  await host.getByRole("button", { name: uk["platform.room.start"] }).click();
+  for (const page of [host, guest]) {
+    await expect(canvas(page)).toHaveAttribute("data-status", "playing", { timeout: 15_000 });
+    await expect.poll(async () => (await squares(page)).map((s) => s.seat)).toEqual([0, 1]);
+  }
+  expect(dropped).toBe(1);
+});

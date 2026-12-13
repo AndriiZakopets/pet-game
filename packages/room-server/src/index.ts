@@ -5,14 +5,17 @@ export type {
   DatagramTransport,
   GameOutput,
   GameRuntime,
+  RealtimePool,
   RunningGame,
 } from "./ports.ts";
+export { httpRealtimePool } from "./realtime-pool.ts";
 export { METRICS_INTERVAL_MS, METRICS_MESSAGE, MAX_TICK_SAMPLES } from "./metrics.ts";
 export { CLIENT_ERROR_MAX_BYTES } from "./client-errors.ts";
 export { type FaultInjection, faultFails, parseFaultInjection } from "./fault.ts";
 export { INSTANCE_PATTERN, instanceStarter, metadataToken, parseGsUrl, readGcsObject } from "./google.ts";
 export { type ManifestSource, manifestSource } from "./manifest-source.ts";
 export {
+  DEFAULT_START_TIMEOUT_MS,
   MANIFEST_POLL_MS,
   type RoomServer,
   type RoomGame,

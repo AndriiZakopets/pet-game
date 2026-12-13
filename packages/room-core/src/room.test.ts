@@ -322,15 +322,18 @@ describe("closing", () => {
 });
 
 const lobby = () => apply(newRoom(), join("a"), join("b", 2));
-const start = (by = "a", minPlayers = 1): RoomEvent => ({ type: "start", by, minPlayers, now: 5 });
+const TIMEOUT = 90_000;
+const start = (by = "a", minPlayers = 1): RoomEvent => ({ type: "start", by, minPlayers, timeoutMs: TIMEOUT, now: 5 });
+const starting = () => apply(lobby(), start());
+const ready: RoomEvent = { type: "hostReady", now: 6 };
 
-describe("start, startFailed and begin", () => {
-  it("lets the host start: Starting, written, shown, and handed off", () => {
+describe("start", () => {
+  it("lets the host start: Starting with a deadline, written, shown, and waiting for the host pool", () => {
     const outcome = reduceRoom(lobby(), start());
     expect(outcome).toMatchObject({
       ok: true,
-      room: { status: "starting", lastActivityAt: 5 },
-      effects: [{ type: "broadcast" }, { type: "persist" }, { type: "handOff" }],
+      room: { status: "starting", startAttempt: { deadline: 5 + TIMEOUT, hostReady: false }, lastActivityAt: 5 },
+      effects: [{ type: "broadcast" }, { type: "persist" }, { type: "awaitHost" }],
     });
   });
 
@@ -349,32 +352,158 @@ describe("start, startFailed and begin", () => {
   });
 
   it("refuses a second start", () => {
-    expect(reduceRoom(apply(lobby(), start()), start())).toEqual({ ok: false, reason: "invalid-state" });
+    expect(reduceRoom(starting(), start())).toEqual({ ok: false, reason: "invalid-state" });
   });
 
-  it("goes back to Lobby when the hand-off fails", () => {
-    const failed = reduceRoom(apply(lobby(), start()), { type: "startFailed", now: 9 });
-    expect(failed).toMatchObject({
+  it("treats a negative timeout as none: the next tick times out", () => {
+    const room = apply(lobby(), { type: "start", by: "a", minPlayers: 1, timeoutMs: -1, now: 5 });
+    expect(room.startAttempt?.deadline).toBe(5);
+    expect(apply(room, { type: "tick", now: 5 }).status).toBe("lobby");
+  });
+});
+
+describe("host ready", () => {
+  it("hands the room off once the host pool is ready, and only once", () => {
+    const outcome = reduceRoom(starting(), ready);
+    expect(outcome).toMatchObject({
       ok: true,
-      room: { status: "lobby" },
+      room: { status: "starting", startAttempt: { hostReady: true } },
+      effects: [{ type: "handOff" }],
+    });
+    const handingOff = apply(starting(), ready);
+    expect(reduceRoom(handingOff, ready)).toEqual({ ok: true, room: handingOff, effects: [] });
+  });
+
+  it("changes nothing after the start ended, or in a Starting room read back from its record", () => {
+    const room = lobby();
+    expect(reduceRoom(room, ready)).toEqual({ ok: true, room, effects: [] });
+    const restored: Room = { ...starting(), startAttempt: null };
+    expect(reduceRoom(restored, ready)).toEqual({ ok: true, room: restored, effects: [] });
+  });
+});
+
+describe("start timeout", () => {
+  it("goes back to Lobby at the deadline with every member, seat and the host intact, and tells the host", () => {
+    const before = starting();
+    expect(reduceRoom(before, { type: "tick", now: 5 + TIMEOUT - 1 })).toEqual({ ok: true, room: before, effects: [] });
+    const outcome = reduceRoom(before, { type: "tick", now: 5 + TIMEOUT });
+    expect(outcome).toEqual({
+      ok: true,
+      room: { ...before, status: "lobby", startAttempt: null, lastActivityAt: 5 + TIMEOUT },
+      effects: [{ type: "broadcast" }, { type: "persist" }, { type: "startFailed", reason: "timeout" }],
+    });
+  });
+
+  it("runs the room's other timers in the same tick", () => {
+    const room = apply(starting(), { type: "disconnect", playerId: "a", now: 6 });
+    const after = apply(room, { type: "tick", now: 5 + TIMEOUT });
+    expect(after.status).toBe("lobby");
+    expect(after.hostId).toBe("b"); // the host was away longer than HOST_AWAY_MS
+    expect(member(after, "a").seat).toBeNull(); // and past the seat hold
+  });
+
+  it("never times out once the host pool is ready: the hand-off decides", () => {
+    const room = apply(starting(), ready);
+    expect(reduceRoom(room, { type: "tick", now: 10 * TIMEOUT })).toEqual({ ok: true, room, effects: [] });
+  });
+
+  it("lets the host start again after a timeout", () => {
+    const room = apply(starting(), { type: "tick", now: 5 + TIMEOUT });
+    expect(reduceRoom(room, { ...start(), now: 5 + TIMEOUT + 1 })).toMatchObject({
+      ok: true,
+      room: { status: "starting" },
+    });
+  });
+});
+
+describe("cancel start", () => {
+  it("lets the host cancel before host ready: back to Lobby, no error", () => {
+    const outcome = reduceRoom(starting(), { type: "cancelStart", by: "a", now: 7 });
+    expect(outcome).toEqual({
+      ok: true,
+      room: { ...starting(), status: "lobby", startAttempt: null, lastActivityAt: 7 },
       effects: [{ type: "broadcast" }, { type: "persist" }],
     });
-    const room = lobby();
-    expect(reduceRoom(room, { type: "startFailed", now: 9 })).toEqual({ ok: true, room, effects: [] });
   });
 
+  it.each([
+    ["a guest", starting, "b", "not-host"],
+    ["a stranger", starting, "x", "not-a-member"],
+    ["the host in Lobby", lobby, "a", "invalid-state"],
+    ["the host once the hand-off began", () => apply(starting(), ready), "a", "invalid-state"],
+    [
+      "the host of a Starting room read back from its record",
+      () => ({ ...starting(), startAttempt: null }),
+      "a",
+      "invalid-state",
+    ],
+  ])("refuses a cancel by %s", (_name, room, by, reason) => {
+    expect(reduceRoom(room(), { type: "cancelStart", by, now: 7 })).toEqual({ ok: false, reason });
+  });
+});
+
+describe("start failed", () => {
+  it("goes back to Lobby when the hand-off fails, and tells the host", () => {
+    const failed = reduceRoom(apply(starting(), ready), { type: "startFailed", reason: "handOff", now: 9 });
+    expect(failed).toMatchObject({
+      ok: true,
+      room: { status: "lobby", startAttempt: null },
+      effects: [{ type: "broadcast" }, { type: "persist" }, { type: "startFailed", reason: "handOff" }],
+    });
+    const room = lobby();
+    expect(reduceRoom(room, { type: "startFailed", reason: "handOff", now: 9 })).toEqual({
+      ok: true,
+      room,
+      effects: [],
+    });
+  });
+});
+
+describe("the lobby while Starting", () => {
+  it("is frozen: no kick, no host transfer", () => {
+    expect(reduceRoom(starting(), { type: "kick", by: "a", target: "b", now: 7 })).toEqual({
+      ok: false,
+      reason: "invalid-state",
+    });
+    expect(reduceRoom(starting(), { type: "transferHost", by: "a", target: "b", now: 7 })).toEqual({
+      ok: false,
+      reason: "invalid-state",
+    });
+    // Who may act is checked first.
+    expect(reduceRoom(starting(), { type: "kick", by: "b", target: "a", now: 7 })).toEqual({
+      ok: false,
+      reason: "not-host",
+    });
+  });
+
+  it("still takes joins, leaves and disconnects", () => {
+    let room = apply(starting(), join("c", 7));
+    expect(member(room, "c").seat).toBeNull();
+    room = apply(room, { type: "leave", playerId: "b", now: 8 }, { type: "disconnect", playerId: "c", now: 9 });
+    expect(room.members.map((m) => m.playerId)).toEqual(["a", "c"]);
+    expect(room.status).toBe("starting");
+  });
+});
+
+describe("begin", () => {
   it("begins the game once, from Starting only", () => {
-    const begun = apply(lobby(), start(), { type: "begin", now: 7 });
-    expect(begun.status).toBe("inGame");
+    const begun = apply(starting(), { type: "begin", now: 7 });
+    expect(begun).toMatchObject({ status: "inGame", startAttempt: null });
     expect(reduceRoom(begun, { type: "begin", now: 8 })).toEqual({ ok: true, room: begun, effects: [] });
     expect(reduceRoom(lobby(), { type: "begin", now: 8 })).toEqual({ ok: false, reason: "invalid-state" });
   });
 
   it("keeps joins, leaves and timers working in the game", () => {
-    let room = apply(lobby(), start(), { type: "begin", now: 7 }, join("c", 8));
+    let room = apply(starting(), { type: "begin", now: 7 }, join("c", 8));
     expect(member(room, "c").seat).toBeNull(); // two seats, both taken: a spectator
     room = apply(room, { type: "leave", playerId: "b", now: 9 }, join("c", 10));
     expect(member(room, "c").seat).toBe(1);
     expect(room.status).toBe("inGame");
+  });
+
+  it("allows kicks again in the game", () => {
+    expect(
+      reduceRoom(apply(starting(), { type: "begin", now: 7 }), { type: "kick", by: "a", target: "b", now: 8 }).ok,
+    ).toBe(true);
   });
 });

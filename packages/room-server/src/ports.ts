@@ -68,3 +68,16 @@ export interface DatagramTransport {
   open(label: string, handlers: DatagramHandlers): DatagramPeer;
   close(): void;
 }
+
+/**
+ * The realtime pool as the standard pool sees it when a realtime game starts (ADR-0007 → Starting
+ * the VM): the VM is asked to start when a realtime lobby is created, and a start waits until the
+ * pool's room server answers. `realtime-pool.ts` has the HTTP adapter; tests pass a fake (ready
+ * now, after a while, or never).
+ */
+export interface RealtimePool {
+  /** Asks for the VM to start (a no-op while it runs). Resolves once asked, not once it runs. */
+  wake(): Promise<void>;
+  /** The build the realtime room server at `url` runs, or `null` when it does not answer within `timeoutMs`. */
+  build(url: string, timeoutMs: number): Promise<string | null>;
+}
