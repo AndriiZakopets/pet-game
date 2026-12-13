@@ -230,7 +230,7 @@ class Bot<S> {
     this.socket = socket;
     socket.addEventListener("open", () => {
       this.stepOfMove("openMs");
-      this.send({ type: "hello", protocol: { min: PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "bots" });
+      this.send({ type: "hello", protocol: { min: MIN_PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "bots" });
     });
     socket.addEventListener("message", (event) => {
       if (event.data instanceof ArrayBuffer) {

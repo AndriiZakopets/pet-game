@@ -81,10 +81,15 @@ describe("checkLive", () => {
       "build B's bots on build A: bot 1: error room-not-found (N-1 check 2)",
     ]);
     const rejected = { room: "NEWCLI", problems: ["bot 1: rejected protocol-unsupported"], bots: [] };
-    // B bumped the protocol: its bots offer only the new version, which A does not speak yet.
-    expect(checkLive(run({ protocol: { a: 1, b: 2 }, newClient: rejected }))).toEqual([]);
-    expect(checkLive(run({ protocol: { a: 1, b: 2 } }))).toEqual([
-      "build B (protocol 2) on build A (protocol 1) did not end with a reject: it played (N-1 check 2)",
+    // B bumped the protocol: its bots offer N-1 too, which A speaks, so they play on A.
+    expect(checkLive(run({ protocol: { a: 1, b: 2 } }))).toEqual([]);
+    expect(checkLive(run({ protocol: { a: 1, b: 2 }, newClient: rejected }))).toEqual([
+      "build B's bots on build A: bot 1: rejected protocol-unsupported (N-1 check 2)",
+    ]);
+    // Two versions apart: no version in common, so A rejects them.
+    expect(checkLive(run({ protocol: { a: 1, b: 3 }, newClient: rejected }))).toEqual([]);
+    expect(checkLive(run({ protocol: { a: 1, b: 3 } }))).toEqual([
+      "build B (protocol 3) on build A (protocol 1) did not end with a reject: it played (N-1 check 2)",
     ]);
     // A newer than B (a rollback): A still speaks B's version as its N-1.
     expect(checkLive(run({ protocol: { a: 2, b: 1 } }))).toEqual([]);

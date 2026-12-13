@@ -1,6 +1,6 @@
 {
   "client": [
-    "{\"type\":\"hello\",\"protocol\":{\"min\":2,\"max\":2},\"build\":\"web-1\"}",
+    "{\"type\":\"hello\",\"protocol\":{\"min\":1,\"max\":2},\"build\":\"web-1\"}",
     "{\"type\":\"join\",\"code\":\"HU4Q4X\",\"playerId\":\"6a53d63b-01f6-4d32-9cdf-eadc4f48af30\",\"identityToken\":\"AAAAAAAAAAAAAAAAAAAAAA\",\"nickname\":\"Оля\"}",
     "{\"type\":\"leave\"}",
     "{\"type\":\"kick\",\"playerId\":\"8df0dc90-ba60-4673-b36a-7fb35c4acfa5\"}",
