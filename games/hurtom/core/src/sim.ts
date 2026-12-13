@@ -3,15 +3,16 @@
  *
  * Each tick every seat's body runs, jumps and falls (`movement.ts`, #66) against the level's solid
  * tiles (`collide.ts`, #65), held inside the shared camera's view, and then the camera follows the
- * bodies (`camera.ts`). Bodies still pass through each other and through objects: stacking (#67),
- * gates (#70) and respawn (#73) follow. Each change to what a replay plays to bumps `SIM_VERSION`
+ * bodies (`camera.ts`). Bodies are solid to each other and stack (#67); they still pass through
+ * objects: gates (#70) and respawn (#73) follow. Each change to what a replay plays to bumps `SIM_VERSION`
  * and re-records the goldens (README.md → When the simulation changes).
  */
 import { type Camera, initCamera, stepCamera, viewSpan } from "./camera.ts";
 import { abs, add, fx, sub } from "./fixed.ts";
 import { INPUT_MASK } from "./input.ts";
 import type { Level } from "./level.ts";
-import { type SeatState, restingSeat, stepBody } from "./movement.ts";
+import { overlaps } from "./contact.ts";
+import { type SeatState, bodyBox, restingSeat, stepBodies } from "./movement.ts";
 import { tickTuning } from "./tuning.ts";
 import { BODY_PX, type Point, TILE_PX, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from "./world.ts";
 
@@ -21,7 +22,7 @@ export type { SeatState } from "./movement.ts";
 export type { Camera } from "./camera.ts";
 
 /** The version of the simulation rules; a replay plays only on the version it was recorded for. */
-export const SIM_VERSION = 3;
+export const SIM_VERSION = 4;
 /** Fixed tick rate (ADR-0005). */
 export const TICK_HZ = 256;
 /** The constants of `tuning.ts` per tick at `TICK_HZ`. */
@@ -70,29 +71,47 @@ export function respawnPoint(level: Level, camera: Camera): Point {
   });
 }
 
-/** One tick on `level`, which must be the state's level (`RangeError` otherwise). `inputs[seat]` is that seat's held input bits; a missing entry is no input. */
+/**
+ * One tick on `level`, which must be the state's level (`RangeError` otherwise). `inputs[seat]` is that
+ * seat's held input bits; a missing entry is no input.
+ *
+ * Every body moves at once (`stepBodies`). A body far below the level is put back on the respawn
+ * point (`respawnPoint`), lowest first, once no body stands in the way; until then it holds still
+ * where it is, so a respawn never overlaps a body (a stand-in for #73).
+ */
 export function step(level: Level, state: HurtomState, inputs: readonly number[]): HurtomState {
   if (level.id !== state.levelId) throw new RangeError(`step: level ${level.id}, state of level ${state.levelId}`);
-  const view = viewSpan(state.camera);
   const bottom = add(fx(level.rows * TILE_PX), FALL_OUT);
-  const seats = state.seats.map((seat, i) => {
-    const input = (inputs[i] ?? 0) & INPUT_MASK;
-    const moved = stepBody(level, TICK_TUNING, seat, input, view);
-    if (moved.y <= bottom) return moved;
-    // Stand-in until #73: back at once to the in-view respawn point nearest the camera's centre.
-    const point = respawnPoint(level, state.camera);
-    return restingSeat(point.x, point.y, input);
-  });
+  const masked = state.seats.map((_, i) => (inputs[i] ?? 0) & INPUT_MASK);
+  const moved = stepBodies(
+    level,
+    TICK_TUNING,
+    state.seats,
+    masked,
+    viewSpan(state.camera),
+    state.seats.map((s) => s.y > bottom),
+  );
+  const point = respawnPoint(level, state.camera);
+  const spot = bodyBox(point);
+  const out = [...moved];
+  const fallen = moved
+    .map((seat, i) => ({ seat, i }))
+    .filter(({ seat }) => seat.y > bottom)
+    .toSorted((a, b) => b.seat.y - a.seat.y || a.seat.x - b.seat.x);
+  for (const { seat, i } of fallen) {
+    if (out.some((o) => overlaps(bodyBox(o), spot))) continue;
+    out[i] = restingSeat(point.x, point.y, seat.input);
+  }
   return {
     tick: state.tick + 1,
     levelId: state.levelId,
     camera: stepCamera(
       level,
       state.camera,
-      seats.map((s) => s.x),
+      out.map((s) => s.x),
       TICK_TUNING.cameraSpeed,
     ),
-    seats,
+    seats: out,
   };
 }
 

@@ -9,7 +9,8 @@
   "scripts": {
     "test": "vitest run --coverage",
     "e2e": "playwright test",
-    "mutation": "stryker run"
+    "mutation": "stryker run",
+    "bench": "node bench/tick.ts"
   },
   "devDependencies": {
     "@fast-check/vitest": "catalog:",

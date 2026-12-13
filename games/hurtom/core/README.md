@@ -9,15 +9,17 @@ The first game's functional core (the game is Гуртом / Hurtom, id `hurtom`
 | `src/level.ts` | The runtime level format, its migrations and `compileLevel` |
 | `src/levels/` | The levels as data, compiled by id (`levelById`); two test levels so far |
 | `src/collide.ts` | Bodies against solid tiles: `moveBody`, `overlapsSolid` |
+| `src/contact.ts` | Bodies against tiles and each other: `moveAmong`, `standsOn` |
 | `src/input.ts` | The input bits: `left`, `right`, `jump`, `interact` |
 | `src/tuning.ts` | Every movement and camera constant in one per-second table (`TUNING`) and its per-tick conversion (`tickTuning`) |
-| `src/movement.ts` | One body's tick (`stepBody`): running, jumping, falling and the jump assists |
+| `src/movement.ts` | The bodies' tick (`stepBodies`; `stepBody` for one alone): running, jumping, falling, the jump assists and stacking |
 | `src/camera.ts` | The shared camera: `initCamera`, `stepCamera`, `viewSpan` |
 | `src/sim.ts` | State, `step` (one 256 Hz tick on a level: every body, then the camera), `hashState` |
 | `src/replay.ts` | The replay format, its file encoding and `runReplay` |
 | `src/golden.ts` | Golden replay files: record, read, play and compare |
 | `replays/` | The golden replays and `record.ts`, which writes them |
 | `e2e/replays.spec.ts` | The goldens in Chromium, Firefox and WebKit |
+| `bench/tick.ts` | The 8-player tick benchmark |
 | `lint-fixtures/` | Files that must fail the core lint rules (`src/purity.test.ts`) |
 
 ## Commands
@@ -26,6 +28,7 @@ From the repository root:
 
 - `pnpm --filter @pet-game/hurtom-core test`: unit, property and golden replay tests on Node, with the coverage gate (100% lines, functions and statements per file, ≥ 95% branches, 100% branches for `src/fixed.ts`).
 - `pnpm --filter @pet-game/hurtom-core e2e`: the golden replays in the three browsers (install them once with `pnpm run setup --all`). CI runs it in the `replays` job of `.github/workflows/ci.yml` when this package is affected; the job summary lists each replay's final hash per browser next to the one recorded on Node.
+- `pnpm --filter @pet-game/hurtom-core bench`: the mean time of one 8-player tick (#67's budget: 0.2 ms).
 - `pnpm --filter @pet-game/hurtom-core mutation`: StrykerJS on `src/`, failing below a score of 80 ([engineering.md → Testing 4](../../../docs/standards/engineering.md#testing)); the HTML report is `reports/mutation/index.html`. CI does not run it yet ([#99](https://github.com/AndriiZakopets/pet-game/issues/99)). Stryker cannot rerun a fast-check property test (its name carries the seed), so what a property checks needs an example test too for Stryker to count it.
 
 ## Fixed point
@@ -56,12 +59,13 @@ Collision (`moveBody`) moves a body along x, then y, visiting every tile column 
 
 ## Movement and the camera
 
-Each tick `step` runs every seat's body (`stepBody`), then the camera (`stepCamera`). The rules are in [design.md → Movement and jump](../../../docs/games/hurtom/design.md#movement-and-jump) and [→ Camera](../../../docs/games/hurtom/design.md#camera); the order inside a body's tick is in the comment at the top of `src/movement.ts`.
+Each tick `step` runs every seat's body (`stepBodies`), then the camera (`stepCamera`). The rules are in [design.md → Movement and jump](../../../docs/games/hurtom/design.md#movement-and-jump) and [→ Camera](../../../docs/games/hurtom/design.md#camera); the order inside a body's tick is in the comment at the top of `src/movement.ts`.
 
 - **Constants:** only in `TUNING` (`src/tuning.ts`), in px/s, px/s², px and ms; `tickTuning(hz)` converts them once (`TICK_TUNING` at 256 Hz). A test runs a jump at 128 and 256 Hz and finds the apex within 1 px, so a tick-rate change is a `SIM_VERSION` bump and a re-tune.
 - **Timers in state:** a seat's `coyote` and `buffer` count ticks, so a snapshot carries them and every screen agrees.
 - **Camera:** `state.camera.x` is the view's left edge. It heads for the players' mean x at a capped speed, inside the level and never so far that a body leaves the view; bodies are held between `viewSpan(camera)`'s bounds.
-- **Falling out:** until [#73](https://github.com/AndriiZakopets/pet-game/issues/73), a body far below the level is put back at once on the in-view respawn point nearest the camera's centre (`respawnPoint`).
+- **Stacking:** bodies are solid to each other ([design.md → Stacking](../../../docs/games/hurtom/design.md#stacking)). Each body decides its intent from where every body stands at the start of the tick; then they move one at a time, lowest first (y descending, then x ascending), each against the tiles and the others where they stand by then, so no two bodies ever overlap. Two bodies cannot tie on that order, so the result does not depend on the order of the seats (a property test permutes them). A body whose feet are exactly on another's head, sharing some width, is its rider: it is carried by its carrier's sideways move and falls with it, from the positions alone, so the state has no support fields.
+- **Falling out:** until [#73](https://github.com/AndriiZakopets/pet-game/issues/73), a body far below the level is put back on the in-view respawn point nearest the camera's centre (`respawnPoint`); while a body stands on that point it waits, held still, so a respawn never overlaps a body.
 
 ## Replays
 

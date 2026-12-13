@@ -19,6 +19,7 @@ import {
   respawnPoint,
   step,
 } from "./sim.ts";
+import { overlaps } from "./contact.ts";
 import { BODY_SIZE } from "./world.ts";
 
 const levelOf = (id: string): Level => {
@@ -236,6 +237,136 @@ describe("step: properties", () => {
     const a = play();
     expect(play()).toEqual(a);
     expect(hashState(play())).toBe(hashState(a));
+  });
+});
+
+const inputs8 = () =>
+  fc.array(fc.array(fc.integer({ min: 0, max: INPUT_MASK }), { minLength: MAX_SEATS, maxLength: MAX_SEATS }), {
+    maxLength: 300,
+  });
+
+const startOf = (seats: readonly SeatState[]): HurtomState => ({
+  tick: 0,
+  levelId: room.id,
+  camera: { x: fx(0) },
+  seats,
+});
+
+const expectApart = (state: HurtomState): void => {
+  state.seats.forEach((a, i) => {
+    expect(overlapsSolid(room, boxOf(a))).toBe(false);
+    state.seats.forEach((b, j) => {
+      if (i < j) expect(overlaps(boxOf(a), boxOf(b))).toBe(false);
+    });
+  });
+};
+
+describe("step: stacking (#67)", () => {
+  // Up to eight bodies on a 24 px grid in test-room's open air: many stand exactly on each other, as towers.
+  const grid = fc
+    .uniqueArray(fc.tuple(fc.integer({ min: 0, max: 19 }), fc.integer({ min: 0, max: 10 })), {
+      minLength: 1,
+      maxLength: MAX_SEATS,
+      selector: ([c, r]) => `${c},${r}`,
+    })
+    .map((cells) =>
+      cells
+        .map(([c, r]) => restingSeat(fx(16 + 24 * c), fx(248 - 24 * r)))
+        .filter((seat) => !overlapsSolid(room, boxOf(seat))),
+    )
+    .filter((seats) => seats.length > 0);
+  const held = fc.array(
+    fc.tuple(
+      fc.array(fc.integer({ min: 0, max: INPUT_MASK }), { minLength: MAX_SEATS, maxLength: MAX_SEATS }),
+      fc.integer({ min: 1, max: 64 }),
+    ),
+    { maxLength: 12 },
+  );
+
+  test.prop([grid, held], { numRuns: 60 })("no body ever overlaps another body or a solid tile", (seats, segments) => {
+    let state = startOf(seats);
+    for (const [input, ticks] of segments) {
+      for (let i = 0; i < ticks; i++) {
+        state = step(room, state, input);
+        expectApart(state);
+      }
+    }
+  });
+
+  test.prop([inputs8()], { numRuns: 30 })(
+    "eight seats from their spawn points never overlap each other or a tile",
+    (ticks) => {
+      let state = initState(steps, MAX_SEATS);
+      for (const tick of ticks) {
+        state = step(steps, state, tick);
+        for (const [i, a] of state.seats.entries()) {
+          expect(overlapsSolid(steps, boxOf(a))).toBe(false);
+          for (const b of state.seats.slice(i + 1)) expect(overlaps(boxOf(a), boxOf(b))).toBe(false);
+        }
+      }
+    },
+  );
+
+  // A permutation of the seats: the same bodies listed in another order, with their inputs.
+  test.prop(
+    [
+      grid.chain((seats) =>
+        fc.tuple(
+          fc.constant(seats),
+          fc.shuffledSubarray(
+            seats.map((_, i) => i),
+            { minLength: seats.length },
+          ),
+        ),
+      ),
+      held,
+    ],
+    {
+      numRuns: 60,
+    },
+  )("does not depend on the order the seats are listed in", ([seats, order], segments) => {
+    const permute = <T>(xs: readonly T[]): T[] => order.map((i) => xs[i]).filter((x): x is T => x !== undefined);
+    let state = startOf(seats);
+    let shuffled = startOf(permute(seats));
+    for (const [input, ticks] of segments) {
+      for (let i = 0; i < ticks; i++) {
+        state = step(room, state, input);
+        shuffled = step(room, shuffled, permute(input));
+      }
+    }
+    expect(shuffled).toEqual({ ...state, seats: permute(state.seats) });
+  });
+
+  it("does not depend on the seat order for two bodies running into each other (an example for Stryker)", () => {
+    const a = restingSeat(fx(200), fx(248));
+    const b = restingSeat(fx(225), fx(248));
+    const one = run(room, startOf([a, b]), [INPUT.right, INPUT.left], 20);
+    const two = run(room, startOf([b, a]), [INPUT.left, INPUT.right], 20);
+    expect(two.seats).toEqual([one.seats[1], one.seats[0]]);
+  });
+
+  it("holds a fallen body below the level while another body stands on the respawn point", () => {
+    const pit = compileLevel({
+      ...testRoom,
+      id: "pit",
+      tiles: testRoom.tiles.map((r, i) => (i === 17 ? `#${".".repeat(14)}##${".".repeat(14)}#` : r)),
+    });
+    if (!pit.ok) throw new Error(pit.problems.join("; "));
+    // Seat 1 stands on the two-tile pillar at x 240 to 272, the respawn point (248, 248); seat 0 falls.
+    let state: HurtomState = {
+      tick: 0,
+      levelId: "pit",
+      camera: { x: fx(0) },
+      seats: [restingSeat(fx(100), fx(200)), restingSeat(fx(248), fx(248))],
+    };
+    for (let i = 0; i < 1000; i++) state = step(pit.level, state, [0, 0]);
+    expect(seat0(state).y).toBeGreaterThan(fx(288 + 500));
+    const waiting = seat0(state);
+    expect(seat0(step(pit.level, state, [INPUT.jump, 0]))).toEqual({ ...waiting, input: INPUT.jump });
+    // Seat 1 steps aside: seat 0 comes back on the point.
+    let back = state;
+    for (let i = 0; i < 100 && seat0(back).y > fx(288); i++) back = step(pit.level, back, [0, INPUT.right]);
+    expect(seat0(back)).toEqual(restingSeat(fx(248), fx(248), 0));
   });
 });
 
