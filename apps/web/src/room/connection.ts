@@ -108,7 +108,7 @@ export class RoomConnection {
     this.socket = socket;
     socket.addEventListener("open", () => {
       const { playerId, identityToken, nickname } = this.identity;
-      this.send({ type: "hello", protocol: { min: PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "web" });
+      this.send({ type: "hello", protocol: { min: MIN_PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "web" });
       this.send({ type: "join", code: this.code, playerId, identityToken, nickname: nickname ?? "" });
     });
     socket.addEventListener("message", (event) => {
