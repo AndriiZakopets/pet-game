@@ -71,6 +71,14 @@ function holding(levelId: string, script: readonly (readonly [ticks: number, inp
   return { simVersion: SIM_VERSION, levelId, seats, inputs };
 }
 
+/** Each seat `i` holding `scripts[i][k][1]` for `scripts[i][k][0]` ticks in order, then nothing until the longest script ends. */
+function perSeat(levelId: string, scripts: readonly (readonly (readonly [ticks: number, input: number])[])[]): Replay {
+  const flat = scripts.map((script) => script.flatMap(([ticks, input]) => Array.from({ length: ticks }, () => input)));
+  const ticks = Math.max(...flat.map((inputs) => inputs.length));
+  const inputs = Array.from({ length: ticks }, (_, t) => flat.map((seat) => seat[t] ?? 0));
+  return { simVersion: SIM_VERSION, levelId, seats: scripts.length, inputs };
+}
+
 const [command, file, name] = process.argv.slice(2);
 if (command === "add" && file !== undefined && name !== undefined) {
   write(name, decodeReplay(JSON.parse(readFileSync(file, "utf8"))));
@@ -88,6 +96,35 @@ if (command === "add" && file !== undefined && name !== undefined) {
   write("a body slides along a wall", holding("test-steps", [...hop(5), [200, INPUT.right]]));
   // test-steps: all eight seats hop right together, so the shared camera follows them to the wall.
   write("eight seats hop right", holding("test-steps", [...hop(6), [100, 0]], MAX_SEATS));
+  // test-room: seats 1, 2 and 3 in turn walk left against the growing tower and jump up its side onto
+  // its top, building a tower of four on seat 0; seat 0 walks right carrying it, then the top rider
+  // jumps off onto the platform.
+  const { left, right, jump } = INPUT;
+  write(
+    "a tower of four",
+    perSeat("test-room", [
+      [
+        [700, 0],
+        [100, right],
+        [200, 0],
+      ],
+      [
+        [40, left],
+        [150, jump | left],
+      ],
+      [
+        [240, left],
+        [150, jump | left],
+      ],
+      [
+        [440, left],
+        [150, jump | left],
+        [260, 0],
+        [50, jump | right],
+        [100, 0],
+      ],
+    ]),
+  );
 } else {
   console.error("usage: record.ts add <replay.json> <name> | rerecord | scripted");
   process.exitCode = 1;

@@ -8,8 +8,9 @@
  * 1,800 px/s², jump 540 px/s, terminal fall 720 px/s, and the approved assists (6 px corner
  * correction and step-up, 100 ms jump buffer, 80 ms coyote time). Reach: one jump lands on a ledge up
  * to 87 px above the feet (the 81 px apex plus the 6 px step-up), and up to 111 px from a carrier's
- * head, so a ledge that needs a carrier sits 88 to 111 px above the floor (design.md → Demo level). Acceleration, friction, the jump cut and the camera speed are new:
- * decided by the agent (2026-12-12), owner to confirm in play (#66 → Notes). Changing any value
+ * head, so a ledge that needs a carrier sits 88 to 111 px above the floor (design.md → Demo level).
+ * The no-lifting distance (48 px, `FALL_BLOCK` in research 001) is the prototype's too. Acceleration,
+ * friction, the jump cut and the camera speed are new: decided by the agent (2026-12-12), owner to confirm in play (#66 → Notes). Changing any value
  * changes what replays play to: bump `SIM_VERSION` (README.md → When the simulation changes).
  *
  * Limit: `cornerPx` stays under `BODY_PX - TILE_PX` (8 px); `tickTuning` refuses more. Corner
@@ -38,6 +39,8 @@ export const TUNING = {
   jumpCutSpeed: 180,
   /** Corner correction (a rising head) and step-up (feet moving sideways): the most the body slides or climbs. */
   cornerPx: 6,
+  /** No lifting: no jump while a body falls toward the head from this close (research 001 → Stacks and jump rules). */
+  fallBlockPx: 48,
   /** Jump buffer: a press this long before landing jumps on landing. */
   bufferMs: 100,
   /** Coyote time: a jump still works this long after walking off an edge. */
@@ -62,6 +65,7 @@ export interface TickTuning {
   readonly jumpSpeed: Fx;
   readonly jumpCutSpeed: Fx;
   readonly corner: Fx;
+  readonly fallBlock: Fx;
   readonly bufferTicks: number;
   readonly coyoteTicks: number;
   readonly cameraSpeed: Fx;
@@ -92,6 +96,7 @@ export function tickTuning(hz: number, table: Tuning = TUNING): TickTuning {
     jumpSpeed: speed(table.jumpSpeed),
     jumpCutSpeed: speed(table.jumpCutSpeed),
     corner: fx(table.cornerPx),
+    fallBlock: fx(table.fallBlockPx),
     bufferTicks: msToTicks(table.bufferMs, hz),
     coyoteTicks: msToTicks(table.coyoteMs, hz),
     cameraSpeed: speed(table.cameraSpeed),

@@ -1,7 +1,7 @@
 {
   "name": "a body falls",
   "format": 1,
-  "simVersion": 3,
+  "simVersion": 4,
   "levelId": "test-steps",
   "seats": 1,
   "ticks": 950,

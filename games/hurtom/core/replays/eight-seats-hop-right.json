@@ -1,7 +1,7 @@
 {
   "name": "eight seats hop right",
   "format": 1,
-  "simVersion": 3,
+  "simVersion": 4,
   "levelId": "test-steps",
   "seats": 8,
   "ticks": 1060,
@@ -111,5 +111,5 @@
     [961, 6, 0],
     [961, 7, 0]
   ],
-  "expected": { "hash": 3055668065, "checkpoints": [492146290, 2403684905, 2889784001, 1270317621] }
+  "expected": { "hash": 3997549539, "checkpoints": [492146290, 2456433415, 386331155, 2803701847] }
 }
