@@ -3,6 +3,7 @@ export type {
   DatagramHandlers,
   DatagramPeer,
   DatagramTransport,
+  GameClient,
   GameOutput,
   GameRuntime,
   RealtimePool,

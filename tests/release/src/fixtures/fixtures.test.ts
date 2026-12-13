@@ -103,14 +103,14 @@ describe("golden fixtures", () => {
     });
 
     it("game channel: every message decodes to the fixture's, and encodes back to the same bytes", () => {
-      // An encoder for N-1 comes with the first protocol bump; until then N-1 = N here.
+      // Each version reads and writes its own messages (the game channel's version is the connection's).
       const game = load(gameSchema, `protocol/v${version}/game.json`);
       for (const { bytes: encoded, message } of game) {
         const expected = message.state === undefined ? message : { ...message, state: bytes(message.state) };
-        const decoded = decodeGameMessage(bytes(encoded));
+        const decoded = decodeGameMessage(bytes(encoded), version);
         if (decoded === null) throw new Error(`${message.type}: does not decode`);
         expect(decoded).toEqual(expected);
-        expect(Buffer.from(encodeGameMessage(decoded)).toString("base64")).toBe(encoded);
+        expect(Buffer.from(encodeGameMessage(decoded, version)).toString("base64")).toBe(encoded);
       }
     });
   });

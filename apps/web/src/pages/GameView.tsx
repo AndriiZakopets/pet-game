@@ -72,6 +72,7 @@ export function GameView({ gameId, seat, members, welcome, connection, connected
       seat,
       ...welcome,
       ...connection.game,
+      channelVersion: connection.protocol,
       nicknameOf: (taken) => nicknameInSeat(roster.current, taken),
     };
     const game = loaded.client.mount(surface, link, setStatus);
