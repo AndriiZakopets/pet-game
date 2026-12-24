@@ -11,14 +11,18 @@
  * - **Header** (one byte): `SNAPSHOT_CODEC_VERSION << 1 | kind`, kind 0 a keyframe, 1 a delta.
  * - **Keyframe:** the tick; the level id (its length as a byte, 1 to `MAX_ID`, then each UTF-16
  *   code unit); the camera's x (signed); the number of seats (a byte); per seat every field of
- *   `SEAT_FIELDS` in order, signed.
+ *   `SEAT_FIELDS` in order, signed; the number of objects (a byte, at most `MAX_OBJECTS`); each
+ *   object's value (#70: a plate or button 0 or 1, a gate's opening 0 to `gateTicks`).
  * - **Delta:** the ticks since the base (1 to `MAX_DELTA_GAP`); a change mask (bit 0 the camera,
- *   bit `1 + i` seat `i`); the camera's change if its bit is set (signed); per changed seat a field
- *   mask over `SEAT_FIELDS` and, for each field in it, the value's difference from the field's
- *   prediction (signed, never 0). A delta keeps the base's level and seats; anything else is a
- *   keyframe (`encodeSnapshot` picks).
+ *   bit `1 + i` seat `i`, bit `1 + seats` the objects); the camera's change if its bit is set
+ *   (signed); per changed seat a field mask over `SEAT_FIELDS` and, for each field in it, the value's
+ *   difference from the field's prediction (signed, never 0); if the objects' bit is set, the number
+ *   of changed objects (at least 1) and per changed object, in index order, the index's gap after
+ *   the one before (the first: the index itself) and the value's difference (signed, never 0). A
+ *   delta keeps the base's level, seats and objects count; anything else is a keyframe
+ *   (`encodeSnapshot` picks).
  *
- * Predictions: a position moves by the mean of the base's and the new speed over the gap; a
+ * Predictions: an object's value is predicted unchanged; a position moves by the mean of the base's and the new speed over the gap; a
  * vertical speed other than 0 gains gravity each tick up to the terminal speed; every other value is
  * predicted unchanged. So a body at rest or running at top speed costs
  * nothing, and one falling freely costs at most a small position correction.
@@ -27,11 +31,12 @@
  * padded varint, a mask bit for an unchanged value, an unknown kind or bytes left over.
  *
  * A mechanic adds its state here (README.md → Wire codecs): a seat field is a row of
- * `SEAT_FIELDS`, and either change is a new `SNAPSHOT_CODEC_VERSION`.
+ * `SEAT_FIELDS`, and either change is a new `SNAPSHOT_CODEC_VERSION`. The objects part was added to
+ * version 1 before it first shipped (#70), so it is not a new version.
  */
 import { fromRaw } from "../fixed.ts";
 import { INPUT_MASK } from "../input.ts";
-import { MAX_ID } from "../level.ts";
+import { MAX_ID, MAX_OBJECTS } from "../level.ts";
 import { type HurtomState, type SeatState, TICK_TUNING } from "../sim.ts";
 import { MAX_COLS, MAX_SEATS, TILE_RAW, VIEW_COLS } from "../world.ts";
 import {
@@ -99,9 +104,20 @@ export const SEAT_FIELDS: readonly SeatField[] = [
   { key: "buffer", min: 0, max: TICK_TUNING.bufferTicks },
 ];
 
-/** The largest keyframe: header, tick, level id, camera, seat count and every seat field at full width. */
+/** An object's largest value: a gate fully open. */
+const MAX_OBJECT_VALUE = TICK_TUNING.gateTicks;
+
+/** The largest keyframe: header, tick, level id, camera, seat count, every seat field at full width, object count and values. */
 export const MAX_SNAPSHOT_BYTES =
-  1 + MAX_VARINT_BYTES + 1 + MAX_ID * 3 + MAX_VARINT_BYTES + 1 + MAX_SEATS * SEAT_FIELDS.length * MAX_VARINT_BYTES;
+  1 +
+  MAX_VARINT_BYTES +
+  1 +
+  MAX_ID * 3 +
+  MAX_VARINT_BYTES +
+  1 +
+  MAX_SEATS * SEAT_FIELDS.length * MAX_VARINT_BYTES +
+  1 +
+  MAX_OBJECTS * MAX_VARINT_BYTES;
 
 const inRange = (value: number, min: number, max: number): boolean =>
   Number.isInteger(value) && value >= min && value <= max;
@@ -118,6 +134,10 @@ function checkState(state: HurtomState): void {
       if (!inRange(seat[f.key], f.min, f.max)) throw new RangeError(`snapshot: seat ${f.key} ${seat[f.key]}`);
     }
   }
+  if (state.objects.length > MAX_OBJECTS) throw new RangeError(`snapshot: ${state.objects.length} objects`);
+  for (const value of state.objects) {
+    if (!inRange(value, 0, MAX_OBJECT_VALUE)) throw new RangeError(`snapshot: object ${value}`);
+  }
 }
 
 /** The full state; throws a `RangeError` on a state outside the format. */
@@ -131,6 +151,8 @@ export function encodeKeyframe(state: HurtomState): Uint8Array {
   out.signed(state.camera.x);
   out.byte(state.seats.length);
   for (const seat of state.seats) for (const f of SEAT_FIELDS) out.signed(seat[f.key]);
+  out.byte(state.objects.length);
+  for (const value of state.objects) out.varint(value);
   return out.bytes();
 }
 
@@ -140,6 +162,7 @@ function deltaProblem(base: HurtomState, state: HurtomState): string | null {
   if (gap < 1 || gap > MAX_DELTA_GAP) return `tick ${state.tick} against base tick ${base.tick}`;
   if (base.levelId !== state.levelId) return "another level";
   if (base.seats.length !== state.seats.length) return "another seat count";
+  if (base.objects.length !== state.objects.length) return "another object count";
   return null;
 }
 
@@ -169,7 +192,12 @@ export function encodeDelta(base: HurtomState, state: HurtomState): Uint8Array {
     });
     return { mask: diffs.reduce((m, d, bit) => (d === 0 ? m : m | (1 << bit)), 0), diffs };
   });
-  const changes = seats.reduce((m, s, i) => (s.mask === 0 ? m : m | (1 << (i + 1))), camera === 0 ? 0 : 1);
+  const objects = state.objects.flatMap((value, i) => {
+    const diff = (value - (base.objects[i] ?? value)) | 0;
+    return diff === 0 ? [] : [{ i, diff }];
+  });
+  const seatChanges = seats.reduce((m, s, i) => (s.mask === 0 ? m : m | (1 << (i + 1))), camera === 0 ? 0 : 1);
+  const changes = objects.length === 0 ? seatChanges : seatChanges | (1 << (seats.length + 1));
 
   const out = new ByteWriter(MAX_SNAPSHOT_BYTES);
   out.byte((SNAPSHOT_CODEC_VERSION << 1) | DELTA);
@@ -181,10 +209,19 @@ export function encodeDelta(base: HurtomState, state: HurtomState): Uint8Array {
     out.varint(s.mask);
     for (const d of s.diffs) if (d !== 0) out.signed(d);
   }
+  if (objects.length > 0) {
+    out.varint(objects.length);
+    let next = 0;
+    for (const { i, diff } of objects) {
+      out.varint(i - next);
+      out.signed(diff);
+      next = i + 1;
+    }
+  }
   return out.bytes();
 }
 
-/** A delta against `base` when it can be one, a keyframe otherwise (no base, another level or seat count, too old). */
+/** A delta against `base` when it can be one, a keyframe otherwise (no base, another level, seat or object count, too old). */
 export function encodeSnapshot(state: HurtomState, base: HurtomState | null = null): Uint8Array {
   return base !== null && deltaProblem(base, state) === null ? encodeDelta(base, state) : encodeKeyframe(state);
 }
@@ -219,11 +256,20 @@ function decodeKeyframe(read: ByteReader): Decoded<HurtomState> {
     }
     seats.push(toSeat(seat));
   }
+  const objectCount = read.byte();
+  if (objectCount > MAX_OBJECTS) return refused("range");
+  const objects: number[] = [];
+  for (let i = 0; i < objectCount; i++) {
+    const value = read.varint();
+    if (value > MAX_OBJECT_VALUE) return refused("range");
+    objects.push(value);
+  }
   return finish(read, {
     tick,
     levelId: String.fromCharCode(...codes),
     camera: { x: fromRaw(cameraX) },
     seats,
+    objects,
   });
 }
 
@@ -233,7 +279,7 @@ function decodeDelta(read: ByteReader, base: HurtomState | null): Decoded<Hurtom
   const changes = read.varint();
   if (read.error !== null) return refused(read.error);
   if (base === null) return refused("base");
-  if (changes >= 2 ** (base.seats.length + 1) || base.tick + gap > MAX_U32) return refused("base");
+  if (changes >= 2 ** (base.seats.length + 2) || base.tick + gap > MAX_U32) return refused("base");
   let cameraX: number = base.camera.x;
   if ((changes & 1) !== 0) {
     const diff = read.signed();
@@ -262,7 +308,31 @@ function decodeDelta(read: ByteReader, base: HurtomState | null): Decoded<Hurtom
     }
     seats.push(toSeat(seat));
   }
-  return finish(read, { tick: base.tick + gap, levelId: base.levelId, camera: { x: fromRaw(cameraX) }, seats });
+  const objects = [...base.objects];
+  if ((changes & (1 << (base.seats.length + 1))) !== 0) {
+    // At least one object changed, each listed once, in index order.
+    const count = read.varint();
+    if (read.error !== null) return refused(read.error);
+    if (count === 0 || count > objects.length) return refused("malformed");
+    let next = 0;
+    for (let k = 0; k < count; k++) {
+      const i = next + read.varint();
+      const diff = read.signed();
+      if (read.error !== null) return refused(read.error);
+      if (i >= objects.length || diff === 0) return refused("malformed");
+      const value = ((objects[i] ?? 0) + diff) | 0;
+      if (!inRange(value, 0, MAX_OBJECT_VALUE)) return refused("range");
+      objects[i] = value;
+      next = i + 1;
+    }
+  }
+  return finish(read, {
+    tick: base.tick + gap,
+    levelId: base.levelId,
+    camera: { x: fromRaw(cameraX) },
+    seats,
+    objects,
+  });
 }
 
 /** A seat's fields before they are read; every field is set before it is used. */

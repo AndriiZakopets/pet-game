@@ -1,9 +1,11 @@
 // A test level (#65): one and a half views wide, with floating steps up to a ledge beside a wall too
-// high to jump, an overhang, and an (inert until #70) button and gate. Not a level players see.
+// high to jump, an overhang and two plates with their gates (#70): one by the spawn points that
+// opens a gate hanging over the steps (so random play in the egress test and the benchmark presses
+// it), one on the far side that opens a gate as high as the view. Not a level players see.
 import type { LevelData } from "../level.ts";
 
 export const testSteps: LevelData = {
-  formatVersion: 1,
+  formatVersion: 2,
   id: "test-steps",
   tiles: [
     "#..............................................#",
@@ -30,7 +32,9 @@ export const testSteps: LevelData = {
   respawns: [{ x: 256, y: 248 }],
   exit: { x: 640, y: 208, w: 96, h: 64 },
   objects: [
-    { kind: "button", id: "b1", x: 560, y: 268, w: 24, h: 4 },
-    { kind: "gate", id: "g1", x: 592, y: 0, w: 16, h: 272, buttons: ["b1"] },
+    { kind: "plate", id: "p1", x: 560, y: 268, w: 24, h: 4, links: ["g1"] },
+    { kind: "gate", id: "g1", x: 592, y: 0, w: 16, h: 272 },
+    { kind: "plate", id: "p2", x: 260, y: 268, w: 24, h: 4, links: ["g2"] },
+    { kind: "gate", id: "g2", x: 336, y: 0, w: 16, h: 200 },
   ],
 };

@@ -10,7 +10,7 @@
  * to 87 px above the feet (the 81 px apex plus the 6 px step-up), and up to 111 px from a carrier's
  * head, so a ledge that needs a carrier sits 88 to 111 px above the floor (design.md → Demo level).
  * The no-lifting distance (48 px, `FALL_BLOCK` in research 001) is the prototype's too. Acceleration,
- * friction, the jump cut and the camera speed are new: decided by the agent (2026-12-12), owner to confirm in play (#66 → Notes). Changing any value
+ * friction, the jump cut, the camera speed and the gate's travel (#70) are new: decided by the agent (2026-12-12), owner to confirm in play (#66 → Notes). Changing any value
  * changes what replays play to: bump `SIM_VERSION` (README.md → When the simulation changes).
  *
  * Limit: `cornerPx` stays under `BODY_PX - TILE_PX` (8 px); `tickTuning` refuses more. Corner
@@ -47,6 +47,8 @@ export const TUNING = {
   coyoteMs: 80,
   /** The shared camera's top speed while it follows the players. */
   cameraSpeed: 360,
+  /** A gate's travel from closed to open, or back (design.md → Button and gate: a short time, tuned). */
+  gateMs: 500,
 } as const;
 
 /** A table with `TUNING`'s fields: per-second units. */
@@ -69,6 +71,8 @@ export interface TickTuning {
   readonly bufferTicks: number;
   readonly coyoteTicks: number;
   readonly cameraSpeed: Fx;
+  /** A gate's travel in ticks, at least 1. */
+  readonly gateTicks: number;
 }
 
 /** `ms` milliseconds in whole ticks at `hz`, rounded to the nearest (halves up). */
@@ -100,5 +104,6 @@ export function tickTuning(hz: number, table: Tuning = TUNING): TickTuning {
     bufferTicks: msToTicks(table.bufferMs, hz),
     coyoteTicks: msToTicks(table.coyoteMs, hz),
     cameraSpeed: speed(table.cameraSpeed),
+    gateTicks: Math.max(1, msToTicks(table.gateMs, hz)),
   };
 }

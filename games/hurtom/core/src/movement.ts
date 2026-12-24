@@ -154,13 +154,14 @@ interface Intent {
   readonly buffer: number;
 }
 
-/** A body's intent (steps 1–5) given every body at the start of the tick. */
-function intend(level: Level, t: TickTuning, body: Body, bodies: readonly Body[]): Intent {
+/** A body's intent (steps 1–5) given every body at the start of the tick and the obstacles. */
+function intend(level: Level, t: TickTuning, body: Body, bodies: readonly Body[], obstacles: readonly Box[]): Intent {
   const { seat, input, box } = body;
   const others = bodies.filter((o) => o !== body);
   // The bodies it stands on, left to right.
   const carriers = others.filter((o) => standsOn(box, o.box)).toSorted((a, b) => a.box.x - b.box.x);
-  const grounded = carriers.length > 0 || moveBody(level, box, ZERO, STEP_DOWN).hitY;
+  const grounded =
+    carriers.length > 0 || moveBody(level, box, ZERO, STEP_DOWN).hitY || obstacles.some((o) => standsOn(box, o));
   // No lifting: someone on its head, or falling toward it from up to `fallBlock` above.
   const loaded = others.some(
     (o) =>
@@ -192,6 +193,8 @@ function intend(level: Level, t: TickTuning, body: Body, bodies: readonly Body[]
 /**
  * One tick of every body: `seats[i]` holding `inputs[i]` (missing: none), each left edge kept within
  * `view`. Bodies with `held[i]` hold still (their input is recorded) but still block the others.
+ * `obstacles` (the gates' solid parts, #70) block every body as tiles do and hold still; a body
+ * standing on one is grounded, but neither assist climbs onto or slides around one.
  *
  * Stacking (#67; design.md → Stacking): each body decides its intent from where every body stands at
  * the start of the tick, then the bodies move one at a time, lowest first (the start y descending,
@@ -207,6 +210,7 @@ export function stepBodies(
   inputs: readonly number[],
   view: Span,
   held: readonly boolean[] = [],
+  obstacles: readonly Box[] = [],
 ): SeatState[] {
   const bodies: Body[] = seats.map((seat, i) => ({
     seat,
@@ -219,8 +223,8 @@ export function stepBodies(
   const out = new Map<Body, SeatState>();
   for (const body of order) {
     const { seat, input, box } = body;
-    const plan = intend(level, t, body, bodies);
-    const others = bodies.filter((o) => o !== body).map((o) => now.get(o) ?? o.box);
+    const plan = intend(level, t, body, bodies, obstacles);
+    const others = [...bodies.filter((o) => o !== body).map((o) => now.get(o) ?? o.box), ...obstacles];
     const carry =
       plan.carrier === undefined ? ZERO : sub((now.get(plan.carrier) ?? plan.carrier.box).x, plan.carrier.box.x);
     const want = add(plan.vx, carry);

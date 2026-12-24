@@ -10,6 +10,10 @@
  * Coordinates are integer pixels, y down, with (0, 0) at the level's top-left corner. Points are a
  * body's top-left corner. The level is `tiles` rows high (exactly the view, `VIEW_ROWS`) and as wide
  * as its rows; its sides and top are walls, its bottom is open (a body that falls out respawns, #73).
+ *
+ * Objects (#70) are plates, buttons and gates; a plate or button links the gates it opens by id, so a
+ * Tiled object with one `object` property per link converts to it directly (ADR-0019). Data only:
+ * the behaviour is in `objects.ts`.
  */
 import { fx } from "./fixed.ts";
 import {
@@ -25,7 +29,7 @@ import {
 } from "./world.ts";
 
 /** The `formatVersion` this build writes; `compileLevel` also reads every older one. */
-export const LEVEL_FORMAT_VERSION = 1;
+export const LEVEL_FORMAT_VERSION = 2;
 
 /** Tile kinds. One-way platforms are left to #278 (design.md → After the MVP). */
 export const TILE = { empty: 0, solid: 1 } as const;
@@ -36,6 +40,9 @@ export const TILE_CHARS: Readonly<Record<string, TileKind>> = { ".": TILE.empty,
 
 /** The longest level or object id. */
 export const MAX_ID = 64;
+
+/** The most objects a level has (the snapshot carries each one's state). */
+export const MAX_OBJECTS = 64;
 
 export interface PointData {
   readonly x: number;
@@ -49,23 +56,48 @@ export interface RectData {
   readonly h: number;
 }
 
-/** A button: held while a player stands on it (behaviour in #70). */
+/**
+ * A plate: on while a body overlaps it (a player standing on it), off otherwise (design.md → Button
+ * and gate: the demo calls it a button). `links` are the ids of the gates it opens, at least one; in
+ * Tiled each is one `object` property of the plate (ADR-0019).
+ */
+export interface PlateData extends RectData {
+  readonly kind: "plate";
+  readonly id: string;
+  readonly links: readonly string[];
+}
+
+/** A button: toggles on or off when a player whose body overlaps it presses `interact`. Links as a plate's. */
 export interface ButtonData extends RectData {
+  readonly kind: "button";
+  readonly id: string;
+  readonly links: readonly string[];
+}
+
+/** A gate: a solid body, open while any plate or button that links it is on. */
+export interface GateData extends RectData {
+  readonly kind: "gate";
+  readonly id: string;
+}
+
+export type ObjectData = PlateData | ButtonData | GateData;
+
+/** `formatVersion` 1's button: held while a player stands on it (version 2's plate). */
+export interface ButtonDataV1 extends RectData {
   readonly kind: "button";
   readonly id: string;
 }
 
-/** A gate: a solid body, open while any of its linked buttons is held (behaviour in #70). */
-export interface GateData extends RectData {
+/** `formatVersion` 1's gate, which listed the buttons that open it. */
+export interface GateDataV1 extends RectData {
   readonly kind: "gate";
   readonly id: string;
-  /** Ids of the buttons that open it; at least one. */
   readonly buttons: readonly string[];
 }
 
-export type ObjectData = ButtonData | GateData;
+export type ObjectDataV1 = ButtonDataV1 | GateDataV1;
 
-/** A level as data, `formatVersion` 1. */
+/** A level as data, `formatVersion` 2. */
 export interface LevelData {
   readonly formatVersion: typeof LEVEL_FORMAT_VERSION;
   readonly id: string;
@@ -76,7 +108,14 @@ export interface LevelData {
   /** More respawn points (design.md → Falling out, respawn and restart). */
   readonly respawns: readonly PointData[];
   readonly exit: RectData;
+  /** At most `MAX_OBJECTS`. */
   readonly objects: readonly ObjectData[];
+}
+
+/** `formatVersion` 1: as version 2, but a gate lists its buttons and a button is held, not toggled. */
+export interface LevelDataV1 extends Omit<LevelData, "formatVersion" | "objects"> {
+  readonly formatVersion: 1;
+  readonly objects: readonly ObjectDataV1[];
 }
 
 /**
@@ -89,23 +128,33 @@ export interface LevelDataV0 {
   readonly grid: readonly (readonly number[])[];
   readonly spawns: readonly PointData[];
   readonly exit: RectData;
-  readonly objects: readonly ObjectData[];
+  readonly objects: readonly ObjectDataV1[];
+}
+
+/** A compiled plate or button: `links` are the ids of the gates it opens. */
+export interface Plate {
+  readonly kind: "plate";
+  readonly id: string;
+  readonly box: Box;
+  readonly links: readonly string[];
 }
 
 export interface Button {
   readonly kind: "button";
   readonly id: string;
   readonly box: Box;
+  readonly links: readonly string[];
 }
 
+/** A compiled gate: `sources` are the indexes in `Level.objects` of the plates and buttons that open it. */
 export interface Gate {
   readonly kind: "gate";
   readonly id: string;
   readonly box: Box;
-  readonly buttons: readonly string[];
+  readonly sources: readonly number[];
 }
 
-export type LevelObject = Button | Gate;
+export type LevelObject = Plate | Button | Gate;
 
 /** A compiled level: what the simulation runs on. */
 export interface Level {
@@ -148,8 +197,38 @@ export function migrateV0(v0: object): Fields {
   return { ...rest, formatVersion: 1, tiles, respawns: [] };
 }
 
+const isButton = (o: unknown): o is Fields => isFields(o) && o["kind"] === "button";
+
+/**
+ * `formatVersion` 1 → 2: a button (held) becomes a plate, and each gate's `buttons` become links on
+ * those plates (in the gates' order). A link to an id that is not a button stays in the gate's
+ * `buttons`, which the v2 checks report as an unknown field; a malformed object passes through for
+ * them to report too.
+ */
+export function migrateV1(v1: object): Fields {
+  const objects: unknown = Reflect.get(v1, "objects");
+  if (!Array.isArray(objects)) return { ...v1, formatVersion: 2 };
+  const links = new Map<unknown, string[]>(objects.filter(isButton).map((o) => [o["id"], []]));
+  const migrated = objects.map((o: unknown): unknown => {
+    if (!isFields(o) || o["kind"] !== "gate" || !Array.isArray(o["buttons"])) return o;
+    const unresolved = o["buttons"].filter((id: unknown) => {
+      const list = links.get(id);
+      if (list === undefined || typeof o["id"] !== "string") return true;
+      list.push(o["id"]);
+      return false;
+    });
+    const { buttons: _, ...gate } = o;
+    return unresolved.length === 0 ? gate : { ...gate, buttons: unresolved };
+  });
+  return {
+    ...v1,
+    formatVersion: 2,
+    objects: migrated.map((o) => (isButton(o) ? { ...o, kind: "plate", links: links.get(o["id"]) ?? [] } : o)),
+  };
+}
+
 /** Migrations by the version they read; each returns the next version. */
-const MIGRATIONS: Readonly<Record<number, (data: object) => Fields>> = { 0: migrateV0 };
+const MIGRATIONS: Readonly<Record<number, (data: object) => Fields>> = { 0: migrateV0, 1: migrateV1 };
 
 /** Brings level data of any known older `formatVersion` to the current one; a problem string if it cannot. */
 export function migrateLevel(data: object): object | string {
@@ -180,9 +259,12 @@ const LEVEL_KEYS = ["formatVersion", "id", "tiles", "spawns", "respawns", "exit"
 const POINT_KEYS = ["x", "y"];
 const RECT_KEYS = ["x", "y", "w", "h"];
 const OBJECT_KEYS: Readonly<Record<ObjectData["kind"], readonly string[]>> = {
-  button: ["kind", "id", ...RECT_KEYS],
-  gate: ["kind", "id", ...RECT_KEYS, "buttons"],
+  plate: ["kind", "id", ...RECT_KEYS, "links"],
+  button: ["kind", "id", ...RECT_KEYS, "links"],
+  gate: ["kind", "id", ...RECT_KEYS],
 };
+const isKind = (value: unknown): value is ObjectData["kind"] =>
+  value === "plate" || value === "button" || value === "gate";
 const isId = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= MAX_ID;
 
@@ -231,8 +313,8 @@ function checkObject(value: unknown, path: string, problems: string[]): ObjectDa
     problems.push(`${path}: an object is { kind, id, x, y, w, h }`);
     return undefined;
   }
-  const { kind, id, buttons } = value;
-  if (kind !== "button" && kind !== "gate") {
+  const { kind, id, links } = value;
+  if (!isKind(kind)) {
     problems.push(`${path}: unknown object kind ${JSON.stringify(kind)}`);
     return undefined;
   }
@@ -243,12 +325,12 @@ function checkObject(value: unknown, path: string, problems: string[]): ObjectDa
   checkKnownKeys(value, OBJECT_KEYS[kind], `${path}: `, problems);
   const rect = checkRect(value, path, problems);
   if (rect === undefined) return undefined;
-  if (kind === "button") return { kind, id, ...rect };
-  if (!Array.isArray(buttons) || buttons.length === 0 || !buttons.every(isId)) {
-    problems.push(`${path}: a gate links a non-empty list of button ids`);
+  if (kind === "gate") return { kind, id, ...rect };
+  if (!Array.isArray(links) || !links.every(isId)) {
+    problems.push(`${path}: links is a list of object ids`);
     return undefined;
   }
-  return { kind, id, buttons: [...buttons], ...rect };
+  return { kind, id, links: [...links], ...rect };
 }
 
 /** Reads the current version's fields; `undefined` after adding problems if any is malformed. */
@@ -271,6 +353,8 @@ function checkFields(data: object, problems: string[]): LevelData | undefined {
     if (isFields(exit)) checkKnownKeys(exit, RECT_KEYS, "exit: ", problems);
   }
   const objectList = checkList(objects, "objects", problems, (v, p) => checkObject(v, p, problems));
+  if (objectList.length > MAX_OBJECTS)
+    problems.push(`objects: ${objectList.length}; a level has at most ${MAX_OBJECTS}`);
   if (problems.length > before || !isId(id) || !Array.isArray(tiles) || exitRect === undefined) return undefined;
   return {
     formatVersion: LEVEL_FORMAT_VERSION,
@@ -378,15 +462,58 @@ function checkObjects(grid: Grid, objects: readonly ObjectData[], problems: stri
       if (overlaps(object, other)) problems.push(`${path}: overlaps objects[${j}] (${other.id})`);
     });
   });
+  checkLinks(objects, byId, problems);
+}
+
+/**
+ * The links: a plate or button links at least one object, each a gate; every gate is linked; and the
+ * links form no cycle. Only gates take links today, so a cycle also links a non-gate; the cycle check
+ * stays general for the kinds that will both take and give a signal (moving platforms, #72).
+ */
+function checkLinks(objects: readonly ObjectData[], byId: ReadonlyMap<string, ObjectData>, problems: string[]): void {
+  const linked = new Set<string>();
   objects.forEach((object, i) => {
-    if (object.kind !== "gate") return;
-    for (const link of object.buttons) {
+    if (object.kind === "gate") return;
+    const path = `objects[${i}] (${object.id})`;
+    if (object.links.length === 0) problems.push(`${path}: links nothing; a ${object.kind} links at least one gate`);
+    for (const link of object.links) {
+      linked.add(link);
       const target = byId.get(link);
-      if (target?.kind !== "button") {
-        problems.push(`objects[${i}] (${object.id}): links ${JSON.stringify(link)}, which is not a button`);
-      }
+      if (target === undefined) problems.push(`${path}: links ${JSON.stringify(link)}, which is not an object`);
+      else if (target.kind !== "gate") problems.push(`${path}: links ${link}, a ${target.kind}, not a gate`);
     }
   });
+  objects.forEach((object, i) => {
+    if (object.kind === "gate" && !linked.has(object.id)) {
+      problems.push(`objects[${i}] (${object.id}): no plate or button links this gate`);
+    }
+  });
+  const cycle = findCycle(objects, byId);
+  if (cycle !== undefined) problems.push(`objects: the links form a cycle: ${cycle.join(" → ")}`);
+}
+
+const linksOf = (object: ObjectData): readonly string[] => (object.kind === "gate" ? [] : object.links);
+
+/** The first cycle of links, as the ids along it with the first repeated at the end; `undefined` when there is none. */
+function findCycle(objects: readonly ObjectData[], byId: ReadonlyMap<string, ObjectData>): string[] | undefined {
+  const done = new Set<string>();
+  const visit = (id: string, path: readonly string[]): string[] | undefined => {
+    const at = path.indexOf(id);
+    if (at >= 0) return [...path.slice(at), id];
+    const object = byId.get(id);
+    if (done.has(id) || object === undefined) return undefined;
+    for (const next of linksOf(object)) {
+      const cycle = visit(next, [...path, id]);
+      if (cycle !== undefined) return cycle;
+    }
+    done.add(id);
+    return undefined;
+  };
+  for (const object of objects) {
+    const cycle = visit(object.id, []);
+    if (cycle !== undefined) return cycle;
+  }
+  return undefined;
 }
 
 function checkLevel(data: LevelData, grid: Grid, problems: string[]): void {
@@ -426,6 +553,10 @@ function checkLevel(data: LevelData, grid: Grid, problems: string[]): void {
 const toPoint = (p: PointData): Point => ({ x: fx(p.x), y: fx(p.y) });
 const toBox = (r: RectData): Box => ({ x: fx(r.x), y: fx(r.y), w: fx(r.w), h: fx(r.h) });
 
+/** The indexes of the objects that link `id`, in level order. */
+const sourcesOf = (objects: readonly ObjectData[], id: string): number[] =>
+  objects.flatMap((o, i) => (linksOf(o).includes(id) ? [i] : []));
+
 /** Checks level data of any known `formatVersion` and compiles it, or lists every problem found. */
 export function compileLevel(data: unknown): CompileResult {
   if (!isFields(data)) return { ok: false, problems: ["a level is an object"] };
@@ -447,9 +578,9 @@ export function compileLevel(data: unknown): CompileResult {
       respawns: [...spawns, ...fields.respawns.map(toPoint)],
       exit: toBox(fields.exit),
       objects: fields.objects.map((o) =>
-        o.kind === "button"
-          ? { kind: o.kind, id: o.id, box: toBox(o) }
-          : { kind: o.kind, id: o.id, box: toBox(o), buttons: o.buttons },
+        o.kind === "gate"
+          ? { kind: o.kind, id: o.id, box: toBox(o), sources: sourcesOf(fields.objects, o.id) }
+          : { kind: o.kind, id: o.id, box: toBox(o), links: o.links },
       ),
     },
   };

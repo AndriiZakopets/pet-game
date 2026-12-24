@@ -7,6 +7,9 @@
 // with `egress-baseline.json`: a change that moves them by more than 5% either way fails until the
 // baseline is updated in the same PR, which states the change.
 //
+// The run plays plates and gates (#70): test-steps has a plate by the spawn points whose gate hangs
+// over the steps, so the snapshots carry objects that change.
+//
 // Counted: the game's own payload (state codec and input codec) and an estimate of the transport's
 // per-packet headers (research 001). Not yet: the sync-realtime framing around the payload (tick,
 // acks, relayed inputs), which #69's second PR moves onto these codecs and measures on the wire.
@@ -87,6 +90,7 @@ function measure(): {
   snapshotMax: Record<string, number>;
   input: number;
   keyframe: number;
+  objects: { kinds: string[]; rose: boolean[]; fell: boolean[] };
 } {
   const level = testSteps();
   const bots = Array.from({ length: MAX_SEATS }, (_, seat) => botInputs(seat + 1, TICKS));
@@ -100,6 +104,14 @@ function measure(): {
     );
     states.push(state);
   }
+  // Which objects' values rose and fell during the run (a plate on and off, a gate opening and closing).
+  const kinds = level.objects.map((o) => o.kind);
+  const rose = kinds.map((_, i) =>
+    states.some((s, t) => t > 0 && (s.objects[i] ?? 0) > (nth(states, t - 1).objects[i] ?? 0)),
+  );
+  const fell = kinds.map((_, i) =>
+    states.some((s, t) => t > 0 && (s.objects[i] ?? 0) < (nth(states, t - 1).objects[i] ?? 0)),
+  );
 
   const snapshot: Record<string, number> = {};
   const snapshotMax: Record<string, number> = {};
@@ -135,6 +147,7 @@ function measure(): {
     snapshotMax,
     input: inputBytes / (frames * MAX_SEATS),
     keyframe: encodeKeyframe(state).length,
+    objects: { kinds, rose, fell },
   };
 }
 
@@ -179,6 +192,15 @@ describe("egress: 8 bots, 60 s on test-steps, 256 Hz ticks, 128 Hz snapshots", (
 
     for (const lag of ACK_LAGS)
       expect(perRoomHour((result.snapshot[lag] ?? Infinity) + HEADER_BYTES, SNAPSHOT_HZ)).toBeLessThanOrEqual(BUDGET);
+  });
+
+  it("plays plates and gates: the plate by the spawn points turns on and off, its gate opens and closes (#70)", () => {
+    const { kinds, rose, fell } = result.objects;
+    const moved = kinds.map(
+      (kind, i) => `${kind} ${rose[i] === true ? "rose" : "-"} ${fell[i] === true ? "fell" : "-"}`,
+    );
+    // test-steps: p1, g1 (beyond the gate as high as the view), p2 by the spawn points and its gate g2.
+    expect(moved.slice(2)).toEqual(["plate rose fell", "gate rose fell"]);
   });
 
   it("stays within 5% of the committed baseline on every channel", () => {
