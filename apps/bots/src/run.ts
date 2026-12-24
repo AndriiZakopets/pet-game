@@ -412,12 +412,17 @@ class Bot<S> {
   }
 }
 
+/** The problem a bot reports when the room runs another simVersion than its game. */
+export const OUTDATED = "is outdated: the room runs another simVersion";
+
 function problemsOf(args: BotArgs, bots: readonly BotSummary[], lobby: boolean): string[] {
   const problems: string[] = [];
   bots.forEach((bot, i) => {
     const name = `bot ${i + 1}`;
     if (bot.seat === null) problems.push(`${name} has no seat`);
-    if (!lobby && bot.snapshots === 0) problems.push(`${name} received no snapshot`);
+    // A room on another simVersion: the client refuses its snapshots, by design (live-compatibility.md rule 3).
+    if (!lobby && bot.status === "outdated") problems.push(`${name} ${OUTDATED}`);
+    else if (!lobby && bot.snapshots === 0) problems.push(`${name} received no snapshot`);
     if (bot.ticksBack > 0) problems.push(`${name} drew ${bot.ticksBack} frames back in time`);
     if (!lobby && args.transport === "webrtc" && bot.transport !== "webrtc")
       problems.push(`${name} has no DataChannel`);

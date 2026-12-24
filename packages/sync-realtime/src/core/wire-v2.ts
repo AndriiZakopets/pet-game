@@ -156,10 +156,14 @@ export function encodeSnapshotV2(message: SnapshotMessage, limits: Limits): Uint
   out.varint(tick);
   out.varint(base === null ? 0 : tick - base);
   out.byte(seats.length);
+  let previousSeat = -1;
   for (const s of seats) {
     const present = s.relayed.filter((bits) => bits !== null);
+    // What the decoder refuses, the encoder never writes: seats below maxSeats, in increasing order.
     if (
-      !isByte(s.seat) ||
+      !Number.isInteger(s.seat) ||
+      s.seat <= previousSeat ||
+      s.seat >= limits.maxSeats ||
       !isByte(s.applied) ||
       s.relayed.length > limits.maxRelayed ||
       !present.every(isByte) ||
@@ -167,6 +171,7 @@ export function encodeSnapshotV2(message: SnapshotMessage, limits: Limits): Uint
     ) {
       throw new RangeError("snapshot seat out of range");
     }
+    previousSeat = s.seat;
     out.byte(s.seat);
     out.byte(s.applied);
     out.varint(s.relayed.length);

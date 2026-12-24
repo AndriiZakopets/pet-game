@@ -60,12 +60,6 @@ export class RoomConnection {
     this.send({ type: "cancelStart" });
   }
 
-  /**
-   * The protocol version the current socket's handshake negotiated (`welcome`), which is also its
-   * game channel version (`RealtimeLink.channelVersion`); the oldest the build speaks before then.
-   */
-  protocol = MIN_PROTOCOL_VERSION;
-
   /** The game channel over this socket, for the game client (`RealtimeLink`). */
   readonly game = {
     sendReliable: (bytes: Uint8Array<ArrayBuffer>): void => {
@@ -119,7 +113,6 @@ export class RoomConnection {
       }
       if (typeof event.data !== "string") return;
       const message: ServerMessage = JSON.parse(event.data);
-      if (message.type === "welcome") this.protocol = message.protocol;
       if (message.type === "rtc") for (const listener of this.signalListeners) listener(message.signal);
       const next = receive(this.state, message);
       if (next.phase === "joined") this.attempts = 0;

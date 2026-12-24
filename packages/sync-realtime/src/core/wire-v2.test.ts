@@ -175,6 +175,31 @@ describe("game channel 2", () => {
     [{ type: "snapshot", tick: 0, seats: [], state: new Uint8Array(MAX_STATE_BYTES + 1) }, 2],
     [{ type: "snapshot", tick: 0, seats: [{ seat: 0, applied: 0, relayed: [1, null] }], state: new Uint8Array() }, 2],
     [{ type: "snapshot", tick: 0, seats: [{ seat: 0, applied: 300, relayed: [] }], state: new Uint8Array() }, 2],
+    [{ type: "snapshot", tick: 0, seats: [{ seat: MAX_SEATS, applied: 0, relayed: [] }], state: new Uint8Array() }, 2],
+    [
+      {
+        type: "snapshot",
+        tick: 0,
+        seats: [
+          { seat: 2, applied: 0, relayed: [] },
+          { seat: 1, applied: 0, relayed: [] },
+        ],
+        state: new Uint8Array(),
+      },
+      2,
+    ],
+    [
+      {
+        type: "snapshot",
+        tick: 0,
+        seats: [
+          { seat: 1, applied: 0, relayed: [] },
+          { seat: 1, applied: 0, relayed: [] },
+        ],
+        state: new Uint8Array(),
+      },
+      2,
+    ],
     [{ type: "ping", clientTime: 0 }, 3],
   ])("refuses to encode %j in version %i", (m, version) => {
     expect(() => encodeGameMessage(m, version)).toThrow(RangeError);
