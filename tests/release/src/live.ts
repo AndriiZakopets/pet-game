@@ -1,13 +1,16 @@
 // Layer 2 of the protocol N-1 compatibility test (ADR-0011 → Protocol N-1 compatibility test), on
 // the same two builds as Form A, after it: pure checks over what `form-a.ts` saw.
 //   1. An A client on B's servers gets `welcome` and plays 30 s.
-//   2. A B client on A's servers plays, or, when B bumped the protocol past what A accepts, ends at
-//      once with A's `reject` (no crash, no hang). The web client's localized message for it is
-//      tested in `apps/web/src/room/state.test.ts` (`live-compatibility.md` rule 3).
+//   2. A B client on A's servers plays, or, when A and B share no protocol version (clients offer N
+//      and N-1), ends at once with A's `reject` (no crash, no hang). The web client's localized
+//      message for it is tested in `apps/web/src/room/state.test.ts` (`live-compatibility.md` rule 3).
+//   In checks 1, 2 and 4, bots whose game runs on the other build's realtime pool, when the builds'
+//   simVersions differ, end `outdated`: they refuse the snapshots and neither crash nor hang.
 //   3. A restores a room snapshot written by B (the manifest rolls back to A while B runs a game).
 //      B restoring one written by A is Form A itself. Across simVersions the game stays on B.
 //   4. The start hand-off works across builds: B standard → A realtime and A standard → B realtime.
 import { negotiateProtocol } from "@pet-game/room-protocol";
+import { OUTDATED } from "@pet-game/bots/run";
 import type { BotRun, LogLine } from "./check.ts";
 
 const MOVED = "room moved to the manifest's build";
@@ -24,6 +27,8 @@ export interface LiveRun {
   /** Check 4: a realtime room started through each standard pool, and the build its record named in the game. */
   readonly crossPool: readonly (BotRun & {
     readonly name: string;
+    /** Whose realtime pool runs the game; the bots are always B's. */
+    readonly realtime: "a" | "b";
     readonly build: string | null;
     readonly expected: string;
   })[];
@@ -66,12 +71,21 @@ function checkRollback(run: LiveRun, moved: LogLine | undefined): string[] {
   return problems;
 }
 
+/** Whether a run's only problems are bots refusing a room on another simVersion (and it has some). */
+const outdatedOnly = (problems: readonly string[]) =>
+  problems.length > 0 && problems.every((p) => /^bot \d+ /.test(p) && p.endsWith(OUTDATED));
+
 /** Every problem layer 2 found; none: N-1 and N work together both ways. */
 export function checkLive(run: LiveRun): string[] {
   const problems: string[] = [];
 
   // 1. An old client on the new servers.
-  if (run.oldClient.exitCode !== 0)
+  if (!run.sameSimVersion) {
+    if (run.oldClient.exitCode === null || !outdatedOnly(run.oldClient.problems))
+      problems.push(
+        `build A's bots on build B (another simVersion) exited with ${String(run.oldClient.exitCode)}, not outdated: ${run.oldClient.problems.join("; ") || "no summary"} (N-1 check 1)`,
+      );
+  } else if (run.oldClient.exitCode !== 0)
     problems.push(
       `build A's bots on build B exited with ${String(run.oldClient.exitCode)}: ${run.oldClient.problems.join("; ") || "no summary"} (N-1 check 1)`,
     );
@@ -79,7 +93,13 @@ export function checkLive(run: LiveRun): string[] {
   // 2. A new client on the old servers: plays while A and B share a version (each speaks its N and
   // N-1, clients offer both), else ends with A's reject.
   const { a, b } = run.protocol;
-  if (negotiateProtocol({ min: Math.max(1, b - 1), max: b }, { min: Math.max(1, a - 1), max: a }) !== null)
+  const shared = negotiateProtocol({ min: Math.max(1, b - 1), max: b }, { min: Math.max(1, a - 1), max: a }) !== null;
+  if (shared && !run.sameSimVersion) {
+    if (!outdatedOnly(run.newClient.problems))
+      problems.push(
+        `build B's bots on build A (another simVersion) did not end outdated: ${run.newClient.problems.join("; ") || "they played"} (N-1 check 2)`,
+      );
+  } else if (shared)
     problems.push(...run.newClient.problems.map((p) => `build B's bots on build A: ${p} (N-1 check 2)`));
   else if (!run.newClient.problems.some((p) => p.includes("rejected protocol-unsupported")))
     problems.push(
@@ -107,7 +127,12 @@ export function checkLive(run: LiveRun): string[] {
 
   // 4. The start hand-off across builds.
   for (const room of run.crossPool) {
-    problems.push(...room.problems.map((p) => `${room.name}: ${p} (N-1 check 4)`));
+    if (room.realtime === "a" && !run.sameSimVersion) {
+      if (!outdatedOnly(room.problems))
+        problems.push(
+          `${room.name} (another simVersion): the bots did not end outdated: ${room.problems.join("; ") || "they played"} (N-1 check 4)`,
+        );
+    } else problems.push(...room.problems.map((p) => `${room.name}: ${p} (N-1 check 4)`));
     if (room.build !== room.expected)
       problems.push(`${room.name}: the game ran on ${String(room.build)}, not ${room.expected} (N-1 check 4)`);
   }
