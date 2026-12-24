@@ -48,6 +48,7 @@ bench(
     levelId: "test-room",
     camera: { x: fx(0) },
     seats: Array.from({ length: MAX_SEATS }, (_, i) => restingSeat(fx(440), fx(248 - 24 * i))),
+    objects: [],
   },
   25_600,
 );

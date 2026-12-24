@@ -53,6 +53,7 @@ Numbers marked *tuned* are set in the task that builds the rule; constants live 
 - A **button** is held down while a player stands on it and released when nobody does. (It is the glossary's *plate*; the demo has no toggle.)
 - A **gate** is a solid body linked to one or more buttons. It is open while **any** linked button is held and closes when none is. It opens and closes over a short time (*tuned*) and never crushes: a closing gate that meets a body stops and waits.
 - A held button therefore pins its holder, and the level makes use of that: buttons stand on both sides of the gate, so each holder can follow once another player holds the other button (see the level).
+- Built in [#70](https://github.com/AndriiZakopets/pet-game/issues/70) (`games/hurtom/core/src/objects.ts`): in the level format the demo's button is a `plate` that links its gate; the core also has the toggle `button` (pressed with `interact`) for later levels. A gate opens and closes in 500 ms, its bottom edge moving while its top stays put. The details the agent decided are under [Decided by the agent](#decided-by-the-agent-owner-to-confirm).
 
 ### Win
 
@@ -120,6 +121,7 @@ Recorded on [#260](https://github.com/AndriiZakopets/pet-game/issues/260) (2026-
 - The level layout: the gate sits on the floor and the ledge beside it, so a rider on the ledge and a carrier on the floor can each hold a button for the other (changed in review of the first outline, which a two-player group could not solve under the stacking rules).
 - Your own body is marked on your screen (a non-colour cue, not for telling others apart).
 - Stacking details ([#67](https://github.com/AndriiZakopets/pet-game/issues/67)): bodies move lowest first, so the result never depends on seat order; a rider across two carriers follows the left one sideways and the slower one down; a tower cannot step up; a jump pressed while loaded is ignored, not buffered, so a carrier does not jump the moment its rider leaves; a rider that jumps off a walking tower keeps only its own sideways speed, not the carrier's; while someone stands on the respawn point, a fallen player (and anyone landing on them) waits below the level (until [#73](https://github.com/AndriiZakopets/pet-game/issues/73)).
+- Button and gate details ([#70](https://github.com/AndriiZakopets/pet-game/issues/70)): a button (plate) is held while a body overlaps its rectangle; a gate takes 500 ms from closed to open or back; it opens by raising its bottom edge, so nothing standing on it moves, and a closing gate stops flush above a body and closes on once the body has left; a body can stand on a gate; links run from the button to the gates it opens; buttons and gates take their tick after the players move, so a gate starts opening on the tick a player steps on its button.
 
 ## After the MVP
 
@@ -129,7 +131,7 @@ What the demo leaves to [#60](https://github.com/AndriiZakopets/pet-game/issues/
 - **Camera:** the edge behaviour in play, zoom, a vertical follow, auto-scroll levels.
 - **Scaling:** how levels adapt to the player count, `minPlayers`/`maxPlayers` per level, solvability proofs per count ([#80](https://github.com/AndriiZakopets/pet-game/issues/80)).
 - **Key and door:** one key or several, passing by touch, dropping on a fall ([#71](https://github.com/AndriiZakopets/pet-game/issues/71)).
-- **Crates** and the number of pushers, whether to show it ([#68](https://github.com/AndriiZakopets/pet-game/issues/68)); **moving platforms**, including ones that need N players ([#72](https://github.com/AndriiZakopets/pet-game/issues/72)); toggle buttons and one-way platforms ([#278](https://github.com/AndriiZakopets/pet-game/issues/278)).
+- **Crates** and the number of pushers, whether to show it ([#68](https://github.com/AndriiZakopets/pet-game/issues/68)); **moving platforms**, including ones that need N players ([#72](https://github.com/AndriiZakopets/pet-game/issues/72)); toggle buttons in levels (the core has them since [#70](https://github.com/AndriiZakopets/pet-game/issues/70)) and one-way platforms ([#278](https://github.com/AndriiZakopets/pet-game/issues/278)).
 - **Respawn and restart:** checkpoints, self-respawn, restart rights beyond the host, a team restart as a mode.
 - **Progression:** level count at launch, level groups, level select, a time limit per level.
 - **Players:** a one-player minimum for practice, bots ([#81](https://github.com/AndriiZakopets/pet-game/issues/81)), quick messages ([#106](https://github.com/AndriiZakopets/pet-game/issues/106)).

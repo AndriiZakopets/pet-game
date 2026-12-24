@@ -5,11 +5,14 @@ import {
   LEVEL_FORMAT_VERSION,
   type LevelData,
   type LevelDataV0,
+  type LevelDataV1,
   MAX_ID,
+  MAX_OBJECTS,
   TILE,
   compileLevel,
   migrateLevel,
   migrateV0,
+  migrateV1,
 } from "./level.ts";
 import { LEVEL_DATA, compileLevels, levelById } from "./levels/index.ts";
 import { MAX_COLS, MAX_SEATS, VIEW_COLS, VIEW_ROWS } from "./world.ts";
@@ -19,16 +22,16 @@ const floor = (cols: number): string[] =>
   Array.from({ length: VIEW_ROWS }, (_, r) => (r === VIEW_ROWS - 1 ? "#" : ".").repeat(cols));
 
 const base: LevelData = {
-  formatVersion: 1,
+  formatVersion: 2,
   id: "base",
   tiles: floor(VIEW_COLS),
   spawns: Array.from({ length: MAX_SEATS }, (_, i) => ({ x: 8 + 32 * i, y: 248 })),
   respawns: [],
   exit: { x: 400, y: 200, w: 64, h: 72 },
   objects: [
-    { kind: "button", id: "b1", x: 300, y: 268, w: 24, h: 4 },
-    { kind: "button", id: "b2", x: 340, y: 268, w: 24, h: 4 },
-    { kind: "gate", id: "g1", x: 380, y: 0, w: 16, h: 272, buttons: ["b1", "b2"] },
+    { kind: "plate", id: "b1", x: 300, y: 268, w: 24, h: 4, links: ["g1"] },
+    { kind: "plate", id: "b2", x: 340, y: 268, w: 24, h: 4, links: ["g1"] },
+    { kind: "gate", id: "g1", x: 380, y: 0, w: 16, h: 272 },
   ],
 };
 
@@ -54,9 +57,27 @@ describe("compileLevel on a valid level", () => {
     expect(level.spawns[1]).toEqual({ x: fx(40), y: fx(248) });
     expect(level.exit).toEqual({ x: fx(400), y: fx(200), w: fx(64), h: fx(72) });
     expect(level.objects).toEqual([
-      { kind: "button", id: "b1", box: { x: fx(300), y: fx(268), w: fx(24), h: fx(4) } },
-      { kind: "button", id: "b2", box: { x: fx(340), y: fx(268), w: fx(24), h: fx(4) } },
-      { kind: "gate", id: "g1", box: { x: fx(380), y: fx(0), w: fx(16), h: fx(272) }, buttons: ["b1", "b2"] },
+      { kind: "plate", id: "b1", box: { x: fx(300), y: fx(268), w: fx(24), h: fx(4) }, links: ["g1"] },
+      { kind: "plate", id: "b2", box: { x: fx(340), y: fx(268), w: fx(24), h: fx(4) }, links: ["g1"] },
+      { kind: "gate", id: "g1", box: { x: fx(380), y: fx(0), w: fx(16), h: fx(272) }, sources: [0, 1] },
+    ]);
+  });
+
+  it("compiles a button and lists a gate's sources in level order, whichever links it", () => {
+    const level = compiled({
+      ...base,
+      objects: [
+        { kind: "gate", id: "g1", x: 380, y: 0, w: 16, h: 100 },
+        { kind: "button", id: "t", x: 300, y: 268, w: 24, h: 4, links: ["g2", "g1"] },
+        { kind: "gate", id: "g2", x: 420, y: 0, w: 16, h: 100 },
+        { kind: "plate", id: "p", x: 340, y: 268, w: 24, h: 4, links: ["g1"] },
+      ],
+    });
+    expect(level.objects.map((o) => (o.kind === "gate" ? o.sources : o.links))).toEqual([
+      [1, 3],
+      ["g2", "g1"],
+      [1],
+      ["g1"],
     ]);
   });
 
@@ -74,8 +95,8 @@ describe("compileLevel on a valid level", () => {
       tiles: floor(MAX_COLS),
       respawns: wide,
       objects: [
-        { kind: "button", id: "y".repeat(MAX_ID), x: 300, y: 268, w: 24, h: 4 },
-        { kind: "gate", id: "g", x: 324, y: 0, w: 16, h: 272, buttons: ["y".repeat(MAX_ID)] },
+        { kind: "plate", id: "y".repeat(MAX_ID), x: 300, y: 268, w: 24, h: 4, links: ["g"] },
+        { kind: "gate", id: "g", x: 324, y: 0, w: 16, h: 272 },
       ],
     });
     expect(level.cols).toBe(MAX_COLS);
@@ -100,7 +121,8 @@ describe("compileLevel on a valid level", () => {
 describe("compileLevel refuses an invalid level and names the problem", () => {
   const row = (r: number, text: string) => base.tiles.map((t, i) => (i === r ? text : t));
   const objects = (...list: unknown[]) => ({ ...base, objects: list });
-  const button = { kind: "button", id: "b1", x: 300, y: 268, w: 24, h: 4 };
+  const button = { kind: "plate", id: "b1", x: 300, y: 268, w: 24, h: 4, links: ["g"] };
+  const gate = { kind: "gate", id: "g", x: 1, y: 1, w: 4, h: 4 };
 
   it.each<[string, unknown, string]>([
     ["no spawn points", { ...base, spawns: [] }, "spawns: no spawn points; a level has 8, one per seat"],
@@ -159,10 +181,15 @@ describe("compileLevel refuses an invalid level and names the problem", () => {
     ["objects that are not a list", { ...base, objects: "none" }, "objects: a list"],
     ["an object that is not an object", objects(7), "objects[0]: an object is { kind, id, x, y, w, h }"],
     ["an unknown object kind", objects({ ...button, kind: "crate" }), 'objects[0]: unknown object kind "crate"'],
+    [
+      "more objects than a level has",
+      objects(...Array.from({ length: MAX_OBJECTS + 1 }, (_, i) => ({ ...gate, id: `g${i}`, x: 1 + 5 * i }))),
+      "objects: 65; a level has at most 64",
+    ],
     ["an object without an id", objects({ ...button, id: 3 }), "objects[0]: id is a string of 1 to 64 characters"],
     [
       "an object without a size",
-      objects({ kind: "button", id: "b", x: 1, y: 1 }),
+      objects({ kind: "gate", id: "b", x: 1, y: 1 }),
       "objects[0]: a rectangle is { x, y, w, h }",
     ],
     ["an object outside the level", objects({ ...button, y: 287 }), "objects[0] (b1): outside the level"],
@@ -173,36 +200,42 @@ describe("compileLevel refuses an invalid level and names the problem", () => {
       "objects[1] (b2): overlaps objects[0] (b1)",
     ],
     ["an id used twice", objects(button, { ...button, x: 100 }), "objects[1] (b1): id is used twice"],
+    ["a plate without links", objects(gate, { ...button, links: [] }), "objects[1] (b1): links nothing"],
+    ["a button without links field", objects(gate, { ...button, kind: "button", links: undefined }), "links is a list"],
+    ["a plate with a bad link", objects(gate, { ...button, links: [5] }), "objects[1]: links is a list of object ids"],
     [
-      "a gate without links",
-      objects({ kind: "gate", id: "g", x: 1, y: 1, w: 4, h: 4, buttons: [] }),
-      "objects[0]: a gate links a non-empty list of button ids",
+      "a plate that links a missing id",
+      objects(gate, { ...button, links: ["b9"] }),
+      'objects[1] (b1): links "b9", which is not an object',
     ],
     [
-      "a gate with a bad link",
-      objects({ kind: "gate", id: "g", x: 1, y: 1, w: 4, h: 4, buttons: [5] }),
-      "a gate links",
+      "a plate that links a plate",
+      objects(gate, button, { ...button, id: "b2", x: 340, links: ["b1"] }),
+      "objects[2] (b2): links b1, a plate, not a gate",
     ],
     [
-      "a gate that links a missing id",
-      objects({ kind: "gate", id: "g", x: 1, y: 1, w: 4, h: 4, buttons: ["b9"] }),
-      'objects[0] (g): links "b9", which is not a button',
+      "a plate that links itself",
+      objects(gate, { ...button, links: ["b1"] }),
+      "objects: the links form a cycle: b1 → b1",
     ],
     [
-      "a gate that links a gate",
+      "links in a cycle",
       objects(
-        { kind: "gate", id: "g", x: 1, y: 1, w: 4, h: 4, buttons: ["h"] },
-        { kind: "gate", id: "h", x: 9, y: 1, w: 4, h: 4, buttons: ["g"] },
+        gate,
+        { ...button, links: ["g", "b2"] },
+        { ...button, kind: "button", id: "b2", x: 340, links: ["b3"] },
+        { ...button, id: "b3", x: 380, links: ["b1"] },
       ),
-      'objects[0] (g): links "h", which is not a button',
+      "objects: the links form a cycle: b1 → b2 → b3 → b1",
     ],
+    ["a gate nothing links", objects(gate), "objects[0] (g): no plate or button links this gate"],
     ["a level that is not an object", [base], "a level is an object"],
     [
       "no formatVersion",
       { ...base, formatVersion: undefined },
-      "formatVersion: undefined is not a known version (0 to 1)",
+      "formatVersion: undefined is not a known version (0 to 2)",
     ],
-    ["a future formatVersion", { ...base, formatVersion: 2 }, "formatVersion: 2 is not a known version"],
+    ["a future formatVersion", { ...base, formatVersion: 3 }, "formatVersion: 3 is not a known version"],
     ["a formatVersion as text", { ...base, formatVersion: "1" }, 'formatVersion: "1" is not a known version'],
   ])("%s", (_, data, problem) => {
     expect(problemsOf(data).some((p) => p.includes(problem))).toBe(true);
@@ -212,12 +245,13 @@ describe("compileLevel refuses an invalid level and names the problem", () => {
     ["a misspelt level field", { ...base, respwans: [] }, 'unknown field "respwans"'],
     ["an unknown point field", { ...base, respawns: [{ x: 200, y: 100, z: 1 }] }, 'respawns[0]: unknown field "z"'],
     ["an unknown exit field", { ...base, exit: { ...base.exit, depth: 1 } }, 'exit: unknown field "depth"'],
-    ["a button with links", objects({ ...button, buttons: ["b1"] }), 'objects[0]: unknown field "buttons"'],
     [
-      "an unknown gate field",
-      objects(button, { kind: "gate", id: "g", x: 1, y: 1, w: 4, h: 4, buttons: ["b1"], open: true }),
-      'objects[1]: unknown field "open"',
+      "a plate with a version 1 field",
+      objects(gate, { ...button, buttons: ["b1"] }),
+      'objects[1]: unknown field "buttons"',
     ],
+    ["an unknown gate field", objects(button, { ...gate, open: true }), 'objects[1]: unknown field "open"'],
+    ["a gate with links", objects(button, { ...gate, links: ["b1"] }), 'objects[1]: unknown field "links"'],
   ])("names %s", (_, data, problem) => {
     expect(problemsOf(data)).toEqual([problem]);
   });
@@ -301,29 +335,83 @@ describe("compileLevel: spawn points in one view (design.md → Camera)", () => 
 });
 
 describe("formatVersion and migration", () => {
+  const v1: LevelDataV1 = {
+    ...base,
+    formatVersion: 1,
+    objects: [
+      { kind: "button", id: "b1", x: 300, y: 268, w: 24, h: 4 },
+      { kind: "button", id: "b2", x: 340, y: 268, w: 24, h: 4 },
+      { kind: "gate", id: "g1", x: 380, y: 0, w: 16, h: 272, buttons: ["b1", "b2"] },
+    ],
+  };
   const v0: LevelDataV0 = {
     formatVersion: 0,
     id: "base",
     grid: base.tiles.map((r) => r.split("").map((c) => (c === "#" ? 1 : 0))),
     spawns: base.spawns,
     exit: base.exit,
-    objects: base.objects,
+    objects: v1.objects,
   };
 
-  it("the current version is 1", () => {
-    expect(LEVEL_FORMAT_VERSION).toBe(1);
+  it("the current version is 2", () => {
+    expect(LEVEL_FORMAT_VERSION).toBe(2);
     expect(migrateLevel(base)).toBe(base);
   });
 
   it("migrates a v0 level to v1 with a pure function", () => {
     const copy = structuredClone(v0);
-    expect(migrateV0(copy)).toEqual(base);
+    expect(migrateV0(copy)).toEqual(v1);
     expect(copy).toEqual(v0);
     expect(migrateLevel(v0)).toEqual(base);
   });
 
-  it("compiles a v0 level to the same level as its v1 form", () => {
+  it("migrates a v1 level to v2: buttons become plates that link the gates which listed them", () => {
+    const copy = structuredClone(v1);
+    expect(migrateV1(copy)).toEqual(base);
+    expect(copy).toEqual(v1);
+    expect(migrateLevel(v1)).toEqual(base);
+  });
+
+  it("compiles v0 and v1 levels to the same level as their v2 form", () => {
     expect(compiled(v0)).toEqual(compiled(base));
+    expect(compiled(v1)).toEqual(compiled(base));
+  });
+
+  it("links a v1 button listed by two gates to both, in the gates' order", () => {
+    const two = migrateV1({
+      ...v1,
+      objects: [
+        { kind: "gate", id: "g2", x: 420, y: 0, w: 16, h: 272, buttons: ["b1"] },
+        { kind: "button", id: "b1", x: 300, y: 268, w: 24, h: 4 },
+        { kind: "gate", id: "g1", x: 380, y: 0, w: 16, h: 272, buttons: ["b1"] },
+      ],
+    });
+    expect(Reflect.get(two, "objects")).toEqual([
+      { kind: "gate", id: "g2", x: 420, y: 0, w: 16, h: 272 },
+      { kind: "plate", id: "b1", x: 300, y: 268, w: 24, h: 4, links: ["g2", "g1"] },
+      { kind: "gate", id: "g1", x: 380, y: 0, w: 16, h: 272 },
+    ]);
+  });
+
+  it("leaves a v1 link to a missing button for the v2 checks to report", () => {
+    const gate = { kind: "gate", id: "g1", x: 380, y: 0, w: 16, h: 272, buttons: ["b1", "b9"] };
+    expect(problemsOf({ ...v1, objects: [v1.objects[0], v1.objects[1], gate] })).toEqual([
+      'objects[2]: unknown field "buttons"',
+    ]);
+    expect(problemsOf({ ...v1, objects: [v1.objects[1], { ...gate, buttons: ["b9"] }] })).toEqual([
+      'objects[1]: unknown field "buttons"',
+    ]);
+  });
+
+  it("passes malformed v1 objects through for the v2 checks to report", () => {
+    expect(problemsOf({ ...v1, objects: "none" })).toEqual(["objects: a list"]);
+    expect(problemsOf({ ...v1, objects: [7, { ...v1.objects[2], buttons: "b1" }] })).toEqual([
+      "objects[0]: an object is { kind, id, x, y, w, h }",
+      'objects[1]: unknown field "buttons"',
+    ]);
+    expect(problemsOf({ ...v1, objects: [v1.objects[0], { ...v1.objects[2], id: 4, buttons: ["b1"] }] })).toEqual([
+      "objects[1]: id is a string of 1 to 64 characters",
+    ]);
   });
 
   it("reports an unknown v0 tile number as an unknown tile kind", () => {

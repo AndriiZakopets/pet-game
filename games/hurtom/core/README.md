@@ -12,9 +12,10 @@ The first game's functional core (the game is Гуртом / Hurtom, id `hurtom`
 | `src/contact.ts` | Bodies against tiles and each other: `moveAmong`, `standsOn` |
 | `src/input.ts` | The input bits: `left`, `right`, `jump`, `interact` |
 | `src/tuning.ts` | Every movement and camera constant in one per-second table (`TUNING`) and its per-tick conversion (`tickTuning`) |
+| `src/objects.ts` | Plates, buttons and gates: their tick (`stepObjects`), the gates' solid parts (`gateBox`, `gateBoxes`) and the cues for the renderer and audio (`objectCues`) |
 | `src/movement.ts` | The bodies' tick (`stepBodies`; `stepBody` for one alone): running, jumping, falling, the jump assists and stacking |
 | `src/camera.ts` | The shared camera: `initCamera`, `stepCamera`, `viewSpan` |
-| `src/sim.ts` | State, `step` (one 256 Hz tick on a level: every body, then the camera), `hashState` |
+| `src/sim.ts` | State, `step` (one 256 Hz tick on a level: every body, then the objects, then the camera), `hashState` |
 | `src/replay.ts` | The replay format, its file encoding and `runReplay` |
 | `src/golden.ts` | Golden replay files: record, read, play and compare |
 | `src/codec/bytes.ts` | The codecs' byte pieces: bounded writer, reader, varints, zigzag, `DecodeError` |
@@ -48,13 +49,13 @@ Simulation numbers are `Fx`: **Q16.16 in a signed 32-bit integer**, so a value `
 
 ## Levels
 
-A level reaches the core as `LevelData`, plain JSON-shaped data with a `formatVersion` (now 1). Levels are drawn in Tiled and converted into this format ([#63](https://github.com/AndriiZakopets/pet-game/issues/63), ADR-0019; the converter is [#292](https://github.com/AndriiZakopets/pet-game/issues/292)); test fixtures in `src/levels/` stay hand-written. `compileLevel(data)` takes it as `unknown`, migrates an older version (`migrateLevel`; version 0 is the first draft layout, kept as the migration example) and returns `{ ok: true, level }` or `{ ok: false, problems }` with every problem it found, each naming its field.
+A level reaches the core as `LevelData`, plain JSON-shaped data with a `formatVersion` (now 2). Levels are drawn in Tiled and converted into this format ([#63](https://github.com/AndriiZakopets/pet-game/issues/63), ADR-0019; the converter is [#292](https://github.com/AndriiZakopets/pet-game/issues/292)); test fixtures in `src/levels/` stay hand-written. `compileLevel(data)` takes it as `unknown`, migrates an older version (`migrateLevel`; version 0 is the first draft layout, version 1 had held buttons listed by their gates) and returns `{ ok: true, level }` or `{ ok: false, problems }` with every problem it found, each naming its field.
 
 - **Coordinates:** whole pixels, y down, (0, 0) at the top-left. A point is a body's top-left corner. Tiles are 16 px, bodies 24 × 24 px, the view 32 × 18 tiles (`src/world.ts`).
 - **`tiles`:** rows top to bottom, one character per tile: `.` empty, `#` solid. Exactly 18 rows (a level is as high as the view) and 32 to 1,024 columns. The sides and top are walls; the bottom is open.
 - **`spawns`:** exactly 8, one per seat, which double as respawn points, all inside one view (from the leftmost body's left edge to the rightmost's right edge at most 512 px), since players cannot leave the camera's view; **`respawns`:** more respawn points. At every camera position one of them must be in view (design.md → Falling out).
 - **`exit`:** the exit zone, a rectangle inside the level.
-- **`objects`:** `button` and `gate` (a gate lists the buttons that open it) as rectangles with unique ids, inside the level, off solid tiles and not overlapping each other. Their behaviour is [#70](https://github.com/AndriiZakopets/pet-game/issues/70).
+- **`objects`:** at most 64, as rectangles with unique ids, inside the level, off solid tiles and not overlapping each other: `plate` (on while a body overlaps it), `button` (toggled by `interact`) and `gate` (a solid body). A plate or button lists in `links` the ids of the gates it opens, at least one; in Tiled each link is one `object` property of the plate or button (ADR-0019). Every gate is linked by something, every link names a gate, and the links form no cycle. The rules are under Plates, buttons and gates below.
 
 A field the format does not know (a misspelt `respwans`, say) is a problem too, at every level of the data.
 
@@ -64,7 +65,7 @@ Collision (`moveBody`) moves a body along x, then y, visiting every tile column 
 
 ## Movement and the camera
 
-Each tick `step` runs every seat's body (`stepBodies`), then the camera (`stepCamera`). The rules are in [design.md → Movement and jump](../../../docs/games/hurtom/design.md#movement-and-jump) and [→ Camera](../../../docs/games/hurtom/design.md#camera); the order inside a body's tick is in the comment at the top of `src/movement.ts`.
+Each tick `step` runs every seat's body (`stepBodies`), then the plates, buttons and gates (`stepObjects`, below), then the camera (`stepCamera`). The rules are in [design.md → Movement and jump](../../../docs/games/hurtom/design.md#movement-and-jump) and [→ Camera](../../../docs/games/hurtom/design.md#camera); the order inside a body's tick is in the comment at the top of `src/movement.ts`.
 
 - **Constants:** only in `TUNING` (`src/tuning.ts`), in px/s, px/s², px and ms; `tickTuning(hz)` converts them once (`TICK_TUNING` at 256 Hz). A test runs a jump at 128 and 256 Hz and finds the apex within 1 px, so a tick-rate change is a `SIM_VERSION` bump and a re-tune.
 - **Timers in state:** a seat's `coyote` and `buffer` count ticks, so a snapshot carries them and every screen agrees.
@@ -72,13 +73,24 @@ Each tick `step` runs every seat's body (`stepBodies`), then the camera (`stepCa
 - **Stacking:** bodies are solid to each other ([design.md → Stacking](../../../docs/games/hurtom/design.md#stacking)). Each body decides its intent from where every body stands at the start of the tick; then they move one at a time, lowest first (y descending, then x ascending), each against the tiles and the others where they stand by then, so no two bodies ever overlap. Two bodies cannot tie on that order, so the result does not depend on the order of the seats (a property test permutes them). A body whose feet are exactly on another's head, sharing some width, is its rider: it is carried by its carrier's sideways move and falls with it, from the positions alone, so the state has no support fields.
 - **Falling out:** until [#73](https://github.com/AndriiZakopets/pet-game/issues/73), a body far below the level is put back on the in-view respawn point nearest the camera's centre (`respawnPoint`); while a body stands on that point it waits, held still (and so does a body that lands on a waiting body), so a respawn never overlaps a body.
 
+## Plates, buttons and gates
+
+The rules are in [design.md → Button and gate](../../../docs/games/hurtom/design.md#button-and-gate); the order inside their tick is in the comment at the top of `src/objects.ts`.
+
+- **State:** `state.objects[i]` belongs to `level.objects[i]`: a plate or button is 1 while on, 0 while off; a gate holds how far open it is in ticks, 0 to `TICK_TUNING.gateTicks` (`gateMs`, 500 ms). The snapshot carries it and `hashState` covers it.
+- **Tick:** after the bodies move (and respawn), a plate is on while any body overlaps it; a button toggles once when any seat whose body overlaps it presses `interact`; a gate moves one tick toward open while any plate or button linked to it is on, toward closed otherwise. No rule reads a seat's index, so the result does not depend on seat order (a property test permutes the seats).
+- **Solid parts:** a gate keeps its top edge and moves its bottom edge, so its solid part is its top `h - ⌊h × opening / gateTicks⌋` px (`gateBox`). Bodies collide with the solid parts as they stand at the start of the tick (`stepBodies`' `obstacles`) and can stand on one; step-up and corner correction do not apply to them.
+- **Never crushes:** a closing step that would overlap a body is not taken, so the gate waits flush above the body and closes on once it has left; no body ever overlaps a gate (a property test).
+- **Cues:** `objectCues(level, before, after, gateTicks)` lists what happened between two consecutive states: a plate or button `on` / `off`, a gate `opening` / `closing` (its sources changed) and `open` / `closed` (it got there). It reads the states alone, so a client derives the cues from the snapshots it plays. A cue for a gate stopped by a body needs a third state and is left to the renderer and audio tasks.
+- **Crates** ([#68](https://github.com/AndriiZakopets/pet-game/issues/68)) press plates once they are bodies.
+
 ## Wire codecs
 
 What the game sends between client and server ([engineering.md → Netcode](../../../docs/standards/engineering.md#netcode-summary): compact binary, delta against the last acknowledged state, at most 0.5 GB per 8-player room-hour). Both decoders take any bytes and return `{ ok: true, value }` or `{ ok: false, error }` with a `DecodeError` (`too-long`, `truncated`, `trailing`, `version`, `malformed`, `range`, `base`); they never throw and refuse bytes longer than the format's largest message before reading them. Every message has one encoding, so a decoded message re-encodes to the same bytes (fuzzed with fast-check in `src/codec/*.test.ts`).
 
 - **Input codec** (`src/codec/input.ts`): one message per display frame: the codec version, the first tick, the count (1 to 64) and the 4-bit inputs two to a byte, at most `MAX_INPUT_BYTES` (39).
-- **Snapshot codec** (`src/codec/snapshot.ts`): a keyframe (the whole state; also the room snapshot's bytes, `migrateSnapshot`), or a delta against a base state the caller names. A delta carries the gap in ticks, a change mask over the camera and the seats and, per changed seat, a field mask and each field's difference from its prediction. Values are exact, never rounded: the client re-simulates from the snapshot and its state hash must match. The layout is in the comment at the top of the file.
-- **Egress:** `src/codec/egress.test.ts` plays 8 scripted bots for 60 s on `test-steps` with snapshots at 128 Hz (every second tick; owner, 2026-12-13, [design.md → Owner decisions](../../../docs/games/hurtom/design.md#owner-decisions)), counts the bytes per channel, projects them to a room-hour, prints a table (and writes it to the CI job summary) and fails when the snapshots with their estimated transport headers (93 B a packet) pass 0.5 GB per room-hour or a channel moves more than 5% either way from `egress-baseline.json`. A change that moves them updates the baseline and states the change in its PR. The `sync-realtime` framing is not counted until the kit carries these codecs (#69's second PR).
+- **Snapshot codec** (`src/codec/snapshot.ts`): a keyframe (the whole state; also the room snapshot's bytes, `migrateSnapshot`), or a delta against a base state the caller names. A delta carries the gap in ticks, a change mask over the camera, the seats and the objects, per changed seat a field mask and each field's difference from its prediction, and the changed objects with their differences. Values are exact, never rounded: the client re-simulates from the snapshot and its state hash must match. The layout is in the comment at the top of the file.
+- **Egress:** `src/codec/egress.test.ts` plays 8 scripted bots for 60 s on `test-steps` (whose plate by the spawn points they press, so its gate opens and closes: the test checks it) with snapshots at 128 Hz (every second tick; owner, 2026-12-13, [design.md → Owner decisions](../../../docs/games/hurtom/design.md#owner-decisions)), counts the bytes per channel, projects them to a room-hour, prints a table (and writes it to the CI job summary) and fails when the snapshots with their estimated transport headers (93 B a packet) pass 0.5 GB per room-hour or a channel moves more than 5% either way from `egress-baseline.json`. A change that moves them updates the baseline and states the change in its PR. The `sync-realtime` framing is not counted until the kit carries these codecs (#69's second PR).
 
 ### How a mechanic adds state without breaking N-1
 
