@@ -45,7 +45,8 @@ export function realtimeGame<S>(game: RealtimeGame<S>, options: RealtimeGameOpti
     const room = startRealtimeRoom({
       game,
       config: options.config,
-      broadcast: output.broadcast,
+      // The kit's connection is the room server's client: its protocol is its game channel version.
+      sendEach: (encode) => output.sendEach((to) => encode({ id: to.id, version: to.protocol })),
       onTick: (ms) => {
         if (ticks.length < MAX_TICK_SAMPLES) ticks.push(ms);
       },
@@ -56,7 +57,9 @@ export function realtimeGame<S>(game: RealtimeGame<S>, options: RealtimeGameOpti
       welcome,
       resumed: resume !== undefined,
       setSeats: (seats) => room.setSeats(seats),
-      receive: (seat, bytes, reply) => room.receive(seat, bytes, reply),
+      receive: (client, seat, bytes, reply) =>
+        room.receive({ id: client.id, version: client.protocol }, seat, bytes, reply),
+      disconnect: (connection) => room.disconnect(connection),
       freezeAtSafePoint: async () => {
         const at = await room.freezeAtSafePoint();
         if (at === null) return null;

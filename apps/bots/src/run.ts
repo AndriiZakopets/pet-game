@@ -3,7 +3,13 @@
 // pool, and press random buttons through the `sync-realtime` client, over a WebRTC DataChannel
 // (node-datachannel's polyfill) or the WebSocket. The summary says what each bot saw. With a
 // room code the bots join a room a person made instead, so the person can play or watch them.
-import { type CreateRoomResponse, PROTOCOL_VERSION, type RoomView, type ServerMessage } from "@pet-game/room-protocol";
+import {
+  type CreateRoomResponse,
+  MIN_PROTOCOL_VERSION,
+  PROTOCOL_VERSION,
+  type RoomView,
+  type ServerMessage,
+} from "@pet-game/room-protocol";
 import { type RealtimeGame, decodeGameMessage } from "@pet-game/sync-realtime";
 import { type PeerConnectionLike, RealtimeClient } from "@pet-game/sync-realtime/client";
 import { RTCPeerConnection } from "node-datachannel/polyfill";
@@ -168,6 +174,8 @@ class Bot<S> {
   lastMove: { openMs: number | null; welcomeMs: number | null; resumedMs: number | null } | null = null;
   url: string | null = null;
   simVersion: number | null = null;
+  /** The protocol version the current socket negotiated: also the game channel version. */
+  protocol = MIN_PROTOCOL_VERSION;
   readonly gameMoves: { before: SeenTick | null; firstTickAfter: number | null }[] = [];
   /** The last snapshot's tick and state hash, read from the WebSocket's binary frames. */
   private lastSeen: SeenTick | null = null;
@@ -222,7 +230,7 @@ class Bot<S> {
     this.socket = socket;
     socket.addEventListener("open", () => {
       this.stepOfMove("openMs");
-      this.send({ type: "hello", protocol: { min: PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "bots" });
+      this.send({ type: "hello", protocol: { min: MIN_PROTOCOL_VERSION, max: PROTOCOL_VERSION }, build: "bots" });
     });
     socket.addEventListener("message", (event) => {
       if (event.data instanceof ArrayBuffer) {
@@ -245,6 +253,7 @@ class Bot<S> {
   private onControl(message: unknown): void {
     if (!isServerMessage(message)) return;
     if (message.type === "welcome") {
+      this.protocol = message.protocol;
       this.stepOfMove("welcomeMs");
       this.send({
         type: "join",
@@ -297,6 +306,8 @@ class Bot<S> {
       this.client = new RealtimeClient({
         game: this.game,
         config: message.config,
+        channelVersion: this.protocol,
+        simVersion: message.simVersion,
         seat: this.seat,
         sendReliable: (bytes) => {
           if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(bytes);
@@ -321,7 +332,7 @@ class Bot<S> {
 
   /** Reads a netcode snapshot's tick and state hash off a binary frame (the WebSocket transport). */
   private see(bytes: Uint8Array): void {
-    const message = decodeGameMessage(bytes);
+    const message = decodeGameMessage(bytes, this.protocol);
     if (message?.type !== "snapshot") return;
     const state = this.game.decodeState(message.state);
     if (state === null) return;
@@ -401,12 +412,17 @@ class Bot<S> {
   }
 }
 
+/** The problem a bot reports when the room runs another simVersion than its game. */
+export const OUTDATED = "is outdated: the room runs another simVersion";
+
 function problemsOf(args: BotArgs, bots: readonly BotSummary[], lobby: boolean): string[] {
   const problems: string[] = [];
   bots.forEach((bot, i) => {
     const name = `bot ${i + 1}`;
     if (bot.seat === null) problems.push(`${name} has no seat`);
-    if (!lobby && bot.snapshots === 0) problems.push(`${name} received no snapshot`);
+    // A room on another simVersion: the client refuses its snapshots, by design (live-compatibility.md rule 3).
+    if (!lobby && bot.status === "outdated") problems.push(`${name} ${OUTDATED}`);
+    else if (!lobby && bot.snapshots === 0) problems.push(`${name} received no snapshot`);
     if (bot.ticksBack > 0) problems.push(`${name} drew ${bot.ticksBack} frames back in time`);
     if (!lobby && args.transport === "webrtc" && bot.transport !== "webrtc")
       problems.push(`${name} has no DataChannel`);

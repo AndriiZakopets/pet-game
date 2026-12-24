@@ -541,7 +541,7 @@ async function main(): Promise<number> {
     ]);
 
     // N-1 check 4: the start hand-off from each build's standard pool to the other's realtime pool.
-    const crossPool: (BotRun & { name: string; build: string | null; expected: string })[] = [];
+    const crossPool: (BotRun & { name: string; realtime: "a" | "b"; build: string | null; expected: string })[] = [];
     for (const [name, from, to, ready] of [
       [
         "B standard → A realtime",
@@ -571,7 +571,13 @@ async function main(): Promise<number> {
       ).catch((error: unknown) => failedRun({ status: "rejected", reason: error }, ""));
       const build = crossRun.room === "" ? null : ((await store.get(crossRun.room))?.location.build ?? null);
       log(`${name}: room ${crossRun.room} ran on ${String(build)}`);
-      crossPool.push({ name, ...botRun(crossRun), build, expected: to.build });
+      crossPool.push({
+        name,
+        ...botRun(crossRun),
+        realtime: to === releases.a.realtime ? "a" : "b",
+        build,
+        expected: to.build,
+      });
     }
     await sleep(500);
 

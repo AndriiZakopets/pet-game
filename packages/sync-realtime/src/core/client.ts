@@ -61,6 +61,9 @@ export function receiveSnapshot<S>(
   snapshot: SnapshotMessage,
 ): ClientModel<S> {
   if (model.base !== null && snapshot.tick <= model.base.tick) return model;
+  // A delta needs the game's delta codec, which the kit takes in #69's second part; until then a
+  // server sends only keyframes, so a delta here is not one this client can read.
+  if (snapshot.base !== undefined) return model;
   const state = game.decodeState(snapshot.state);
   if (state === null) return model;
   const known = prune(model.known, snapshot.tick);

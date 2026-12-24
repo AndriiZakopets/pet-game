@@ -36,6 +36,7 @@ import {
   type ClientMessage,
   type CreateRoomResponse,
   type ErrorReason,
+  MIN_PROTOCOL_VERSION,
   type RemovedReason,
   type RtcSignal,
   type ServerMessage,
@@ -51,7 +52,7 @@ import { LIMITS, type Limits } from "./limits.ts";
 import { type Logger, throttle } from "./log.ts";
 import { type GameMinute, METRICS_INTERVAL_MS, METRICS_MESSAGE, addSamples, metricsLines } from "./metrics.ts";
 import { createRoomRequestSchema, parseClientMessage } from "./protocol-schema.ts";
-import type { DatagramPeer, DatagramTransport, GameRuntime, RealtimePool, RunningGame } from "./ports.ts";
+import type { DatagramPeer, DatagramTransport, GameOutput, GameRuntime, RealtimePool, RunningGame } from "./ports.ts";
 import { httpRealtimePool } from "./realtime-pool.ts";
 import {
   type RoomSnapshot,
@@ -140,6 +141,8 @@ export interface RoomServer {
 
 /** One client's WebSocket and what the server knows about it. */
 interface ClientConnection {
+  /** Unique in this process, for the running game's per-connection state (`GameClient`). */
+  readonly id: number;
   readonly connection: Connection;
   readonly ipHash: string;
   protocol: number | null;
@@ -268,6 +271,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   const createdOf = new Map<string, number>();
   const connectionsPerIp = new Map<string, number>();
   let failedLookups: WindowCount | undefined;
+  /** The last `ClientConnection.id` given out. */
+  let nextConnectionId = 0;
   /** From the release manifest: whether this process drains, where its rooms go, the hand-off target. */
   let draining = false;
   let drainTarget: Release | null = null;
@@ -409,7 +414,10 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       const client = live.connections.get(effect.playerId);
       live.connections.delete(effect.playerId);
       live.dropped.delete(effect.playerId); // no longer a member: a later join is a new one
-      if (client !== undefined) detach(client, effect.reason);
+      if (client !== undefined) {
+        live.game?.disconnect?.(client.id);
+        detach(client, effect.reason);
+      }
     }
     for (const effect of effects) {
       if (effect.type === "persist") persist(live);
@@ -514,9 +522,12 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
 
   function startGame(live: LiveRoom, from?: RoomSnapshot): void {
     if (live.game !== null || options.runtime === undefined) return;
-    const output = {
-      broadcast: (bytes: Uint8Array) => {
-        for (const client of live.connections.values()) sendGame(client, bytes);
+    const output: GameOutput = {
+      sendEach: (encode) => {
+        for (const client of live.connections.values()) {
+          const bytes = encode({ id: client.id, protocol: client.protocol ?? MIN_PROTOCOL_VERSION });
+          if (bytes !== null) sendGame(client, bytes);
+        }
       },
     };
     live.game = options.runtime.start(live.room.gameId, output, from);
@@ -864,7 +875,10 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     }
     // A second tab of the same browser identity takes the member over (ADR-0017).
     const previous = live.connections.get(playerId);
-    if (previous !== undefined) detach(previous, "replaced");
+    if (previous !== undefined) {
+      live.game?.disconnect?.(previous.id);
+      detach(previous, "replaced");
+    }
     live.room = outcome.room;
     client.member = { code: live.room.code, playerId };
     live.connections.set(playerId, client);
@@ -931,7 +945,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     if (member === null || live?.game == null) return;
     activityOf(live.room.gameId).messages += 1;
     const seat = live.room.members.find((m) => m.playerId === member.playerId)?.seat ?? null;
-    const dropped = live.game.receive(seat, bytes, reply);
+    const from = { id: client.id, protocol: client.protocol ?? MIN_PROTOCOL_VERSION };
+    const dropped = live.game.receive(from, seat, bytes, reply);
     // A summary only, never the payload (security-privacy.md → Server authority 2).
     if (dropped !== null && logOnce(`game-invalid:${client.ipHash}`))
       logger.log("WARNING", "invalid game message dropped", { roomId: live.room.code, reason: dropped });
@@ -965,6 +980,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     const ipHash = hashIp(clientIp(request, options.trustProxy));
     connectionsPerIp.set(ipHash, (connectionsPerIp.get(ipHash) ?? 0) + 1);
     const client: ClientConnection = {
+      id: (nextConnectionId += 1),
       connection,
       ipHash,
       protocol: null,
@@ -1005,6 +1021,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       const live = rooms.get(member.code);
       if (live === undefined || live.connections.get(member.playerId) !== client) return;
       live.connections.delete(member.playerId);
+      live.game?.disconnect?.(client.id);
       live.dropped.add(member.playerId);
       apply(live, { type: "disconnect", playerId: member.playerId, now: now() });
     });
