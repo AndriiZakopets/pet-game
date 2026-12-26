@@ -128,15 +128,13 @@ test("the home page is usable keyboard-only with a visible focus indicator", asy
   const englishButton = page.getByRole("button", { name: en["platform.locale.label"] });
   await expect(englishButton).toBeFocused();
 
-  // Tab moves through the room controls (#138), then leaves the page: no keyboard trap. The footer
-  // has nothing to focus, so the Join button is the last stop in every browser.
+  // Tab moves through the catalog and the room code form (#138, #259), then leaves the page: no
+  // keyboard trap. The footer has nothing to focus, so the Join button is the last stop in every
+  // browser.
+  const gameLink = page.getByRole("link", { name: "Hurtom" });
+  await expect(gameLink).toBeVisible();
   const joinButton = page.getByRole("button", { name: en["platform.play.join"] });
-  for (const control of [
-    page.getByLabel(en["platform.play.nickname"]),
-    page.getByRole("button", { name: en["platform.play.create"] }),
-    page.getByLabel(en["platform.play.code"]),
-    joinButton,
-  ]) {
+  for (const control of [gameLink, page.getByLabel(en["platform.play.code"]), joinButton]) {
     await page.keyboard.press("Tab");
     await expect(control).toBeFocused();
     await expectVisibleFocus(page);
