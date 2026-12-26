@@ -36,7 +36,7 @@ const level: LevelData = {
   ],
   "respawns": [
     { "x": 416, "y": 248 },
-    { "x": 800, "y": 248 }
+    { "x": 560, "y": 248 }
   ],
   "exit": { "x": 832, "y": 208, "w": 208, "h": 64 },
   "objects": [

@@ -188,19 +188,16 @@ describe("the demo level's layout (design.md → Demo level)", () => {
     }
   });
 
-  it("respawns a player on the floor at every camera position, never on the shelf or in the gate", () => {
-    const end = level.cols * TILE_PX - VIEW_WIDTH_PX;
-    const sides = new Set<string>();
-    for (let cam = 0; cam <= end; cam += 4) {
-      const point = respawnPoint(level, { x: fx(cam) });
+  it("puts every spawn and respawn point on the floor left of the gate, so a fall never takes anyone past it", () => {
+    for (const point of level.respawns) {
       expect(px(point.y)).toBe(STAND);
       const col = Math.floor(px(point.x) / TILE_PX);
       expect([tile(col, level.rows - 1), tile(col + 1, level.rows - 1)]).toEqual([1, 1]);
-      expect(overlaps(bodyBox(point), gate.box)).toBe(false);
-      sides.add(px(point.x) < GATE_LEFT ? "near" : "far");
+      expect(px(point.x) + BODY_PX, `point at ${px(point.x)}`).toBeLessThanOrEqual(GATE_LEFT);
     }
-    // Beyond the gate once the camera is there, so a player who falls joins the group that passed.
-    expect([...sides]).toEqual(["near", "far"]);
+    // The camera's last positions pick the point under the shelf, past the pit.
+    const end = level.cols * TILE_PX - VIEW_WIDTH_PX;
+    expect(px(respawnPoint(level, { x: fx(end) }).x)).toBe(560);
   });
 });
 
@@ -247,8 +244,8 @@ describe("one player alone cannot finish the demo level", () => {
       for (let t = 0; t < 40 * 256; t++) {
         if (next() < 4 / 256) input = choices[Math.floor(next() * choices.length)] ?? 0;
         s = step(level, s, [input]);
-        expect(s.objects[2]).toBe(0);
-        if (s.objects[1] !== 0 || x(s, 0) + BODY_PX > GATE_LEFT) throw new Error(`seed ${seed}, tick ${t + 1}`);
+        if (s.objects.some((o) => o !== 0) || x(s, 0) + BODY_PX > GATE_LEFT)
+          throw new Error(`seed ${seed}, tick ${t + 1}`);
       }
       expect(s.doneTick).toBe(0);
     }
@@ -258,6 +255,7 @@ describe("one player alone cannot finish the demo level", () => {
     ["standing at the plate's far end", holding(button1).hi, right],
     ["running from its near end", holding(button1).lo, right],
     ["jumping off it", holding(button1).hi, right | jump],
+    ["jumping off it at a run from its near end", holding(button1).lo, right | jump],
   ])("the holder of button 1 cannot run through the closing gate: %s", (_, start, input) => {
     let s = placed(
       [
@@ -272,6 +270,69 @@ describe("one player alone cannot finish the demo level", () => {
     }
     expect(s.objects).toEqual([0, 0, 0]);
     expect(y(s, 0)).toBe(STAND);
+  });
+});
+
+describe("a fall never opens the way past the gate", () => {
+  it("a player who falls while the other waits at the closed gate respawns before it, and the gate stays shut", () => {
+    let s = placed([
+      [420, STAND],
+      [GATE_LEFT - BODY_PX, STAND],
+    ]);
+    s = drive(s, [[hold(left, 200)], [hold(right, 200)]], 200);
+    expect(s.seats[0]?.fallen).toBeGreaterThan(0);
+    for (let t = 0; t < 2048; t++) {
+      // Both push right: the fallen player respawns and walks to the gate too.
+      s = step(level, s, [right, right]);
+      if (s.objects.some((o) => o !== 0) || [0, 1].some((i) => x(s, i) + BODY_PX > GATE_LEFT)) {
+        throw new Error(`tick ${t + 1}: ${JSON.stringify(s.objects)}`);
+      }
+    }
+    expect([s.seats[0]?.respawns, s.seats[0]?.fallen]).toEqual([1, 0]);
+  });
+
+  it("the holder of button 1 who jumps into the pit while the other is past the gate respawns before it", () => {
+    let s = placed(
+      [
+        [holding(button1).lo, SHELF_TOP - BODY_PX],
+        [GATE_RIGHT, STAND],
+      ],
+      [1, GATE_TICKS, 0],
+    );
+    // Down from the shelf's left end and into the pit, while the other waits just past the gate, off
+    // button 2 (from the exit the camera would not let the holder reach the pit).
+    s = drive(s, [[when(left, (n) => (n.seats[0]?.fallen ?? 0) > 0)], []], 1000);
+    s = drive(s, [[], []], TICK_TUNING.respawnTicks + 2);
+    expect([s.seats[0]?.respawns, x(s, 0) + BODY_PX <= GATE_LEFT]).toEqual([1, true]);
+    s = drive(s, [[hold(right, 1024)], []], 1024);
+    expect(s.objects).toEqual([0, 0, 0]);
+    expect(x(s, 0) + BODY_PX).toBeLessThanOrEqual(GATE_LEFT);
+  });
+
+  it("two players who never stand on each other's head never open the gate in 24 runs of random play", () => {
+    const choices = [right, right, right | jump, right | jump, jump, left, left | jump, 0];
+    let played = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const next = random(1000 + seed);
+      let s = initState(level, 2);
+      const inputs = [0, 0];
+      for (let t = 0; t < 40 * 256; t++) {
+        for (const i of [0, 1]) if (next() < 4 / 256) inputs[i] = choices[Math.floor(next() * choices.length)] ?? 0;
+        s = step(level, s, inputs);
+        // From the first tick one stands on the other, the rest of the run could use a carrier: stop it there.
+        const [a, b] = s.seats;
+        if (a !== undefined && b !== undefined && a.fallen === 0 && b.fallen === 0) {
+          const stacked = Math.abs(px(a.y) - px(b.y)) === BODY_PX && Math.abs(px(a.x) - px(b.x)) < BODY_PX;
+          if (stacked) break;
+        }
+        played++;
+        if (s.objects.some((o) => o !== 0) || [0, 1].some((i) => x(s, i) + BODY_PX > GATE_LEFT)) {
+          throw new Error(`seed ${seed}, tick ${t + 1}`);
+        }
+      }
+    }
+    // The runs stop at the first stack, but cover a fair amount of play.
+    expect(played).toBeGreaterThan(24 * 256 * 5);
   });
 });
 
@@ -320,7 +381,7 @@ describe("the demo level stays finishable without a restart", () => {
     expect(end.doneTick).toBeGreaterThan(0);
   });
 
-  it("a player who falls into the pit after the other passed the gate respawns beyond it", () => {
+  it("a player who falls into the pit after the other passed the gate respawns before it and is let in through button 2", () => {
     const s = placed([
       [420, STAND],
       [720, STAND],
@@ -328,9 +389,29 @@ describe("the demo level stays finishable without a restart", () => {
     let fell = drive(s, [[hold(left, 200)], []], 200);
     expect(fell.seats[0]?.fallen).toBeGreaterThan(0);
     fell = drive(fell, [[], []], TICK_TUNING.respawnTicks + 2);
-    expect([x(fell, 0), fell.seats[0]?.respawns]).toEqual([800, 1]);
-    const end = drive(fell, [[hold(right, 600)], [hold(right, 600)]], 1000);
+    expect([x(fell, 0), fell.seats[0]?.respawns]).toEqual([560, 1]);
+    const end = drive(
+      fell,
+      [
+        [when(right, (n) => x(n, 0) >= 690), hop, hold(right, 600)],
+        [when(right, (n) => x(n, 1) >= 744), when(0, (n) => x(n, 0) >= 780), hold(right, 600)],
+      ],
+      3000,
+    );
     expect(end.doneTick).toBeGreaterThan(0);
+  });
+
+  it("eight players queued at the closed gate leave the respawn point free once the queue moves up", () => {
+    // Seven push against the gate in a row back from it; the eighth falls into the pit.
+    const queue = [680, 656, 632, 608, 584, 560, 536].map((bx) => [bx, STAND] as const);
+    let s = placed([[420, STAND], ...queue]);
+    s = drive(s, [[hold(left, 200)], ...queue.map(() => [hold(right, 200)])], 200);
+    s = drive(s, [[], ...queue.map(() => [hold(right, 400)])], TICK_TUNING.respawnTicks + 100);
+    // The two at the back stand on the point and keep the player waiting.
+    expect(s.seats[0]?.fallen).toBeGreaterThan(TICK_TUNING.respawnTicks);
+    // They step back left past it, and the player respawns.
+    s = drive(s, [[], [], [], [], [], [], [hold(left, 80)], [hold(left, 80)]], 82);
+    expect([s.seats[0]?.fallen, x(s, 0)]).toEqual([0, 560]);
   });
 
   it("the holder of button 1 and a player at the far edge of the view: both can still finish", () => {
@@ -353,7 +434,7 @@ describe("the demo level stays finishable without a restart", () => {
     expect(end.doneTick).toBeGreaterThan(0);
   });
 
-  it("a tower of four walked under the shelf does not jam: the top falls off and everyone walks out", () => {
+  it("a tower of four walked under the shelf does not jam: the top is knocked off and everyone walks out", () => {
     const at = SHELF.left - BODY_PX - 4;
     let s = placed([
       [at, STAND],
@@ -363,6 +444,9 @@ describe("the demo level stays finishable without a restart", () => {
     ]);
     s = drive(s, [[hold(right, 300)], [], [], []], 300);
     expect(s.seats.map((seat) => seat.fallen)).toEqual([0, 0, 0, 0]);
+    // The shelf stops the top body; the three below it carry on under the shelf, and the top one is no longer on them.
+    expect(x(s, 1) - x(s, 3)).toBeGreaterThan(BODY_PX);
+    expect(x(s, 1) + BODY_PX).toBeGreaterThan(SHELF.left);
     s = drive(s, [[hold(left, 500)], [hold(left, 500)], [hold(left, 500)], [hold(left, 500)]], 500);
     for (let seat = 0; seat < 4; seat++) expect(x(s, seat) + BODY_PX).toBeLessThanOrEqual(SHELF.left);
   });
