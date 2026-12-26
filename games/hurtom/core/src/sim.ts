@@ -3,8 +3,9 @@
  *
  * Each tick every seat's body runs, jumps and falls (`movement.ts`, #66) against the level's solid
  * tiles (`collide.ts`, #65), held inside the shared camera's view, and then the camera follows the
- * bodies (`camera.ts`). Bodies are solid to each other and stack (#67); they still pass through
- * objects: gates (#70) and respawn (#73) follow. Each change to what a replay plays to bumps `SIM_VERSION`
+ * bodies (`camera.ts`). Bodies are solid to each other and stack (#67) and to the gates' solid
+ * parts; after the bodies, plates, buttons and gates take their tick (`objects.ts`, #70). Respawn
+ * (#73) follows. Each change to what a replay plays to bumps `SIM_VERSION`
  * and re-records the goldens (README.md → When the simulation changes).
  */
 import { type Camera, initCamera, stepCamera, viewSpan } from "./camera.ts";
@@ -13,6 +14,7 @@ import { INPUT_MASK } from "./input.ts";
 import type { Level } from "./level.ts";
 import { overlaps, standsOn } from "./contact.ts";
 import { type SeatState, bodyBox, restingSeat, stepBodies } from "./movement.ts";
+import { gateBoxes, initObjects, stepObjects } from "./objects.ts";
 import { tickTuning } from "./tuning.ts";
 import { BODY_PX, type Point, TILE_PX, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from "./world.ts";
 
@@ -22,7 +24,7 @@ export type { SeatState } from "./movement.ts";
 export type { Camera } from "./camera.ts";
 
 /** The version of the simulation rules; a replay plays only on the version it was recorded for. */
-export const SIM_VERSION = 4;
+export const SIM_VERSION = 5;
 /** Fixed tick rate (ADR-0005). */
 export const TICK_HZ = 256;
 /** The constants of `tuning.ts` per tick at `TICK_HZ`. */
@@ -36,6 +38,8 @@ export interface HurtomState {
   readonly levelId: string;
   readonly camera: Camera;
   readonly seats: readonly SeatState[];
+  /** Per object of the level, in its order: a plate or button on (1) or off (0), a gate's opening in ticks (`objects.ts`). */
+  readonly objects: readonly number[];
 }
 
 /** A body this far below the level's bottom respawns (a stand-in for the respawn rules of #73). */
@@ -53,6 +57,7 @@ export function initState(level: Level, seats: number): HurtomState {
       spawns.map((p) => p.x),
     ),
     seats: spawns.map((p) => restingSeat(p.x, p.y)),
+    objects: initObjects(level),
   };
 }
 
@@ -89,9 +94,12 @@ function fallenOut(seats: readonly SeatState[], bottom: Fx): boolean[] {
  * One tick on `level`, which must be the state's level (`RangeError` otherwise). `inputs[seat]` is that
  * seat's held input bits; a missing entry is no input.
  *
- * Every body moves at once (`stepBodies`). A body far below the level, or standing on one, is put back
+ * Every body moves at once (`stepBodies`), against the gates' solid parts as they stand at the start
+ * of the tick. A body far below the level, or standing on one, is put back
  * on the respawn point (`respawnPoint`), lowest first, once no body stands in the way; until then it
- * holds still where it is, so a respawn never overlaps a body (a stand-in for #73).
+ * holds still where it is, so a respawn never overlaps a body (a stand-in for #73). Then the
+ * plates, buttons and gates take their tick against the bodies where they ended (`stepObjects`), and
+ * the camera follows.
  */
 export function step(level: Level, state: HurtomState, inputs: readonly number[]): HurtomState {
   if (level.id !== state.levelId) throw new RangeError(`step: level ${level.id}, state of level ${state.levelId}`);
@@ -104,6 +112,7 @@ export function step(level: Level, state: HurtomState, inputs: readonly number[]
     masked,
     viewSpan(state.camera),
     fallenOut(state.seats, bottom),
+    gateBoxes(level, state.objects, TICK_TUNING.gateTicks),
   );
   const point = respawnPoint(level, state.camera);
   const spot = bodyBox(point);
@@ -127,6 +136,7 @@ export function step(level: Level, state: HurtomState, inputs: readonly number[]
       TICK_TUNING.cameraSpeed,
     ),
     seats: out,
+    objects: stepObjects(level, TICK_TUNING.gateTicks, state.objects, state.seats, out),
   };
 }
 
@@ -156,5 +166,7 @@ export function hashState(state: HurtomState): number {
     h = mix(h, seat.coyote);
     h = mix(h, seat.buffer);
   }
+  h = mix(h, state.objects.length);
+  for (const value of state.objects) h = mix(h, value);
   return h >>> 0;
 }

@@ -1,7 +1,7 @@
 {
   "name": "a body falls",
   "format": 1,
-  "simVersion": 4,
+  "simVersion": 5,
   "levelId": "test-steps",
   "seats": 1,
   "ticks": 950,
@@ -18,5 +18,5 @@
     [741, 0, 2],
     [801, 0, 0]
   ],
-  "expected": { "hash": 1227250524, "checkpoints": [2248374794, 3340566525, 3011741412] }
+  "expected": { "hash": 1435663976, "checkpoints": [385524846, 2045096543, 413082672] }
 }

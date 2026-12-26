@@ -1,7 +1,7 @@
 {
   "name": "a tower of four",
   "format": 1,
-  "simVersion": 4,
+  "simVersion": 5,
   "levelId": "test-room",
   "seats": 4,
   "ticks": 1000,
@@ -20,5 +20,5 @@
     [851, 3, 6],
     [901, 3, 0]
   ],
-  "expected": { "hash": 3751223145, "checkpoints": [1167971579, 1358634399, 3104038787] }
+  "expected": { "hash": 1070591225, "checkpoints": [2181622187, 4098562191, 2546406579] }
 }

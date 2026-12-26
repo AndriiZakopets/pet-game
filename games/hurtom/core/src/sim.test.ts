@@ -221,6 +221,8 @@ describe("step: properties", () => {
         levelId: steps.id,
         camera: { x: fx(camera) },
         seats: xs.map((x) => restingSeat(fx(x), fx(0))),
+        // Gates open, so no body starts inside one; they close on whoever stands under them.
+        objects: steps.objects.map((o) => (o.kind === "gate" ? TICK_TUNING.gateTicks : 0)),
       };
       for (const [input, ticks] of segments) {
         for (let i = 0; i < ticks; i++) {
@@ -259,6 +261,7 @@ const startOf = (seats: readonly SeatState[], level: Level = room): HurtomState 
   levelId: level.id,
   camera: { x: fx(0) },
   seats,
+  objects: level.objects.map(() => 0),
 });
 
 const expectApart = (state: HurtomState, level: Level = room): void => {
@@ -372,6 +375,7 @@ describe("step: stacking (#67)", () => {
       levelId: "pit",
       camera: { x: fx(0) },
       seats: [restingSeat(fx(100), fx(200)), restingSeat(fx(248), fx(248))],
+      objects: [],
     };
     for (let i = 0; i < 1000; i++) state = step(pit, state, [0, 0]);
     expect(seat0(state).y).toBeGreaterThan(fx(288 + 500));
@@ -427,6 +431,7 @@ describe("hashState", () => {
     levelId: "level",
     camera: { x: fx(9) },
     seats: [{ input: 1, x: fx(2), y: fx(7), vx: fx(3), vy: fx(-1), coyote: 4, buffer: 6 }],
+    objects: [1, 9],
   };
   const seat = (patch: Partial<SeatState>) => ({ ...base.seats[0]!, ...patch });
 
@@ -449,6 +454,8 @@ describe("hashState", () => {
     ["coyote", { ...base, seats: [seat({ coyote: 5 })] }],
     ["buffer", { ...base, seats: [seat({ buffer: 7 })] }],
     ["camera", { ...base, camera: { x: fx(10) } }],
+    ["object count", { ...base, objects: [1, 9, 0] }],
+    ["object", { ...base, objects: [1, 8] }],
   ])("changes with the %s", (_, other) => {
     expect(hashState(other)).not.toBe(hashState(base));
   });

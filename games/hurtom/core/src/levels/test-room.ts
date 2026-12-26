@@ -2,7 +2,7 @@
 import type { LevelData } from "../level.ts";
 
 export const testRoom: LevelData = {
-  formatVersion: 1,
+  formatVersion: 2,
   id: "test-room",
   tiles: [
     "#..............................#",
