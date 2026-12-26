@@ -47,6 +47,14 @@ export interface SeatState {
   readonly coyote: number;
   /** Jump buffer: ticks after this one in which an earlier `jump` press still jumps. */
   readonly buffer: number;
+  /**
+   * The seat's part in the level (`sim.ts`, #73), which this file carries over unchanged: whether a
+   * player holds the seat (1) or it is vacant (0); ticks since the body fell out of the level (0
+   * while it plays); how many times it fell out this level.
+   */
+  readonly seated: number;
+  readonly fallen: number;
+  readonly respawns: number;
 }
 
 /** The left edge's range a body may take: from `lo` to `hi`, both inclusive (the camera's view). */
@@ -65,7 +73,7 @@ export const bodyBox = (seat: { readonly x: Fx; readonly y: Fx }): Box => ({
   h: BODY_SIZE,
 });
 
-/** A body at rest at `x`, `y` with empty timers. */
+/** A seated player's body at rest at `x`, `y` with empty timers, in play, no respawns yet. */
 export const restingSeat = (x: Fx, y: Fx, input = 0): SeatState => ({
   input,
   x,
@@ -74,6 +82,9 @@ export const restingSeat = (x: Fx, y: Fx, input = 0): SeatState => ({
   vy: ZERO,
   coyote: 0,
   buffer: 0,
+  seated: 1,
+  fallen: 0,
+  respawns: 0,
 });
 
 /** `v` moved toward `target` by at most `rate`. */
@@ -137,8 +148,8 @@ interface Body {
   readonly seat: SeatState;
   readonly input: number;
   readonly box: Box;
-  /** Whether the body holds still this tick (`stepBodies`' `held`). */
-  readonly held: boolean;
+  /** Its place in `stepBodies`' `seats`. */
+  readonly index: number;
 }
 
 /** What a body means to do this tick, decided from the start-of-tick positions (steps 1–5 above). */
@@ -192,8 +203,7 @@ function intend(level: Level, t: TickTuning, body: Body, bodies: readonly Body[]
 
 /**
  * One tick of every body: `seats[i]` holding `inputs[i]` (missing: none), each left edge kept within
- * `view`. Bodies with `held[i]` hold still (their input is recorded) but still block the others.
- * `obstacles` (the gates' solid parts, #70) block every body as tiles do and hold still; a body
+ * `view`. `obstacles` (the gates' solid parts, #70) block every body as tiles do and hold still; a body
  * standing on one is grounded, but neither assist climbs onto or slides around one.
  *
  * Stacking (#67; design.md → Stacking): each body decides its intent from where every body stands at
@@ -209,18 +219,17 @@ export function stepBodies(
   seats: readonly SeatState[],
   inputs: readonly number[],
   view: Span,
-  held: readonly boolean[] = [],
   obstacles: readonly Box[] = [],
 ): SeatState[] {
   const bodies: Body[] = seats.map((seat, i) => ({
     seat,
     input: inputs[i] ?? 0,
     box: bodyBox(seat),
-    held: held[i] ?? false,
+    index: i,
   }));
-  const order = bodies.filter((b) => !b.held).toSorted((a, b) => b.box.y - a.box.y || a.box.x - b.box.x);
+  const order = bodies.toSorted((a, b) => b.box.y - a.box.y || a.box.x - b.box.x);
   const now = new Map<Body, Box>();
-  const out = new Map<Body, SeatState>();
+  const out = [...seats];
   for (const body of order) {
     const { seat, input, box } = body;
     const plan = intend(level, t, body, bodies, obstacles);
@@ -236,7 +245,8 @@ export function stepBodies(
       my = slideAround(level, others, my.box, sub(plan.dy, sub(my.box.y, mx.box.y)), t.corner, view) ?? my;
     }
     now.set(body, my.box);
-    out.set(body, {
+    out[body.index] = {
+      ...seat,
       input,
       x: my.box.x,
       y: my.box.y,
@@ -244,9 +254,9 @@ export function stepBodies(
       vy: my.hitY ? ZERO : plan.vy,
       coyote: plan.coyote,
       buffer: plan.buffer,
-    });
+    };
   }
-  return bodies.map((b) => out.get(b) ?? { ...b.seat, input: b.input });
+  return out;
 }
 
 /** One tick of one body alone: `seat` holding `input`, its left edge kept within `view`. */

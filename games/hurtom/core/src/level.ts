@@ -525,6 +525,23 @@ function findCycle(objects: readonly ObjectData[], byId: ReadonlyMap<string, Obj
   return undefined;
 }
 
+/**
+ * The exit zone (design.md → Win): inside the level, off solid tiles and gates, and room for every
+ * seat's body wholly inside it, side by side or stacked (`⌊w / BODY_PX⌋ × ⌊h / BODY_PX⌋` at least
+ * `MAX_SEATS`), so a full room can complete the level.
+ */
+function checkExit(grid: Grid, exit: RectData, gates: readonly ObjectData[], problems: string[]): void {
+  const room = Math.floor(exit.w / BODY_PX) * Math.floor(exit.h / BODY_PX);
+  if (room < MAX_SEATS) {
+    problems.push(
+      `exit: ${exit.w} × ${exit.h} px holds ${room} bodies (${BODY_PX} × ${BODY_PX} px, side by side or stacked); it holds all ${MAX_SEATS}`,
+    );
+  }
+  checkPlaced(grid, exit, "exit", problems);
+  const gate = gates.find((g) => overlaps(exit, g));
+  if (gate !== undefined) problems.push(`exit: overlaps gate ${gate.id}`);
+}
+
 function checkLevel(data: LevelData, grid: Grid, problems: string[]): void {
   if (data.spawns.length !== MAX_SEATS) {
     const has = data.spawns.length === 0 ? "no spawn points" : `${data.spawns.length} spawn points`;
@@ -552,7 +569,7 @@ function checkLevel(data: LevelData, grid: Grid, problems: string[]): void {
     );
   }
   data.respawns.forEach((p, i) => placePoint(p, `respawns[${i}]`));
-  if (!inside(grid, data.exit)) problems.push("exit: outside the level");
+  checkExit(grid, data.exit, gates, problems);
   checkObjects(grid, data.objects, problems);
   checkRespawnCover(grid, [...data.spawns, ...data.respawns], problems);
 }

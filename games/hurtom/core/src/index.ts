@@ -30,14 +30,25 @@ export { TUNING, type TickTuning, type Tuning, msToTicks, tickTuning } from "./t
 export { type SeatState, type Span, bodyBox, restingSeat, stepBodies, stepBody } from "./movement.ts";
 export { type Camera, inView, initCamera, stepCamera, viewSpan } from "./camera.ts";
 export {
+  MAX_COUNT,
   MAX_FALL_SPEED,
   SIM_VERSION,
   type HurtomState,
+  type LevelResult,
+  type PlayerResult,
   TICK_HZ,
   TICK_TUNING,
+  VACANT_SEAT,
   hashState,
+  inPlay,
   initState,
+  isSafePoint,
+  levelResult,
+  nextLevel,
   respawnPoint,
+  seatTaken,
+  seatVacated,
+  startLevel,
   step,
 } from "./sim.ts";
 export {

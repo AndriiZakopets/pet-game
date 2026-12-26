@@ -21,7 +21,7 @@ const data: LevelData = {
   tiles: Array.from({ length: VIEW_ROWS }, (_, r) => (r === VIEW_ROWS - 1 ? "#" : ".").repeat(VIEW_COLS)),
   spawns: Array.from({ length: MAX_SEATS }, (_, i) => ({ x: 8 + 32 * i, y: 248 })),
   respawns: [],
-  exit: { x: 440, y: 200, w: 64, h: 72 },
+  exit: { x: 416, y: 200, w: 96, h: 72 },
   objects: [
     { kind: "plate", id: "p", x: 100, y: 268, w: 24, h: 4, links: ["g"] },
     { kind: "gate", id: "g", x: 400, y: 0, w: 16, h: 272 },
@@ -47,6 +47,8 @@ const stateOf = (seats: readonly SeatState[], objects: readonly number[] = initO
   tick: 0,
   levelId: level.id,
   camera: { x: fx(0) },
+  startTick: 0,
+  doneTick: 0,
   seats,
   objects,
 });

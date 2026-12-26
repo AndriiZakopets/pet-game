@@ -27,7 +27,7 @@ const base: LevelData = {
   tiles: floor(VIEW_COLS),
   spawns: Array.from({ length: MAX_SEATS }, (_, i) => ({ x: 8 + 32 * i, y: 248 })),
   respawns: [],
-  exit: { x: 400, y: 200, w: 64, h: 72 },
+  exit: { x: 400, y: 200, w: 96, h: 72 },
   objects: [
     { kind: "plate", id: "b1", x: 300, y: 268, w: 24, h: 4, links: ["g1"] },
     { kind: "plate", id: "b2", x: 340, y: 268, w: 24, h: 4, links: ["g1"] },
@@ -55,7 +55,7 @@ describe("compileLevel on a valid level", () => {
     expect(level.tiles[0]).toBe(TILE.empty);
     expect(level.tiles[(VIEW_ROWS - 1) * VIEW_COLS + 5]).toBe(TILE.solid);
     expect(level.spawns[1]).toEqual({ x: fx(40), y: fx(248) });
-    expect(level.exit).toEqual({ x: fx(400), y: fx(200), w: fx(64), h: fx(72) });
+    expect(level.exit).toEqual({ x: fx(400), y: fx(200), w: fx(96), h: fx(72) });
     expect(level.objects).toEqual([
       { kind: "plate", id: "b1", box: { x: fx(300), y: fx(268), w: fx(24), h: fx(4) }, links: ["g1"] },
       { kind: "plate", id: "b2", box: { x: fx(340), y: fx(268), w: fx(24), h: fx(4) }, links: ["g1"] },
@@ -102,6 +102,15 @@ describe("compileLevel on a valid level", () => {
     expect(level.cols).toBe(MAX_COLS);
   });
 
+  it("accepts an exit with room for exactly eight bodies that touches the floor and a gate without overlapping them", () => {
+    expect(compiled({ ...base, exit: { x: 396, y: 224, w: 116, h: 48 } }).exit).toEqual({
+      x: fx(396),
+      y: fx(224),
+      w: fx(116),
+      h: fx(48),
+    });
+  });
+
   it("does not change the data it is given", () => {
     const copy = structuredClone(base);
     compileLevel(copy);
@@ -131,6 +140,15 @@ describe("compileLevel refuses an invalid level and names the problem", () => {
     ["an exit that is not a rectangle", { ...base, exit: { x: 1, y: 2 } }, "exit: a rectangle is { x, y, w, h }"],
     ["an empty exit", { ...base, exit: { x: 1, y: 2, w: 0, h: 5 } }, "exit: a rectangle is at least 1 px"],
     ["an exit outside the level", { ...base, exit: { x: 500, y: 200, w: 64, h: 72 } }, "exit: outside the level"],
+    [
+      "an exit narrower than a body",
+      { ...base, exit: { x: 400, y: 200, w: 23, h: 72 } },
+      "exit: 23 × 72 px holds 0 bodies (24 × 24 px, side by side or stacked); it holds all 8",
+    ],
+    ["an exit lower than a body", { ...base, exit: { x: 400, y: 249, w: 64, h: 23 } }, "exit: 64 × 23 px holds 0"],
+    ["an exit for seven bodies", { ...base, exit: { x: 400, y: 104, w: 47, h: 168 } }, "exit: 47 × 168 px holds 7"],
+    ["an exit over a solid tile", { ...base, exit: { x: 400, y: 200, w: 64, h: 73 } }, "exit: overlaps a solid tile"],
+    ["an exit over a gate", { ...base, exit: { x: 370, y: 200, w: 64, h: 72 } }, "exit: overlaps gate g1"],
     [
       "an unknown tile kind",
       { ...base, tiles: row(3, `${".".repeat(9)}~${".".repeat(22)}`) },

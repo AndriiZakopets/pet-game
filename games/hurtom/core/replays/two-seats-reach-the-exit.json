@@ -1,0 +1,13 @@
+{
+  "name": "two seats reach the exit",
+  "format": 1,
+  "simVersion": 6,
+  "levelId": "test-room",
+  "seats": 2,
+  "ticks": 900,
+  "changes": [
+    [1, 0, 2],
+    [1, 1, 2]
+  ],
+  "expected": { "hash": 2078133197, "checkpoints": [3484155473, 2373216680, 3466651593] }
+}

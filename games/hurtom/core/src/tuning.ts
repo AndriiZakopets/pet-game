@@ -49,6 +49,8 @@ export const TUNING = {
   cameraSpeed: 360,
   /** A gate's travel from closed to open, or back (design.md → Button and gate: a short time, tuned). */
   gateMs: 500,
+  /** How long a body that fell out waits before it respawns (design.md → Falling out: about 1 s). */
+  respawnMs: 1000,
 } as const;
 
 /** A table with `TUNING`'s fields: per-second units. */
@@ -73,6 +75,8 @@ export interface TickTuning {
   readonly cameraSpeed: Fx;
   /** A gate's travel in ticks, at least 1. */
   readonly gateTicks: number;
+  /** The respawn wait in ticks, at least 1. */
+  readonly respawnTicks: number;
 }
 
 /** `ms` milliseconds in whole ticks at `hz`, rounded to the nearest (halves up). */
@@ -105,5 +109,6 @@ export function tickTuning(hz: number, table: Tuning = TUNING): TickTuning {
     coyoteTicks: msToTicks(table.coyoteMs, hz),
     cameraSpeed: speed(table.cameraSpeed),
     gateTicks: Math.max(1, msToTicks(table.gateMs, hz)),
+    respawnTicks: Math.max(1, msToTicks(table.respawnMs, hz)),
   };
 }
