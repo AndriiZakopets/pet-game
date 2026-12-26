@@ -1,6 +1,6 @@
 import type { LevelData } from "@pet-game/hurtom-core";
 import { describe, expect, it } from "vitest";
-import { buildLevel, formatLevel } from "./build.ts";
+import { buildLevel, formatLevel, levelModule } from "./build.ts";
 import { levelNamed, mapFromLevel } from "./fixture.ts";
 
 const testSteps = levelNamed("test-steps");
@@ -32,9 +32,29 @@ describe("formatLevel", () => {
   });
 });
 
+describe("levelModule", () => {
+  const text = levelModule(testSteps);
+
+  it("is a TypeScript module that types the level as LevelData and exports it, under a header that says it is generated", () => {
+    expect(text.split("\n").slice(0, 4)).toEqual([
+      "// Generated from maps/test-steps.tmj by games/hurtom/levels (#292). Do not edit: run `pnpm levels:generate`.",
+      'import type { LevelData } from "../../level.ts";',
+      "",
+      "const level: LevelData = {",
+    ]);
+    expect(text.endsWith("};\n\nexport default level;\n")).toBe(true);
+  });
+
+  it("holds the level as a literal that reads back to the same level", () => {
+    const literal = text.slice(text.indexOf("{\n"), text.lastIndexOf("};") + 1);
+    expect(JSON.parse(literal)).toEqual(testSteps);
+    expect(text).not.toContain("\r");
+  });
+});
+
 describe("buildLevel", () => {
   it("converts, compiles and formats a map", () => {
-    expect(buildLevel(STEPS_TEXT, "test-steps")).toEqual({ ok: true, level: testSteps, text: formatLevel(testSteps) });
+    expect(buildLevel(STEPS_TEXT, "test-steps")).toEqual({ ok: true, level: testSteps, text: levelModule(testSteps) });
   });
 
   it("reads a map that Windows tools saved with a byte order mark and CRLF line endings", () => {
@@ -65,8 +85,21 @@ describe("buildLevel", () => {
     const result = buildLevel(JSON.stringify(mapFromLevel(unlinked)), "x");
     expect(result).toMatchObject({ ok: false });
     expect(result.ok ? [] : result.problems).toEqual([
-      expect.stringContaining("the level does not compile: objects[0] (p1): links nothing"),
-      expect.stringContaining("the level does not compile: objects[1] (g1): no plate or button links this gate"),
+      expect.stringMatching(/^the level does not compile: objects\[0\] \(p1\): links nothing.*\(Tiled object #11\)$/),
+      expect.stringMatching(
+        /^the level does not compile: objects\[1\] \(g1\): no plate or button links this gate \(Tiled object #12\)$/,
+      ),
+    ]);
+  });
+
+  it("gives the Tiled object of a spawn point the level refuses", () => {
+    const crowded: LevelData = {
+      ...testSteps,
+      spawns: testSteps.spawns.map((p, i) => (i === 1 ? { ...p, x: 30 } : p)),
+    };
+    const result = buildLevel(JSON.stringify(mapFromLevel(crowded)), "x");
+    expect(result.ok ? [] : result.problems).toEqual([
+      "the level does not compile: spawns[1]: overlaps spawns[0] (Tiled object #2)",
     ]);
   });
 

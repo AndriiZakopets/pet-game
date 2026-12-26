@@ -1,4 +1,7 @@
-{
+// Generated from maps/steps.tmj by games/hurtom/levels (#292). Do not edit: run `pnpm levels:generate`.
+import type { LevelData } from "../../level.ts";
+
+const level: LevelData = {
   "formatVersion": 2,
   "id": "steps",
   "tiles": [
@@ -41,4 +44,6 @@
     { "kind": "plate", "id": "p2", "x": 260, "y": 268, "w": 24, "h": 4, "links": ["g2"] },
     { "kind": "gate", "id": "g2", "x": 336, "y": 0, "w": 16, "h": 200 }
   ]
-}
+};
+
+export default level;

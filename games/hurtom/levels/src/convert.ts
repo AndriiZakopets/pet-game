@@ -59,11 +59,21 @@ export const OBJECT_CLASSES: Readonly<
   gate: { shape: "rect", properties: [] },
 };
 
+/** Tiled keeps a tile's flip and rotation in the top bits of its id: from 2^28 up (1 << 28, spelt out). */
+const FLIP_FLAGS = 0x10000000;
+
 /** The most tiles of a tile layer that are reported one by one. */
 const MAX_TILE_PROBLEMS = 5;
 
+/** The Tiled object id of each spawn point, respawn point and object of a level, by its index in `LevelData`. */
+export interface TiledIds {
+  readonly spawns: readonly unknown[];
+  readonly respawns: readonly unknown[];
+  readonly objects: readonly unknown[];
+}
+
 export type Conversion =
-  | { readonly ok: true; readonly level: LevelData }
+  | { readonly ok: true; readonly level: LevelData; readonly tiledIds: TiledIds }
   | { readonly ok: false; readonly problems: readonly string[] };
 
 /** Fields of a Tiled object that mean it is not a plain rectangle or point (a tile, an ellipse, a path, text). */
@@ -100,11 +110,17 @@ function read(raw: Json): Read {
  */
 export function convertTiledMap(map: unknown, id: string): Conversion {
   const problems: string[] = [];
-  const level = convertMap(map, id, problems);
-  return level === undefined || problems.length > 0 ? { ok: false, problems } : { ok: true, level };
+  const converted = convertMap(map, id, problems);
+  return converted === undefined || problems.length > 0
+    ? { ok: false, problems }
+    : { ok: true, level: converted.level, tiledIds: converted.tiledIds };
 }
 
-function convertMap(map: unknown, id: string, problems: string[]): LevelData | undefined {
+function convertMap(
+  map: unknown,
+  id: string,
+  problems: string[],
+): { readonly level: LevelData; readonly tiledIds: TiledIds } | undefined {
   if (!isJson(map) || map["type"] !== "map") {
     problems.push("not a Tiled map (the file's type is not map)");
     return undefined;
@@ -116,7 +132,7 @@ function convertMap(map: unknown, id: string, problems: string[]): LevelData | u
   for (const layer of layers) {
     if (layer["type"] !== "tilelayer" && layer["type"] !== "objectgroup") {
       problems.push(
-        `map: layer ${JSON.stringify(layer["name"])} is an ${String(layer["type"])}; a level has a tile layer and an object layer only`,
+        `map: layer ${JSON.stringify(layer["name"])} is ${article(String(layer["type"]))} ${String(layer["type"])}; a level has a tile layer and an object layer only`,
       );
     }
   }
@@ -134,7 +150,8 @@ function convertMap(map: unknown, id: string, problems: string[]): LevelData | u
   if (!objects.every(isJson)) problems.push("objects layer: an entry is not an object");
   const placed = readObjects(objects.filter(isJson), problems);
   if (tiles === undefined) return undefined;
-  return { formatVersion: LEVEL_FORMAT_VERSION, id, tiles, ...placed };
+  const { tiledIds, ...rest } = placed;
+  return { level: { formatVersion: LEVEL_FORMAT_VERSION, id, tiles, ...rest }, tiledIds };
 }
 
 /** The map's own fields: kind, size of a tile, tileset, properties. */
@@ -170,6 +187,9 @@ function checkLayer(layer: Json, problems: string[]): void {
   const name = JSON.stringify(layer["name"]);
   const moved = [layer["offsetx"], layer["offsety"], layer["x"], layer["y"]].some((v) => v !== undefined && v !== 0);
   if (moved) problems.push(`map: layer ${name} is offset from the map's corner; set its offset back to 0`);
+  if (typeof layer["class"] === "string" && layer["class"] !== "") {
+    problems.push(`map: layer ${name} has the class ${JSON.stringify(layer["class"])}; layers have none`);
+  }
   const first = list(layer["properties"]).find(isJson);
   if (first !== undefined) {
     problems.push(`map: layer ${name} has the property ${JSON.stringify(first["name"])}; layers have none`);
@@ -212,9 +232,11 @@ function readTiles(layer: Json, map: Json, problems: string[]): string[] | undef
       if (char === undefined) {
         unknown++;
         if (unknown <= MAX_TILE_PROBLEMS) {
-          problems.push(
-            `tile layer: tile ${String(gid)} at column ${col}, row ${row} is not in the project's tileset (0 is empty, ${SOLID_GID} is solid)`,
-          );
+          const what =
+            typeof gid === "number" && gid >= FLIP_FLAGS
+              ? "is flipped or rotated; a level has plain tiles"
+              : `is tile ${String(gid)}, which is not in the project's tileset (0 is empty, ${SOLID_GID} is solid)`;
+          problems.push(`tile layer: the tile at column ${col}, row ${row} ${what}`);
         }
       }
       line += char ?? "?";
@@ -235,12 +257,15 @@ const rect = (raw: Json): RectData => ({
   h: Number(raw["height"]),
 });
 
-type Placed = Pick<LevelData, "spawns" | "respawns" | "exit" | "objects">;
+type Placed = Pick<LevelData, "spawns" | "respawns" | "exit" | "objects"> & { readonly tiledIds: TiledIds };
 
 /** The objects of the object layer as the level's spawn points, respawn points, exit and objects. */
 function readObjects(raws: readonly Json[], problems: string[]): Placed {
   const spawns: PointData[] = [];
   const respawns: PointData[] = [];
+  const spawnIds: unknown[] = [];
+  const respawnIds: unknown[] = [];
+  const names = new Map<string, Read>();
   const exits: { readonly read: Read; readonly rect: RectData }[] = [];
   const things: { readonly read: Read; readonly rect: RectData }[] = [];
   const byId = new Map<unknown, Read>();
@@ -254,10 +279,18 @@ function readObjects(raws: readonly Json[], problems: string[]): Placed {
       problems.push(`${object.label}: unknown class ${JSON.stringify(object.cls)}; the classes are ${CLASS_NAMES}`);
     } else if (checkShape(object, definition.shape, problems)) {
       checkProperties(object, definition.properties, problems);
-      if (definition.shape === "point") (object.cls === "spawn" ? spawns : respawns).push(point(raw));
-      else if (object.cls === "exit") exits.push({ read: object, rect: rect(raw) });
+      if (definition.shape === "point") {
+        (object.cls === "spawn" ? spawns : respawns).push(point(raw));
+        (object.cls === "spawn" ? spawnIds : respawnIds).push(object.tiledId);
+      } else if (object.cls === "exit") exits.push({ read: object, rect: rect(raw) });
       else {
+        const same = names.get(object.name);
         if (object.name === "") problems.push(`${object.label}: needs a name, which becomes its id in the level`);
+        else if (same !== undefined) {
+          problems.push(
+            `${object.label}: the name ${JSON.stringify(object.name)} is also ${same.label}'s; each name is an id and must be unique`,
+          );
+        } else names.set(object.name, object);
         things.push({ read: object, rect: rect(raw) });
       }
     }
@@ -266,7 +299,7 @@ function readObjects(raws: readonly Json[], problems: string[]): Placed {
     problems.push(
       exits.length === 0
         ? "objects layer: the map has no exit; draw one rectangle of class exit"
-        : `objects layer: two exits: ${exits.map((e) => JSON.stringify(e.read.name)).join(" and ")}; a level has one`,
+        : `objects layer: ${exits.length} exits: ${exits.map((e) => e.read.label).join(", ")}; a level has one`,
     );
   }
   const objects = things.flatMap(({ read: object, rect: box }): ObjectData[] => {
@@ -275,7 +308,8 @@ function readObjects(raws: readonly Json[], problems: string[]): Placed {
     const links = readLinks(object, byId, problems);
     return [{ kind: object.cls === "plate" ? "plate" : "button", id, ...box, links }];
   });
-  return { spawns, respawns, exit: exits[0]?.rect ?? { x: 0, y: 0, w: 0, h: 0 }, objects };
+  const tiledIds = { spawns: spawnIds, respawns: respawnIds, objects: things.map((thing) => thing.read.tiledId) };
+  return { spawns, respawns, exit: exits[0]?.rect ?? { x: 0, y: 0, w: 0, h: 0 }, objects, tiledIds };
 }
 
 const CLASS_NAMES = Object.keys(OBJECT_CLASSES).join(", ");
@@ -299,7 +333,7 @@ function checkShape(object: Read, shape: Shape, problems: string[]): boolean {
   for (const key of numbers) {
     if (!isInt(raw[key]))
       problems.push(
-        `${label}: ${key} is ${String(raw[key])}; positions and sizes are whole pixels (turn on Snap to Grid)`,
+        `${label}: ${key} is ${String(raw[key])}; positions and sizes are whole pixels (View → Snapping → Snap to Pixels)`,
       );
   }
   return problems.length === before;

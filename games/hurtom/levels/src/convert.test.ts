@@ -41,7 +41,7 @@ const MANY: LevelData = {
 
 describe("convertTiledMap", () => {
   it.each([testRoom, testSteps, MANY])("turns the map of %s.id back into that level", (level) => {
-    expect(convertTiledMap(mapFromLevel(level), level.id)).toEqual({ ok: true, level });
+    expect(convertTiledMap(mapFromLevel(level), level.id)).toMatchObject({ ok: true, level });
   });
 
   it("reads the converted level as one that compiles to the same Level as the hand-written one", () => {
@@ -56,7 +56,7 @@ describe("convertTiledMap", () => {
         delete o["type"];
       }
     });
-    expect(convertTiledMap(map, "steps")).toEqual({ ok: true, level: { ...testSteps, id: "steps" } });
+    expect(convertTiledMap(map, "steps")).toMatchObject({ ok: true, level: { ...testSteps, id: "steps" } });
   });
 
   it("converts a level with no objects", () => {
@@ -200,14 +200,14 @@ describe("convertTiledMap", () => {
       expect(problemsOf(convert(map))).toEqual([expect.stringContaining("needs a name, which becomes its id")]);
     });
 
-    it("leaves two objects with one name to compileLevel, which refuses a repeated id", () => {
+    it("names two objects with one name, which would be one id", () => {
       const map = edited(STEPS, (m) => {
         find(m, "g2").name = "g1";
       });
-      const result = convert(map);
-      expect(result.ok && compileLevel(result.level)).toMatchObject({
-        problems: expect.arrayContaining([expect.stringContaining("(g1): id is used twice")]),
-      });
+      const [g1, g2] = [12, 14]; // the Tiled ids of the two gates
+      expect(problemsOf(convert(map))).toEqual([
+        `gate "g1" (object #${g2}): the name "g1" is also gate "g1" (object #${g1})'s; each name is an id and must be unique`,
+      ]);
     });
 
     it.each([
@@ -249,7 +249,13 @@ describe("convertTiledMap", () => {
       const two = edited(STEPS, (m) => {
         objectsOf(m).push(tiledObject(500, "exit", "exit2", { x: 0, y: 0, width: 16, height: 16 }));
       });
-      expect(problemsOf(convert(two))).toEqual([expect.stringContaining('two exits: "exit" and "exit2"')]);
+      expect(problemsOf(convert(two))).toEqual([
+        expect.stringContaining('2 exits: exit "exit" (object #10), exit "exit2" (object #500)'),
+      ]);
+      const three = edited(two, (m) => {
+        objectsOf(m).push(tiledObject(501, "exit", "exit3", { x: 0, y: 0, width: 16, height: 16 }));
+      });
+      expect(problemsOf(convert(three))).toEqual([expect.stringContaining("3 exits:")]);
     });
 
     it("names an object by its Tiled id when it has no name", () => {
@@ -261,6 +267,22 @@ describe("convertTiledMap", () => {
       expect(problemsOf(convert(map))).toEqual([
         expect.stringContaining(`spawn (object #${String(objectsOf(map)[0]?.["id"])}): x is 1.5`),
       ]);
+    });
+
+    it("tells where to turn snapping on when a position is not whole pixels", () => {
+      const map = edited(STEPS, (m) => {
+        find(m, "p1").x = 560.5;
+      });
+      expect(problemsOf(convert(map))).toEqual([expect.stringContaining("View → Snapping → Snap to Pixels")]);
+    });
+
+    it("gives the Tiled object id of every spawn point, respawn point and object, by index", () => {
+      const result = convert(STEPS);
+      expect(result.ok && result.tiledIds).toEqual({
+        spawns: [1, 2, 3, 4, 5, 6, 7, 8],
+        respawns: [9],
+        objects: [11, 12, 13, 14],
+      });
     });
 
     it("refuses a repeated Tiled object id", () => {
@@ -281,15 +303,22 @@ describe("convertTiledMap", () => {
       const map = edited(STEPS, (m) => {
         m.layers[0].data[2 * 48 + 5] = 2;
       });
-      expect(problemsOf(convert(map))).toEqual([expect.stringContaining("tile 2 at column 5, row 2")]);
+      expect(problemsOf(convert(map))).toEqual([
+        "tile layer: the tile at column 5, row 2 is tile 2, which is not in the project's tileset (0 is empty, 1 is solid)",
+      ]);
     });
 
-    it("refuses a flipped tile, whose gid has a flag bit set", () => {
-      const map = edited(STEPS, (m) => {
-        m.layers[0].data[0] = 0x80000001;
-      });
-      expect(problemsOf(convert(map))).toEqual([expect.stringContaining("tile 2147483649 at column 0, row 0")]);
-    });
+    it.each([0x80000001, 0x40000001, 0x20000001, 0x10000001])(
+      "says a flipped or rotated tile (%i) is that, not a number",
+      (gid) => {
+        const map = edited(STEPS, (m) => {
+          m.layers[0].data[0] = gid;
+        });
+        expect(problemsOf(convert(map))).toEqual([
+          "tile layer: the tile at column 0, row 0 is flipped or rotated; a level has plain tiles",
+        ]);
+      },
+    );
 
     it("reports the first few unknown tiles and counts the rest", () => {
       const map = edited(STEPS, (m) => {
@@ -384,6 +413,13 @@ describe("convertTiledMap", () => {
         m.layers[0].offsety = -4;
       });
       expect(problemsOf(convert(tiles))).toEqual([expect.stringContaining('layer "tiles" is offset')]);
+    });
+
+    it("refuses a layer class", () => {
+      const map = edited(STEPS, (m) => {
+        m.layers[1].class = "walls";
+      });
+      expect(problemsOf(convert(map))).toEqual(['map: layer "objects" has the class "walls"; layers have none']);
     });
 
     it("refuses a layer property", () => {

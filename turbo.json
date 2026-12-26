@@ -20,6 +20,10 @@
       "cache": false,
       "passThroughEnv": ["GITHUB_SHA"]
     },
+    "@pet-game/hurtom-levels#test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/hurtom/core/src/**"],
+      "outputs": []
+    },
     "@pet-game/scripts#test": {
       "inputs": [
         "$TURBO_DEFAULT$",

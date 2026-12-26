@@ -1,11 +1,9 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { compileLevel } from "@pet-game/hurtom-core";
 import { describe, expect, it } from "vitest";
 import { buildLevel } from "./build.ts";
 import { LINK_SLOTS, OBJECT_CLASSES, SOLID_GID, TILESET_SOURCE } from "./convert.ts";
 import { levelNamed } from "./fixture.ts";
-import { LEVEL_PATHS } from "./generate.ts";
 
 const here = (file: string) => new URL(`../${file}`, import.meta.url);
 const readJson = (url: URL): any => JSON.parse(readFileSync(url, "utf8"));
@@ -56,6 +54,15 @@ describe("the formatter", () => {
   });
 });
 
+describe("the turbo cache", () => {
+  it("hashes the core's sources into the levels test, which reads the generated data there", () => {
+    const turbo = readJson(new URL("../../../../turbo.json", import.meta.url));
+    expect(turbo.tasks["@pet-game/hurtom-levels#test"].inputs).toEqual(
+      expect.arrayContaining(["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/hurtom/core/src/**"]),
+    );
+  });
+});
+
 describe("the placeholder tileset", () => {
   const tileset = readJson(new URL(`../maps/${TILESET_SOURCE}`, import.meta.url));
 
@@ -78,10 +85,5 @@ describe("the redrawn test level", () => {
     const built = buildLevel(mapText, "test-steps");
     expect(built).toMatchObject({ ok: true, level: testSteps });
     expect(built.ok && compileLevel(built.level)).toEqual(compileLevel(testSteps));
-  });
-
-  it("is what data/steps.json holds, under the id steps", () => {
-    const data: unknown = JSON.parse(readFileSync(join(LEVEL_PATHS.data, "steps.json"), "utf8"));
-    expect(data).toEqual({ ...testSteps, id: "steps" });
   });
 });
