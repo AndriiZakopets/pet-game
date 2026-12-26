@@ -23,6 +23,7 @@ const GOOD = [
   pkg("packages/transport-ws"),
   pkg("packages/transport-webrtc"),
   pkg("games/g/core"),
+  pkg("games/g/levels", ["games/g/core"]),
   pkg("games/g/manifest", ["packages/game-contract"]),
   pkg("games/g/definition", ["games/g/core", "games/g/manifest", "packages/sync-realtime"]),
   pkg("games/g/client", ["games/g/core", "games/g/definition", "games/g/manifest", "packages/sync-realtime"]),
@@ -76,6 +77,24 @@ describe("checkBoundaries", () => {
       expect.stringContaining("a game's core never depends on its manifest"),
     ]);
     expect(checkBoundaries(withDeps("games/g/definition", ["packages/room-server", "apps/web"]))).toHaveLength(2);
+  });
+
+  it.each([
+    ["games/g/core"],
+    ["games/g/definition"],
+    ["games/g/client"],
+    ["games/g/manifest"],
+    ["apps/web"],
+    ["apps/room-server-standard"],
+    ["packages/room-core"],
+  ])("fails %s depending on a game's levels, the authoring tools that no bundle may hold", (dir) => {
+    expect(checkBoundaries(withDeps(dir, ["games/g/levels"]))).toContainEqual(
+      expect.stringContaining("a game's levels package is an authoring tool"),
+    );
+  });
+
+  it("lets a game's levels package depend on its core", () => {
+    expect(checkBoundaries(GOOD.filter((p) => p.dir === "games/g/levels" || p.dir === "games/g/core"))).toEqual([]);
   });
 
   it("fails transport-webrtc outside the realtime server and the bots' tests", () => {
