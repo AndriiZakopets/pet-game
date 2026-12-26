@@ -10,8 +10,9 @@
 // a 14-tick base, PR #291) and keyframe (131 B). Its real codecs and the room total on the wire are
 // #74's measurement; the baseline compared in CI is #102's. The test asserts what the kit controls
 // (its framing per snapshot, keyframes only until the first acknowledgement) and prints the total
-// against the budget. At 128 Hz with 8 players that total is over the budget (the second test pins
-// it), which #74 settles (decided by agent, #300).
+// against the budget. At 128 Hz with 8 players that total is about 0.635 GB, over the budget (the
+// second test pins it): an accepted MVP exception (orchestrator, 2026-12-26, #300), free up to
+// about 315 room-hours a month. #74 measures the room total with the first game's real codecs.
 import { appendFileSync } from "node:fs";
 import {
   DEFAULT_REALTIME_CONFIG,
@@ -189,10 +190,9 @@ describe("wire size: 8 clients, 60 s, 256 Hz ticks, 128 Hz snapshots, 50 ms roun
     expect(m.frameBytes / m.snapshots).toBeLessThanOrEqual(MAX_FRAME_BYTES);
   });
 
-  it("states the room total against the budget: over it at 128 Hz with 8 players, for #74 to settle", () => {
-    // Recorded, not asserted (decided by agent, #300): the transport headers alone take 0.346 GB at
-    // 128 Hz, which leaves 42 B a snapshot for the game's payload and the kit's framing together.
-    // The room total on the wire is #74's check, with the first game's real codecs.
+  it("states the room total against the budget: about 0.635 GB at 128 Hz with 8 players, the accepted exception", () => {
+    // Pinned, not held to the budget (accepted MVP exception, #300): the transport headers alone take
+    // 0.346 GB at 128 Hz, which leaves 42 B a snapshot for the game's payload and the kit's framing.
     const m = measure();
     const total = (m.snapshotBytes + m.pongBytes + (m.snapshots + m.pongs) * HEADER_BYTES) * (3_600 / SECONDS);
     expect(total).toBeGreaterThan(BUDGET);

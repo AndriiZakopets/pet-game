@@ -9,8 +9,8 @@
 /**
  * A game's delta codec (#69): its state against a base state both sides hold. Exact: decoding what
  * `encode(base, state)` wrote against the same base gives `state` back. Adding one to a game or
- * changing it changes what its clients must read, so it bumps the game's `simVersion` (clients on
- * another `simVersion` refuse the room's snapshots).
+ * changing what it writes changes what its clients must read, so it bumps the game's `simVersion`
+ * (clients on another `simVersion` refuse the room's snapshots; live-compatibility.md rule 3).
  */
 export interface DeltaCodec<S> {
   encode(base: S, state: S): Uint8Array;

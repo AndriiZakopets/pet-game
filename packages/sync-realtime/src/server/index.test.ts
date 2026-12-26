@@ -331,7 +331,24 @@ describe("startRealtimeRoom with a game's delta codec", () => {
     room.stop();
   });
 
-  it("brings a client that cannot read the deltas back with a keyframe, within DELTA_HISTORY snapshots", () => {
+  it("sends a keyframe at the next snapshot to a client whose input message carries no acknowledgement", () => {
+    const { room, acknowledgeAs, last } = deltaRoom([A, OLD]);
+    room.setSeats([0]);
+    vi.advanceTimersByTime(10);
+    acknowledgeAs(A, 1);
+    vi.advanceTimersByTime(10);
+    expect(last(A)?.base).toBe(1);
+    // The client holds no base (remounted, or a delta it could not read): no acknowledgement.
+    room.receive(A, null, encodeGameMessage({ type: "inputs", firstTick: 0, buttons: [] }, 2), () => {});
+    expect(room.acknowledged(A.id)).toBeNull();
+    vi.advanceTimersByTime(10);
+    expect(last(A)?.base).toBeUndefined();
+    // Version 1 messages never carry one, and change nothing.
+    room.receive(OLD, 0, encodeGameMessage({ type: "inputs", firstTick: 5, buttons: [1] }), () => {});
+    room.stop();
+  });
+
+  it("brings back a client that cannot read the deltas and cannot say so, within DELTA_HISTORY snapshots", () => {
     const { room, acknowledgeAs, sent } = deltaRoom([A]);
     room.setSeats([0]);
     vi.advanceTimersByTime(10);

@@ -7,8 +7,9 @@
  * keyframe. The room server decides who is seated and how bytes reach each client.
  *
  * Cost per room: the last `DELTA_HISTORY` (64) states, shared by all connections (references to
- * states the loop made anyway), and per connection two numbers. Per snapshot, one delta encode per
- * distinct base among the connections (at most one per player) and one keyframe encode.
+ * states the loop made anyway), and per connection two numbers. Per snapshot, one keyframe encode
+ * and one delta encode per distinct base among the connections: at most the smaller of the number
+ * of connections (spectators included) and `DELTA_HISTORY`.
  */
 import {
   type RealtimeConfig,
@@ -177,6 +178,14 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
     return state.length < snapshot.state.length ? { ...snapshot, base, state } : null;
   }
 
+  /** Drops a connection's acknowledgement: its next snapshots are keyframes. */
+  function forget(connection: number): void {
+    if (!acks.has(connection)) return;
+    const next = new Map(acks);
+    next.delete(connection);
+    acks = next;
+  }
+
   function loop(): void {
     if (stopped || frozen) return;
     runDueTicks();
@@ -200,6 +209,8 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
         reply(encodeGameMessage(pong, from.version));
       } else if (message.type === "inputs") {
         if (message.ack !== undefined) acks = acknowledge(acks, from.id, message.ack, room.tick);
+        // On game channel 2 an input message without one says the client holds no base: keyframes next.
+        else if (from.version >= 2) forget(from.id);
         if (seat !== null && message.buttons.length > 0)
           room = receiveInputs(game, room, seat, message.firstTick, message.buttons, maxAheadTicks);
       } else return "invalid"; // a server message (pong, snapshot) from a client
@@ -208,10 +219,7 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
     acknowledged: (connection) => acks.get(connection) ?? null,
     disconnect(connection) {
       firstSent.delete(connection);
-      if (!acks.has(connection)) return;
-      const next = new Map(acks);
-      next.delete(connection);
-      acks = next;
+      forget(connection);
     },
     current: () => room,
     freezeAtSafePoint() {
