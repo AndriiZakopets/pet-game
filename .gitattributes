@@ -12,6 +12,11 @@
 *.cmd text eol=crlf
 *.bat text eol=crlf
 
+# Tiled files (levels: games/hurtom/levels) are JSON text; Tiled may save CRLF on Windows, the repository holds LF.
+*.tmj text eol=lf
+*.tsj text eol=lf
+*.tiled-project text eol=lf
+
 # SVG is XML text: keep it diffable.
 *.svg text
 

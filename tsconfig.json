@@ -35,6 +35,9 @@
       "path": "games/hurtom/core"
     },
     {
+      "path": "games/hurtom/levels"
+    },
+    {
       "path": "packages/game-contract"
     },
     {

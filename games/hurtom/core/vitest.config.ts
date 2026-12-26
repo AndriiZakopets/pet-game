@@ -12,7 +12,8 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      exclude: ["src/**/*.test.ts"],
+      // The generated level data (games/hurtom/levels, #292) is one typed literal per file, not code.
+      exclude: ["src/**/*.test.ts", "src/levels/data/**"],
       reporter: ["text-summary", "text"],
       thresholds: {
         perFile: true,

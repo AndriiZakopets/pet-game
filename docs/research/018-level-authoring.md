@@ -3,7 +3,7 @@
 - Issue: #63
 - Date: 2026-12-13
 - Outcome: [ADR-0019](../adr/0019-level-authoring.md), Accepted 2026-12-13. **Owner decision: option B, Tiled from the start**, not the recommendation below (hand-written for the demo, Tiled later); the analysis stays as written. The issue's deliverable list calls this file `065-level-authoring.md` (its old task number); the next free number is 018, per [`README.md`](README.md).
-- Prototype: [`prototypes/level-authoring/`](../../prototypes/level-authoring/README.md) (throwaway; [#292](https://github.com/AndriiZakopets/pet-game/issues/292) builds the real converter from it and deletes it)
+- Prototype: `prototypes/level-authoring/` (throwaway; deleted by [#292](https://github.com/AndriiZakopets/pet-game/issues/292), which built the real converter, `games/hurtom/levels/`, from it; the files are in Git history at commit `ee7cb07`, the last one that has them)
 
 ## Question
 
@@ -26,9 +26,9 @@ Are the first game's levels hand-written data, made in an existing free map edit
 
 One small level with every object of the issue's example: 8 spawn points, a crate, two buttons (`b1` opens the gate `g1`, `b2` lifts the platform `lift`), a gate, a moving platform with a two-point path, and an exit. One view wide (32 × 18 tiles).
 
-- Hand-written form: [`levels/small.hand.json`](../../prototypes/level-authoring/levels/small.hand.json), 37 lines, the runtime format plus a `crate` and a `platform` that the runtime does not know yet.
-- Tiled form: [`levels/small.tmj`](../../prototypes/level-authoring/levels/small.tmj), 277 lines; the converter [`src/tmj.ts`](../../prototypes/level-authoring/src/tmj.ts) is 81 lines of plain TypeScript with no dependency.
-- What the script [`src/run.ts`](../../prototypes/level-authoring/src/run.ts) shows (run on 2026-12-13 with the repository's Node 26):
+- Hand-written form: `levels/small.hand.json`, 37 lines, the runtime format plus a `crate` and a `platform` that the runtime does not know yet.
+- Tiled form: `levels/small.tmj`, 277 lines; the converter `src/tmj.ts` is 81 lines of plain TypeScript with no dependency.
+- What the script `src/run.ts` shows (run on 2026-12-13 with the repository's Node 26):
   1. `compileLevel` on the whole hand-written file fails with `unknown object kind "crate"` and `"platform"`: the validator already tells an author what the runtime cannot hold. With those two objects split off, it compiles.
   2. The Tiled file converts with no problem, and the converted data is deep-equal to the hand-written file (`deepStrictEqual`), so both routes reach the same `compileLevel` input.
   3. A map with no button reaches `compileLevel` as `a gate links a non-empty list of button ids`; a button whose link points at nothing stops in the converter as `b1: opens is not a link to a gate or platform`.

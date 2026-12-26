@@ -4,7 +4,7 @@ The game contract: what a game is to the platform ([ADR-0017 → Game contract](
 
 ## The three entry points
 
-A game is four packages, `games/<id>/{core,manifest,definition,client}`. Three of them are entry points of the contract (`src/index.ts`):
+A game is four packages, `games/<id>/{core,manifest,definition,client}`, and may have an authoring tool beside them (`games/<id>/levels`, the Tiled converter of Hurtom; no package depends on it). Three of the four are entry points of the contract (`src/index.ts`):
 
 | Type | Package | What it holds | Imported by |
 |---|---|---|---|
@@ -54,7 +54,7 @@ The checks are pure functions that return the problems they find (`checkManifest
 
 Two checks hold the package boundaries ([engineering.md → Package boundaries](../../docs/standards/engineering.md#package-boundaries)):
 
-- `pnpm boundaries:check` (`scripts/checks/package-boundaries.ts`, in `pnpm verify` and CI `checks`) reads every workspace `package.json` and classifies packages by folder: no platform package depends on a game or an app; a manifest depends on no game `core`, `definition`, `client` or sync kit; `apps/web` depends on no game `core` or `definition` and reaches one only through a game's `client`; `apps/room-server-standard` reaches no `client`.
+- `pnpm boundaries:check` (`scripts/checks/package-boundaries.ts`, in `pnpm verify` and CI `checks`) reads every workspace `package.json` and classifies packages by folder: no platform package depends on a game or an app; a manifest depends on no game `core`, `definition`, `client` or sync kit; `apps/web` depends on no game `core` or `definition` and reaches one only through a game's `client`; `apps/room-server-standard` reaches no `client`; no package depends on a game's `levels` authoring tools.
 - oxlint `no-restricted-imports` overrides in `.oxlintrc.json` refuse the same imports in source, proved by the fixtures in `games/probe/manifest/lint-fixtures/` and `lint-fixtures/` here (`scripts/checks/boundary-lint.test.ts`). The platform and web rules match game packages by name (`@pet-game/probe-*`, `@pet-game/hurtom-*`), so a new game adds its name there ([#279](https://github.com/AndriiZakopets/pet-game/issues/279) weighs a scope for game packages instead).
 
 ## How to add a game

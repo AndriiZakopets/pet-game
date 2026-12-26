@@ -1,0 +1,119 @@
+{
+    "automappingRulesFile": "",
+    "commands": [],
+    "compatibilityVersion": 1100,
+    "extensionsPath": "extensions",
+    "folders": [
+        "maps"
+    ],
+    "propertyTypes": [
+        {
+            "color": "#2e7d32",
+            "drawFill": true,
+            "id": 1,
+            "members": [],
+            "name": "spawn",
+            "type": "class",
+            "useAs": [
+                "object"
+            ]
+        },
+        {
+            "color": "#00897b",
+            "drawFill": true,
+            "id": 2,
+            "members": [],
+            "name": "respawn",
+            "type": "class",
+            "useAs": [
+                "object"
+            ]
+        },
+        {
+            "color": "#f9a825",
+            "drawFill": true,
+            "id": 3,
+            "members": [],
+            "name": "exit",
+            "type": "class",
+            "useAs": [
+                "object"
+            ]
+        },
+        {
+            "color": "#1565c0",
+            "drawFill": true,
+            "id": 4,
+            "members": [
+                {
+                    "name": "opens",
+                    "type": "object",
+                    "value": 0
+                },
+                {
+                    "name": "opens2",
+                    "type": "object",
+                    "value": 0
+                },
+                {
+                    "name": "opens3",
+                    "type": "object",
+                    "value": 0
+                },
+                {
+                    "name": "opens4",
+                    "type": "object",
+                    "value": 0
+                }
+            ],
+            "name": "plate",
+            "type": "class",
+            "useAs": [
+                "object"
+            ]
+        },
+        {
+            "color": "#6a1b9a",
+            "drawFill": true,
+            "id": 5,
+            "members": [
+                {
+                    "name": "opens",
+                    "type": "object",
+                    "value": 0
+                },
+                {
+                    "name": "opens2",
+                    "type": "object",
+                    "value": 0
+                },
+                {
+                    "name": "opens3",
+                    "type": "object",
+                    "value": 0
+                },
+                {
+                    "name": "opens4",
+                    "type": "object",
+                    "value": 0
+                }
+            ],
+            "name": "button",
+            "type": "class",
+            "useAs": [
+                "object"
+            ]
+        },
+        {
+            "color": "#c62828",
+            "drawFill": true,
+            "id": 6,
+            "members": [],
+            "name": "gate",
+            "type": "class",
+            "useAs": [
+                "object"
+            ]
+        }
+    ]
+}

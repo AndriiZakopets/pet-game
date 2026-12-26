@@ -89,6 +89,9 @@ export function checkBoundaries(packages: readonly WorkspacePackage[]): string[]
           refuse("a game's core never depends on its manifest, definition or client");
         }
       }
+      if (isGame(to, "levels")) {
+        refuse("a game's levels package is an authoring tool (the Tiled converter): nothing depends on it");
+      }
       if (isPlatform(to, (n) => n === "transport-webrtc")) {
         const realtime = from.kind === "app" && from.name === "room-server-realtime";
         const botsTest = from.kind === "app" && from.name === "bots" && dev;

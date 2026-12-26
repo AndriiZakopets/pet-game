@@ -7,7 +7,7 @@ The first game's functional core (the game is Гуртом / Hurtom, id `hurtom`
 | `src/fixed.ts` | Q16.16 fixed-point numbers |
 | `src/world.ts` | Fixed dimensions: tile, body, view, seats |
 | `src/level.ts` | The runtime level format, its migrations and `compileLevel` |
-| `src/levels/` | The levels as data, compiled by id (`levelById`); three test levels so far |
+| `src/levels/` | The levels as data, compiled by id (`levelById`): three hand-written test levels; `data/` holds the levels converted from Tiled maps by `games/hurtom/levels` (nothing registers them yet, [#263](https://github.com/AndriiZakopets/pet-game/issues/263) adds the demo level) |
 | `src/collide.ts` | Bodies against solid tiles: `moveBody`, `overlapsSolid` |
 | `src/contact.ts` | Bodies against tiles and each other: `moveAmong`, `standsOn` |
 | `src/input.ts` | The input bits: `left`, `right`, `jump`, `interact` |
@@ -49,13 +49,13 @@ Simulation numbers are `Fx`: **Q16.16 in a signed 32-bit integer**, so a value `
 
 ## Levels
 
-A level reaches the core as `LevelData`, plain JSON-shaped data with a `formatVersion` (now 2). Levels are drawn in Tiled and converted into this format ([#63](https://github.com/AndriiZakopets/pet-game/issues/63), ADR-0019; the converter is [#292](https://github.com/AndriiZakopets/pet-game/issues/292)); test fixtures in `src/levels/` stay hand-written. `compileLevel(data)` takes it as `unknown`, migrates an older version (`migrateLevel`; version 0 is the first draft layout, version 1 had held buttons listed by their gates) and returns `{ ok: true, level }` or `{ ok: false, problems }` with every problem it found, each naming its field.
+A level reaches the core as `LevelData`, plain JSON-shaped data with a `formatVersion` (now 2). Levels are drawn in Tiled and converted into this format by `games/hurtom/levels` ([#63](https://github.com/AndriiZakopets/pet-game/issues/63), ADR-0019, [#292](https://github.com/AndriiZakopets/pet-game/issues/292); its README says how); the converted data is committed in `src/levels/data/` as one typed module per level, never edited by hand, and registering one is an import and an entry in `LEVEL_DATA`, and test fixtures in `src/levels/` stay hand-written. `compileLevel(data)` takes it as `unknown`, migrates an older version (`migrateLevel`; version 0 is the first draft layout, version 1 had held buttons listed by their gates) and returns `{ ok: true, level }` or `{ ok: false, problems }` with every problem it found, each naming its field.
 
 - **Coordinates:** whole pixels, y down, (0, 0) at the top-left. A point is a body's top-left corner. Tiles are 16 px, bodies 24 × 24 px, the view 32 × 18 tiles (`src/world.ts`).
 - **`tiles`:** rows top to bottom, one character per tile: `.` empty, `#` solid. Exactly 18 rows (a level is as high as the view) and 32 to 1,024 columns. The sides and top are walls; the bottom is open.
 - **`spawns`:** exactly 8, one per seat, which double as respawn points, all inside one view (from the leftmost body's left edge to the rightmost's right edge at most 512 px), since players cannot leave the camera's view; **`respawns`:** more respawn points. At every camera position one of them must be in view (design.md → Falling out).
 - **`exit`:** the exit zone, a rectangle inside the level, off solid tiles and gates, with room for all 8 bodies wholly inside it, side by side or stacked (`⌊w / 24⌋ × ⌊h / 24⌋` at least 8).
-- **`objects`:** at most 64, as rectangles with unique ids, inside the level, off solid tiles and not overlapping each other: `plate` (on while a body overlaps it), `button` (toggled by `interact`) and `gate` (a solid body). A plate or button lists in `links` the ids of the gates it opens, at least one; in Tiled the links are `object` properties of the plate or button (ADR-0019; how one object writes two of them is #292's to settle). Every gate is linked by something, every link names a gate, and the links form no cycle. The rules are under Plates, buttons and gates below.
+- **`objects`:** at most 64, as rectangles with unique ids, inside the level, off solid tiles and not overlapping each other: `plate` (on while a body overlaps it), `button` (toggled by `interact`) and `gate` (a solid body). A plate or button lists in `links` the ids of the gates it opens, at least one; in Tiled the links are the `object` properties `opens`, `opens2`, `opens3` and `opens4` of the plate or button, so one object opens up to four gates (ADR-0019). Every gate is linked by something, every link names a gate, and the links form no cycle. The rules are under Plates, buttons and gates below.
 
 A field the format does not know (a misspelt `respwans`, say) is a problem too, at every level of the data.
 

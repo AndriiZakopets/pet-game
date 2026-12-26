@@ -27,6 +27,7 @@
     "**/dist/**",
     "**/coverage/**",
     "games/hurtom/core/lint-fixtures/**",
+    "games/hurtom/core/src/levels/data/**",
     "games/probe/manifest/lint-fixtures/**",
     "packages/game-contract/lint-fixtures/**"
   ],

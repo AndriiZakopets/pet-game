@@ -43,3 +43,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# Tiled's per-user session file, written beside the project (games/hurtom/levels)
+*.tiled-session

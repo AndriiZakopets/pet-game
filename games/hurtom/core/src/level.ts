@@ -12,9 +12,8 @@
  * as its rows; its sides and top are walls, its bottom is open (a body that falls out respawns, #73).
  *
  * Objects (#70) are plates, buttons and gates; a plate or button links the gates it opens by id, from
- * Tiled `object` properties (ADR-0019). How one object writes two links, when Tiled property names
- * are unique per object, is the converter's to settle (#292). Data only: the behaviour is in
- * `objects.ts`.
+ * Tiled `object` properties (ADR-0019): the slots `opens` to `opens4`, so one object links up to four
+ * gates (`games/hurtom/levels`, #292). Data only: the behaviour is in `objects.ts`.
  */
 import { fx } from "./fixed.ts";
 import {
@@ -60,7 +59,7 @@ export interface RectData {
 /**
  * A plate: on while a body overlaps it (a player standing on it), off otherwise (design.md → Button
  * and gate: the demo calls it a button). `links` are the ids of the gates it opens, at least one;
- * Tiled `object` properties give them (ADR-0019; two links on one object: #292).
+ * Tiled `object` properties give them (ADR-0019; up to four, `opens` to `opens4`, #292).
  */
 export interface PlateData extends RectData {
   readonly kind: "plate";

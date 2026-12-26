@@ -49,6 +49,7 @@ From ADR-0017 (as amended by ADR-0007) and ADR-0015:
 | `games/<id>/manifest` | the game's `core`, `definition` or `client`; any sync kit's runtime |
 | `games/<id>/core` | the game's `manifest`, `definition`, `client`; `packages/room-server`; transports |
 | `games/*` | `apps/*`, `packages/room-server`, `transport-*` |
+| any package | a game's `games/<id>/levels` (the Tiled converter, an authoring tool that no bundle may hold) |
 | any package except `apps/room-server-realtime` (and the in-process test of `apps/bots`, which runs that server) | `transport-webrtc` |
 | `apps/web` | a game's `core` or `definition` directly (it imports `manifest` and the lazy `client`) |
 | any package | `prototypes/**` |
