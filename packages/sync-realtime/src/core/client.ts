@@ -4,6 +4,7 @@
  * world re-simulated from the snapshot to the present tick. An unknown input repeats that seat's
  * last known one (ADR-0005 → Decision 5).
  */
+import { type SnapshotHistory, remember } from "./delta.ts";
 import type { RealtimeGame } from "./game.ts";
 import type { SnapshotMessage } from "./wire.ts";
 
@@ -19,9 +20,11 @@ export interface ClientModel<S> {
   readonly base: ClientBase<S> | null;
   /** Known inputs for ticks after `base.tick`, by seat and tick. */
   readonly known: ReadonlyMap<number, ReadonlyMap<number, number>>;
+  /** The states of the latest snapshots applied, by tick: the bases a delta may name (`delta.ts`). */
+  readonly history: SnapshotHistory<S>;
 }
 
-export const EMPTY_CLIENT: ClientModel<never> = { base: null, known: new Map() };
+export const EMPTY_CLIENT: ClientModel<never> = { base: null, known: new Map(), history: new Map<number, never>() };
 
 export function emptyClient<S>(): ClientModel<S> {
   return EMPTY_CLIENT;
@@ -52,8 +55,11 @@ function prune(
 }
 
 /**
- * Takes a netcode snapshot. An older or equal tick (datagrams arrive in any order) or a state
- * the game cannot decode leaves the model as it was. The server's relayed inputs win over guesses.
+ * Takes a netcode snapshot: a keyframe, or a delta against a snapshot this client applied. An older
+ * or equal tick (datagrams arrive in any order), a delta whose base is not in the history, or a
+ * state the game cannot decode leaves the model as it was; the server sends a keyframe once the
+ * acknowledgement this client keeps sending leaves its history (`delta.ts`). The server's relayed
+ * inputs win over guesses.
  */
 export function receiveSnapshot<S>(
   game: RealtimeGame<S>,
@@ -61,10 +67,7 @@ export function receiveSnapshot<S>(
   snapshot: SnapshotMessage,
 ): ClientModel<S> {
   if (model.base !== null && snapshot.tick <= model.base.tick) return model;
-  // A delta needs the game's delta codec, which the kit takes in #69's second part; until then a
-  // server sends only keyframes, so a delta here is not one this client can read.
-  if (snapshot.base !== undefined) return model;
-  const state = game.decodeState(snapshot.state);
+  const state = stateOf(game, model, snapshot);
   if (state === null) return model;
   const known = prune(model.known, snapshot.tick);
   const applied = new Map<number, number>();
@@ -74,7 +77,14 @@ export function receiveSnapshot<S>(
       if (bits !== null) setKnown(known, seat.seat, snapshot.tick + 1 + i, bits, true);
     });
   }
-  return { base: { tick: snapshot.tick, state, applied }, known };
+  const history = remember(model.history, snapshot.tick, state);
+  return { base: { tick: snapshot.tick, state, applied }, known, history };
+}
+
+function stateOf<S>(game: RealtimeGame<S>, model: ClientModel<S>, snapshot: SnapshotMessage): S | null {
+  if (snapshot.base === undefined) return game.decodeState(snapshot.state);
+  const base = model.history.get(snapshot.base);
+  return base === undefined || game.delta === undefined ? null : game.delta.decode(base, snapshot.state);
 }
 
 /** Records the client's own scheduled inputs for `firstTick` onwards; a tick already known keeps its input. */

@@ -30,6 +30,11 @@ export const DEFAULT_REALTIME_CONFIG: RealtimeConfig = {
   pingEveryMs: 1_000,
 };
 
+/** The values a room of `game` runs with: the game's own snapshot rate wins over the server's. */
+export function effectiveConfig(game: { readonly snapshotEvery?: number }, config: RealtimeConfig): RealtimeConfig {
+  return game.snapshotEvery === undefined ? config : { ...config, snapshotEvery: game.snapshotEvery };
+}
+
 /** Milliseconds as whole ticks, rounded up. */
 export function msToTicks(ms: number, tickHz: number): number {
   return Math.ceil((ms * tickHz) / 1_000);

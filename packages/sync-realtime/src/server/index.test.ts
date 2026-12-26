@@ -1,12 +1,16 @@
 // The server shell on fake timers: ticks on the timeline, snapshots, clock pongs and the bounds
 // on what a client may send.
 import {
+  DELTA_HISTORY,
   DEFAULT_REALTIME_CONFIG,
+  type SnapshotMessage,
+  emptyClient,
+  receiveSnapshot,
   decodeGameMessage,
   encodeGameMessage,
   type GameMessage,
 } from "@pet-game/sync-realtime";
-import { walkGame } from "@pet-game/sync-realtime/fixtures/walk-game";
+import { walkDeltaGame, walkGame } from "@pet-game/sync-realtime/fixtures/walk-game";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type GameConnection, MAX_CLIENT_MESSAGE_BYTES, startRealtimeRoom } from "./index.ts";
 
@@ -233,6 +237,132 @@ describe("startRealtimeRoom on game channel 2 (room protocol 2)", () => {
     const v2Inputs = encodeGameMessage({ type: "inputs", firstTick: 5, buttons: [1] }, 2);
     expect(room.receive(V1, 0, v2Inputs, () => {})).toBe("invalid");
     expect(room.receive({ id: 3, version: 3 }, 0, v2Inputs, () => {})).toBe("invalid");
+    room.stop();
+  });
+});
+
+/** A room of `walkDeltaGame` and its connections; every snapshot each one got, and the encodes. */
+function deltaRoom(connections: readonly GameConnection[]) {
+  const sent = new Map<number, SnapshotMessage[]>(connections.map((c) => [c.id, []]));
+  let bytesBuilt = 0;
+  const room = startRealtimeRoom({
+    game: walkDeltaGame,
+    config: DEFAULT_REALTIME_CONFIG,
+    sendEach: (encode) => {
+      const seen = new Set<Uint8Array>();
+      for (const to of connections) {
+        const bytes = encode(to);
+        if (bytes === null) continue;
+        if (!seen.has(bytes)) bytesBuilt++;
+        seen.add(bytes);
+        const message = decodeGameMessage(bytes, to.version);
+        if (message?.type === "snapshot") sent.get(to.id)?.push(message);
+      }
+    },
+    now: () => Date.now(),
+  });
+  const acknowledgeAs = (to: GameConnection, tick: number) =>
+    room.receive(to, null, encodeGameMessage({ type: "inputs", firstTick: 0, buttons: [], ack: tick }, 2), () => {});
+  const last = (to: GameConnection) => sent.get(to.id)?.at(-1);
+  return { room, sent, acknowledgeAs, last, built: () => bytesBuilt };
+}
+
+describe("startRealtimeRoom with a game's delta codec", () => {
+  const A: GameConnection = { id: 11, version: 2 };
+  const B: GameConnection = { id: 12, version: 2 };
+  const OLD: GameConnection = { id: 13, version: 1 };
+
+  it("sends a keyframe first, then deltas against the acknowledged snapshot; version 1 gets keyframes", () => {
+    const { room, acknowledgeAs, last } = deltaRoom([A, OLD]);
+    room.setSeats([0]);
+    room.receive(
+      A,
+      0,
+      encodeGameMessage({ type: "inputs", firstTick: 1, buttons: Array<number>(40).fill(1) }, 2),
+      () => {},
+    );
+    vi.advanceTimersByTime(10); // tick 1
+    expect(last(A)?.base).toBeUndefined();
+    acknowledgeAs(A, 1);
+    vi.advanceTimersByTime(30); // ticks 2–4: deltas against tick 1
+    expect(last(A)).toMatchObject({ tick: 4, base: 1 });
+    expect(last(OLD)).toMatchObject({ tick: 4 });
+    expect(last(OLD)?.base).toBeUndefined();
+    acknowledgeAs(A, 4);
+    vi.advanceTimersByTime(10);
+    expect(last(A)).toMatchObject({ tick: 5, base: 4 });
+    room.stop();
+  });
+
+  it("encodes once per base, whatever the number of connections", () => {
+    const { room, acknowledgeAs, built } = deltaRoom([A, B]);
+    room.setSeats([0, 1]);
+    vi.advanceTimersByTime(10);
+    acknowledgeAs(A, 1);
+    acknowledgeAs(B, 1);
+    const before = built();
+    vi.advanceTimersByTime(10);
+    expect(built() - before).toBe(1);
+    room.stop();
+  });
+
+  it("gives a keyframe for an acknowledgement from before the connection's first snapshot (a client from before a move)", () => {
+    const { room, acknowledgeAs, last } = deltaRoom([A]);
+    vi.advanceTimersByTime(30); // ticks 1–3 to A
+    room.disconnect(A.id); // A leaves, and the same id comes back as a new connection
+    vi.advanceTimersByTime(10); // tick 4: A's first snapshot again
+    acknowledgeAs(A, 2);
+    vi.advanceTimersByTime(10);
+    expect(last(A)?.base).toBeUndefined();
+    acknowledgeAs(A, 4);
+    vi.advanceTimersByTime(10);
+    expect(last(A)).toMatchObject({ tick: 6, base: 4 });
+    room.stop();
+  });
+
+  it("sends a keyframe when the delta would be no smaller", () => {
+    const { room, acknowledgeAs, last } = deltaRoom([A]);
+    room.setSeats([0, 1, 2, 3]);
+    vi.advanceTimersByTime(10);
+    acknowledgeAs(A, 1);
+    room.setSeats([]); // every position changes: the delta is the whole state
+    vi.advanceTimersByTime(10);
+    expect(last(A)?.base).toBeUndefined();
+    room.stop();
+  });
+
+  it("sends a keyframe at the next snapshot to a client whose input message carries no acknowledgement", () => {
+    const { room, acknowledgeAs, last } = deltaRoom([A, OLD]);
+    room.setSeats([0]);
+    vi.advanceTimersByTime(10);
+    acknowledgeAs(A, 1);
+    vi.advanceTimersByTime(10);
+    expect(last(A)?.base).toBe(1);
+    // The client holds no base (remounted, or a delta it could not read): no acknowledgement.
+    room.receive(A, null, encodeGameMessage({ type: "inputs", firstTick: 0, buttons: [] }, 2), () => {});
+    expect(room.acknowledged(A.id)).toBeNull();
+    vi.advanceTimersByTime(10);
+    expect(last(A)?.base).toBeUndefined();
+    // Version 1 messages never carry one, and change nothing.
+    room.receive(OLD, 0, encodeGameMessage({ type: "inputs", firstTick: 5, buttons: [1] }), () => {});
+    room.stop();
+  });
+
+  it("brings back a client that cannot read the deltas and cannot say so, within DELTA_HISTORY snapshots", () => {
+    const { room, acknowledgeAs, sent } = deltaRoom([A]);
+    room.setSeats([0]);
+    vi.advanceTimersByTime(10);
+    acknowledgeAs(A, 1); // acknowledged by a client whose state the page then lost (a remount, or a bad delta)
+    let model = emptyClient<readonly (number | null)[]>();
+    let waited = 0;
+    while (model.base === null && waited <= DELTA_HISTORY + 1) {
+      vi.advanceTimersByTime(10);
+      waited++;
+      const snapshot = sent.get(A.id)?.at(-1);
+      if (snapshot !== undefined) model = receiveSnapshot(walkDeltaGame, model, snapshot);
+    }
+    expect(model.base).not.toBeNull();
+    expect(waited).toBeLessThanOrEqual(DELTA_HISTORY);
     room.stop();
   });
 });

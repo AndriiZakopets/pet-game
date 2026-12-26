@@ -90,7 +90,7 @@ At the measured 39 ms round trip to Warsaw: 128/64 ≈ 70 ms, 256/128 ≈ 59 ms,
 4. **Snapshots.**
    - **Every tick (256 Hz)** by default, binary, exact state. The rate is a config value: every second tick (128 Hz) halves egress for about 4 ms more own lag, if the budget needs it.
    - Carry per-player acks, each player's last applied input, and **every already-received scheduled input**.
-   - Delta-encoded: against the previous snapshot on reliable transports, against the last acknowledged snapshot on unreliable ones.
+   - Delta-encoded: against the previous snapshot on reliable transports, against the last acknowledged snapshot on unreliable ones. *(As built, 2026-12-26, [#69](https://github.com/AndriiZakopets/pet-game/issues/69), decided by agent, owner to confirm, [#300](https://github.com/AndriiZakopets/pet-game/issues/300): always against the last acknowledged snapshot, on both transports, taken only from the server's own history of the last 64 snapshots sent to that connection; otherwise a keyframe. One rule for both is simpler, and a WebSocket client's acknowledgement trails by only a round trip. Deltas come only from a game with a delta codec.)*
    - A full keyframe on (re)connect.
    - No JSON on the game channel.
 5. **Client.**
@@ -170,3 +170,4 @@ At the measured 39 ms round trip to Warsaw: 128/64 ≈ 70 ms, 256/128 ≈ 59 ms,
 
 - 2026-12-05, accepted (see Owner's verdict).
 - 2026-12-26, amended by the owner ([PR #297](https://github.com/AndriiZakopets/pet-game/pull/297), [#69](https://github.com/AndriiZakopets/pet-game/issues/69)): Decision 5, a client with a mismatched `simVersion` refuses the snapshot stream and says which side is behind; the full solution is [#299](https://github.com/AndriiZakopets/pet-game/issues/299).
+- 2026-12-26, as-built note ([#69](https://github.com/AndriiZakopets/pet-game/issues/69), decided by agent, owner to confirm, [#300](https://github.com/AndriiZakopets/pet-game/issues/300)): Decision 4, deltas always against the last acknowledged snapshot, from the server's own history.

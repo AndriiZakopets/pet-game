@@ -6,7 +6,7 @@ import {
   encodeGameMessage,
   type GameMessage,
 } from "@pet-game/sync-realtime";
-import { walkGame } from "@pet-game/sync-realtime/fixtures/walk-game";
+import { walkDeltaGame, walkGame } from "@pet-game/sync-realtime/fixtures/walk-game";
 import { describe, expect, it } from "vitest";
 import { RealtimeClient, simVersionMismatch } from "./index.ts";
 
@@ -117,10 +117,99 @@ describe("RealtimeClient on the game channel", () => {
     expect(c.status).toBe("playing");
   });
 
-  it("ignores a delta snapshot until the game codec hooks exist", () => {
+  it("ignores a delta snapshot when its game has no delta codec", () => {
     const { c, snapshot } = client({ seat: 0, channelVersion: 2 });
     snapshot(10);
     c.receive(encodeGameMessage({ type: "snapshot", tick: 12, base: 10, seats: [], state: new Uint8Array() }, 2));
     expect(c.snapshotsReceived).toBe(1);
+  });
+});
+
+describe("RealtimeClient with a game's delta codec", () => {
+  it("applies a delta against the snapshot it acknowledged, and acknowledges the delta's tick", () => {
+    let time = 1_000;
+    const sent: Uint8Array[] = [];
+    const c = new RealtimeClient({
+      game: walkDeltaGame,
+      config: DEFAULT_REALTIME_CONFIG,
+      seat: null,
+      channelVersion: 2,
+      sendReliable: (bytes) => sent.push(bytes),
+      sendSignal: () => {},
+      now: () => time,
+    });
+    const a = [0, null, null, null];
+    const b = [4, null, null, null];
+    c.receive(encodeGameMessage({ type: "pong", clientTime: time, serverTick: 12 }, 2));
+    c.receive(encodeGameMessage({ type: "snapshot", tick: 10, seats: [], state: walkDeltaGame.encodeState(a) }, 2));
+    const delta = walkDeltaGame.delta?.encode(a, b) ?? new Uint8Array();
+    c.receive(encodeGameMessage({ type: "snapshot", tick: 12, base: 10, seats: [], state: delta }, 2));
+    expect(c.snapshotsReceived).toBe(2);
+    time += 5;
+    expect(c.frame(0)?.current).toEqual(b);
+    const acks = sent.map((bytes) => decodeGameMessage(bytes, 2)).filter((m) => m?.type === "inputs");
+    expect(acks.at(-1)).toMatchObject({ ack: 12 });
+  });
+});
+
+/** A seated or spectating client of `walkDeltaGame` on game channel 2, its clock synced at tick 12. */
+function deltaClient(seat: number | null) {
+  let time = 1_000;
+  const sent: Uint8Array[] = [];
+  const c = new RealtimeClient({
+    game: walkDeltaGame,
+    config: DEFAULT_REALTIME_CONFIG,
+    seat,
+    channelVersion: 2,
+    sendReliable: (bytes) => sent.push(bytes),
+    sendSignal: () => {},
+    now: () => time,
+  });
+  const inputs = () =>
+    sent.splice(0).flatMap((bytes) => {
+      const m = decodeGameMessage(bytes, 2);
+      return m?.type === "inputs" ? [m] : [];
+    });
+  const step = (ms: number) => {
+    time += ms;
+  };
+  c.receive(encodeGameMessage({ type: "pong", clientTime: time, serverTick: 12 }, 2));
+  return { c, inputs, step };
+}
+describe("RealtimeClient asking for a keyframe", () => {
+  const A = [0, null, null, null];
+  const B = [4, null, null, null];
+
+  const delta = (tick: number, base: number, bytes = walkDeltaGame.delta?.encode(A, B) ?? new Uint8Array()) =>
+    encodeGameMessage({ type: "snapshot", tick, base, seats: [], state: bytes }, 2);
+  const keyframe = (tick: number) =>
+    encodeGameMessage({ type: "snapshot", tick, seats: [], state: walkDeltaGame.encodeState(A) }, 2);
+
+  it("has a client with no snapshot say so after a delta it cannot read, then acknowledge the keyframe", () => {
+    const { c, inputs, step } = deltaClient(null);
+    c.frame(0);
+    expect(inputs()).toEqual([]); // nothing to say before any snapshot
+    c.receive(delta(12, 10)); // against an acknowledgement this client never sent
+    c.frame(0);
+    expect(inputs()).toEqual([{ type: "inputs", firstTick: 0, buttons: [] }]);
+    c.receive(keyframe(14));
+    step(5);
+    c.frame(0);
+    expect(inputs()).toEqual([{ type: "inputs", firstTick: 0, buttons: [], ack: 14 }]);
+  });
+
+  it("drops the acknowledgement from a seated client's inputs after a delta it cannot read", () => {
+    const { c, inputs, step } = deltaClient(0);
+    c.receive(keyframe(10));
+    c.frame(1);
+    expect(inputs().at(-1)).toMatchObject({ ack: 10 });
+    c.receive(delta(12, 10, new Uint8Array(17))); // bad bytes
+    step(20);
+    c.frame(1);
+    expect(inputs().at(-1)).not.toHaveProperty("ack");
+    c.receive(keyframe(14));
+    step(20);
+    c.frame(1);
+    expect(inputs().at(-1)).toMatchObject({ ack: 14 });
   });
 });

@@ -235,8 +235,8 @@ class Bot<S> {
     socket.addEventListener("message", (event) => {
       if (event.data instanceof ArrayBuffer) {
         const bytes = new Uint8Array(event.data);
-        this.see(bytes);
         this.client?.receive(bytes);
+        this.see(bytes);
       } else if (typeof event.data === "string") this.onControl(JSON.parse(event.data));
     });
     // As in a browser, the close that follows an error says what happened; unheard, `ws` would throw it.
@@ -330,11 +330,16 @@ class Bot<S> {
     }
   }
 
-  /** Reads a netcode snapshot's tick and state hash off a binary frame (the WebSocket transport). */
+  /**
+   * Reads a netcode snapshot's tick and state hash off a binary frame (the WebSocket transport),
+   * after the client took it: a delta's state is the one the client applied.
+   */
   private see(bytes: Uint8Array): void {
     const message = decodeGameMessage(bytes, this.protocol);
     if (message?.type !== "snapshot") return;
-    const state = this.game.decodeState(message.state);
+    const applied = this.client?.latest;
+    const keyframe = message.base === undefined ? this.game.decodeState(message.state) : null;
+    const state = applied?.tick === message.tick ? applied.state : keyframe;
     if (state === null) return;
     this.lastSeen = { tick: message.tick, hash: this.game.hashState(state) };
     const move = this.gameMoves.at(-1);

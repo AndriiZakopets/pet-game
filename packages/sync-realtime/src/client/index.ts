@@ -136,6 +136,11 @@ export class RealtimeClient<S> {
   private stopped = false;
   /** The latest snapshot tick sent to the server as acknowledged (game channel 2). */
   private ackedTick: number | null = null;
+  /**
+   * A newer delta arrived that this client cannot read (no base, or bad bytes): until a snapshot
+   * applies, its messages carry no acknowledgement, which tells the server to send a keyframe.
+   */
+  private awaitingKeyframe = false;
   snapshotsReceived = 0;
 
   constructor(options: RealtimeClientOptions<S>) {
@@ -150,6 +155,11 @@ export class RealtimeClient<S> {
   /** The game channel version this client speaks. */
   get channelVersion(): number {
     return this.options.channelVersion ?? 1;
+  }
+
+  /** The latest snapshot applied: its tick and state; `null` before the first. */
+  get latest(): { readonly tick: number; readonly state: S } | null {
+    return this.model.base;
   }
 
   /** Whether the room's `simVersion` is the game's; otherwise the snapshot stream is refused. */
@@ -187,7 +197,8 @@ export class RealtimeClient<S> {
       if (this.model !== before) {
         this.snapshotsReceived++;
         this.lastSnapshotAt = this.options.now();
-      }
+        this.awaitingKeyframe = false;
+      } else if (message.base !== undefined && message.tick > (before.base?.tick ?? -1)) this.awaitingKeyframe = true;
     }
   }
 
@@ -212,6 +223,8 @@ export class RealtimeClient<S> {
     const now = clockNow();
     this.maybePing(now);
     const serverTick = serverTickAt(this.clock, now, game.tickHz);
+    // A client with no snapshot yet asks for a keyframe once a delta it cannot read arrived.
+    if (this.model.base === null && this.awaitingKeyframe) this.maybeAcknowledge();
     if (serverTick === null || this.model.base === null) return null;
     // The present never goes back, even when a better clock sample moves the estimate.
     this.presentTick = Math.max(this.presentTick, Math.floor(serverTick));
@@ -250,7 +263,7 @@ export class RealtimeClient<S> {
   /** The acknowledgement for the next input message (game channel 2): the latest snapshot's tick. */
   private ack(): { ack: number } | Record<string, never> {
     const tick = this.model.base?.tick;
-    if (this.channelVersion < 2 || tick === undefined) return {};
+    if (this.channelVersion < 2 || tick === undefined || this.awaitingKeyframe) return {};
     this.ackedTick = tick;
     return { ack: tick };
   }
@@ -258,7 +271,13 @@ export class RealtimeClient<S> {
   /** On game channel 2, acknowledges a snapshot no input message has acknowledged yet (a spectator's only message). */
   private maybeAcknowledge(): void {
     const tick = this.model.base?.tick;
-    if (this.channelVersion < 2 || tick === undefined || tick === this.ackedTick) return;
+    if (this.channelVersion < 2) return;
+    if (this.awaitingKeyframe) {
+      // Every frame until a snapshot applies: a lost datagram costs a frame, not the history's length.
+      this.send(encodeGameMessage({ type: "inputs", firstTick: 0, buttons: [] }, this.channelVersion));
+      return;
+    }
+    if (tick === undefined || tick === this.ackedTick) return;
     this.send(encodeGameMessage({ type: "inputs", firstTick: 0, buttons: [], ...this.ack() }, this.channelVersion));
   }
 
