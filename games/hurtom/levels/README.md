@@ -2,7 +2,7 @@
 
 Levels are drawn in [Tiled](https://www.mapeditor.org/) and converted to the runtime level format (`LevelData`, `games/hurtom/core/src/level.ts`) by a pure, tested converter; the converted data is committed. The decision is [ADR-0019](../../../docs/adr/0019-level-authoring.md), the task [#292](https://github.com/AndriiZakopets/pet-game/issues/292).
 
-> **Not yet checked against the editor.** The map `maps/steps.tmj`, the tileset and the project file were written from Tiled's documented JSON format, in the layout of Tiled's writer, by a script. Tiled itself was not run (an agent cannot drive it), so no map saved by the editor has been through the converter yet. The converter reads the documented fields (`type` or `class` for an object's class, `object` properties, CSV tile data); if a map saved by Tiled is refused, the message names what it did not expect, and that is the thing to fix here. The menu names and shortcuts in this guide are from Tiled's manual, not from a session in the editor, so a wrong one is likely to be among the first things that check finds. The check that is left for a person is on [#300](https://github.com/AndriiZakopets/pet-game/issues/300).
+> **Not yet checked against the editor.** The maps `maps/steps.tmj` and `maps/demo.tmj` ([#263](https://github.com/AndriiZakopets/pet-game/issues/263)), the tileset and the project file were written from Tiled's documented JSON format, in the layout of Tiled's writer, by a script. Tiled itself was not run (an agent cannot drive it), so no map saved by the editor has been through the converter yet. The converter reads the documented fields (`type` or `class` for an object's class, `object` properties, CSV tile data); if a map saved by Tiled is refused, the message names what it did not expect, and that is the thing to fix here. The menu names and shortcuts in this guide are from Tiled's manual, not from a session in the editor, so a wrong one is likely to be among the first things that check finds. The check that is left for a person is on [#300](https://github.com/AndriiZakopets/pet-game/issues/300).
 
 | Path | What it is |
 |---|---|
@@ -76,7 +76,14 @@ It refuses an unknown class or property, a link to nothing or to something that 
 
 ## Using a level in the game
 
-`steps` is the test level `test-steps` redrawn in Tiled: a test shows that it compiles to the same `Level` as the hand-written one. It is the reference map for the converter; nothing registers it. To register a level (the demo level, [#263](https://github.com/AndriiZakopets/pet-game/issues/263), does this): draw it here, run `pnpm levels:generate`, then in `games/hurtom/core/src/levels/index.ts` add `import demo from "./data/demo.ts";` and put `demo` in `LEVEL_DATA`. The import is type-checked (`core/src/levels/data.test.ts` does it for `steps`). Test fixtures (`test-room`, `test-steps`, `test-pit` in `games/hurtom/core/src/levels/`) stay hand-written, so the core's tests need no editor.
+The maps are `steps` and `demo`. `steps` is the test level `test-steps` redrawn in Tiled: a test shows that it compiles to the same `Level` as the hand-written one. It is the reference map for the converter; nothing registers it. `demo` is the MVP demo level ([#263](https://github.com/AndriiZakopets/pet-game/issues/263); design.md → Demo level), registered in the core. To add a level to the game, as `demo` was:
+
+1. Draw `maps/<id>.tmj` (above) and run `pnpm levels:generate`, which writes `games/hurtom/core/src/levels/data/<id>.ts`.
+2. In `games/hurtom/core/src/levels/index.ts`, import its default export (`import demo from "./data/demo.ts";`; an id with a hyphen needs a camel-case name) and add it to the end of `LEVEL_DATA`. The import is type-checked, and every level in the list must compile, or every test fails on import.
+3. Give it tests in the core: its solution replays as goldens (`games/hurtom/core/replays/record.ts`; [the core README](../core/README.md#replays) says how) and a test file that plays them to the exit, as `src/levels/demo.test.ts` does.
+4. Commit the map, the data, the list and the tests together. The game definition picks the level it plays by id ([#74](https://github.com/AndriiZakopets/pet-game/issues/74)).
+
+Test fixtures (`test-room`, `test-steps`, `test-pit` in `games/hurtom/core/src/levels/`) stay hand-written, so the core's tests need no editor.
 
 ## Add an object kind
 

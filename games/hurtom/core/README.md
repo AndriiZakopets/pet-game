@@ -7,7 +7,7 @@ The first game's functional core (the game is Гуртом / Hurtom, id `hurtom`
 | `src/fixed.ts` | Q16.16 fixed-point numbers |
 | `src/world.ts` | Fixed dimensions: tile, body, view, seats |
 | `src/level.ts` | The runtime level format, its migrations and `compileLevel` |
-| `src/levels/` | The levels as data, compiled by id (`levelById`): three hand-written test levels; `data/` holds the levels converted from Tiled maps by `games/hurtom/levels` (nothing registers them yet, [#263](https://github.com/AndriiZakopets/pet-game/issues/263) adds the demo level) |
+| `src/levels/` | The levels as data, compiled by id (`levelById`): three hand-written test levels and the levels converted from Tiled maps by `games/hurtom/levels` into `data/`, of which the demo level `demo` is registered ([#263](https://github.com/AndriiZakopets/pet-game/issues/263), its tests in `src/levels/demo.test.ts`) and `steps`, the converter's reference map, is not |
 | `src/collide.ts` | Bodies against solid tiles: `moveBody`, `overlapsSolid` |
 | `src/contact.ts` | Bodies against tiles and each other: `moveAmong`, `standsOn` |
 | `src/input.ts` | The input bits: `left`, `right`, `jump`, `interact` |
