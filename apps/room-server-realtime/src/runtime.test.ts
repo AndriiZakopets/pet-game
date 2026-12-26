@@ -1,5 +1,6 @@
 import { createProbeRealtimeGame, probeRealtimeGame } from "@pet-game/probe-definition";
 import { DEFAULT_REALTIME_CONFIG, decodeGameMessage, encodeGameMessage } from "@pet-game/sync-realtime";
+import type { GameClient, GameOutput } from "@pet-game/room-server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gameRuntime, realtimeGame, simVersionsOf } from "./runtime.ts";
 
@@ -18,18 +19,33 @@ describe("simVersionsOf", () => {
   });
 });
 
+/** A room server's output to one protocol 1 connection and one protocol 2 connection. */
+const V1: GameClient = { id: 1, protocol: 1 };
+const V2: GameClient = { id: 2, protocol: 2 };
+function outputTo(sent: (bytes: Uint8Array, to: GameClient) => void = () => {}): GameOutput {
+  return {
+    sendEach: (encode) => {
+      for (const to of [V1, V2]) {
+        const bytes = encode(to);
+        if (bytes !== null) sent(bytes, to);
+      }
+    },
+  };
+}
+const QUIET = outputTo();
+
 describe("gameRuntime", () => {
   const runtime = gameRuntime(
     new Map([["probe-realtime", realtimeGame(probeRealtimeGame, { config: DEFAULT_REALTIME_CONFIG })]]),
   );
 
   it("runs no game it does not know", () => {
-    expect(runtime.start("chess", { broadcast: () => {} })).toBeNull();
+    expect(runtime.start("chess", QUIET)).toBeNull();
   });
 
   it("welcomes with the game's tick rate and the tunables, and runs the kit's loop", () => {
-    const broadcast = vi.fn<(bytes: Uint8Array) => void>();
-    const game = runtime.start("probe-realtime", { broadcast });
+    const broadcast = vi.fn<(bytes: Uint8Array, to: GameClient) => void>();
+    const game = runtime.start("probe-realtime", outputTo(broadcast));
     expect(game?.welcome).toEqual({
       type: "realtime",
       tickHz: probeRealtimeGame.tickHz,
@@ -39,11 +55,21 @@ describe("gameRuntime", () => {
     game?.setSeats([0, 1]);
     vi.advanceTimersByTime(100);
     expect(broadcast.mock.calls.length).toBeGreaterThan(20);
+    // Each connection gets the snapshot in its own protocol version: type 4 in 1, type 6 in 2.
+    expect(broadcast.mock.calls.slice(0, 2).map(([bytes, to]) => [to.id, bytes[0]])).toEqual([
+      [1, 4],
+      [2, 6],
+    ]);
     const replies: unknown[] = [];
-    game?.receive(0, encodeGameMessage({ type: "ping", clientTime: 1 }), (bytes) =>
+    game?.receive(V1, 0, encodeGameMessage({ type: "ping", clientTime: 1 }), (bytes) =>
       replies.push(decodeGameMessage(bytes)),
     );
     expect(replies).toMatchObject([{ type: "pong", clientTime: 1 }]);
+    // A protocol 2 connection's acknowledgement reaches the room, and leaving drops it.
+    const ack = encodeGameMessage({ type: "inputs", firstTick: 0, buttons: [], ack: 3 }, 2);
+    expect(game?.receive(V2, null, ack, () => {})).toBeNull();
+    expect(game?.receive(V1, null, ack, () => {})).toBe("invalid");
+    game?.disconnect?.(V2.id);
     game?.stop();
     const calls = broadcast.mock.calls.length;
     vi.advanceTimersByTime(100);
@@ -51,7 +77,7 @@ describe("gameRuntime", () => {
   });
 
   it("hands the room server each tick's duration once, for the metrics line", () => {
-    const game = runtime.start("probe-realtime", { broadcast: () => {} });
+    const game = runtime.start("probe-realtime", QUIET);
     vi.advanceTimersByTime(1_000);
     const first = game?.drainTickDurations?.() ?? [];
     expect(first).toHaveLength(probeRealtimeGame.tickHz);
@@ -69,7 +95,7 @@ describe("gameRuntime", () => {
         ],
       ]),
     );
-    const first = quick.start("probe-realtime", { broadcast: () => {} });
+    const first = quick.start("probe-realtime", QUIET);
     first?.setSeats([0, 2]);
     vi.advanceTimersByTime(300);
     const frozen = first?.freezeAtSafePoint?.();
@@ -86,7 +112,9 @@ describe("gameRuntime", () => {
     const snapshots: unknown[] = [];
     const second = quick.start(
       "probe-realtime",
-      { broadcast: (bytes) => snapshots.push(decodeGameMessage(bytes)) },
+      outputTo((bytes, to) => {
+        if (to === V1) snapshots.push(decodeGameMessage(bytes));
+      }),
       snapshot,
     );
     expect(second?.resumed).toBe(true);
@@ -106,7 +134,7 @@ describe("gameRuntime", () => {
       { ...snapshot, state: "/w==" },
       { ...snapshot, hash: ((snapshot.hash ?? 0) + 1) >>> 0 },
     ]) {
-      const again = quick.start("probe-realtime", { broadcast: () => {} }, unreadable);
+      const again = quick.start("probe-realtime", QUIET, unreadable);
       expect(again?.resumed).toBe(false);
       again?.stop();
     }
@@ -124,8 +152,8 @@ describe("gameRuntime", () => {
         ],
       ]),
     );
-    const broadcast = vi.fn<(bytes: Uint8Array) => void>();
-    const game = capped.start("probe-realtime", { broadcast });
+    const broadcast = vi.fn<(bytes: Uint8Array, to: GameClient) => void>();
+    const game = capped.start("probe-realtime", outputTo(broadcast));
     game?.setSeats([0]);
     const frozen = game?.freezeAtSafePoint?.();
     vi.advanceTimersByTime(200);

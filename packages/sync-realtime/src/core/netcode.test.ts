@@ -4,7 +4,15 @@ import { emptyClient, receiveSnapshot, scheduleInputs, simulateTo } from "./clie
 import { EMPTY_CLOCK, addClockSample, bestSample, inputDelayTicks, serverTickAt } from "./clock.ts";
 import { DEFAULT_REALTIME_CONFIG, msToTicks } from "./config.ts";
 import { walkGame as game } from "./fixtures/walk-game.ts";
-import { advance, createServerRoom, receiveInputs, resumeServerRoom, setSeats, snapshotOf } from "./server.ts";
+import {
+  acknowledge,
+  advance,
+  createServerRoom,
+  receiveInputs,
+  resumeServerRoom,
+  setSeats,
+  snapshotOf,
+} from "./server.ts";
 import { decodeGameMessage, encodeGameMessage } from "./wire.ts";
 
 const room0 = setSeats(game, createServerRoom(game), [0, 1]);
@@ -63,6 +71,25 @@ describe("server room", () => {
       { seat: 1, applied: 0, relayed: [null, 1] },
     ]);
     expect(game.decodeState(snapshot.state)).toEqual(room.state);
+  });
+});
+
+describe("acknowledgements", () => {
+  it("keeps a client's latest snapshot tick, only forward and never ahead of the room", () => {
+    const none: ReadonlyMap<number, number> = new Map();
+    const one = acknowledge(none, 7, 4, 10);
+    expect([...one]).toEqual([[7, 4]]);
+    expect(none.size).toBe(0);
+    expect(acknowledge(one, 7, 4, 10)).toBe(one); // not forward
+    expect(acknowledge(one, 7, 3, 10)).toBe(one); // backwards
+    expect(acknowledge(one, 7, 11, 10)).toBe(one); // ahead of the room
+    expect(acknowledge(one, 7, 4.5, 10)).toBe(one);
+    expect(acknowledge(none, 7, -1, 10)).toBe(none);
+    expect([...acknowledge(one, 7, 10, 10)]).toEqual([[7, 10]]);
+    expect([...acknowledge(one, 8, 0, 10)]).toEqual([
+      [7, 4],
+      [8, 0],
+    ]);
   });
 });
 

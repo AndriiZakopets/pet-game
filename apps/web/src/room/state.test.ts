@@ -11,14 +11,17 @@ const ROOM: RoomView = {
   maxPlayers: 8,
   members: [],
 };
-const joined: RoomState = { phase: "joined", room: ROOM, you: "a", seq: 2, realtime: null, error: null };
+const joined: RoomState = { phase: "joined", protocol: 1, room: ROOM, you: "a", seq: 2, realtime: null, error: null };
 const WELCOME = { tickHz: 256, simVersion: 1, config: DEFAULT_REALTIME_CONFIG };
+/** The page's game settings from WELCOME on a protocol 1 socket. */
+const SETTINGS = { ...WELCOME, channelVersion: 1 };
 
 describe("receive", () => {
   it("shows the room from the first view on", () => {
-    expect(receive(INITIAL, { type: "welcome", protocol: 1, build: "x" })).toBe(INITIAL);
+    expect(receive(INITIAL, { type: "welcome", protocol: 1, build: "x" })).toEqual(INITIAL);
     expect(receive(INITIAL, { type: "room", seq: 1, you: "a", room: ROOM })).toEqual({
       phase: "joined",
+      protocol: 1,
       room: ROOM,
       you: "a",
       seq: 1,
@@ -45,14 +48,14 @@ describe("receive", () => {
 
   it("follows a migrate with the view kept, then takes the game's settings from the new pool", () => {
     const moving = receive(joined, { type: "migrate", url: "http://localhost:8788" });
-    expect(moving).toEqual({ phase: "reconnecting", room: ROOM, you: "a", realtime: null });
+    expect(moving).toEqual({ phase: "reconnecting", protocol: 1, room: ROOM, you: "a", realtime: null });
     const inGame = { ...ROOM, status: "inGame" as const };
     const there = receive(moving, { type: "room", seq: 1, you: "a", room: inGame });
     expect(there).toMatchObject({ phase: "joined", seq: 1, realtime: null });
     const playing = receive(there, { type: "realtime", ...WELCOME });
-    expect(playing).toMatchObject({ realtime: WELCOME });
+    expect(playing).toMatchObject({ realtime: SETTINGS });
     // A later view keeps the game's settings; signals are not the page's.
-    expect(receive(playing, { type: "room", seq: 2, you: "a", room: inGame })).toMatchObject({ realtime: WELCOME });
+    expect(receive(playing, { type: "room", seq: 2, you: "a", room: inGame })).toMatchObject({ realtime: SETTINGS });
     expect(receive(playing, { type: "rtc", signal: { kind: "answer", sdp: "v=0" } })).toBe(playing);
     expect(receive(INITIAL, { type: "realtime", ...WELCOME })).toBe(INITIAL);
     expect(receive(INITIAL, { type: "migrate", url: "http://x" })).toBe(INITIAL);
@@ -74,10 +77,35 @@ describe("receive", () => {
   });
 });
 
+describe("protocol", () => {
+  it("gives each game client the game channel version its socket's handshake negotiated", () => {
+    // A protocol 1 pool (an older build) runs the game first.
+    const first = receive(receive(INITIAL, { type: "welcome", protocol: 1, build: "a" }), {
+      type: "room",
+      seq: 1,
+      you: "a",
+      room: { ...ROOM, status: "inGame" },
+    });
+    const onOld = receive(first, { type: "realtime", ...WELCOME });
+    expect(onOld).toMatchObject({ protocol: 1, realtime: { channelVersion: 1 } });
+    // The game moves to a protocol 2 pool: a new socket, a new handshake, the version with it.
+    const moving = receive(onOld, { type: "migrate", url: "http://localhost:8788" });
+    const welcomed = receive(moving, { type: "welcome", protocol: 2, build: "b" });
+    expect(welcomed).toMatchObject({ phase: "reconnecting", protocol: 2, realtime: null });
+    const there = receive(welcomed, { type: "room", seq: 1, you: "a", room: { ...ROOM, status: "inGame" } });
+    expect(receive(there, { type: "realtime", ...WELCOME })).toMatchObject({
+      protocol: 2,
+      realtime: { channelVersion: 2 },
+    });
+    // A drop keeps the version until the next handshake names one.
+    expect(dropped(there)).toMatchObject({ protocol: 2 });
+  });
+});
+
 describe("dropped", () => {
   it("keeps the last view on screen while reconnecting", () => {
-    expect(dropped(joined)).toEqual({ phase: "reconnecting", room: ROOM, you: "a", realtime: null });
-    expect(dropped(INITIAL)).toEqual({ phase: "reconnecting", room: null, you: null, realtime: null });
+    expect(dropped(joined)).toEqual({ phase: "reconnecting", protocol: 1, room: ROOM, you: "a", realtime: null });
+    expect(dropped(INITIAL)).toEqual({ phase: "reconnecting", protocol: 1, room: null, you: null, realtime: null });
     const reconnecting = dropped(joined);
     expect(dropped(reconnecting)).toBe(reconnecting);
   });
@@ -88,9 +116,9 @@ describe("dropped", () => {
     if (playing.phase !== "joined") throw new Error("expected the joined room");
     const blip = dropped(playing);
     // The game frame stays mounted (frozen) while the client retries.
-    expect(blip).toEqual({ phase: "reconnecting", room: inGame, you: "a", realtime: playing.realtime });
+    expect(blip).toEqual({ phase: "reconnecting", protocol: 1, room: inGame, you: "a", realtime: playing.realtime });
     const back = receive(blip, { type: "room", seq: 1, you: "a", room: inGame });
-    expect(back).toMatchObject({ phase: "joined", realtime: WELCOME });
+    expect(back).toMatchObject({ phase: "joined", realtime: SETTINGS });
     // The same welcome again is new settings for the page, so the game client starts again: the
     // pool may be a restarted process whose ticks begin at 0, which the old client would ignore.
     const welcomed = receive(back, { type: "realtime", ...WELCOME });

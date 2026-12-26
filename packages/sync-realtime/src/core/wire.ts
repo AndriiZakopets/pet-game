@@ -3,9 +3,19 @@
  * on the hot path). Little-endian, with a one-byte type first. The same bytes travel over the
  * WebRTC DataChannel and, as binary frames, over the WebSocket. Decoding is strict and bounded:
  * anything malformed is `null`, never an exception.
+ *
+ * Versioned with the room protocol (live-compatibility.md rule 2): a connection speaks the game
+ * channel version of the protocol its handshake negotiated. Version 1 is this file's layout;
+ * version 2 (`wire-v2.ts`, #69) adds acknowledgements, the delta base and a run-length relay.
  */
+import { MESSAGE_TYPE_V2, decodeInputsV2, decodeSnapshotV2, encodeInputsV2, encodeSnapshotV2 } from "./wire-v2.ts";
 
 export const MESSAGE_TYPE = { inputs: 1, ping: 2, pong: 3, snapshot: 4 } as const;
+
+/** The game channel version this build writes; it is the room protocol version (`PROTOCOL_VERSION`). */
+export const GAME_CHANNEL_VERSION = 2;
+/** The oldest game channel version this build still reads and writes (N-1). */
+export const MIN_GAME_CHANNEL_VERSION = 1;
 
 /** At most this many ticks of inputs in one message: covers the redundancy window at 256 Hz. */
 export const MAX_INPUTS = 64;
@@ -21,6 +31,11 @@ export interface InputsMessage {
   readonly type: "inputs";
   readonly firstTick: number;
   readonly buttons: readonly number[];
+  /**
+   * Version 2: the tick of the latest snapshot the client applied, which the server may delta
+   * against; absent before the first. Version 1 carries none.
+   */
+  readonly ack?: number;
 }
 
 /** Client → server: a clock-sync probe; `clientTime` comes back unchanged in the pong. */
@@ -49,16 +64,21 @@ export interface SeatInputsView {
 }
 
 /**
- * Server → client: a netcode snapshot (a keyframe: the full state) with relayed inputs. Per-player
- * acks and delta encoding come with the delta codec (#69). Per seat on the wire: seat, applied,
- * span (ticks covered), a presence bitmap of `ceil(span / 8)` bytes (bit i: tick + 1 + i), then
- * one byte per present input.
+ * Server → client: a netcode snapshot with relayed inputs. Version 1, a keyframe (the full state);
+ * per seat: seat, applied, span (ticks covered), a presence bitmap of `ceil(span / 8)` bytes (bit
+ * i: tick + 1 + i), then one byte per present input. Version 2 (`wire-v2.ts`) adds the delta base
+ * and relays the inputs as runs; the server sends deltas once the game's codec hooks exist (#69).
  */
 export interface SnapshotMessage {
   readonly type: "snapshot";
   readonly tick: number;
   readonly seats: readonly SeatInputsView[];
   readonly state: Uint8Array;
+  /**
+   * Version 2: the tick of the snapshot `state` is a delta against (the game reads it against that
+   * state); absent for a keyframe. Version 1 has only keyframes.
+   */
+  readonly base?: number;
 }
 
 export type ClientGameMessage = InputsMessage | PingMessage;
@@ -68,8 +88,22 @@ export type GameMessage = ClientGameMessage | ServerGameMessage;
 const isByte = (n: number): boolean => Number.isInteger(n) && n >= 0 && n <= 0xff;
 const isU32 = (n: number): boolean => Number.isInteger(n) && n >= 0 && n <= MAX_U32;
 
-/** Encodes a message; throws on values outside the format (a bug in the caller, never input). */
-export function encodeGameMessage(message: GameMessage): Uint8Array<ArrayBuffer> {
+const LIMITS = { maxInputs: MAX_INPUTS, maxRelayed: MAX_RELAYED, maxSeats: MAX_SEATS, maxStateBytes: MAX_STATE_BYTES };
+
+/**
+ * Encodes a message in game channel `version` (1 by default); throws on values outside the format
+ * or the version (a bug in the caller, never input): version 1 carries no `ack` or `base`.
+ */
+export function encodeGameMessage(message: GameMessage, version = MIN_GAME_CHANNEL_VERSION): Uint8Array<ArrayBuffer> {
+  if (version !== 1 && version !== 2) throw new RangeError(`game channel version ${version}`);
+  if (version === 2 && message.type === "inputs") return encodeInputsV2(message, LIMITS);
+  if (version === 2 && message.type === "snapshot") return encodeSnapshotV2(message, LIMITS);
+  if (
+    (message.type === "inputs" && message.ack !== undefined) ||
+    (message.type === "snapshot" && message.base !== undefined)
+  ) {
+    throw new RangeError("game channel version 1 carries no ack or delta base");
+  }
   if (message.type === "inputs") {
     const { firstTick, buttons } = message;
     if (!isU32(firstTick) || buttons.length === 0 || buttons.length > MAX_INPUTS || !buttons.every(isByte)) {
@@ -133,10 +167,18 @@ export function encodeGameMessage(message: GameMessage): Uint8Array<ArrayBuffer>
   return out;
 }
 
-/** Decodes a message, or `null` when the bytes are not exactly one valid message. */
-export function decodeGameMessage(bytes: Uint8Array): GameMessage | null {
+/**
+ * Decodes a message of game channel `version` (1 by default), or `null` when the bytes are not
+ * exactly one valid message of that version.
+ */
+export function decodeGameMessage(bytes: Uint8Array, version = MIN_GAME_CHANNEL_VERSION): GameMessage | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const type = bytes[0];
+  if (version === 2) {
+    if (type === MESSAGE_TYPE_V2.inputs) return decodeInputsV2(bytes, LIMITS);
+    if (type === MESSAGE_TYPE_V2.snapshot) return decodeSnapshotV2(bytes, LIMITS);
+    if (type !== MESSAGE_TYPE.ping && type !== MESSAGE_TYPE.pong) return null;
+  } else if (version !== 1) return null;
   if (type === MESSAGE_TYPE.inputs) {
     if (bytes.length < 7) return null;
     const count = bytes[5] ?? 0;

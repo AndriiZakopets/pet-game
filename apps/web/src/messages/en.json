@@ -65,5 +65,7 @@
   "platform.game.syncing": "Connecting to the game…",
   "platform.game.frozen": "Lost the connection to the game. Reconnecting…",
   "platform.game.loadFailed": "The game could not load. Reload the page.",
+  "platform.game.outdated": "This page is older than the room’s game. Reload the page to join it. If this message comes back, the game is running on another version of the site: leave the room and create a new one.",
+  "platform.game.roomOutdated": "This room is finishing its game on the previous version of the site, so you can’t join it. To play now, leave the room and create a new one.",
   "platform.game.focusHint": "Click the game field or move to it with Tab to play."
 }

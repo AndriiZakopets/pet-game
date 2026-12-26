@@ -15,6 +15,11 @@ export interface RealtimeLink {
   readonly seat: number | null;
   readonly tickHz: number;
   readonly simVersion: number;
+  /**
+   * The game channel version of the connection: the room protocol version its handshake
+   * negotiated (live-compatibility.md rule 2). Pass it to `RealtimeClient` as `channelVersion`.
+   */
+  readonly channelVersion: number;
   /** The kit's tunables as the server sent them. */
   readonly config: RealtimeConfig;
   /**
@@ -31,8 +36,22 @@ export interface RealtimeLink {
   onSignal(handler: (signal: GameSignal) => void): () => void;
 }
 
-/** What the web shell shows around a running game client. */
-export type GameClientStatus = "syncing" | "playing" | "frozen" | "outdated";
+/**
+ * What the web shell shows around a running game client. The client refuses the snapshots of a
+ * room whose `simVersion` differs from its game's (ADR-0005 → Decision 5), in one of two ways:
+ * `outdated`, when this page's game is older than the room's (a reload loads the newer one), and
+ * `roomOutdated`, when it is newer (the room finishes its game on the previous build, #299).
+ */
+export type GameClientStatus = "syncing" | "playing" | "frozen" | "outdated" | "roomOutdated";
+
+/**
+ * How a game's own `simVersion` stands against the room's: `null` when they are equal. A game's
+ * `simVersion` only grows (ADR-0017 → Versions), so the larger one is the newer game.
+ */
+export function simVersionMismatch(own: number, room: number): "outdated" | "roomOutdated" | null {
+  if (own === room) return null;
+  return own < room ? "outdated" : "roomOutdated";
+}
 
 /** A realtime game's lazy client bundle (the contract's `GameClientModule`). `Host` is the surface it draws on. */
 export interface RealtimeGameClient<Host> extends GameClientModule {

@@ -6,8 +6,13 @@
 import type { RoomStatus } from "@pet-game/room-core";
 import type { GameSignal, RealtimeConfig } from "@pet-game/sync-realtime";
 
-/** The protocol version this build speaks. The server also accepts N-1 (live-compatibility.md rule 2). */
-export const PROTOCOL_VERSION = 1;
+/**
+ * The protocol version this build speaks. The server also accepts N-1 (live-compatibility.md rule
+ * 2). A connection's version is also its game channel version (`sync-realtime`'s wire). Version 2
+ * (#69): the same control messages, and game channel 2 (acknowledgements, the delta base and a
+ * run-length relay of scheduled inputs).
+ */
+export const PROTOCOL_VERSION = 2;
 /** The oldest version a server of this build accepts: N-1, but versions start at 1. */
 export const MIN_PROTOCOL_VERSION = Math.max(1, PROTOCOL_VERSION - 1);
 /** Inbound control messages larger than this are dropped (research 010 → section 3: ≤ 4 KB). */

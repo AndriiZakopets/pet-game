@@ -123,3 +123,19 @@ export function snapshotOf<S>(game: RealtimeGame<S>, room: ServerRoom<S>): Snaps
   }
   return { type: "snapshot", tick: room.tick, seats, state: game.encodeState(room.state) };
 }
+
+/**
+ * A client's acknowledgement (game channel 2): the latest snapshot tick it applied, which a
+ * delta may later be taken against. Kept only when it moves forward and is not ahead of the room;
+ * anything else leaves `acks` as it was.
+ */
+export function acknowledge(
+  acks: ReadonlyMap<number, number>,
+  client: number,
+  tick: number,
+  roomTick: number,
+): ReadonlyMap<number, number> {
+  const before = acks.get(client);
+  if (!Number.isInteger(tick) || tick < 0 || tick > roomTick || (before !== undefined && tick <= before)) return acks;
+  return new Map(acks).set(client, tick);
+}

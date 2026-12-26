@@ -32,7 +32,7 @@ function runtimeOf<S>(game: RealtimeGame<S>): GameRuntime {
       const room = startRealtimeRoom({
         game,
         config: DEFAULT_REALTIME_CONFIG,
-        broadcast: output.broadcast,
+        sendEach: (encode) => output.sendEach((to) => encode({ id: to.id, version: to.protocol })),
         ...(from === undefined || state === null ? {} : { resume: { tick: from.tick, state, seats: from.seats } }),
       });
       return {
@@ -44,7 +44,9 @@ function runtimeOf<S>(game: RealtimeGame<S>): GameRuntime {
         },
         resumed: state !== null,
         setSeats: (seats) => room.setSeats(seats),
-        receive: (seat, bytes, reply) => room.receive(seat, bytes, reply),
+        receive: (client, seat, bytes, reply) =>
+          room.receive({ id: client.id, version: client.protocol }, seat, bytes, reply),
+        disconnect: (id) => room.disconnect(id),
         freezeAtSafePoint: async () => {
           const at = await room.freezeAtSafePoint();
           if (at === null) return null;

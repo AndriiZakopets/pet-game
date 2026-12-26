@@ -13,6 +13,7 @@ import {
   RealtimeClient,
   type RealtimeGameClient,
   type RealtimeLink,
+  simVersionMismatch,
 } from "@pet-game/sync-realtime/client";
 import {
   FIELD,
@@ -93,8 +94,10 @@ function mount(
   link: RealtimeLink,
   onStatus: (status: GameClientStatus) => void,
 ): { stop(): void } {
-  if (link.simVersion !== probeRealtimeGame.simVersion || link.tickHz !== probeRealtimeGame.tickHz) {
-    onStatus("outdated");
+  // The tick rate is part of the simVersion, so a room on another rate is on another simVersion.
+  const mismatch = simVersionMismatch(probeRealtimeGame.simVersion, link.simVersion);
+  if (mismatch !== null || link.tickHz !== probeRealtimeGame.tickHz) {
+    onStatus(mismatch ?? "outdated");
     return { stop: () => {} };
   }
   canvas.width = FIELD.width;
@@ -103,6 +106,8 @@ function mount(
   const client = new RealtimeClient({
     game: probeRealtimeGame,
     config: link.config,
+    channelVersion: link.channelVersion,
+    simVersion: link.simVersion,
     seat: link.seat,
     sendReliable: (bytes) => link.sendReliable(bytes),
     sendSignal: (signal) => link.sendSignal(signal),
