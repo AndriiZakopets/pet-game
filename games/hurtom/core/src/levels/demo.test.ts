@@ -7,7 +7,7 @@ import { initCamera } from "../camera.ts";
 import { overlaps } from "../contact.ts";
 import { fx, toNumber } from "../fixed.ts";
 import { decodeGolden } from "../golden.ts";
-import type { Gate, Plate } from "../level.ts";
+import type { LevelObject, Plate } from "../level.ts";
 import { bodyBox, restingSeat } from "../movement.ts";
 import type { Replay } from "../replay.ts";
 import { type HurtomState, INPUT, TICK_TUNING, initState, levelResult, respawnPoint, step } from "../sim.ts";
@@ -17,7 +17,14 @@ import { levelById } from "./index.ts";
 const found = levelById("demo");
 if (found === undefined) throw new Error("the demo level is not registered");
 const level = found;
-const [button1, gate, button2] = level.objects as readonly [Plate, Gate, Plate];
+function objectNamed<K extends LevelObject["kind"]>(id: string, kind: K): Extract<LevelObject, { kind: K }> {
+  const object = level.objects.find((o): o is Extract<LevelObject, { kind: K }> => o.id === id && o.kind === kind);
+  if (object === undefined) throw new Error(`the demo level has no ${kind} ${id}`);
+  return object;
+}
+const button1 = objectNamed("button1", "plate");
+const gate = objectNamed("gate", "gate");
+const button2 = objectNamed("button2", "plate");
 const { left, right, jump } = INPUT;
 
 const px = toNumber;
@@ -125,7 +132,7 @@ function jittered(replay: Replay, seed: number, k: number): Replay {
     runs.forEach((run, j) => {
       const moved = run.end + Math.round((next() * 2 - 1) * k);
       const end = j === runs.length - 1 ? ticks : Math.min(ticks, Math.max(start + 1, moved));
-      for (let t = start; t < end; t++) (inputs[t] as number[])[seat] = run.input;
+      for (const row of inputs.slice(start, end)) row[seat] = run.input;
       start = end;
     });
   }
@@ -174,7 +181,7 @@ describe("the demo level's layout (design.md → Demo level)", () => {
         const range = holding(plate);
         // A holder standing anywhere on the plate leaves the point free.
         for (const hx of [range.lo, range.hi]) {
-          const holder = bodyBox({ x: fx(hx), y: plate.box.y - fx(BODY_PX) + plate.box.h });
+          const holder = bodyBox({ x: fx(hx), y: fx(px(plate.box.y) + px(plate.box.h) - BODY_PX) });
           expect(overlaps(body, holder), `point at ${px(point.x)}, holder at ${hx}`).toBe(false);
         }
       }
