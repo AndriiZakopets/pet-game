@@ -1,4 +1,14 @@
-import { BODY_PX, INPUT, TICK_TUNING, add, fx, levelById, toNumber } from "@pet-game/hurtom-core";
+import {
+  BODY_PX,
+  INPUT,
+  LEVEL_DATA,
+  TICK_TUNING,
+  add,
+  compileLevel,
+  fx,
+  levelById,
+  toNumber,
+} from "@pet-game/hurtom-core";
 import { createHurtomGame, hurtomGame, levelOf } from "@pet-game/hurtom-definition";
 import en from "@pet-game/hurtom-manifest/messages/en.json" with { type: "json" };
 import uk from "@pet-game/hurtom-manifest/messages/uk.json" with { type: "json" };
@@ -53,6 +63,7 @@ describe("solidRuns", () => {
     );
     const solid = level.tiles.flatMap((t, i) => (t === 1 ? [`${i % level.cols},${Math.floor(i / level.cols)}`] : []));
     expect([...covered].toSorted()).toEqual(solid.toSorted());
+    expect(solidRuns(level)).toBe(runs); // computed once per level
     // test-room's floor is one run the width of the level.
     expect(runs).toContainEqual({ x: 0, y: 17 * 16, w: level.cols * 16, h: 16 });
   });
@@ -106,8 +117,29 @@ describe("sceneOf", () => {
     expect(closed.buttons).toEqual([]);
     const open = { ...state, objects: [1, TICK_TUNING.gateTicks, 1, TICK_TUNING.gateTicks >> 1] };
     const scene = sceneOf(steps, open, open, 1);
-    expect(scene.plates.map((p) => p.on)).toEqual([true, true]);
+    // A plate that is on is drawn pressed: the lower half of its box, so not by colour alone.
+    expect(scene.plates).toEqual([
+      { x: 560, y: 270, w: 24, h: 2, on: true },
+      { x: 260, y: 270, w: 24, h: 2, on: true },
+    ]);
     expect(scene.gates).toEqual([{ x: 336, y: 0, w: 16, h: 100 }]);
+  });
+
+  it("draws a button that is on pressed, as a plate", () => {
+    const data = LEVEL_DATA.find((l) => l.id === "test-room");
+    if (data === undefined) throw new Error("test-room missing");
+    const compiled = compileLevel({
+      ...data,
+      objects: [
+        { kind: "button", id: "b", x: 300, y: 256, w: 16, h: 16, links: ["g"] },
+        { kind: "gate", id: "g", x: 350, y: 0, w: 16, h: 100 },
+      ],
+    });
+    if (!compiled.ok) throw new Error(compiled.problems.join("; "));
+    const state = { ...start, objects: [1, 0] };
+    expect(sceneOf(compiled.level, state, state, 1).buttons).toEqual([{ x: 300, y: 264, w: 16, h: 8, on: true }]);
+    const off = { ...start, objects: [0, 0] };
+    expect(sceneOf(compiled.level, off, off, 1).buttons).toEqual([{ x: 300, y: 256, w: 16, h: 16, on: false }]);
   });
 
   it("follows the camera between two ticks", () => {

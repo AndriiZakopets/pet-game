@@ -96,6 +96,9 @@ test("two players start Hurtom, each moves their own character, one reconnects, 
         [1, "Андрій"],
       ]);
     await expect(canvas(page)).toBeFocused();
+    // Drawn at the game's aspect ratio (its 32 × 18 tile view), not stretched to the shell's frame.
+    const ratio = await canvas(page).evaluate((c) => c.clientWidth / c.clientHeight);
+    expect(ratio).toBeCloseTo(512 / 288, 1);
   }
 
   // Each player moves their own character. A key is held until the other player sees the move,

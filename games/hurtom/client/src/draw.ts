@@ -31,10 +31,28 @@ export function drawScene(
   fill("#f8fafc", { x: 0, y: 0, w: VIEW.width, h: VIEW.height });
   // World coordinates from here: the view's left edge is the camera's.
   context.setTransform(1, 0, 0, 1, -Math.round(scene.cameraX), 0);
-  fill("#bbf7d0", scene.exit);
+  // The exit zone: a light fill with diagonal stripes and a dashed frame, so it reads by pattern and
+  // not by its colour alone (accessibility.md rule 3; the game's help names it so).
+  const { exit } = scene;
+  fill("#dcfce7", exit);
+  context.save();
+  context.beginPath();
+  context.rect(exit.x, exit.y, exit.w, exit.h);
+  context.clip();
+  context.strokeStyle = "#86efac";
+  context.lineWidth = 3;
+  for (let d = -exit.h; d < exit.w; d += 12) {
+    context.beginPath();
+    context.moveTo(exit.x + d, exit.y + exit.h);
+    context.lineTo(exit.x + d + exit.h, exit.y);
+    context.stroke();
+  }
+  context.restore();
   context.lineWidth = 2;
   context.strokeStyle = "#15803d";
-  context.strokeRect(scene.exit.x + 1, scene.exit.y + 1, scene.exit.w - 2, scene.exit.h - 2);
+  context.setLineDash([6, 4]);
+  context.strokeRect(exit.x + 1, exit.y + 1, exit.w - 2, exit.h - 2);
+  context.setLineDash([]);
   for (const solid of scene.solids) fill("#475569", solid);
   for (const gate of scene.gates) fill("#78350f", gate);
   for (const plate of scene.plates) fill(plate.on ? "#f59e0b" : "#94a3b8", plate);

@@ -3,8 +3,11 @@
  * room is in game: the `sync-realtime` client over the platform's link, the keyboard, and the
  * smallest renderer (draw.ts; the PixiJS one is #75). The canvas mirrors what it shows, for tests
  * and debugging: `data-bodies` (each body in play: seat, position in pixels, nickname),
- * `data-level`, `data-result` (the core's `levelResult` once the level is finished, which #301's
- * results view reads) and `data-transport` (the game channel in use).
+ * `data-level`, `data-result` and `data-transport` (the game channel in use). `data-result` is the
+ * core's `levelResult` of the latest authoritative snapshot, never of the predicted state, so it
+ * appears once the server has the level finished and does not flicker with mispredictions; it is
+ * read from the snapshot as it stands, so a seat taken or vacated after the completing tick changes
+ * its players (#301's results view keeps the one it first saw).
  */
 import { inPlay, levelResult, toNumber } from "@pet-game/hurtom-core";
 import { hurtomGame, levelOf } from "@pet-game/hurtom-definition";
@@ -36,6 +39,9 @@ function mount(
   }
   canvas.width = VIEW.width;
   canvas.height = VIEW.height;
+  // The shell's frame sizes the canvas to its own aspect ratio; draw at the game's, without stretching.
+  const shellRatio = canvas.style.aspectRatio;
+  canvas.style.aspectRatio = `${VIEW.width} / ${VIEW.height}`;
   const context = canvas.getContext("2d");
   const client = new RealtimeClient({
     game: hurtomGame,
@@ -90,7 +96,8 @@ function mount(
           inPlay(s) ? [{ seat, x: toNumber(s.x), y: toNumber(s.y), nickname: link.nicknameOf(seat) }] : [],
         ),
       );
-      const result = levelResult(current);
+      const latest = client.latest;
+      const result = latest === null ? null : levelResult(latest.state);
       canvas.dataset["result"] = result === null ? "" : JSON.stringify(result);
     }
     frame = requestAnimationFrame(tick);
@@ -106,6 +113,7 @@ function mount(
       offMessage();
       offSignal();
       client.stop();
+      canvas.style.aspectRatio = shellRatio;
     },
   };
 }

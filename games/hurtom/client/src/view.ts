@@ -76,6 +76,10 @@ export interface Scene {
   /** Solid tiles, merged into runs along each row. */
   readonly solids: readonly Rect[];
   readonly exit: Rect;
+  /**
+   * Plates and buttons; one that is on is drawn pressed, half its height and resting on its bottom
+   * edge, so its state shows by shape as well as colour (accessibility.md rule 3).
+   */
   readonly plates: readonly (Rect & { readonly on: boolean })[];
   readonly buttons: readonly (Rect & { readonly on: boolean })[];
   /** Each gate's solid part; a fully open gate is not listed. */
@@ -88,6 +92,17 @@ const rect = (box: Box): Rect => ({ x: toNumber(box.x), y: toNumber(box.y), w: t
 
 /** The level's solid tiles as runs along each row, so a renderer draws a few rectangles, not every tile. */
 export function solidRuns(level: Level): Rect[] {
+  const known = RUNS.get(level);
+  if (known !== undefined) return known;
+  const runs = tileRuns(level);
+  RUNS.set(level, runs);
+  return runs;
+}
+
+/** Each level's runs, computed once: levels are compiled once and never change. */
+const RUNS = new WeakMap<Level, Rect[]>();
+
+function tileRuns(level: Level): Rect[] {
   const runs: Rect[] = [];
   for (let row = 0; row < level.rows; row++) {
     let start = -1;
@@ -103,6 +118,14 @@ export function solidRuns(level: Level): Rect[] {
   return runs;
 }
 
+/** A plate or button: its box while off; pressed, the lower half of it, while on. */
+function pressable(box: Box, value: number): Rect & { readonly on: boolean } {
+  const r = rect(box);
+  if (value !== 1) return { ...r, on: false };
+  const h = r.h / 2;
+  return { x: r.x, y: r.y + r.h - h, w: r.w, h, on: true };
+}
+
 const lerp = (from: number, to: number, alpha: number): number => from + (to - from) * alpha;
 
 /**
@@ -115,12 +138,8 @@ export function sceneOf(level: Level, previous: HurtomState, current: HurtomStat
     cameraX: lerp(toNumber(previous.camera.x), toNumber(current.camera.x), alpha),
     solids: solidRuns(level),
     exit: rect(level.exit),
-    plates: objects.flatMap(({ object, value }) =>
-      object.kind === "plate" ? [{ ...rect(object.box), on: value === 1 }] : [],
-    ),
-    buttons: objects.flatMap(({ object, value }) =>
-      object.kind === "button" ? [{ ...rect(object.box), on: value === 1 }] : [],
-    ),
+    plates: objects.flatMap(({ object, value }) => (object.kind === "plate" ? [pressable(object.box, value)] : [])),
+    buttons: objects.flatMap(({ object, value }) => (object.kind === "button" ? [pressable(object.box, value)] : [])),
     gates: objects.flatMap(({ object, value }) => {
       if (object.kind !== "gate") return [];
       const box = gateBox(object, value, TICK_TUNING.gateTicks);
