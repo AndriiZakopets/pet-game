@@ -1,6 +1,7 @@
-export type { RealtimeGame } from "./game.ts";
+export type { DeltaCodec, RealtimeGame } from "./game.ts";
+export { DELTA_HISTORY, type SnapshotHistory, chooseBase, remember } from "./delta.ts";
 export type { GameSignal } from "./signal.ts";
-export { DEFAULT_REALTIME_CONFIG, type RealtimeConfig, msToTicks } from "./config.ts";
+export { DEFAULT_REALTIME_CONFIG, type RealtimeConfig, effectiveConfig, msToTicks } from "./config.ts";
 export {
   type ClientGameMessage,
   type GameMessage,

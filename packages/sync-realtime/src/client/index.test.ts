@@ -6,7 +6,7 @@ import {
   encodeGameMessage,
   type GameMessage,
 } from "@pet-game/sync-realtime";
-import { walkGame } from "@pet-game/sync-realtime/fixtures/walk-game";
+import { walkDeltaGame, walkGame } from "@pet-game/sync-realtime/fixtures/walk-game";
 import { describe, expect, it } from "vitest";
 import { RealtimeClient, simVersionMismatch } from "./index.ts";
 
@@ -117,10 +117,37 @@ describe("RealtimeClient on the game channel", () => {
     expect(c.status).toBe("playing");
   });
 
-  it("ignores a delta snapshot until the game codec hooks exist", () => {
+  it("ignores a delta snapshot when its game has no delta codec", () => {
     const { c, snapshot } = client({ seat: 0, channelVersion: 2 });
     snapshot(10);
     c.receive(encodeGameMessage({ type: "snapshot", tick: 12, base: 10, seats: [], state: new Uint8Array() }, 2));
     expect(c.snapshotsReceived).toBe(1);
+  });
+});
+
+describe("RealtimeClient with a game's delta codec", () => {
+  it("applies a delta against the snapshot it acknowledged, and acknowledges the delta's tick", () => {
+    let time = 1_000;
+    const sent: Uint8Array[] = [];
+    const c = new RealtimeClient({
+      game: walkDeltaGame,
+      config: DEFAULT_REALTIME_CONFIG,
+      seat: null,
+      channelVersion: 2,
+      sendReliable: (bytes) => sent.push(bytes),
+      sendSignal: () => {},
+      now: () => time,
+    });
+    const a = [0, null, null, null];
+    const b = [4, null, null, null];
+    c.receive(encodeGameMessage({ type: "pong", clientTime: time, serverTick: 12 }, 2));
+    c.receive(encodeGameMessage({ type: "snapshot", tick: 10, seats: [], state: walkDeltaGame.encodeState(a) }, 2));
+    const delta = walkDeltaGame.delta?.encode(a, b) ?? new Uint8Array();
+    c.receive(encodeGameMessage({ type: "snapshot", tick: 12, base: 10, seats: [], state: delta }, 2));
+    expect(c.snapshotsReceived).toBe(2);
+    time += 5;
+    expect(c.frame(0)?.current).toEqual(b);
+    const acks = sent.map((bytes) => decodeGameMessage(bytes, 2)).filter((m) => m?.type === "inputs");
+    expect(acks.at(-1)).toMatchObject({ ack: 12 });
   });
 });

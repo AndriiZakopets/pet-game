@@ -9,7 +9,7 @@ import {
   type RoomSnapshot,
   type RunningGame,
 } from "@pet-game/room-server";
-import type { RealtimeConfig, RealtimeGame } from "@pet-game/sync-realtime";
+import { type RealtimeConfig, type RealtimeGame, effectiveConfig } from "@pet-game/sync-realtime";
 import { startRealtimeRoom } from "@pet-game/sync-realtime/server";
 
 export type StartGame = (output: GameOutput, from?: RoomSnapshot) => RunningGame;
@@ -30,13 +30,17 @@ export interface RealtimeGameOptions {
   readonly maxSnapshotBytes?: number;
 }
 
-/** Runs `game` on the kit; every member who joins hears its tick rate, `simVersion` and tunables. */
+/**
+ * Runs `game` on the kit; every member who joins hears its tick rate, `simVersion` and tunables
+ * (the game's own snapshot rate wins over the server's).
+ */
 export function realtimeGame<S>(game: RealtimeGame<S>, options: RealtimeGameOptions): StartGame {
+  const config = effectiveConfig(game, options.config);
   const welcome: ServerMessage = {
     type: "realtime",
     tickHz: game.tickHz,
     simVersion: game.simVersion,
-    config: options.config,
+    config,
   };
   return (output, from) => {
     const resume = from === undefined ? undefined : resumeFrom(game, from);
@@ -44,7 +48,7 @@ export function realtimeGame<S>(game: RealtimeGame<S>, options: RealtimeGameOpti
     let ticks: number[] = [];
     const room = startRealtimeRoom({
       game,
-      config: options.config,
+      config,
       // The kit's connection is the room server's client: its protocol is its game channel version.
       sendEach: (encode) => output.sendEach((to) => encode({ id: to.id, version: to.protocol })),
       onTick: (ms) => {

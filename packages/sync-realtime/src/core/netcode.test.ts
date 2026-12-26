@@ -2,8 +2,9 @@ import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import { emptyClient, receiveSnapshot, scheduleInputs, simulateTo } from "./client.ts";
 import { EMPTY_CLOCK, addClockSample, bestSample, inputDelayTicks, serverTickAt } from "./clock.ts";
-import { DEFAULT_REALTIME_CONFIG, msToTicks } from "./config.ts";
-import { walkGame as game } from "./fixtures/walk-game.ts";
+import { DEFAULT_REALTIME_CONFIG, effectiveConfig, msToTicks } from "./config.ts";
+import { walkGame as game, walkDeltaGame } from "./fixtures/walk-game.ts";
+import { DELTA_HISTORY } from "./delta.ts";
 import {
   acknowledge,
   advance,
@@ -195,6 +196,53 @@ describe("client model", () => {
   });
 });
 
+const keyframe = (tick: number, state: readonly (number | null)[]) => ({
+  type: "snapshot" as const,
+  tick,
+  seats: [],
+  state: game.encodeState(state),
+});
+const deltaOf = (tick: number, base: number, from: readonly (number | null)[], to: readonly (number | null)[]) => ({
+  type: "snapshot" as const,
+  tick,
+  base,
+  seats: [],
+  state: walkDeltaGame.delta?.encode(from, to) ?? new Uint8Array(),
+});
+describe("client model with deltas", () => {
+  const A = [0, 100, null, null];
+  const B = [3, 100, null, null];
+  const C = [5, 98, null, null];
+
+  it("reads a delta against a snapshot it applied, and keeps it as a base for later deltas", () => {
+    const first = receiveSnapshot(walkDeltaGame, emptyClient(), keyframe(10, A));
+    const second = receiveSnapshot(walkDeltaGame, first, deltaOf(12, 10, A, B));
+    expect(second.base).toMatchObject({ tick: 12, state: B });
+    // A later delta may still name the older base, when the client's acknowledgement was slow.
+    const third = receiveSnapshot(walkDeltaGame, second, deltaOf(14, 10, A, C));
+    expect(third.base).toMatchObject({ tick: 14, state: C });
+    expect([...third.history.keys()]).toEqual([10, 12, 14]);
+  });
+
+  it("leaves the model as it was for a delta it cannot read: no base, bad bytes, or no delta codec", () => {
+    const first = receiveSnapshot(walkDeltaGame, emptyClient(), keyframe(10, A));
+    expect(receiveSnapshot(walkDeltaGame, emptyClient(), deltaOf(12, 10, A, B))).toBe(emptyClient());
+    expect(receiveSnapshot(walkDeltaGame, first, deltaOf(12, 11, A, B))).toBe(first);
+    expect(receiveSnapshot(walkDeltaGame, first, { ...deltaOf(12, 10, A, B), state: new Uint8Array(17) })).toBe(first);
+    const plain = receiveSnapshot(game, emptyClient(), keyframe(10, A));
+    expect(receiveSnapshot(game, plain, deltaOf(12, 10, A, B))).toBe(plain);
+  });
+
+  it("keeps the states of the latest DELTA_HISTORY snapshots only", () => {
+    let model = receiveSnapshot(walkDeltaGame, emptyClient(), keyframe(0, A));
+    for (let tick = 1; tick <= DELTA_HISTORY + 5; tick++)
+      model = receiveSnapshot(walkDeltaGame, model, keyframe(tick, A));
+    expect(model.history.size).toBe(DELTA_HISTORY);
+    expect(model.history.has(5)).toBe(false);
+    expect(model.history.has(6)).toBe(true);
+  });
+});
+
 describe("clock sync", () => {
   it("knows nothing before the first pong", () => {
     expect(bestSample(EMPTY_CLOCK)).toBeNull();
@@ -227,5 +275,13 @@ describe("clock sync", () => {
     [300, 40], // above the cap, never below the trip to the server: ceil(38.4) + 1
   ])("input delay at %i ms round trip is %i ticks at 256 Hz", (rtt, ticks) => {
     expect(inputDelayTicks(rtt, 256, 100)).toBe(ticks);
+  });
+});
+
+describe("effectiveConfig", () => {
+  it("takes the game's snapshot rate over the server's, and the server's when the game has none", () => {
+    const server = { ...DEFAULT_REALTIME_CONFIG, snapshotEvery: 3 };
+    expect(effectiveConfig({ snapshotEvery: 2 }, server)).toEqual({ ...server, snapshotEvery: 2 });
+    expect(effectiveConfig({}, server)).toBe(server);
   });
 });

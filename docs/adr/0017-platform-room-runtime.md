@@ -102,7 +102,7 @@ Facts that shape it (research → "Facts"):
   - Wall-clock timers live only in the shell.
   - No client prediction.
 - **`sync-realtime`.**
-  - The game supplies pure `step(state, inputs, tick)`, `tickHz`, a bounded input codec, an exact delta snapshot codec and `isSafePoint`.
+  - The game supplies pure `step(state, inputs, tick)`, `tickHz`, a bounded input codec, an exact delta snapshot codec and `isSafePoint`. *(As built, [#69](https://github.com/AndriiZakopets/pet-game/issues/69), decided by agent, [#300](https://github.com/AndriiZakopets/pet-game/issues/300): the input bound is the game's `inputMask`, one byte per seat per tick in the kit's own input message. A game's bit-packed input codec is not used on the wire: client → server traffic is ingress, which the egress budget does not count, and packing would need a new protocol version. The delta codec (`RealtimeGame.delta`) and the game's own snapshot rate (`RealtimeGame.snapshotEvery`) are optional; without a delta codec every snapshot is a keyframe.)*
   - The kit owns everything in ADR-0005: the loop, clock sync, scheduled inputs, relayed inputs, client re-simulation, smoothing, transport selection and config.
   - It also runs over WebSocket alone, degraded under loss; on the VM that is the per-client fallback when a DataChannel cannot open. The platformer runs on UDP from the start and never on the standard pool.
 - Both kits keep the rules in the functional core. Only the shell's clock and transport differ.

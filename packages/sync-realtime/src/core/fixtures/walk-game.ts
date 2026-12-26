@@ -36,3 +36,26 @@ export const walkGame: RealtimeGame<WalkState> = {
   hashState: (state) => state.reduce<number>((h, p) => Math.imul(h ^ (p ?? 7), 16_777_619) >>> 0, 2_166_136_261),
   isSafePoint: (_state, tick) => tick % 100 === 0,
 };
+
+/**
+ * The walk game with a delta codec: the state's bytes XOR the base's, then trailing zero bytes cut
+ * (an unchanged state is an empty delta). Exact, and `null` for bytes longer than a state.
+ */
+export const walkDeltaGame: RealtimeGame<WalkState> = {
+  ...walkGame,
+  delta: {
+    encode: (base, state) => {
+      const a = walkGame.encodeState(base);
+      const b = walkGame.encodeState(state);
+      const out = b.map((byte, i) => byte ^ (a[i] ?? 0));
+      let end = out.length;
+      while (end > 0 && out[end - 1] === 0) end--;
+      return out.slice(0, end);
+    },
+    decode: (base, bytes) => {
+      const a = walkGame.encodeState(base);
+      if (bytes.length > a.length) return null;
+      return walkGame.decodeState(a.map((byte, i) => byte ^ (bytes[i] ?? 0)));
+    },
+  },
+};

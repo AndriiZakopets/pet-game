@@ -76,6 +76,26 @@ describe("gameRuntime", () => {
     expect(broadcast.mock.calls.length).toBe(calls);
   });
 
+  it("welcomes with the game's own snapshot rate and sends snapshots at it", () => {
+    const every = gameRuntime(
+      new Map([
+        [
+          "probe-realtime",
+          realtimeGame({ ...probeRealtimeGame, snapshotEvery: 4 }, { config: DEFAULT_REALTIME_CONFIG }),
+        ],
+      ]),
+    );
+    const sent = vi.fn<(bytes: Uint8Array, to: GameClient) => void>();
+    const game = every.start(
+      "probe-realtime",
+      outputTo((bytes, to) => to === V1 && sent(bytes, to)),
+    );
+    expect(game?.welcome).toMatchObject({ config: { ...DEFAULT_REALTIME_CONFIG, snapshotEvery: 4 } });
+    vi.advanceTimersByTime(1_000);
+    expect(sent.mock.calls).toHaveLength(probeRealtimeGame.tickHz / 4);
+    game?.stop();
+  });
+
   it("hands the room server each tick's duration once, for the metrics line", () => {
     const game = runtime.start("probe-realtime", QUIET);
     vi.advanceTimersByTime(1_000);

@@ -1,9 +1,23 @@
 /**
  * What a realtime game gives the `sync-realtime` kit (ADR-0017 → Sync kits): a pure `step` at a
  * fixed tick, a bounded input (one byte per seat per tick, masked), an exact state codec and a
- * safe-point rule. The kit owns everything else of ADR-0005: the loop, clock sync, scheduled and
- * relayed inputs, client re-simulation and transport selection.
+ * safe-point rule, and optionally a delta codec and its own snapshot rate. The kit owns everything
+ * else of ADR-0005: the loop, clock sync, scheduled and relayed inputs, acknowledgements, the
+ * choice of each player's delta base, client re-simulation and transport selection.
  */
+
+/**
+ * A game's delta codec (#69): its state against a base state both sides hold. Exact: decoding what
+ * `encode(base, state)` wrote against the same base gives `state` back. Adding one to a game or
+ * changing it changes what its clients must read, so it bumps the game's `simVersion` (clients on
+ * another `simVersion` refuse the room's snapshots).
+ */
+export interface DeltaCodec<S> {
+  encode(base: S, state: S): Uint8Array;
+  /** `null` when the bytes are not a delta against this base. Never throws. */
+  decode(base: S, bytes: Uint8Array): S | null;
+}
+
 export interface RealtimeGame<S> {
   /** Fixed tick rate; part of `simVersion`. */
   readonly tickHz: number;
@@ -27,4 +41,15 @@ export interface RealtimeGame<S> {
   hashState(state: S): number;
   /** Whether the room may migrate at this tick (ADR-0017 → Safe points). */
   isSafePoint(state: S, tick: number): boolean;
+  /**
+   * The game's delta codec. With one, a game channel 2 connection gets each snapshot as a delta
+   * against the latest one it acknowledged, when the server still holds it; without, every
+   * snapshot is a keyframe.
+   */
+  readonly delta?: DeltaCodec<S>;
+  /**
+   * A netcode snapshot every N ticks, for the game's egress budget (ADR-0005 → Decision 4: 2 at
+   * 256 Hz is 128 Hz). It wins over the server's `NETCODE_SNAPSHOT_EVERY`; absent, that one applies.
+   */
+  readonly snapshotEvery?: number;
 }

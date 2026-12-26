@@ -2,14 +2,22 @@
  * The `sync-realtime` server shell (ADR-0005; ADR-0017 → Sync kits): one room's fixed-tick loop on
  * timers, never a busy wait (engineering.md → Performance budgets: shared-core VMs throttle it).
  * Rules live in `../core`; this file owns the clock, decodes the game channel and sends
- * snapshots. The room server decides who is seated and how bytes reach each client.
+ * snapshots: to each game channel 2 connection a delta against its acknowledged snapshot when the
+ * game has a delta codec and the server still holds that snapshot (`core/delta.ts`), else a
+ * keyframe. The room server decides who is seated and how bytes reach each client.
+ *
+ * Cost per room: the last `DELTA_HISTORY` (64) states, shared by all connections (references to
+ * states the loop made anyway), and per connection two numbers. Per snapshot, one delta encode per
+ * distinct base among the connections (at most one per player) and one keyframe encode.
  */
 import {
   type RealtimeConfig,
   type RealtimeGame,
   type ServerRoom,
+  type SnapshotHistory,
   acknowledge,
   advance,
+  chooseBase,
   createServerRoom,
   decodeGameMessage,
   encodeGameMessage,
@@ -17,8 +25,10 @@ import {
   MIN_GAME_CHANNEL_VERSION,
   msToTicks,
   receiveInputs,
+  remember,
   resumeServerRoom,
   setSeats,
+  type SnapshotMessage,
   snapshotOf,
 } from "@pet-game/sync-realtime";
 
@@ -76,7 +86,7 @@ export interface RealtimeRoom<S> {
   ): DroppedMessage | null;
   /** The latest snapshot tick a connection acknowledged; `null` before its first (a keyframe is due). */
   acknowledged(connection: number): number | null;
-  /** A connection closed: its acknowledgement is forgotten. */
+  /** A connection closed: its acknowledgement and first snapshot are forgotten. */
   disconnect(connection: number): void;
   /** The last simulated tick and its state. */
   current(): ServerRoom<S>;
@@ -109,6 +119,10 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
   let frozen = false;
   /** Each connection's latest acknowledged snapshot tick (game channel 2). */
   let acks: ReadonlyMap<number, number> = new Map();
+  /** The tick of the first snapshot each connection was sent: an earlier acknowledgement is not its. */
+  const firstSent = new Map<number, number>();
+  /** The latest snapshot states, the bases a delta may use; kept only for a game with a delta codec. */
+  let history: SnapshotHistory<S> = new Map();
 
   /** The server's fractional tick now. */
   const serverTick = (t: number) => (t - start) / tickMs;
@@ -122,18 +136,7 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
     while (room.tick < due) {
       const began = options.onTick === undefined ? 0 : now();
       room = advance(game, room, idleTicks);
-      if (room.tick % config.snapshotEvery === 0) {
-        const snapshot = snapshotOf(game, room);
-        const byVersion = new Map<number, Uint8Array>();
-        sendEach((to) => {
-          let bytes = byVersion.get(to.version);
-          if (bytes === undefined) {
-            bytes = encodeGameMessage(snapshot, to.version);
-            byVersion.set(to.version, bytes);
-          }
-          return bytes;
-        });
-      }
+      if (room.tick % config.snapshotEvery === 0) sendSnapshot();
       options.onTick?.(now() - began);
       if (freezing !== null && game.isSafePoint(room.state, room.tick)) {
         frozen = true;
@@ -142,6 +145,36 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
         return;
       }
     }
+  }
+
+  /** The room's snapshot to every connection; bytes are shared by connections with the same version and base. */
+  function sendSnapshot(): void {
+    const snapshot = snapshotOf(game, room);
+    const { delta } = game;
+    if (delta !== undefined) history = remember(history, room.tick, room.state);
+    const sent = new Map<string, Uint8Array>();
+    sendEach((to) => {
+      if (!firstSent.has(to.id)) firstSent.set(to.id, room.tick);
+      const base =
+        delta === undefined || to.version < 2
+          ? null
+          : chooseBase(history, acks.get(to.id), firstSent.get(to.id), room.tick);
+      const key = `${to.version}:${base ?? "keyframe"}`;
+      let bytes = sent.get(key);
+      if (bytes === undefined) {
+        bytes = encodeGameMessage(deltaOf(snapshot, base) ?? snapshot, to.version);
+        sent.set(key, bytes);
+      }
+      return bytes;
+    });
+  }
+
+  /** The snapshot as a delta against `base`, or `null` when a keyframe is no larger. */
+  function deltaOf(snapshot: SnapshotMessage, base: number | null): SnapshotMessage | null {
+    const baseState = base === null ? undefined : history.get(base);
+    if (base === null || baseState === undefined || game.delta === undefined) return null;
+    const state = game.delta.encode(baseState, room.state);
+    return state.length < snapshot.state.length ? { ...snapshot, base, state } : null;
   }
 
   function loop(): void {
@@ -174,6 +207,7 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
     },
     acknowledged: (connection) => acks.get(connection) ?? null,
     disconnect(connection) {
+      firstSent.delete(connection);
       if (!acks.has(connection)) return;
       const next = new Map(acks);
       next.delete(connection);
