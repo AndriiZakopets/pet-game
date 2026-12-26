@@ -184,7 +184,7 @@ describe("egress: 8 bots, 60 s on test-steps, 256 Hz ticks, 128 Hz snapshots", (
       "",
       ...lines,
       "",
-      `Budget: 0.5 GB per 8-player room-hour, server → clients on the wire, headers included; snapshots at ${SNAPSHOT_HZ} Hz. The sync kit's framing is not counted yet.`,
+      `Budget: 0.5 GB per 8-player room-hour, server → clients on the wire, headers included; snapshots at ${SNAPSHOT_HZ} Hz. The sync kit's framing is not counted here: games/hurtom/definition's wire-total test counts the room's total on the wire.`,
       "",
     ].join("\n");
     console.log(report);

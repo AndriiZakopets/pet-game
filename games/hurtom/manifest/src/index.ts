@@ -1,8 +1,10 @@
 /**
  * Hurtom's manifest (ADR-0007 → `games/<id>/manifest`; the game is Гуртом / Hurtom, id `hurtom`,
  * #61): what the web shell and the standard room server know about the game without loading its
- * simulation. Hidden from the catalog until the owner releases it (#82); `?game=hurtom` reaches it
- * on a local stack and on staging, as the probe. Schemas use `zod/mini`, so the shell stays small.
+ * simulation. Hidden from the catalog until the owner releases it (#82): hidden means not listed,
+ * so `?game=hurtom` reaches it wherever the build runs, as `?game=probe-realtime` does (a local
+ * stack, staging, and production after the next Release PR). Schemas use `zod/mini`, so the shell
+ * stays small.
  */
 import type { GameManifest, GameSettings, MessageCatalog } from "@pet-game/game-contract";
 import * as z from "zod/mini";

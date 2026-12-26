@@ -62,6 +62,8 @@ Canvas content is invisible to axe and lint, so most of the baseline is **review
 
 The probe squares (`games/probe/client`, test-only) meet rule 2 only partly: fixed keys (arrows or A/D/W, Space), and keys with Alt, Ctrl or Meta held stay the browser's; no remapping and no gamepad yet. Remapping comes with the settings in [#104](https://github.com/AndriiZakopets/pet-game/issues/104).
 
+Hurtom's first client (`games/hurtom/client`, placeholder shapes until [#75](https://github.com/AndriiZakopets/pet-game/issues/75)) meets rule 2 only partly: fixed keys (arrows or A/D, ↑/W/Space to jump, E or ↓ to interact), keys with Alt, Ctrl or Meta held stay the browser's, no remapping and no gamepad yet ([#104](https://github.com/AndriiZakopets/pet-game/issues/104), [#261](https://github.com/AndriiZakopets/pet-game/issues/261)). Rule 3 partly: each player carries a seat number and a nickname as well as a colour, a plate or button that is on is drawn pressed (half its height), and the exit zone is striped with a dashed frame and named so in the help; plates and buttons still differ from each other by colour alone, which [#75](https://github.com/AndriiZakopets/pet-game/issues/75)'s placeholder art settles.
+
 ## Sources
 
 Accessed 2026-12-06.
