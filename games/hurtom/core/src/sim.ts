@@ -11,12 +11,14 @@
  *   presses plates or holds the camera, and its seat counts the respawn. After `respawnTicks` it
  *   reappears at rest on `respawnPoint` once no body in play covers that point. When several are
  *   ready, the one that has waited longest goes first, then the lowest, then the leftmost, so the
- *   result does not depend on the order of the seats (two seats in the very same state, which only
- *   `seatTaken` on one tick makes, go in seat order). Only one body can take the point per tick.
+ *   result does not depend on the order of the seats; only seats taken on one tick during the level,
+ *   which wait at the same place for the same time whatever their input, go in seat order. Only one
+ *   body can take the point per tick.
  * - The level is **complete** on the tick every seated body is in play and wholly inside the exit
  *   zone; `doneTick` records it, and from then on a tick only counts (`isSafePoint` is true).
- * - A vacated seat (`seatVacated`) has no body and does not count; a seat taken during the level
- *   (`seatTaken`) appears at the respawn point. `startLevel` starts the next level, or the same one
+ * - A vacated seat (`seatVacated`) has no body and does not count; a seat taken before the level's
+ *   first tick (`seatTaken`) stands on its own spawn point, one taken later appears at the respawn
+ *   point. `startLevel` starts the next level, or the same one
  *   again for the host's restart, with the same seats.
  *
  * Each change to what a replay plays to bumps `SIM_VERSION` and re-records the goldens (README.md →
@@ -124,17 +126,35 @@ export function seatVacated(state: HurtomState, seat: number): HurtomState {
 }
 
 /**
- * Seat `seat` taken during the level: its body appears at the respawn point on the next tick it is
- * free, without counting a respawn. A seat already seated is left alone. Throws for a seat outside
- * 0 to `MAX_SEATS - 1`.
+ * Seat `seat` taken on `level` (the state's, `RangeError` otherwise). Before the level's first tick
+ * its body stands on the seat's own spawn point and the camera centres on the bodies again, so
+ * players seated one by one at the start (the kit's `addPlayer`) start together (design.md → Demo
+ * level). Later it appears at the respawn point on the next tick that point is free, without
+ * counting a respawn. A seat already seated is left alone. Throws for a seat outside 0 to
+ * `MAX_SEATS - 1`.
  */
-export function seatTaken(state: HurtomState, seat: number): HurtomState {
+export function seatTaken(level: Level, state: HurtomState, seat: number): HurtomState {
+  if (level.id !== state.levelId) throw new RangeError(`seatTaken: level ${level.id}, state of level ${state.levelId}`);
   if (!Number.isInteger(seat) || seat < 0 || seat >= MAX_SEATS) throw new RangeError(`seatTaken: seat ${seat}`);
   if (state.seats[seat]?.seated === 1) return state;
+  // The seat's spawn point while the level has not started yet; `undefined` once it has.
+  const spawn = state.tick === state.startTick && state.doneTick === 0 ? level.spawns[seat] : undefined;
+  const body =
+    spawn === undefined
+      ? { ...VACANT_SEAT, seated: 1, fallen: TICK_TUNING.respawnTicks }
+      : restingSeat(spawn.x, spawn.y);
   const seats = Array.from({ length: Math.max(state.seats.length, seat + 1) }, (_, i) =>
-    i === seat ? { ...VACANT_SEAT, seated: 1, fallen: TICK_TUNING.respawnTicks } : (state.seats[i] ?? VACANT_SEAT),
+    i === seat ? body : (state.seats[i] ?? VACANT_SEAT),
   );
-  return { ...state, seats };
+  if (spawn === undefined) return { ...state, seats };
+  return {
+    ...state,
+    seats,
+    camera: initCamera(
+      level,
+      seats.filter(inPlay).map((s) => s.x),
+    ),
+  };
 }
 
 /**
@@ -208,7 +228,6 @@ export function step(level: Level, state: HurtomState, inputs: readonly number[]
       playing.map((t) => t.before),
       playing.map((t) => t.input),
       viewSpan(state.camera),
-      [],
       gateBoxes(level, state.objects, TICK_TUNING.gateTicks),
     ).map((body, k) => [playing[k], body]),
   );
@@ -277,7 +296,10 @@ export interface LevelResult {
   readonly players: readonly PlayerResult[];
 }
 
-/** The result of the state's level once it is complete; `null` while it is played. */
+/**
+ * The result of the state's level once it is complete; `null` while it is played. Read it on the
+ * completing tick: a seat taken or vacated afterwards changes the players it lists.
+ */
 export function levelResult(state: HurtomState): LevelResult | null {
   if (state.doneTick === 0) return null;
   return {

@@ -526,12 +526,16 @@ function findCycle(objects: readonly ObjectData[], byId: ReadonlyMap<string, Obj
 }
 
 /**
- * The exit zone (design.md → Win): inside the level, at least a body on each side, off solid tiles
- * and gates, so a body can stand wholly inside it and the level can be completed.
+ * The exit zone (design.md → Win): inside the level, off solid tiles and gates, and room for every
+ * seat's body wholly inside it, side by side or stacked (`⌊w / BODY_PX⌋ × ⌊h / BODY_PX⌋` at least
+ * `MAX_SEATS`), so a full room can complete the level.
  */
 function checkExit(grid: Grid, exit: RectData, gates: readonly ObjectData[], problems: string[]): void {
-  if (exit.w < BODY_PX || exit.h < BODY_PX) {
-    problems.push(`exit: ${exit.w} × ${exit.h} px; a body (${BODY_PX} × ${BODY_PX} px) fits wholly inside it`);
+  const room = Math.floor(exit.w / BODY_PX) * Math.floor(exit.h / BODY_PX);
+  if (room < MAX_SEATS) {
+    problems.push(
+      `exit: ${exit.w} × ${exit.h} px holds ${room} bodies (${BODY_PX} × ${BODY_PX} px, side by side or stacked); it holds all ${MAX_SEATS}`,
+    );
   }
   checkPlaced(grid, exit, "exit", problems);
   const gate = gates.find((g) => overlaps(exit, g));

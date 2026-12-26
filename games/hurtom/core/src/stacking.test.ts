@@ -5,7 +5,7 @@ import { INPUT } from "./input.ts";
 import { type Level, compileLevel } from "./level.ts";
 import { levelById } from "./levels/index.ts";
 import { testRoom } from "./levels/test-room.ts";
-import { type SeatState, type Span, restingSeat, stepBodies, stepBody } from "./movement.ts";
+import { type SeatState, type Span, bodyBox, restingSeat, stepBodies, stepBody } from "./movement.ts";
 import { tickTuning } from "./tuning.ts";
 
 const levelOf = (id: string): Level => {
@@ -25,19 +25,32 @@ const at = (x: number, y: number): SeatState => restingSeat(fx(x), fx(y));
 const tower = (n: number, x: number, y = FLOOR_Y): SeatState[] =>
   Array.from({ length: n }, (_, i) => at(x, y - 24 * i));
 
-/** Runs `ticks` ticks with `inputs(i)` on tick `i` and returns the bodies after each tick. */
+/**
+ * Runs `ticks` ticks with `inputs(i)` on tick `i` and returns the bodies after each tick. Bodies
+ * with `fixed[i]` stay where they are: they take part as solid boxes (`stepBodies`' obstacles).
+ */
 function trace(
   seats: readonly SeatState[],
   ticks: number,
   inputs: (i: number) => readonly number[],
   level: Level = room,
-  held: readonly boolean[] = [],
+  fixed: readonly boolean[] = [],
 ): SeatState[][] {
   const out: SeatState[][] = [];
-  let s = seats;
+  const still = seats.filter((_, i) => fixed[i] === true);
+  let s = seats.filter((_, i) => fixed[i] !== true);
   for (let i = 0; i < ticks; i++) {
-    s = stepBodies(level, t, s, inputs(i), open, held);
-    out.push([...s]);
+    const all = inputs(i);
+    s = stepBodies(
+      level,
+      t,
+      s,
+      all.filter((_, k) => fixed[k] !== true),
+      open,
+      still.map(bodyBox),
+    );
+    let next = 0;
+    out.push(seats.map((seat, k) => (fixed[k] === true ? seat : (s[next++] ?? seat))));
   }
   return out;
 }
@@ -74,14 +87,6 @@ describe("stepBodies: bodies are solid to each other", () => {
     const end = lastOf(trace([at(440, FLOOR_Y), at(450, 150)], 200, () => [0, 0]));
     expect(seat(end, 1)).toMatchObject({ x: fx(450), y: fx(FLOOR_Y - 24), vy: 0 });
     expect(seat(end, 0).y).toBe(fx(FLOOR_Y));
-  });
-
-  it("holds a held body still, recording its input, and blocks the others with it", () => {
-    const [moved, held] = stepBodies(room, t, [at(440, 100), at(440, 130)], [0, INPUT.left], open, [false, true]);
-    expect(held).toEqual(restingSeat(fx(440), fx(130), INPUT.left));
-    expect(moved?.y).toBe(fx(100) + t.gravity / 2);
-    const end = lastOf(trace([at(440, 50), at(440, 130)], 100, () => [0, 0], room, [false, true]));
-    expect(seat(end, 0)).toMatchObject({ y: fx(106), vy: 0 });
   });
 });
 
@@ -238,7 +243,7 @@ describe("stepBodies: the jump assists meet other bodies", () => {
 
   it("does not step up into a body where the climbed body would go", () => {
     const carrier = { ...at(224, 174), vx: neg(t.runSpeed) };
-    const [moved] = stepBodies(room, t, [carrier, at(210, 150)], [INPUT.left, 0], open, [false, true]);
+    const [moved] = stepBodies(room, t, [carrier, at(210, 150)], [INPUT.left, 0], open);
     expect(moved).toMatchObject({ x: fx(224), vx: 0 });
   });
 
