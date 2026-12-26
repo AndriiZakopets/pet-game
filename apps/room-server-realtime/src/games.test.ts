@@ -36,10 +36,13 @@ describe("hurtom on the realtime pool", () => {
   it("freezes a finished level as a room snapshot that a new process resumes, hash for hash (live-compatibility.md rule 6)", async () => {
     if (entry === undefined) throw new Error("hurtom is not registered");
     const start = entry.start({ config: DEFAULT_REALTIME_CONFIG });
-    // A finished level is the game's safe point: both players walk into test-room's exit.
+    // A finished level is the game's safe point. The demo level's solutions are the core's replays;
+    // here two players play a little and the level is marked done on that tick.
     const game = hurtomDefinition.sync;
     let state = game.addPlayer(game.addPlayer(game.initialState(), 0), 1);
-    while (!game.isSafePoint(state, state.tick)) state = game.step(state, [INPUT.right, INPUT.right]);
+    for (let t = 0; t < 256; t++) state = game.step(state, [INPUT.right, INPUT.jump]);
+    state = { ...state, doneTick: state.tick };
+    expect(game.isSafePoint(state, state.tick)).toBe(true);
     const finished = {
       simVersion: game.simVersion,
       tick: state.tick,

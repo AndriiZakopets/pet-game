@@ -1,9 +1,11 @@
 // Hurtom on the realtime pool in real browsers (#74): the host creates a `hurtom` room (hidden in
 // the catalog, reached with `?game=hurtom`), a friend joins, the host starts, both follow the
-// hand-off to the realtime room server and each moves their own character. The guest's connection
-// drops mid-level and comes back to the same character; then both walk into the test level's exit
-// and every player sees the level finished. Each player is a separate browser context. The canvas
-// mirrors what it shows (games/hurtom/client): `data-bodies`, `data-result`, `data-transport`.
+// hand-off to the realtime room server onto the demo level and each moves their own character.
+// The guest's connection drops mid-level and comes back to the same character; then both walk
+// right and both screens scroll with the one shared camera. Finishing the demo level takes its
+// co-op steps, which the core's golden replays play (`games/hurtom/core/replays/demo-*.json`).
+// Each player is a separate browser context. The canvas mirrors what it shows
+// (games/hurtom/client): `data-bodies`, `data-camera`, `data-transport`.
 import { type Browser, type BrowserContext, type Page, type WebSocketRoute, expect, test } from "@playwright/test";
 import uk from "../src/messages/uk.json" with { type: "json" };
 
@@ -63,7 +65,7 @@ async function holdUntil(page: Page, key: string, done: () => Promise<boolean>, 
   await page.keyboard.up(key);
 }
 
-test("two players start Hurtom, each moves their own character, one reconnects, both finish the level", async ({
+test("two players start Hurtom, each moves their own character, one reconnects, the camera follows them", async ({
   browser,
   browserName,
 }) => {
@@ -88,7 +90,7 @@ test("two players start Hurtom, each moves their own character, one reconnects, 
   await host.getByRole("button", { name: uk["platform.room.start"] }).click();
   for (const page of [host, guest]) {
     await expect(canvas(page)).toHaveAttribute("data-status", "playing", { timeout: 15_000 });
-    await expect(canvas(page)).toHaveAttribute("data-level", "test-room");
+    await expect(canvas(page)).toHaveAttribute("data-level", "demo");
     await expect
       .poll(async () => (await bodies(page)).map((b) => [b.seat, b.nickname]))
       .toEqual([
@@ -134,13 +136,27 @@ test("two players start Hurtom, each moves their own character, one reconnects, 
     });
   await expect(canvas(guest)).toBeFocused();
 
-  // Both walk right into the exit: every player sees the level finished, with both in the result.
-  await Promise.all([host.keyboard.down("ArrowRight"), guest.keyboard.down("ArrowRight")]);
-  for (const page of [host, guest])
-    await expect(canvas(page)).not.toHaveAttribute("data-result", "", { timeout: 15_000 });
-  await Promise.all([host.keyboard.up("ArrowRight"), guest.keyboard.up("ArrowRight")]);
+  // Both run and jump right (over the pit at x 336, or into it and back from a respawn point,
+  // which lie further right) until the shared camera has scrolled; with the keys up, both screens
+  // settle on the same camera.
+  const cameraOf = async (page: Page) => Number((await canvas(page).getAttribute("data-camera")) ?? Number.NaN);
+  expect(await cameraOf(host)).toBe(0);
   for (const page of [host, guest]) {
-    const result: unknown = JSON.parse((await canvas(page).getAttribute("data-result")) ?? "null");
-    expect(result).toMatchObject({ levelId: "test-room", players: [{ seat: 0 }, { seat: 1 }] });
+    await page.keyboard.down("ArrowRight");
+    await page.keyboard.down("ArrowUp");
   }
+  await expect.poll(() => cameraOf(host), { timeout: 10_000 }).toBeGreaterThan(32);
+  for (const page of [host, guest]) {
+    await page.keyboard.up("ArrowUp");
+    await page.keyboard.up("ArrowRight");
+  }
+  await expect
+    .poll(
+      async () => {
+        const [a, b] = await Promise.all([cameraOf(host), cameraOf(guest)]);
+        return a === b ? a : Number.NaN;
+      },
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThan(0);
 });

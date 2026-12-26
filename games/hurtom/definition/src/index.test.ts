@@ -76,12 +76,18 @@ describe("hurtomGame", () => {
     expect(back.seats[1] !== undefined && inPlay(back.seats[1])).toBe(false);
   });
 
-  it("finishes the test level when every player walks right into the exit: a safe point with a result", () => {
-    let state = seated(2);
-    expect(game.isSafePoint(state, 0)).toBe(false);
-    state = run(state, 10 * TICK_HZ, () => [INPUT.right, INPUT.right]);
-    expect(game.isSafePoint(state, state.tick)).toBe(true);
-    expect(levelResult(state)).toMatchObject({ levelId: LEVEL_ID, players: [{ seat: 0 }, { seat: 1 }] });
+  it("plays the demo level", () => {
+    expect(LEVEL_ID).toBe("demo");
+  });
+
+  it("finishes a level when every player is in the exit: a safe point with a result", () => {
+    // test-room's exit is a walk to the right; the demo level's solutions are its replays (core).
+    const room = createHurtomGame("test-room");
+    let state = room.addPlayer(room.addPlayer(room.initialState(), 0), 1);
+    expect(room.isSafePoint(state, 0)).toBe(false);
+    for (let t = 0; t < 10 * TICK_HZ; t++) state = room.step(state, [INPUT.right, INPUT.right]);
+    expect(room.isSafePoint(state, state.tick)).toBe(true);
+    expect(levelResult(state)).toMatchObject({ levelId: "test-room", players: [{ seat: 0 }, { seat: 1 }] });
   });
 
   it("refuses an unknown level", () => {
@@ -89,7 +95,7 @@ describe("hurtomGame", () => {
     expect(() => levelOf({ ...game.initialState(), levelId: "no-such-level" })).toThrow(RangeError);
   });
 
-  it("plays another test level when asked (the wire-total test measures test-steps)", () => {
+  it("plays another level when asked", () => {
     expect(createHurtomGame("test-steps").initialState().levelId).toBe("test-steps");
   });
 });

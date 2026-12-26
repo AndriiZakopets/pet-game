@@ -3,7 +3,8 @@
  * room is in game: the `sync-realtime` client over the platform's link, the keyboard, and the
  * smallest renderer (draw.ts; the PixiJS one is #75). The canvas mirrors what it shows, for tests
  * and debugging: `data-bodies` (each body in play: seat, position in pixels, nickname),
- * `data-level`, `data-result` and `data-transport` (the game channel in use). `data-result` is the
+ * `data-level`, `data-camera` (the shared camera's left edge in pixels, which the drawing scrolls
+ * by), `data-result` and `data-transport` (the game channel in use). `data-result` is the
  * core's `levelResult` of the latest authoritative snapshot, never of the predicted state, so it
  * appears once the server has the level finished and does not flicker with mispredictions; it is
  * read from the snapshot as it stands, so a seat taken or vacated after the completing tick changes
@@ -85,12 +86,10 @@ function mount(
     canvas.dataset["transport"] = client.transport;
     if (drawn !== null) {
       const { current } = drawn;
-      const level = levelOf(current);
-      if (context !== null)
-        drawScene(context, sceneOf(level, drawn.previous, current, drawn.alpha), link.seat, (seat) =>
-          link.nicknameOf(seat),
-        );
+      const scene = sceneOf(levelOf(current), drawn.previous, current, drawn.alpha);
+      if (context !== null) drawScene(context, scene, link.seat, (seat) => link.nicknameOf(seat));
       canvas.dataset["level"] = current.levelId;
+      canvas.dataset["camera"] = String(toNumber(current.camera.x));
       canvas.dataset["bodies"] = JSON.stringify(
         current.seats.flatMap((s, seat) =>
           inPlay(s) ? [{ seat, x: toNumber(s.x), y: toNumber(s.y), nickname: link.nicknameOf(seat) }] : [],

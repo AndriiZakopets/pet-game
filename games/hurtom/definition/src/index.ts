@@ -38,10 +38,10 @@ import { hurtom } from "@pet-game/hurtom-manifest";
 import type { DeltaCodec, RealtimeGame } from "@pet-game/sync-realtime";
 
 /**
- * The level a room plays: a test level until the demo level lands (#263), which changes only this
- * constant. Every seat of `test-room` walks right to the exit, so the e2e can finish it.
+ * The level a room plays: the MVP demo level (#263, design.md → Demo level). The MVP's sequence is
+ * this one level; another level for every room changes only this constant.
  */
-export const LEVEL_ID = "test-room";
+export const LEVEL_ID = "demo";
 
 /** A netcode snapshot every second tick: 128 Hz at the 256 Hz tick (owner, 2026-12-13, #69). */
 export const SNAPSHOT_EVERY = 2;
@@ -83,7 +83,7 @@ export const hurtomDelta: DeltaCodec<HurtomState> = {
   },
 };
 
-/** Hurtom on `levelId` for the kit (tests measure the wire on another test level). */
+/** Hurtom on `levelId` for the kit (tests play other levels too). */
 export function createHurtomGame(levelId: string = LEVEL_ID): RealtimeGame<HurtomState> {
   const level = levelById(levelId);
   if (level === undefined) throw new RangeError(`hurtom: unknown level ${levelId}`);

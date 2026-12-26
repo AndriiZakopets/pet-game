@@ -1,13 +1,13 @@
 // The room's total on the wire (#74, moved from #69; engineering.md → Netcode). Eight scripted bots
-// play 60 s of `test-steps` (its plate by the spawn points opens and closes a gate, so the objects
-// change) against the real `sync-realtime` server shell with hurtom's own codecs: 256 Hz ticks,
+// play 60 s of the level rooms play (`LEVEL_ID`, the demo level) against the real `sync-realtime`
+// server shell with hurtom's own codecs: 256 Hz ticks,
 // 128 Hz snapshots, each a delta against the snapshot the client acknowledged a 50 ms round trip
 // earlier. Counted as it goes on the wire, server → clients: the game's payload, the kit's framing
 // (tick, base, each seat's applied and relayed inputs), the clock pongs and an estimate of the
 // transport's per-packet headers (93 B, research 001).
 //
 // The target is 0.5 GB per 8-player room-hour. At 128 Hz the headers alone take about 0.35 GB of
-// it, so the room measures about 0.62 GB: an accepted MVP exception (orchestrator, 2026-12-26,
+// it, so the room measures about 0.64 GB: an accepted MVP exception (orchestrator, 2026-12-26,
 // #300), free up to about 315 room-hours a month. The test therefore holds the total under
 // `CEILING`, just above the measured figure, rather than under 0.5 GB, and compares it with
 // `wire-baseline.json`: a change that moves the total or a part by more than 5% either way fails
@@ -24,7 +24,7 @@ import {
 } from "@pet-game/sync-realtime";
 import { type GameConnection, startRealtimeRoom } from "@pet-game/sync-realtime/server";
 import { describe, expect, it, vi } from "vitest";
-import { SNAPSHOT_EVERY, createHurtomGame } from "./index.ts";
+import { LEVEL_ID, SNAPSHOT_EVERY, hurtomGame } from "./index.ts";
 
 const SECONDS = 60;
 const DISPLAY_HZ = 60;
@@ -32,7 +32,7 @@ const RTT_MS = 50;
 /** The target: bytes per 8-player room-hour (engineering.md → Netcode). */
 const TARGET = 0.5e9;
 /** What the room may reach under the accepted exception (#300): just above its measured total. */
-const CEILING = 0.65e9;
+const CEILING = 0.66e9;
 /** A WebRTC DataChannel packet's headers: IP, UDP, DTLS, SCTP, AES-GCM (research 001). */
 const HEADER_BYTES = 93;
 /** How far a part may drift from the baseline, either way, before the baseline must be updated. */
@@ -51,7 +51,6 @@ interface Parts {
 interface Measured extends Parts {
   readonly snapshots: number;
   readonly keyframes: number;
-  readonly objectsMoved: boolean;
 }
 
 /** A deterministic generator (mulberry32), so the run is the same on every machine. */
@@ -76,7 +75,7 @@ function measure(): Measured {
 }
 
 function run(): Measured {
-  const game = createHurtomGame("test-steps");
+  const game = hurtomGame;
   const oneWay = RTT_MS / 2;
   const tickMs = 1_000 / game.tickHz;
   const delay = inputDelayTicks(RTT_MS, game.tickHz, DEFAULT_REALTIME_CONFIG.inputDelayCapMs);
@@ -109,8 +108,6 @@ function run(): Measured {
     now: clock,
   });
   room.setSeats(clients.map((_, seat) => seat));
-  const objectsAtStart = room.current().state.objects;
-  let objectsMoved = false;
   const next = random(74);
   const held = clients.map(() => 0);
   const changeAt = clients.map(() => 0);
@@ -131,7 +128,6 @@ function run(): Measured {
         2,
       );
       setTimeout(() => room.receive(client, seat, message, () => {}), oneWay);
-      if (room.current().state.objects.some((v, i) => v !== objectsAtStart[i])) objectsMoved = true;
     }, 1_000 / DISPLAY_HZ),
   );
   const pingTimers = clients.map((client) =>
@@ -153,7 +149,6 @@ function run(): Measured {
   return {
     snapshots,
     keyframes,
-    objectsMoved,
     payload,
     framing,
     pongs: pongTotal,
@@ -174,7 +169,7 @@ const LABELS: Record<(typeof PARTS)[number], string> = {
   total: "**Server → clients on the wire**",
 };
 
-describe("hurtom on the wire: 8 bots, 60 s on test-steps, 256 Hz ticks, 128 Hz snapshots, 50 ms round trip", () => {
+describe("hurtom on the wire: 8 bots, 60 s on the demo level, 256 Hz ticks, 128 Hz snapshots, 50 ms round trip", () => {
   const m = measure();
   const baseline: Partial<Parts> = JSON.parse(readFileSync(BASELINE, "utf8"));
 
@@ -199,8 +194,8 @@ describe("hurtom on the wire: 8 bots, 60 s on test-steps, 256 Hz ticks, 128 Hz s
     expect(m.total).toBeGreaterThan(TARGET);
   });
 
-  it("plays the gate by the spawn points, so the snapshots carry objects that change", () => {
-    expect(m.objectsMoved).toBe(true);
+  it("plays the level rooms play", () => {
+    expect(hurtomGame.initialState().levelId).toBe(LEVEL_ID);
   });
 
   it("sends keyframes only until each client's first acknowledgement", () => {

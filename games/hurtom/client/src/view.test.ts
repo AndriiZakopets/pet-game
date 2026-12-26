@@ -56,7 +56,8 @@ describe("inputOf", () => {
 
 describe("solidRuns", () => {
   it("merges each row's solid tiles into runs covering exactly the solid tiles", () => {
-    const level = levelOf(hurtomGame.initialState());
+    const level = levelById("test-room");
+    if (level === undefined) throw new Error("test-room missing");
     const runs = solidRuns(level);
     const covered = new Set(
       runs.flatMap((r) => Array.from({ length: r.w / 16 }, (_, k) => `${r.x / 16 + k},${r.y / 16}`)),
@@ -66,6 +67,16 @@ describe("solidRuns", () => {
     expect(solidRuns(level)).toBe(runs); // computed once per level
     // test-room's floor is one run the width of the level.
     expect(runs).toContainEqual({ x: 0, y: 17 * 16, w: level.cols * 16, h: 16 });
+  });
+
+  it("leaves the demo level's pit out of its floor, which is wider than the view", () => {
+    const demo = levelOf(hurtomGame.initialState());
+    const floor = solidRuns(demo).filter((r) => r.y === 17 * 16);
+    expect(floor).toEqual([
+      { x: 0, y: 272, w: 21 * 16, h: 16 },
+      { x: 25 * 16, y: 272, w: (demo.cols - 25) * 16, h: 16 },
+    ]);
+    expect(demo.cols * 16).toBeGreaterThan(VIEW.width);
   });
 });
 
