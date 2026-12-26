@@ -1,6 +1,7 @@
-// Released golden fixtures never change (live-compatibility.md rule 2; ADR-0011 layer 1): against
-// a base commit, no fixture file under `protocol/` or `snapshot/` was modified, deleted or renamed,
-// and no key of the base's `released.json` was dropped or got another hash. Only new versions
+// Released golden fixtures never change (live-compatibility.md rules 2 and 6; ADR-0011 layer 1):
+// against a base commit, no fixture file of a frozen set (`FIXTURE_SETS`: the release suite's
+// `protocol/` and `snapshot/`, and Hurtom's snapshot codec fixtures, #74) was modified, deleted or
+// renamed, and no key of the set's base `released.json` was dropped or got another hash. Only new versions
 // (new files, new keys) may be added. `fixtures.test.ts` checks a commit against itself; this checks
 // it against where it came from, so editing a fixture together with its hash fails too.
 //
@@ -38,15 +39,22 @@ export function frozenProblems(
 }
 
 const ROOT = resolve(import.meta.dirname, "../../../..");
-const FIXTURES = "tests/release/fixtures";
+
+/** The frozen fixture sets: a folder with its `released.json`, and the subfolders it freezes. */
+export const FIXTURE_SETS: readonly { readonly dir: string; readonly kinds: readonly string[] }[] = [
+  { dir: "tests/release/fixtures", kinds: ["protocol", "snapshot"] },
+  // Hurtom's wire codec fixtures: snapshot codec version 1 shipped with the game (#74); the input
+  // codec is not on the wire, so its fixtures are not frozen.
+  { dir: "games/hurtom/core/fixtures/codec", kinds: ["snapshot"] },
+];
 
 function git(...args: string[]): string {
   return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
 /** `released.json` at a commit: `{}` only when the commit has none (before the fixtures existed); one that does not parse throws. */
-function releasedAt(commit: string): Record<string, string> {
-  const path = `${commit}:${FIXTURES}/released.json`;
+function releasedAt(commit: string, dir: string): Record<string, string> {
+  const path = `${commit}:${dir}/released.json`;
   try {
     git("cat-file", "-e", path);
   } catch {
@@ -61,22 +69,25 @@ if (import.meta.main) {
     console.error("usage: node tests/release/src/fixtures/frozen.ts --base=<commit>");
     process.exit(2);
   }
-  const changes = git(
-    "diff",
-    "--name-status",
-    "--diff-filter=MDR",
-    `${base}...HEAD`,
-    "--",
-    `${FIXTURES}/protocol`,
-    `${FIXTURES}/snapshot`,
-  )
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => {
-      const [status = "", ...paths] = line.split("\t");
-      return { status, path: paths.join(" → ") };
-    });
-  const problems = frozenProblems(changes, releasedAt(base), releasedAt("HEAD"));
+  const problems = FIXTURE_SETS.flatMap(({ dir, kinds }) => {
+    const changes = git(
+      "diff",
+      "--name-status",
+      "--diff-filter=MDR",
+      `${base}...HEAD`,
+      "--",
+      ...kinds.map((kind) => `${dir}/${kind}`),
+    )
+      .split("\n")
+      .filter((line) => line !== "")
+      .map((line) => {
+        const [status = "", ...paths] = line.split("\t");
+        return { status, path: paths.join(" → ") };
+      });
+    return frozenProblems(changes, releasedAt(base, dir), releasedAt("HEAD", dir)).map(
+      (problem) => `${dir}: ${problem}`,
+    );
+  });
   for (const problem of problems) console.error(problem);
   console.log(
     problems.length === 0 ? `golden fixtures: frozen against ${base}` : `golden fixtures: ${problems.length} problems`,
