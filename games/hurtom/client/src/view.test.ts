@@ -23,6 +23,7 @@ import {
   inputOf,
   placeLabels,
   sceneOf,
+  roundResultOf,
   solidRuns,
   texts,
 } from "./view.ts";
@@ -165,7 +166,25 @@ describe("texts", () => {
   it("speaks the locale, and Ukrainian for any other", () => {
     expect(texts("en").label).toBe(en["hurtom.game.label"]);
     expect(texts("uk").help).toBe(uk["hurtom.game.help"]);
+    expect(texts("en").resultValue).toBe(en["hurtom.results.value"]);
     expect(texts("de")).toEqual(texts("uk"));
+  });
+});
+
+describe("roundResultOf (#301)", () => {
+  it("is null while the level is played, then its time in ms and each player's respawns", () => {
+    const room = createHurtomGame("test-room");
+    let state = room.addPlayer(room.addPlayer(room.initialState(), 0), 1);
+    expect(roundResultOf(state)).toBeNull();
+    while (state.doneTick === 0) state = room.step(state, [INPUT.right, INPUT.right]);
+    state = { ...state, seats: state.seats.map((s, seat) => (seat === 1 ? { ...s, respawns: 2 } : s)) };
+    expect(roundResultOf(state)).toEqual({
+      timeMs: Math.round((state.doneTick * 1_000) / 256),
+      players: [
+        { seat: 0, value: 0 },
+        { seat: 1, value: 2 },
+      ],
+    });
   });
 });
 

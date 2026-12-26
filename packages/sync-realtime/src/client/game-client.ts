@@ -4,10 +4,10 @@
  * offers back. It lives in the kit, not in `game-contract`, because only realtime games have it
  * (engineering.md → realtime-only infrastructure is never a platform requirement).
  */
-import type { GameClientModule, GameClientTexts } from "@pet-game/game-contract";
+import type { GameClientModule, GameClientTexts, RoundResult } from "@pet-game/game-contract";
 import type { GameSignal, RealtimeConfig } from "@pet-game/sync-realtime";
 
-export type { GameClientTexts };
+export type { GameClientTexts, RoundResult };
 
 /** The seat, the kit's settings from the server's `realtime` welcome, the players' nicknames and the game channel. */
 export interface RealtimeLink {
@@ -55,6 +55,15 @@ export function simVersionMismatch(own: number, room: number): "outdated" | "roo
 
 /** A realtime game's lazy client bundle (the contract's `GameClientModule`). `Host` is the surface it draws on. */
 export interface RealtimeGameClient<Host> extends GameClientModule {
-  /** Starts drawing and sending inputs; `stop` ends both and closes the game channel's DataChannel. */
-  mount(host: Host, link: RealtimeLink, onStatus: (status: GameClientStatus) => void): { stop(): void };
+  /**
+   * Starts drawing and sending inputs; `stop` ends both and closes the game channel's DataChannel.
+   * `onResult` hears the round's result whenever it changes: once the server has the round
+   * finished, and `null` again when it starts over (the host's restart, #301).
+   */
+  mount(
+    host: Host,
+    link: RealtimeLink,
+    onStatus: (status: GameClientStatus) => void,
+    onResult?: (result: RoundResult | null) => void,
+  ): { stop(): void };
 }

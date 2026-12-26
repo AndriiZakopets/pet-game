@@ -167,7 +167,9 @@ describe("startRealtimeRoom", () => {
     vi.advanceTimersByTime(10);
     expect(sent.at(-1)).toMatchObject({ type: "snapshot", tick: 6 });
     // Tick 6 played from the restarted state: seat 0 repeats its last input, one step from its start.
-    expect(walkRestartGame.decodeState((sent.at(-1) as SnapshotMessage).state)).toEqual([1, 100, null, null]);
+    const last = sent.at(-1);
+    if (last?.type !== "snapshot") throw new Error("no snapshot sent");
+    expect(walkRestartGame.decodeState(last.state)).toEqual([1, 100, null, null]);
 
     // Frozen for a move, the snapshot is taken: a restart now would not move with the room.
     const frozen = room.freezeAtSafePoint();

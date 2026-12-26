@@ -87,7 +87,7 @@ describe("hurtom's restart and the local stack's level (#301)", () => {
     hurtom.stop();
     expect(hurtom.restart?.()).toBe(false);
     const probe = start(REALTIME_GAMES, "probe-realtime");
-    expect(probe.restart).toBeUndefined();
+    expect("restart" in probe).toBe(false);
     probe.stop();
   });
 

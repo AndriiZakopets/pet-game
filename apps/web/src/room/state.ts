@@ -99,6 +99,14 @@ export function receive(state: RoomState, message: ServerMessage): RoomState {
   return state;
 }
 
+/**
+ * The state as a new request (the host's restart) goes out: the last answer is cleared, so the
+ * next one shows even when it is the same.
+ */
+export function requested(state: RoomState): RoomState {
+  return state.phase === "joined" && state.error !== null ? { ...state, error: null } : state;
+}
+
 /** The state after the connection dropped without a final answer. */
 export function dropped(state: RoomState): RoomState {
   if (isFinal(state)) return state;

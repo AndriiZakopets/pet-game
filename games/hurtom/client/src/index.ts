@@ -7,9 +7,11 @@
  * by), `data-result` and `data-transport` (the game channel in use). `data-result` is the
  * core's `levelResult` of the latest authoritative snapshot, never of the predicted state, so it
  * appears once the server has the level finished and does not flicker with mispredictions; it is
- * read from the snapshot as it stands, so a seat taken or vacated after the completing tick changes
- * its players (#301's results view keeps the one it first saw).
+ * read from the snapshot as it stands, so a seat vacated after the completing tick changes its
+ * players. The same result goes to the shell's results view (`onResult`, as a `RoundResult`) each
+ * time it changes; the shell keeps the first one it sees until it clears (#301).
  */
+import type { RoundResult } from "@pet-game/game-contract";
 import { inPlay, levelResult, toNumber } from "@pet-game/hurtom-core";
 import { hurtomGame, levelOf } from "@pet-game/hurtom-definition";
 import {
@@ -21,7 +23,7 @@ import {
   simVersionMismatch,
 } from "@pet-game/sync-realtime/client";
 import { drawScene } from "./draw.ts";
-import { VIEW, inputOf, sceneOf, texts } from "./view.ts";
+import { VIEW, inputOf, roundResultOf, sceneOf, texts } from "./view.ts";
 
 function createPeerConnection(): PeerConnectionLike {
   return new RTCPeerConnection();
@@ -31,6 +33,7 @@ function mount(
   canvas: HTMLCanvasElement,
   link: RealtimeLink,
   onStatus: (status: GameClientStatus) => void,
+  onResult: (result: RoundResult | null) => void = () => {},
 ): { stop(): void } {
   // The tick rate is part of the simVersion, so a room on another rate is on another simVersion.
   const mismatch = simVersionMismatch(hurtomGame.simVersion, link.simVersion);
@@ -75,6 +78,8 @@ function mount(
   canvas.addEventListener("blur", release);
 
   let status: GameClientStatus | null = null;
+  /** The round result last reported to the shell, as JSON; `null` before the first frame. */
+  let reported: string | null = null;
   let frame = 0;
   const tick = () => {
     const drawn = client.frame(inputs());
@@ -98,6 +103,12 @@ function mount(
       const latest = client.latest;
       const result = latest === null ? null : levelResult(latest.state);
       canvas.dataset["result"] = result === null ? "" : JSON.stringify(result);
+      const round = latest === null ? null : roundResultOf(latest.state);
+      const key = JSON.stringify(round);
+      if (key !== reported) {
+        reported = key;
+        onResult(round);
+      }
     }
     frame = requestAnimationFrame(tick);
   };

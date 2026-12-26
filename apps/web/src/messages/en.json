@@ -73,5 +73,14 @@
   "platform.game.loadFailed": "The game could not load. Reload the page.",
   "platform.game.outdated": "This page is older than the room’s game. Reload the page to join it. If this message comes back, the game is running on another version of the site: leave the room and create a new one.",
   "platform.game.roomOutdated": "This room is finishing its game on the previous version of the site, so you can’t join it. To play now, leave the room and create a new one.",
-  "platform.game.focusHint": "Click the game field or move to it with Tab to play."
+  "platform.game.focusHint": "Click the game field or move to it with Tab to play.",
+  "platform.game.needsPlayers": "Finishing the level takes at least {min, plural, one {# player} other {# players}}, and fewer have a seat now. Invite friends with the link below.",
+  "platform.results.heading": "Level complete",
+  "platform.results.time": "Time: {time}",
+  "platform.results.announce": "Level complete in {time}.",
+  "platform.results.player": "Player",
+  "platform.results.playAgain": "Play again",
+  "platform.results.waitForHost": "Waiting for the host to play again.",
+  "platform.results.joinedAfter": "You joined after the level was finished: your character appears as soon as the host plays again.",
+  "platform.results.restartFailed": "The level could not start again. Try again."
 }

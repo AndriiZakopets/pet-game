@@ -29,7 +29,7 @@ export const hurtom: GameManifest<Record<string, never>> = {
   // Research 013 → section 6: two to eight players, a seat held for a minute after a drop.
   players: { min: 2, max: 8, seatHoldMs: 60_000 },
   settings: NO_SETTINGS,
-  // No control messages yet: the host's `restart` is #301's.
+  // No control messages of its own: the host's restart is the room protocol's `restart` (#301).
   messages: z.never(),
   hosting: { pool: "realtime" },
   catalog: {

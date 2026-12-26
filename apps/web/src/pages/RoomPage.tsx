@@ -110,6 +110,7 @@ function Lobby({ code, locale }: { readonly code: RoomCode; readonly locale: str
                 welcome={state.realtime}
                 connection={connection}
                 connected={state.phase === "joined"}
+                error={state.phase === "joined" ? state.error : null}
                 locale={locale}
               />
             )}
@@ -256,9 +257,10 @@ function InGame(props: {
   readonly welcome: RealtimeWelcome;
   readonly connection: RoomConnection;
   readonly connected: boolean;
+  readonly error: ErrorReason | null;
   readonly locale: string;
 }) {
-  const { room, you, welcome, connection, connected, locale } = props;
+  const { room, you, welcome, connection, connected, error, locale } = props;
   const seat = room.members.find((m) => m.playerId === you)?.seat ?? null;
   return (
     <GameView
@@ -269,6 +271,10 @@ function InGame(props: {
       connection={connection}
       connected={connected}
       locale={locale}
+      isHost={room.hostId === you}
+      error={error}
+      onRestart={() => connection.restartGame()}
+      minPlayers={gameById(room.gameId)?.players.min ?? 1}
     />
   );
 }

@@ -13,7 +13,7 @@ import {
 } from "@pet-game/room-protocol";
 import { controlChannelUrl, loadConfig } from "../config.ts";
 import type { BrowserIdentity } from "../identity.ts";
-import { INITIAL, MAX_ATTEMPTS, type RoomState, backoffMs, dropped, isFinal, receive } from "./state.ts";
+import { INITIAL, MAX_ATTEMPTS, type RoomState, backoffMs, dropped, isFinal, receive, requested } from "./state.ts";
 
 export class RoomConnection {
   private state: RoomState = INITIAL;
@@ -58,6 +58,12 @@ export class RoomConnection {
   /** The host takes the start back while the room waits for the game server (Starting → Lobby). */
   cancelStart(): void {
     this.send({ type: "cancelStart" });
+  }
+
+  /** The host starts the running game again: "Play again" and "Restart level" (#301). */
+  restartGame(): void {
+    this.set(requested(this.state));
+    this.send({ type: "restart" });
   }
 
   /** The game channel over this socket, for the game client (`RealtimeLink`). */

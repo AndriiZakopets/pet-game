@@ -29,7 +29,13 @@ import {
 import { simVersionMismatch } from "./game-client.ts";
 
 export type { GameSignal } from "@pet-game/sync-realtime";
-export type { GameClientStatus, GameClientTexts, RealtimeGameClient, RealtimeLink } from "./game-client.ts";
+export type {
+  GameClientStatus,
+  GameClientTexts,
+  RealtimeGameClient,
+  RealtimeLink,
+  RoundResult,
+} from "./game-client.ts";
 export { simVersionMismatch } from "./game-client.ts";
 
 /** The subset of the W3C `RTCDataChannel` this shell uses. */
