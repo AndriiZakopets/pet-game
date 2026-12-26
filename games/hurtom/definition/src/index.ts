@@ -12,8 +12,11 @@
  * - **Seat hold:** `removePlayer` (`seatVacated`) runs only when the hold runs out or the player
  *   leaves; a player who dropped keeps the seat, and so the character, until then.
  * - **Finished level:** once every seated body is in the exit zone `step` only counts ticks,
- *   `isSafePoint` is true and `levelResult(state)` is the round's summary. What happens next (the
- *   results view and the host's `restart`, `startLevel(levelOf(state), state)`) is #301's.
+ *   `isSafePoint` is true and `levelResult(state)` is the round's summary, which the client shows
+ *   as the results. A player seated after the finish has a seat but no body until the restart.
+ * - **Restart:** the host's `restart` (#301) is `startLevel(levelOf(state), state)`: the same level
+ *   from its spawn points with the same seats, the tick going on, at any time in the game. The kit
+ *   applies it between two ticks, so the next snapshot carries it to every client.
  */
 import type { GameDefinition, SnapshotCodec } from "@pet-game/game-contract";
 import {
@@ -32,6 +35,7 @@ import {
   migrateSnapshot,
   seatTaken,
   seatVacated,
+  startLevel,
   step,
 } from "@pet-game/hurtom-core";
 import { hurtom } from "@pet-game/hurtom-manifest";
@@ -102,6 +106,10 @@ export function createHurtomGame(levelId: string = LEVEL_ID): RealtimeGame<Hurto
     decodeState,
     hashState,
     isSafePoint: (state) => isSafePoint(state),
+    // The host's restart (#301; design.md → Falling out, respawn and restart): the state's own
+    // level from its spawn points with the same seats, the tick going on. A seat taken after the
+    // level finished gets its body here.
+    restart: (state) => startLevel(levelOf(state), state),
   };
 }
 

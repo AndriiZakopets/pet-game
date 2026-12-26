@@ -27,6 +27,7 @@ import {
   msToTicks,
   receiveInputs,
   remember,
+  restartServerRoom,
   resumeServerRoom,
   setSeats,
   type SnapshotMessage,
@@ -99,6 +100,12 @@ export interface RealtimeRoom<S> {
   freezeAtSafePoint(): Promise<ServerRoom<S> | null>;
   /** Runs a frozen loop again from its tick (the move failed); ticks before now are not replayed. */
   thaw(): void;
+  /**
+   * The host's restart (#301), between two ticks: every snapshot from the next tick on carries it.
+   * `false`, with the room unchanged, when the game has no restart or the loop has stopped or is
+   * frozen (its snapshot already went to a move: a restart now would not move with the room).
+   */
+  restart(): boolean;
   stop(): void;
 }
 
@@ -228,6 +235,11 @@ export function startRealtimeRoom<S>(options: RealtimeRoomOptions<S>): RealtimeR
       return new Promise((resolve) => {
         freezing = resolve;
       });
+    },
+    restart() {
+      if (stopped || frozen || game.restart === undefined) return false;
+      room = restartServerRoom(game, room);
+      return true;
     },
     thaw() {
       if (!frozen || stopped) return;

@@ -81,6 +81,8 @@ export function realtimeGame<S>(game: RealtimeGame<S>, options: RealtimeGameOpti
         };
       },
       thaw: () => room.thaw(),
+      // The host's restart (#301): only a game with a restart hook offers one.
+      ...(game.restart === undefined ? {} : { restart: () => room.restart() }),
       drainTickDurations: () => {
         const taken = ticks;
         ticks = [];

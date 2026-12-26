@@ -30,6 +30,7 @@ const eventShape = fc.oneof(
   }),
   fc.record({ type: fc.constant("hostReady" as const) }),
   fc.record({ type: fc.constant("cancelStart" as const), by: playerId }),
+  fc.record({ type: fc.constant("restart" as const), by: playerId }),
   fc.record({
     type: fc.constant("startFailed" as const),
     reason: fc.constantFrom("timeout" as const, "handOff" as const),
@@ -184,5 +185,17 @@ test.prop([scenario])("the lobby is frozen while Starting, and a start ends with
       );
       expect(next.room.hostId).toBe(before.hostId);
     }
+  }
+});
+
+test.prop([scenario])("a restart succeeds exactly when the host asks in a game, and never changes the room", (s) => {
+  const seen = run(s);
+  for (let i = 1; i < seen.length; i++) {
+    const before = seen[i - 1]?.room;
+    const next = seen[i];
+    if (before === undefined || next?.event?.type !== "restart") continue;
+    const outcome = reduceRoom(before, next.event);
+    expect(outcome.ok).toBe(before.status === "inGame" && before.hostId === next.event.by);
+    expect(next.room).toBe(before);
   }
 });

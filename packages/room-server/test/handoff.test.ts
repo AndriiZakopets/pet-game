@@ -51,6 +51,8 @@ const WELCOME: ServerMessage = {
  */
 function echoRuntime() {
   const events: string[] = [];
+  /** What the game's restart answers: `false` stands for a game frozen for a move. */
+  const restart = { accepts: true };
   const runtime: GameRuntime = {
     start: (gameId, output) => {
       if (gameId !== REALTIME_GAME.id) return null;
@@ -70,11 +72,15 @@ function echoRuntime() {
         // Two ticks a call: what the metrics line's tick p99 reads.
         drainTickDurations: () => [0.25, 1.5],
         disconnect: () => events.push("disconnect"),
+        restart: () => {
+          events.push(restart.accepts ? "restart" : "restart refused");
+          return restart.accepts;
+        },
         stop: () => events.push("stop"),
       };
     },
   };
-  return { runtime, events };
+  return { runtime, events, restart };
 }
 
 const harnesses: Harness[] = [];
@@ -120,7 +126,7 @@ async function pools(
     },
   });
   harnesses.push(standard);
-  return { store, standard, realtime, events: echo.events };
+  return { store, standard, realtime, events: echo.events, restart: echo.restart };
 }
 
 async function ready(h: Harness, protocol?: number): Promise<Client> {
@@ -353,6 +359,64 @@ async function startingPools(readyAt: number | null = Number.NEGATIVE_INFINITY) 
 
 const isError = (m: ServerMessage) => m.type === "error";
 const isStatus = (status: string) => (m: ServerMessage) => m.type === "room" && m.room.status === status;
+
+/** A room in game on the realtime pool (#301), its host and its guest joined there. */
+async function inGame() {
+  const pair = await pools();
+  const code = await createRoom(pair.standard, REALTIME_GAME.id);
+  const hostWho = identity("Оля");
+  const guestWho = identity("Andrii");
+  const host = await ready(pair.standard);
+  await host.join(code, hostWho);
+  const guest = await ready(pair.standard);
+  await guest.join(code, guestWho);
+  host.send({ type: "start" });
+  await host.next(isMigrate);
+  const movedHost = await ready(pair.realtime);
+  await movedHost.join(code, hostWho);
+  const movedGuest = await ready(pair.realtime);
+  await movedGuest.join(code, guestWho);
+  return { ...pair, code, host: movedHost, guest: movedGuest, guestWho };
+}
+
+describe("restart (#301)", () => {
+  it("restarts the running game for the host, with no answer and the room as it was", async () => {
+    const { realtime, host, events } = await inGame();
+    const before = host.received.length;
+    host.send({ type: "restart" });
+    await waitFor(() => events.includes("restart"));
+    // A second press restarts again: each is the host's own request, taken between two ticks.
+    host.send({ type: "restart" });
+    await waitFor(() => events.filter((e) => e === "restart").length === 2);
+    expect(host.received.slice(before).filter((m) => m.type === "error" || m.type === "room")).toEqual([]);
+    expect(logLines(realtime).filter((l) => l["message"] === "game restarted")).toHaveLength(2);
+  });
+
+  it("refuses a guest's restart and the former host's after a transfer, and leaves the game alone", async () => {
+    const { host, guest, guestWho, events } = await inGame();
+    guest.send({ type: "restart" });
+    expect(await guest.next((m) => m.type === "error")).toEqual({ type: "error", reason: "not-host" });
+    host.send({ type: "transferHost", playerId: guestWho.playerId });
+    // The restart in flight behind the transfer is checked against the new host.
+    host.send({ type: "restart" });
+    expect(await host.next((m) => m.type === "error")).toEqual({ type: "error", reason: "not-host" });
+    expect(events).not.toContain("restart");
+  });
+
+  it("answers invalid-state when the game cannot restart now (frozen for a move), and in a lobby", async () => {
+    const { standard, host, events, restart } = await inGame();
+    restart.accepts = false;
+    host.send({ type: "restart" });
+    expect(await host.next((m) => m.type === "error")).toEqual({ type: "error", reason: "invalid-state" });
+    expect(events).toContain("restart refused");
+
+    const lobby = await createRoom(standard, REALTIME_GAME.id);
+    const lobbyHost = await ready(standard);
+    await lobbyHost.join(lobby);
+    lobbyHost.send({ type: "restart" });
+    expect(await lobbyHost.next((m) => m.type === "error")).toEqual({ type: "error", reason: "invalid-state" });
+  });
+});
 
 describe("Starting (#50)", () => {
   it("asks for the VM start once when a realtime lobby is created, without waiting for it", async () => {

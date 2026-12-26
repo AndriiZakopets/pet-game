@@ -50,6 +50,12 @@ export interface RunningGame {
   /** Runs a frozen game on: the move failed. */
   thaw?(): void;
   /**
+   * Starts the game again with the same seats (the host's restart, #301), between two of its
+   * ticks, so every client sees it in the same snapshot. `false`: not now, because the game is
+   * frozen for a move or has stopped. Absent: the game has no restart.
+   */
+  restart?(): boolean;
+  /**
    * The durations (ms) of the simulation ticks run since the last call, for the metrics line's tick
    * p99 (`metrics.ts`). Absent: the game has no tick loop.
    */

@@ -25,7 +25,16 @@ describe("parseConfig", () => {
       },
       realtime: DEFAULT_REALTIME_CONFIG,
       inGameMoves: false,
+      hurtomLevel: null,
     });
+  });
+
+  it("plays another Hurtom level with --hurtom-level on a local store, never on the cloud's", () => {
+    expect(parseConfig(["--hurtom-level=test-room"], {}, DIR).hurtomLevel).toBe("test-room");
+    expect(() => parseConfig(["--hurtom-level="], {}, DIR)).toThrow("--hurtom-level is for a local stack only");
+    expect(() =>
+      parseConfig(["--hurtom-level=test-room"], { ROOM_STORE: "firestore", GOOGLE_CLOUD_PROJECT: "p" }, DIR),
+    ).toThrow("--hurtom-level is for a local stack only");
   });
 
   it("reads the environment", () => {

@@ -15,6 +15,7 @@ describe("parseClientMessage", () => {
     { type: "leave" },
     { type: "kick", playerId: PLAYER },
     { type: "transferHost", playerId: PLAYER },
+    { type: "restart" },
   ])("accepts %j", (message) => {
     expect(parseClientMessage(JSON.stringify(message))).toEqual({ ok: true, message });
   });
@@ -25,6 +26,7 @@ describe("parseClientMessage", () => {
     ["null", "schema"],
     ["[]", "schema"],
     [JSON.stringify({ type: "leave", extra: 1 }), "schema"],
+    [JSON.stringify({ type: "restart", level: "demo" }), "schema"],
     [JSON.stringify({ type: "join", code: "K7MQ4X", playerId: "x", identityToken: TOKEN, nickname: "a" }), "schema"],
     [
       JSON.stringify({ type: "join", code: "K7MQ4X", playerId: PLAYER, identityToken: "short", nickname: "a" }),
@@ -44,7 +46,10 @@ describe("parseClientMessage", () => {
 
   test.prop([fc.jsonValue()])("never throws on any JSON and accepts only known message types", (value) => {
     const parsed = parseClientMessage(JSON.stringify(value));
-    if (parsed.ok) expect(["hello", "join", "leave", "kick", "transferHost"]).toContain(parsed.message.type);
+    if (parsed.ok)
+      expect(["hello", "join", "leave", "kick", "transferHost", "start", "cancelStart", "restart"]).toContain(
+        parsed.message.type,
+      );
   });
 
   test.prop([

@@ -37,6 +37,12 @@ export const walkGame: RealtimeGame<WalkState> = {
   isSafePoint: (_state, tick) => tick % 100 === 0,
 };
 
+/** The walk game with a restart: every seated player back to its starting position. */
+export const walkRestartGame: RealtimeGame<WalkState> = {
+  ...walkGame,
+  restart: (state) => state.map((p, seat) => (p === null ? null : seat * 100)),
+};
+
 /**
  * The walk game with a delta codec: the state's bytes XOR the base's, then trailing zero bytes cut
  * (an unchanged state is an empty delta). Exact, and `null` for bytes longer than a state.

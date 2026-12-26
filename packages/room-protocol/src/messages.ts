@@ -48,6 +48,12 @@ export type ClientMessage =
   | { type: "start" }
   /** Host only, while Starting and before the hand-off begins: back to Lobby (added in protocol 1, #50). */
   | { type: "cancelStart" }
+  /**
+   * Host only, while in a game: start the game again with the same seats ("Play again", "Restart
+   * level"). Added in protocol 2 (#301) as `cancelStart` was in protocol 1: a server without it
+   * answers `invalid-message` and the room is unchanged (live-compatibility.md rule 2).
+   */
+  | { type: "restart" }
   | { type: "rtc"; signal: RtcSignal };
 
 /** Why a request failed; the client shows a localized message for each. */
@@ -60,7 +66,7 @@ export type ErrorReason =
   | "not-a-member"
   | "not-host"
   | "invalid-target"
-  /** The request does not fit the room's state, e.g. a start outside Lobby. */
+  /** The request does not fit the room's state, e.g. a start outside Lobby or a restart the game cannot take now. */
   | "invalid-state"
   | "not-enough-players"
   /** The start timed out or its hand-off failed; the room is back in Lobby and the host may try again. */

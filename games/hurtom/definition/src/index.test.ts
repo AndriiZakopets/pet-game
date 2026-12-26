@@ -90,6 +90,35 @@ describe("hurtomGame", () => {
     expect(levelResult(state)).toMatchObject({ levelId: "test-room", players: [{ seat: 0 }, { seat: 1 }] });
   });
 
+  it("restarts the level from its spawn points with the same seats, the tick going on (#301)", () => {
+    const room = createHurtomGame("test-room");
+    let state = room.addPlayer(room.addPlayer(room.initialState(), 0), 1);
+    const start = state;
+    for (let t = 0; t < 10 * TICK_HZ; t++) state = room.step(state, [INPUT.right, INPUT.right]);
+    expect(levelResult(state)).not.toBeNull();
+    // A player who takes a seat after the finish has no body and no place in the result until the restart.
+    const late = room.addPlayer(state, 2);
+    expect(late.seats[2]).toMatchObject({ seated: 1 });
+    expect(late.seats.map(inPlay)).toEqual([true, true, false]);
+    expect(levelResult(late)?.players.map((p) => p.seat)).toEqual([0, 1]);
+    const restarted = room.restart?.(late);
+    expect(restarted).toMatchObject({ tick: late.tick, startTick: late.tick, doneTick: 0, levelId: "test-room" });
+    expect(restarted?.seats.map((s) => [s.x, s.y, s.seated, s.respawns])).toEqual(
+      [0, 1, 2].map((seat) => {
+        const spawn = levelOf(start).spawns[seat];
+        return [spawn?.x, spawn?.y, 1, 0];
+      }),
+    );
+    expect(room.isSafePoint(restarted ?? late, late.tick)).toBe(false);
+    expect(levelResult(restarted ?? late)).toBeNull();
+    // Mid-level too ("Restart level"), and every client reads the restarted state as a delta
+    // against the finished one it holds, exactly.
+    expect(room.restart?.(start)).toEqual(start);
+    if (restarted === undefined) throw new Error("hurtom has a restart");
+    expect(hurtomDelta.decode(late, hurtomDelta.encode(late, restarted))).toEqual(restarted);
+    expect(hurtomDelta.decode(state, hurtomDelta.encode(state, restarted))).toEqual(restarted);
+  });
+
   it("refuses an unknown level", () => {
     expect(() => createHurtomGame("no-such-level")).toThrow(RangeError);
     expect(() => levelOf({ ...game.initialState(), levelId: "no-such-level" })).toThrow(RangeError);
