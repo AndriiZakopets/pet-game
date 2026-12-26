@@ -10,7 +10,8 @@
  *    and did not on the tick before); however many seats press on one tick, it toggles once.
  * 3. **Gate:** one tick toward open while any plate or button that links it is on (the values of
  *    steps 1 and 2), one tick toward closed otherwise. Its top edge stays put and its bottom edge
- *    moves: up to open, down to close (`gateBox`). A closing step that would overlap a body is not
+ *    moves: up to open, down to close (`gateBox`); fully open, nothing of it is left, so a body
+ *    standing on it falls then. A closing step that would overlap a body is not
  *    taken: the gate stops and waits until the body has left, so it never pushes a body anywhere.
  *
  * Every rule reads all bodies at once and no seat's index, so the result does not depend on the
@@ -75,7 +76,7 @@ export function stepObjects(
   const sources = level.objects.map((o, i) => {
     const was = objects[i] ?? OFF;
     if (o.kind === "plate") return { o, now: touched(o.box, bodies) ? ON : OFF };
-    if (o.kind === "button") return { o, now: touched(o.box, pressing) ? ON - was : was };
+    if (o.kind === "button") return { o, now: touched(o.box, pressing) ? (was === ON ? OFF : ON) : was };
     return { o, now: was };
   });
   return sources.map(({ o, now }) => {

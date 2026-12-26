@@ -11,9 +11,10 @@
  * body's top-left corner. The level is `tiles` rows high (exactly the view, `VIEW_ROWS`) and as wide
  * as its rows; its sides and top are walls, its bottom is open (a body that falls out respawns, #73).
  *
- * Objects (#70) are plates, buttons and gates; a plate or button links the gates it opens by id, so a
- * Tiled object with one `object` property per link converts to it directly (ADR-0019). Data only:
- * the behaviour is in `objects.ts`.
+ * Objects (#70) are plates, buttons and gates; a plate or button links the gates it opens by id, from
+ * Tiled `object` properties (ADR-0019). How one object writes two links, when Tiled property names
+ * are unique per object, is the converter's to settle (#292). Data only: the behaviour is in
+ * `objects.ts`.
  */
 import { fx } from "./fixed.ts";
 import {
@@ -58,8 +59,8 @@ export interface RectData {
 
 /**
  * A plate: on while a body overlaps it (a player standing on it), off otherwise (design.md → Button
- * and gate: the demo calls it a button). `links` are the ids of the gates it opens, at least one; in
- * Tiled each is one `object` property of the plate (ADR-0019).
+ * and gate: the demo calls it a button). `links` are the ids of the gates it opens, at least one;
+ * Tiled `object` properties give them (ADR-0019; two links on one object: #292).
  */
 export interface PlateData extends RectData {
   readonly kind: "plate";
@@ -202,8 +203,11 @@ const isButton = (o: unknown): o is Fields => isFields(o) && o["kind"] === "butt
 /**
  * `formatVersion` 1 → 2: a button (held) becomes a plate, and each gate's `buttons` become links on
  * those plates (in the gates' order). A link to an id that is not a button stays in the gate's
- * `buttons`, which the v2 checks report as an unknown field; a malformed object passes through for
+ * `buttons`, which the v2 checks report naming those ids; a malformed object passes through for
  * them to report too.
+ *
+ * A v1 button that no gate listed compiled in v1 (inert) but becomes a plate with no links, which
+ * v2 refuses ("links nothing"): delete the button or link it. No built-in level had one.
  */
 export function migrateV1(v1: object): Fields {
   const objects: unknown = Reflect.get(v1, "objects");
@@ -322,7 +326,12 @@ function checkObject(value: unknown, path: string, problems: string[]): ObjectDa
     problems.push(`${path}: id is a string of 1 to ${MAX_ID} characters`);
     return undefined;
   }
-  checkKnownKeys(value, OBJECT_KEYS[kind], `${path}: `, problems);
+  const v1Links: unknown = value["buttons"];
+  if (kind === "gate" && Array.isArray(v1Links)) {
+    // Left by `migrateV1`: version 1 links to ids that are not buttons.
+    problems.push(`${path} (${id}): buttons ${JSON.stringify(v1Links)} (version 1 links) name no button`);
+    checkKnownKeys(value, [...OBJECT_KEYS.gate, "buttons"], `${path}: `, problems);
+  } else checkKnownKeys(value, OBJECT_KEYS[kind], `${path}: `, problems);
   const rect = checkRect(value, path, problems);
   if (rect === undefined) return undefined;
   if (kind === "gate") return { kind, id, ...rect };

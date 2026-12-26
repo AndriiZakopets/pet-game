@@ -396,11 +396,17 @@ describe("formatVersion and migration", () => {
   it("leaves a v1 link to a missing button for the v2 checks to report", () => {
     const gate = { kind: "gate", id: "g1", x: 380, y: 0, w: 16, h: 272, buttons: ["b1", "b9"] };
     expect(problemsOf({ ...v1, objects: [v1.objects[0], v1.objects[1], gate] })).toEqual([
-      'objects[2]: unknown field "buttons"',
+      'objects[2] (g1): buttons ["b9"] (version 1 links) name no button',
     ]);
     expect(problemsOf({ ...v1, objects: [v1.objects[1], { ...gate, buttons: ["b9"] }] })).toEqual([
-      'objects[1]: unknown field "buttons"',
+      'objects[1] (g1): buttons ["b9"] (version 1 links) name no button',
     ]);
+  });
+
+  it("refuses a v1 button no gate lists: it becomes a plate that links nothing", () => {
+    expect(
+      problemsOf({ ...v1, objects: [...v1.objects, { kind: "button", id: "b3", x: 200, y: 268, w: 24, h: 4 }] }),
+    ).toEqual(["objects[3] (b3): links nothing; a plate links at least one gate"]);
   });
 
   it("passes malformed v1 objects through for the v2 checks to report", () => {

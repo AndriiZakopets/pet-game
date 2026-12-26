@@ -57,6 +57,10 @@ const on = (x: number, y = 248, input = 0): SeatState => restingSeat(fx(x), fx(y
 /** Object values with plate p, gates g and h and button b given, the rest off and closed. */
 const at = (p: number, g: number, b: number, h: number): number[] => [p, g, b, h, OFF, 0];
 
+/** Button b's value after a press of interact by a body on it, from `value`. */
+const pressFrom = (value: number): number | undefined =>
+  stepObjects(level, T, [0, 0, value, 0, 0, 0], [on(170)], [on(170, 248, INPUT.interact)])[B];
+
 const run = (state: HurtomState, inputs: readonly number[], ticks: number): HurtomState => {
   let s = state;
   for (let i = 0; i < ticks; i++) s = step(level, s, inputs);
@@ -106,6 +110,10 @@ describe("stepObjects", () => {
   it("reads missing values as off and closed, and a seat without an input before as not holding interact", () => {
     expect(stepObjects(level, T, [], [], [])).toEqual([OFF, 0, OFF, 0, OFF, 0]);
     expect(stepObjects(level, T, [], [], [on(170, 248, INPUT.interact)])[B]).toBe(ON);
+  });
+
+  it("toggles a button from any value it decodes to: a press turns anything but on to on", () => {
+    expect([pressFrom(OFF), pressFrom(ON), pressFrom(5)]).toEqual([ON, OFF, ON]);
   });
 
   it("toggles a button once however many seats press it on one tick", () => {
@@ -170,6 +178,27 @@ describe("step: a plate holds a gate open (#70)", () => {
     expect(state.seats[0]).toMatchObject({ y: fx(120 - 24), vy: fx(0) });
     state = run(state, [INPUT.jump], 2);
     expect(state.seats[0]?.vy).toBeLessThan(0);
+  });
+
+  it("keeps a body on an opening gate where it stands, and drops it once the gate is fully open", () => {
+    // Seat 0 stands on gate k, seat 1 on the floor under it; seat 2 steps on plate q, which opens k.
+    let state = run(
+      stateOf([restingSeat(fx(452), fx(96)), restingSeat(fx(452), fx(248)), restingSeat(fx(196), fx(248))]),
+      [0, 0, 0],
+      8,
+    );
+    expect(state.seats[0]).toMatchObject({ y: fx(96), vy: fx(0) });
+    state = run(state, [0, 0, INPUT.right], 8);
+    expect(state.objects[Q]).toBe(ON);
+    // Opening: the top edge stays, so the body stays.
+    state = run(state, [0, 0, 0], T - 20);
+    expect(state.objects[K]).toBeLessThan(T);
+    expect(state.seats[0]).toMatchObject({ y: fx(96), vy: fx(0) });
+    // Fully open, nothing of it is left: the body falls onto the one below.
+    state = run(state, [0, 0, 0], 128);
+    expect(state.objects[K]).toBe(T);
+    expect(state.seats[0]).toMatchObject({ x: fx(452), y: fx(248 - 24), vy: fx(0) });
+    expect(state.seats[1]).toMatchObject({ x: fx(452), y: fx(248) });
   });
 });
 

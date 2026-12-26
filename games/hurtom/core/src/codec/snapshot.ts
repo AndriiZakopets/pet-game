@@ -22,9 +22,9 @@
  *   delta keeps the base's level, seats and objects count; anything else is a keyframe
  *   (`encodeSnapshot` picks).
  *
- * Predictions: an object's value is predicted unchanged; a position moves by the mean of the base's and the new speed over the gap; a
- * vertical speed other than 0 gains gravity each tick up to the terminal speed; every other value is
- * predicted unchanged. So a body at rest or running at top speed costs
+ * Predictions: a position moves by the mean of the base's and the new speed over the gap; a vertical
+ * speed other than 0 gains gravity each tick up to the terminal speed; every other value, an
+ * object's included, is predicted unchanged. So a body at rest or running at top speed costs
  * nothing, and one falling freely costs at most a small position correction.
  *
  * Every byte string has at most one meaning and every state one encoding: the decoder refuses a
