@@ -319,6 +319,12 @@ importers:
 
   apps/bots:
     dependencies:
+      '@pet-game/hurtom-definition':
+        specifier: workspace:*
+        version: link:../../games/hurtom/definition
+      '@pet-game/hurtom-manifest':
+        specifier: workspace:*
+        version: link:../../games/hurtom/manifest
       '@pet-game/probe-definition':
         specifier: workspace:*
         version: link:../../games/probe/definition

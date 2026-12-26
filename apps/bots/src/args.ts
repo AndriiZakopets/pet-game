@@ -32,7 +32,7 @@ export const DEFAULT_ARGS: BotArgs = {
 };
 
 export const USAGE =
-  "pnpm bots [--url=http://localhost:8787] [--web=http://localhost:5173] [--game=probe-realtime] [--room=CODE] [--players=2] [--duration=10 (seconds, 0: until Ctrl+C)] [--transport=webrtc|websocket] [--seed=1]";
+  "pnpm bots [--url=http://localhost:8787] [--web=http://localhost:5173] [--game=probe-realtime|hurtom] [--room=CODE] [--players=2] [--duration=10 (seconds, 0: until Ctrl+C)] [--transport=webrtc|websocket] [--seed=1]";
 
 function integer(name: string, text: string, min: number, max: number): number {
   const value = Number(text);

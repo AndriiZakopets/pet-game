@@ -14,6 +14,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@pet-game/hurtom-definition": "workspace:*",
+    "@pet-game/hurtom-manifest": "workspace:*",
     "@pet-game/probe-definition": "workspace:*",
     "@pet-game/probe-manifest": "workspace:*",
     "@pet-game/room-core": "workspace:*",

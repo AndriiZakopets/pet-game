@@ -2,10 +2,8 @@
 // summary on stdout; progress (the room code and invite link) goes to stderr. Ctrl+C stops the run
 // and still prints the summary; a second Ctrl+C exits at once. The exit code is 1 when a bot saw a
 // problem.
-import { probeRealtimeGame } from "@pet-game/probe-definition";
-import { probeRealtime } from "@pet-game/probe-manifest";
 import { type BotArgs, parseArgs } from "./args.ts";
-import { runBots } from "./run.ts";
+import { BOT_GAMES } from "./games.ts";
 
 let args: BotArgs;
 try {
@@ -14,8 +12,9 @@ try {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
 }
-if (args.game !== probeRealtime.id) {
-  console.error(`the bots play ${probeRealtime.id} only`);
+const play = BOT_GAMES.get(args.game);
+if (play === undefined) {
+  console.error(`the bots play ${[...BOT_GAMES.keys()].join(" and ")} only`);
   process.exit(1);
 }
 const controller = new AbortController();
@@ -23,7 +22,7 @@ process.on("SIGINT", () => {
   if (controller.signal.aborted) process.exit(130);
   controller.abort();
 });
-const summary = await runBots(args, probeRealtimeGame, {
+const summary = await play(args, {
   log: (line) => console.error(line),
   signal: controller.signal,
 });
