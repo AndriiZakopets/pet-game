@@ -62,7 +62,13 @@ export function checkManifestFields(manifest: GameManifest): string[] {
 export function checkCatalogs(manifest: GameManifest, catalogs: Readonly<Record<Locale, MessageCatalog>>): string[] {
   const problems: string[] = [];
   const prefix = `${manifest.i18n.namespace}.`;
-  const named = [manifest.catalog.titleKey, manifest.catalog.descriptionKey, ...manifest.settings.messageKeys];
+  const named = [
+    manifest.catalog.titleKey,
+    manifest.catalog.descriptionKey,
+    ...(manifest.catalog.howToPlayKeys ?? []),
+    ...(manifest.catalog.controlsKeys ?? []),
+    ...manifest.settings.messageKeys,
+  ];
   const source = Object.keys(catalogs.uk);
   for (const locale of LOCALES) {
     const catalog = catalogs[locale];

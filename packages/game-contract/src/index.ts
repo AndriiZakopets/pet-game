@@ -56,6 +56,10 @@ export interface GameCatalogEntry {
   readonly hidden: boolean;
   readonly titleKey: string;
   readonly descriptionKey: string;
+  /** The game page's "how to play": one message ID per short paragraph, in reading order (#259). */
+  readonly howToPlayKeys?: readonly string[];
+  /** The game page's controls: one message ID per line, each a whole sentence (#259). */
+  readonly controlsKeys?: readonly string[];
 }
 
 export interface GameI18n {

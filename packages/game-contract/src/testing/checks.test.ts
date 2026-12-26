@@ -9,6 +9,8 @@ import {
 } from "./index.ts";
 import { type Counter, EN, UK, definitionFixtures, manifestWith } from "./fixture-game.ts";
 
+const withHelp = (base: typeof UK, text: string) => ({ ...base, "fixture.help.goal": text, "fixture.help.keys": text });
+
 const V2 = manifestWith({ versions: { simVersion: 1, gameProtocol: 1, snapshot: 2 } });
 
 /** The problems the kit finds in the fixture game's definition after `change`. */
@@ -46,6 +48,24 @@ describe("the conformance kit on the manifest", () => {
     expect(await checkManifest(manifestWith({}, { uk: { ...UK, "fixture.catalog.title": " " } }))).toEqual([
       'uk key "fixture.catalog.title" has no text',
     ]);
+  });
+
+  it("fails a how-to-play or controls key the catalogs lack", async () => {
+    const catalog = {
+      hidden: true,
+      titleKey: "fixture.catalog.title",
+      descriptionKey: "fixture.catalog.description",
+      howToPlayKeys: ["fixture.help.goal"],
+      controlsKeys: ["fixture.help.keys"],
+    };
+    expect(await checkManifest(manifestWith({ catalog }))).toEqual([
+      'uk catalog has no "fixture.help.goal"',
+      'uk catalog has no "fixture.help.keys"',
+      'en catalog has no "fixture.help.goal"',
+      'en catalog has no "fixture.help.keys"',
+    ]);
+    const catalogs = { uk: withHelp(UK, "Мета"), en: withHelp(EN, "Goal") };
+    expect(await checkManifest(manifestWith({ catalog }, catalogs))).toEqual([]);
   });
 
   it("fails players.min above players.max, and counts that are not whole numbers", async () => {

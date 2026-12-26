@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { hurtom } from "./index.ts";
 
 describe("hurtom manifest", () => {
-  it("is the realtime game for two to eight players, hidden until its release, with a one-minute seat hold", () => {
+  it("is the realtime game for two to eight players, listed in the catalog, with a one-minute seat hold", () => {
     expect(hurtom.id).toBe("hurtom");
     expect(hurtom.hosting.pool).toBe("realtime");
     expect(hurtom.players).toEqual({ min: 2, max: 8, seatHoldMs: 60_000 });
-    expect(hurtom.catalog.hidden).toBe(true);
+    expect(hurtom.catalog.hidden).toBe(false);
   });
 
   it("titles the game Гуртом in Ukrainian and Hurtom in English (#61)", async () => {
