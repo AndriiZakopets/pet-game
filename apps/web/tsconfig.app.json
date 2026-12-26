@@ -24,6 +24,12 @@
       "path": "../../games/probe/client"
     },
     {
+      "path": "../../games/hurtom/manifest"
+    },
+    {
+      "path": "../../games/hurtom/client"
+    },
+    {
       "path": "../../packages/game-contract"
     },
     {

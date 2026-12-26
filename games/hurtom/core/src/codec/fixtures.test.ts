@@ -1,6 +1,9 @@
 // The wire codec fixtures of every committed version (fixtures/codec/{snapshot,input}/v<k>/, written by
 // fixtures/codec/record.ts) against this build: the N-1 half of live-compatibility.md rule 2 for
-// the game's own codecs, until #57 wires them into the release suite.
+// the game's own codecs, until #57 wires them into the release suite. The snapshot fixtures of a
+// shipped version are frozen as the release suite freezes its own (`tests/release`): each is listed
+// in fixtures/codec/released.json with its SHA-256, and a changed or missing file fails.
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type HurtomState, hashState } from "../sim.ts";
@@ -30,7 +33,28 @@ function keyframe(version: number, encoded: unknown): HurtomState {
   return result.value;
 }
 
+/** Every snapshot fixture file, relative to fixtures/codec/. */
+const snapshotFiles = (): string[] =>
+  snapshotVersions.flatMap((v) =>
+    readdirSync(new URL(`snapshot/v${v}/`, root))
+      .filter((name) => name.endsWith(".json"))
+      .map((name) => `snapshot/v${v}/${name}`),
+  );
+const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
+
 describe("wire codec fixtures", () => {
+  it("of the shipped snapshot versions are frozen: every file is in released.json with its SHA-256", () => {
+    // Snapshot codec version 1 ships with the game's registration (#74): from then on a snapshot
+    // layout change is a new version with its own folder (README.md → Wire codecs), never an edit.
+    const released: Record<string, string> = JSON.parse(readFileSync(new URL("released.json", root), "utf8"));
+    expect(snapshotFiles().toSorted()).toEqual(Object.keys(released).toSorted());
+    for (const file of snapshotFiles())
+      expect({ file, sha256: sha256(readFileSync(new URL(file, root), "utf8")) }).toEqual({
+        file,
+        sha256: released[file],
+      });
+  });
+
   it("has the current version's of both codecs", () => {
     expect(snapshotVersions).toContain(SNAPSHOT_CODEC_VERSION);
     expect(inputVersions).toContain(INPUT_CODEC_VERSION);

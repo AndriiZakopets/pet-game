@@ -1,5 +1,8 @@
+import { INPUT } from "@pet-game/hurtom-core";
+import { hurtomDefinition } from "@pet-game/hurtom-definition";
 import { probeRealtimeDefinition } from "@pet-game/probe-definition";
-import { describe, expect, it } from "vitest";
+import { DEFAULT_REALTIME_CONFIG } from "@pet-game/sync-realtime";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { REALTIME_GAMES } from "./games.ts";
 import { simVersionsOf } from "./runtime.ts";
 
@@ -12,6 +15,49 @@ describe("the realtime pool's registry", () => {
 
   it("gives the build's simVersions from the definitions", () => {
     const games = new Map(REALTIME_GAMES.map((g) => [g.manifest.id, g]));
-    expect(simVersionsOf(games)).toEqual({ "probe-realtime": probeRealtimeDefinition.sync.simVersion });
+    expect(simVersionsOf(games)).toEqual({
+      "probe-realtime": probeRealtimeDefinition.sync.simVersion,
+      hurtom: hurtomDefinition.sync.simVersion,
+    });
+  });
+});
+
+describe("hurtom on the realtime pool", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const entry = REALTIME_GAMES.find((g) => g.manifest.id === "hurtom");
+  const quiet = { sendEach: () => {} };
+
+  it("freezes a finished level as a room snapshot that a new process resumes, hash for hash (live-compatibility.md rule 6)", async () => {
+    if (entry === undefined) throw new Error("hurtom is not registered");
+    const start = entry.start({ config: DEFAULT_REALTIME_CONFIG });
+    // A finished level is the game's safe point: both players walk into test-room's exit.
+    const game = hurtomDefinition.sync;
+    let state = game.addPlayer(game.addPlayer(game.initialState(), 0), 1);
+    while (!game.isSafePoint(state, state.tick)) state = game.step(state, [INPUT.right, INPUT.right]);
+    const finished = {
+      simVersion: game.simVersion,
+      tick: state.tick,
+      seats: [0, 1],
+      state: Buffer.from(game.encodeState(state)).toString("base64"),
+      hash: game.hashState(state),
+    };
+    const resumed = start(quiet, finished);
+    expect(resumed.resumed).toBe(true);
+    const frozen = resumed.freezeAtSafePoint?.();
+    vi.advanceTimersByTime(50);
+    const snapshot = await frozen;
+    resumed.stop();
+    expect(snapshot).toMatchObject({ simVersion: game.simVersion, seats: [0, 1] });
+    const moved = start(quiet, snapshot ?? finished);
+    expect(moved.resumed).toBe(true);
+    moved.stop();
+    // A snapshot this build cannot read starts no resumed game.
+    expect(start(quiet, { ...finished, state: "AAAA" }).resumed).toBe(false);
   });
 });

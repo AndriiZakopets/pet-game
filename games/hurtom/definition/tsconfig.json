@@ -1,0 +1,12 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "include": ["src", "src/**/*.json", "vitest.config.ts"],
+  "compilerOptions": { "outDir": "dist/tsc", "resolveJsonModule": true, "types": ["node"] },
+  "references": [
+    { "path": "../../../packages/game-contract" },
+    { "path": "../core/tsconfig.core.json" },
+    { "path": "../manifest" },
+    { "path": "../../../packages/sync-realtime/tsconfig.core.json" },
+    { "path": "../../../packages/sync-realtime/tsconfig.shell.json" }
+  ]
+}
