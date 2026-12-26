@@ -45,7 +45,7 @@ const grounded = (seat: SeatState, level: Level = room): boolean =>
 const minY = (states: readonly SeatState[]): Fx => states.reduce((m, s) => (s.y < m ? s.y : m), fx(10_000));
 
 describe("restingSeat", () => {
-  it("is a body at rest with empty timers", () => {
+  it("is a seated body in play at rest with empty timers and no respawns", () => {
     expect(restingSeat(fx(3), fx(4), INPUT.left)).toEqual({
       input: INPUT.left,
       x: fx(3),
@@ -54,6 +54,9 @@ describe("restingSeat", () => {
       vy: 0,
       coyote: 0,
       buffer: 0,
+      seated: 1,
+      fallen: 0,
+      respawns: 0,
     });
   });
 });

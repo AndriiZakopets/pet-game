@@ -47,6 +47,8 @@ const stateOf = (seats: readonly SeatState[], objects: readonly number[] = initO
   tick: 0,
   levelId: level.id,
   camera: { x: fx(0) },
+  startTick: 0,
+  doneTick: 0,
   seats,
   objects,
 });

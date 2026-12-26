@@ -5,18 +5,27 @@ import { fx } from "./fixed.ts";
 import { type Level, compileLevel } from "./level.ts";
 import { levelById } from "./levels/index.ts";
 import { testRoom } from "./levels/test-room.ts";
-import { inView } from "./camera.ts";
+import { inView, initCamera } from "./camera.ts";
 import { restingSeat } from "./movement.ts";
 import {
   INPUT,
   INPUT_MASK,
+  MAX_COUNT,
   MAX_SEATS,
   type SeatState,
   type HurtomState,
   TICK_TUNING,
+  VACANT_SEAT,
   hashState,
+  inPlay,
   initState,
+  isSafePoint,
+  levelResult,
+  nextLevel,
   respawnPoint,
+  seatTaken,
+  seatVacated,
+  startLevel,
   step,
 } from "./sim.ts";
 import { overlaps } from "./contact.ts";
@@ -78,28 +87,6 @@ describe("step", () => {
     const next = step(room, start, [INPUT.right, INPUT.jump]);
     expect(next.seats[0]?.vx).toBeGreaterThan(0);
     expect(next.seats[1]?.vy).toBeLessThan(0);
-  });
-
-  it("brings a body that falls far below the level back at the in-view respawn point nearest the camera's centre (until #73)", () => {
-    const open = compileLevel({
-      ...testRoom,
-      id: "open-pit",
-      tiles: testRoom.tiles.map((r, i) => (i === 17 ? `#${".".repeat(30)}#` : r)),
-    });
-    if (!open.ok) throw new Error(open.problems.join("; "));
-    const start = initState(open.level, 2);
-    const ys: number[] = [];
-    let state = start;
-    for (let t = 0; t < 1200; t++) {
-      state = step(open.level, state, [INPUT.jump, 0]);
-      ys.push(seat0(state).y);
-    }
-    expect(Math.max(...ys)).toBeGreaterThan(fx(288 + 500));
-    // The camera is at 0; its centre is at 244 px, so the spawn point at 248 px is nearest.
-    const back = ys.findIndex((y, i) => i > 0 && y < (ys[i - 1] ?? 0));
-    expect(back).toBeGreaterThan(0);
-    const reset = run(open.level, start, [INPUT.jump, 0], back + 1);
-    expect(seat0(reset)).toEqual(restingSeat(fx(248), fx(248), INPUT.jump));
   });
 
   it("reads a missing input as none and ignores bits outside the input set", () => {
@@ -220,6 +207,8 @@ describe("step: properties", () => {
         tick: 0,
         levelId: steps.id,
         camera: { x: fx(camera) },
+        startTick: 0,
+        doneTick: 0,
         seats: xs.map((x) => restingSeat(fx(x), fx(0))),
         // Gates open, so no body starts inside one; they close on whoever stands under them.
         objects: steps.objects.map((o) => (o.kind === "gate" ? TICK_TUNING.gateTicks : 0)),
@@ -227,7 +216,7 @@ describe("step: properties", () => {
       for (const [input, ticks] of segments) {
         for (let i = 0; i < ticks; i++) {
           state = step(steps, state, input);
-          for (const seat of state.seats) expect(inView(state.camera, seat.x)).toBe(true);
+          for (const seat of state.seats.filter(inPlay)) expect(inView(state.camera, seat.x)).toBe(true);
           expect(state.camera.x >= 0 && state.camera.x <= fx(steps.cols * 16 - 512)).toBe(true);
         }
       }
@@ -260,14 +249,18 @@ const startOf = (seats: readonly SeatState[], level: Level = room): HurtomState 
   tick: 0,
   levelId: level.id,
   camera: { x: fx(0) },
+  startTick: 0,
+  doneTick: 0,
   seats,
   objects: level.objects.map(() => 0),
 });
 
+/** No body in play overlaps a solid tile or another body in play. */
 const expectApart = (state: HurtomState, level: Level = room): void => {
-  state.seats.forEach((a, i) => {
+  const playing = state.seats.filter(inPlay);
+  playing.forEach((a, i) => {
     expect(overlapsSolid(level, boxOf(a))).toBe(false);
-    state.seats.forEach((b, j) => {
+    playing.forEach((b, j) => {
       if (i < j) expect(overlaps(boxOf(a), boxOf(b))).toBe(false);
     });
   });
@@ -317,10 +310,7 @@ describe("step: stacking (#67)", () => {
       let state = initState(steps, MAX_SEATS);
       for (const tick of ticks) {
         state = step(steps, state, tick);
-        for (const [i, a] of state.seats.entries()) {
-          expect(overlapsSolid(steps, boxOf(a))).toBe(false);
-          for (const b of state.seats.slice(i + 1)) expect(overlaps(boxOf(a), boxOf(b))).toBe(false);
-        }
+        expectApart(state, steps);
       }
     },
   );
@@ -367,61 +357,285 @@ describe("step: stacking (#67)", () => {
     const two = run(room, startOf([b, a]), [INPUT.left, INPUT.right], 20);
     expect(two.seats).toEqual([one.seats[1], one.seats[0]]);
   });
+});
 
-  it("holds a fallen body below the level while another body stands on the respawn point", () => {
-    // Seat 1 stands on the two-tile pillar at x 240 to 272, the respawn point (248, 248); seat 0 falls.
-    let state: HurtomState = {
-      tick: 0,
-      levelId: "pit",
-      camera: { x: fx(0) },
-      seats: [restingSeat(fx(100), fx(200)), restingSeat(fx(248), fx(248))],
-      objects: [],
-    };
-    for (let i = 0; i < 1000; i++) state = step(pit, state, [0, 0]);
-    expect(seat0(state).y).toBeGreaterThan(fx(288 + 500));
-    const waiting = seat0(state);
-    expect(seat0(step(pit, state, [INPUT.jump, 0]))).toEqual({ ...waiting, input: INPUT.jump });
-    // Seat 1 steps aside: seat 0 comes back on the point.
-    let back = state;
-    for (let i = 0; i < 100 && seat0(back).y > fx(288); i++) back = step(pit, back, [0, INPUT.right]);
-    expect(seat0(back)).toEqual(restingSeat(fx(248), fx(248), 0));
+// test-room with a four-tile hole in its floor at x 96 to 160 and its exit moved to the left end,
+// out of the way; the respawn point nearest the camera's centre (the camera stays at 0 on a level
+// one view wide) is the spawn point (248, 248).
+const holeResult = compileLevel({
+  ...testRoom,
+  id: "hole",
+  tiles: testRoom.tiles.map((r, i) => (i === 17 ? `######....${"#".repeat(22)}` : r)),
+  exit: { x: 16, y: 208, w: 72, h: 64 },
+});
+if (!holeResult.ok) throw new Error(holeResult.problems.join("; "));
+const hole = holeResult.level;
+const POINT = restingSeat(fx(248), fx(248));
+const WAIT = TICK_TUNING.respawnTicks;
+
+/** Steps until `done` holds (at most `limit` ticks), returning every state from the first. */
+const until = (
+  level: Level,
+  state: HurtomState,
+  inputs: readonly number[],
+  done: (s: HurtomState) => boolean,
+  limit = 2000,
+): HurtomState[] => {
+  const states = [state];
+  let s = state;
+  for (let i = 0; i < limit && !done(s); i++) {
+    s = step(level, s, inputs);
+    states.push(s);
+  }
+  if (!done(s)) throw new Error("until: never");
+  return states;
+};
+const last = <T>(xs: readonly T[]): T => {
+  const x = xs.at(-1);
+  if (x === undefined) throw new Error("empty");
+  return x;
+};
+const seatOf = (state: HurtomState, i: number): SeatState => state.seats[i] ?? VACANT_SEAT;
+
+// Seat 0 drops into the hole; seat 1 stands on the floor at x 340, clear of the respawn point.
+const dropping = (): HurtomState => startOf([restingSeat(fx(100), fx(200)), restingSeat(fx(340), fx(248))], hole);
+
+/** A seat running, jumping, turning back and resting, an eighth of a second each. */
+const script = (t: number): number => [INPUT.right, INPUT.jump, INPUT.left, 0][(t >> 5) % 4] ?? 0;
+
+// Seats 0 and 2 drop into the hole (seat 2 later, from higher up) while seat 1 stands on the point.
+const twoWaiting = (): HurtomState =>
+  startOf([restingSeat(fx(100), fx(200)), POINT, restingSeat(fx(100), fx(100))], hole);
+
+// Every seat holds right on test-room until the level is complete (its exit is x 400 to 496, y 208 to 272).
+const walk = (seats: readonly SeatState[]): HurtomState[] =>
+  until(
+    room,
+    startOf(seats),
+    seats.map(() => INPUT.right),
+    (s) => s.doneTick !== 0,
+  );
+
+describe("step: falling out and respawn (#73; design.md → Falling out, respawn and restart)", () => {
+  it("takes a body out of play on the tick its top passes the level's bottom, and counts the respawn", () => {
+    const states = until(hole, dropping(), [0, 0], (s) => seatOf(s, 0).fallen !== 0);
+    const before = seatOf(states.at(-2) ?? dropping(), 0);
+    const out = seatOf(last(states), 0);
+    expect(before.y).toBeLessThan(fx(288));
+    expect(out.y >= fx(288) && out.y < fx(288) + TICK_TUNING.maxFallSpeed).toBe(true);
+    expect(out).toMatchObject({ seated: 1, fallen: 1, respawns: 1 });
+    expect(inPlay(out)).toBe(false);
   });
 
-  // Seats 0 and 2 fall into the pit (seat 2 above seat 0) while seat 1 stands on the respawn point.
-  const threeFall = (): HurtomState => ({
-    ...startOf([restingSeat(fx(100), fx(200)), restingSeat(fx(248), fx(248)), restingSeat(fx(100), fx(150))], pit),
+  it("brings it back after the respawn wait, at rest on the in-view respawn point nearest the camera's centre", () => {
+    const states = until(hole, dropping(), [0, 0], (s) => seatOf(s, 0).fallen !== 0);
+    let s = last(states);
+    for (let i = 1; i < WAIT; i++) s = step(hole, s, [INPUT.left, 0]);
+    // Waiting, it holds still where it fell and only records its input.
+    expect(seatOf(s, 0)).toEqual({ ...seatOf(last(states), 0), fallen: WAIT, input: INPUT.left });
+    s = step(hole, s, [INPUT.jump, 0]);
+    expect(respawnPoint(hole, s.camera)).toEqual({ x: POINT.x, y: POINT.y });
+    expect(seatOf(s, 0)).toEqual({ ...POINT, input: INPUT.jump, respawns: 1 });
   });
 
-  it("holds a body that lands on a waiting body too, and respawns them lowest first", () => {
-    let state = threeFall();
-    for (let i = 0; i < 1000; i++) state = step(pit, state, [0, 0, 0]);
-    const [low, , high] = state.seats;
-    // Seat 2 landed on seat 0's head above the fall-out depth and waits with it: input moves neither.
-    expect(high?.y).toBe((low?.y ?? 0) - fx(24));
-    expect(step(pit, state, [0, 0, INPUT.right | INPUT.jump]).seats[2]).toEqual({
-      ...high,
-      input: INPUT.right | INPUT.jump,
-    });
-    // Seat 1 steps aside: seat 0 (lowest) comes back first, then seat 2 falls on and waits for the point.
-    let back = state;
-    for (let i = 0; i < 100 && seat0(back).y > fx(288); i++) back = step(pit, back, [0, INPUT.right, 0]);
-    expect(seat0(back)).toEqual(restingSeat(fx(248), fx(248), 0));
-    expect(back.seats[2]?.y).toBeGreaterThan(fx(288));
-    expectApart(back, pit);
+  it("does not affect the other players", () => {
+    let both = dropping();
+    let alone = startOf([VACANT_SEAT, seatOf(both, 1)], hole);
+    for (let t = 0; t < 700; t++) {
+      both = step(hole, both, [0, script(t)]);
+      alone = step(hole, alone, [0, script(t)]);
+      expect(seatOf(both, 1)).toEqual(seatOf(alone, 1));
+    }
+    expect(seatOf(both, 0).respawns).toBe(1);
   });
 
-  it("respawns fallen bodies in the same order whatever the seat order (an example for Stryker)", () => {
+  it("waits while a body in play covers the point, then respawns on the next tick it is free", () => {
+    let s = startOf([restingSeat(fx(100), fx(200)), POINT], hole);
+    for (let i = 0; i < 1000; i++) s = step(hole, s, [0, 0]);
+    // Still waiting, and the wait keeps counting.
+    expect(seatOf(s, 0).fallen).toBeGreaterThan(WAIT);
+    expect(seatOf(s, 1)).toEqual({ ...POINT, coyote: TICK_TUNING.coyoteTicks });
+    const states = until(hole, s, [0, INPUT.right], (x) => seatOf(x, 0).fallen === 0);
+    // On the tick before, seat 1 still covered the point; on this one it moved off it.
+    const back = last(states);
+    expect(overlaps(boxOf(seatOf(states.at(-3) ?? s, 1)), boxOf(POINT))).toBe(true);
+    expect(overlaps(boxOf(seatOf(back, 1)), boxOf(POINT))).toBe(false);
+    expect(seatOf(back, 0)).toEqual({ ...POINT, respawns: 1 });
+  });
+
+  it("respawns the one that has waited longest first, one per tick, and the other once the point is free again", () => {
+    let s = twoWaiting();
+    for (let i = 0; i < 800; i++) s = step(hole, s, [0, 0, 0]);
+    expect(seatOf(s, 0).fallen).toBeGreaterThan(seatOf(s, 2).fallen);
+    expect(seatOf(s, 2).fallen).toBeGreaterThan(WAIT);
+    s = last(until(hole, s, [0, INPUT.right, 0], (x) => seatOf(x, 0).fallen === 0));
+    expect(seatOf(s, 0)).toEqual({ ...POINT, input: 0, respawns: 1 });
+    expect(seatOf(s, 2).fallen).not.toBe(0);
+    // Seat 0 stays on the point: seat 2 waits; seat 0 walks off: seat 2 comes back.
+    for (let i = 0; i < 50; i++) s = step(hole, s, [0, 0, 0]);
+    expect(seatOf(s, 2).fallen).not.toBe(0);
+    s = last(until(hole, s, [INPUT.right, INPUT.right, 0], (x) => seatOf(x, 2).fallen === 0));
+    expect(seatOf(s, 2)).toEqual({ ...POINT, respawns: 1 });
+    expectApart(s, hole);
+  });
+
+  it("respawns in the same order whatever the seat order (an example for Stryker)", () => {
     const order = [2, 0, 1];
     const permute = <T>(xs: readonly T[]): T[] => order.map((i) => xs[i]).filter((x): x is T => x !== undefined);
-    let state = threeFall();
+    let state = twoWaiting();
     let shuffled: HurtomState = { ...state, seats: permute(state.seats) };
     for (let i = 0; i < 1400; i++) {
-      const input = [0, i < 1000 ? 0 : INPUT.right, 0];
-      state = step(pit, state, input);
-      shuffled = step(pit, shuffled, permute(input));
+      const input = [i < 1000 ? 0 : INPUT.right, i < 800 ? 0 : INPUT.right, 0];
+      state = step(hole, state, input);
+      shuffled = step(hole, shuffled, permute(input));
       expect(shuffled).toEqual({ ...state, seats: permute(state.seats) });
     }
-    expect(state.seats.filter((s) => s.y === fx(248))).toHaveLength(1);
+    expect(state.seats.every(inPlay)).toBe(true);
+  });
+
+  it("breaks an exact tie between two waiting seats in seat order", () => {
+    // Two seats taken on one tick are in the very same state: the lower seat comes in first.
+    const s = seatTaken(seatTaken(startOf([VACANT_SEAT], hole), 2), 1);
+    expect(step(hole, s, []).seats.map((x) => x.fallen)).toEqual([0, 0, WAIT + 1]);
+  });
+
+  it("leaves a fallen body out of the collisions and the camera", () => {
+    // Seat 1 falls through the hole where seat 0 waits and is not stopped by it.
+    let s = startOf(
+      [{ ...restingSeat(fx(100), fx(289)), fallen: 5, respawns: 1 }, restingSeat(fx(100), fx(200))],
+      hole,
+    );
+    s = last(until(hole, s, [0, 0], (x) => seatOf(x, 1).fallen !== 0));
+    expect(seatOf(s, 1).y >= fx(288)).toBe(true);
+    // On test-steps, a fallen body far left does not hold the camera from the one in play on the right.
+    const wide: HurtomState = {
+      ...startOf([{ ...restingSeat(fx(20), fx(300)), fallen: 5 }, restingSeat(fx(700), fx(248))], steps),
+      camera: { x: fx(256) },
+      objects: steps.objects.map(() => 0),
+    };
+    expect(step(steps, wide, [0, 0]).camera).toEqual({ x: fx(256) });
+    expect(step(steps, { ...wide, camera: { x: fx(200) } }, [0, 0]).camera.x).toBeGreaterThan(fx(200));
+  });
+
+  it("stops counting at MAX_COUNT", () => {
+    const s = startOf([{ ...restingSeat(fx(100), fx(300)), fallen: MAX_COUNT, respawns: MAX_COUNT }, POINT], hole);
+    expect(seatOf(step(hole, s, [0, 0]), 0).fallen).toBe(MAX_COUNT);
+    const dropped = last(
+      until(
+        hole,
+        startOf([{ ...restingSeat(fx(100), fx(200)), respawns: MAX_COUNT }], hole),
+        [0],
+        (x) => seatOf(x, 0).fallen !== 0,
+      ),
+    );
+    expect(seatOf(dropped, 0).respawns).toBe(MAX_COUNT);
+  });
+});
+
+describe("step: the exit (#73; design.md → Win)", () => {
+  it("completes the level on the tick every seated body stands wholly inside the exit zone", () => {
+    const states = walk([restingSeat(fx(24), fx(248)), restingSeat(fx(56), fx(248))]);
+    const done = last(states);
+    const before = states.at(-2) ?? done;
+    expect(before.doneTick).toBe(0);
+    expect(done.doneTick).toBe(done.tick);
+    const exit = room.exit;
+    for (const s of done.seats) {
+      expect(s.x >= exit.x && s.x + BODY_SIZE <= exit.x + exit.w && s.y + BODY_SIZE <= exit.y + exit.h).toBe(true);
+    }
+    // One tick earlier, one of them was not yet wholly inside.
+    expect(before.seats.some((s) => s.x < exit.x)).toBe(true);
+  });
+
+  it("does not complete while a seated body is partly outside or out of play", () => {
+    const partly = startOf([restingSeat(fx(448), fx(248)), restingSeat(fx(399), fx(248))]);
+    expect(step(room, partly, [0, 0]).doneTick).toBe(0);
+    const fallen = startOf([restingSeat(fx(448), fx(248)), { ...restingSeat(fx(424), fx(300)), fallen: 3 }]);
+    expect(step(room, fallen, [0, 0]).doneTick).toBe(0);
+    expect(step(room, startOf([VACANT_SEAT]), [0]).doneTick).toBe(0);
+  });
+
+  it("freezes a completed level: later ticks only count, and it is a safe point", () => {
+    const done = last(walk([restingSeat(fx(400), fx(248))]));
+    expect(isSafePoint(done)).toBe(true);
+    expect(isSafePoint(startOf([restingSeat(fx(400), fx(248))]))).toBe(false);
+    expect(step(room, done, [INPUT.left])).toEqual({ ...done, tick: done.tick + 1 });
+  });
+
+  it("gives the level's result once it is complete: its time and each seated player's respawns", () => {
+    const seats = [restingSeat(fx(24), fx(248)), VACANT_SEAT, { ...restingSeat(fx(56), fx(248)), respawns: 2 }];
+    const start = { ...startOf(seats), tick: 100, startTick: 40 };
+    expect(levelResult(start)).toBeNull();
+    const done = last(until(room, start, [INPUT.right, 0, INPUT.right], (s) => s.doneTick !== 0));
+    expect(levelResult(done)).toEqual({
+      levelId: "test-room",
+      ticks: done.tick - 40,
+      players: [
+        { seat: 0, respawns: 0 },
+        { seat: 2, respawns: 2 },
+      ],
+    });
+  });
+});
+
+describe("seatVacated and seatTaken (#73; design.md → Win)", () => {
+  it("removes a vacated seat's body, so it no longer blocks anyone or counts at the exit", () => {
+    const s = startOf([restingSeat(fx(448), fx(248)), restingSeat(fx(424), fx(248)), restingSeat(fx(100), fx(248))]);
+    expect(step(room, s, [0, 0, 0]).doneTick).toBe(0);
+    const left = seatVacated(s, 2);
+    expect(left.seats).toEqual([s.seats[0], s.seats[1], VACANT_SEAT]);
+    expect(step(room, left, [0, 0, 0]).doneTick).toBe(left.tick + 1);
+    // A vacated seat at the exit's edge no longer stops a body walking into its place.
+    const blocked = startOf([restingSeat(fx(300), fx(248)), restingSeat(fx(330), fx(248))]);
+    const through = run(room, seatVacated(blocked, 1), [INPUT.right, INPUT.left], 30);
+    expect(seatOf(through, 0).x).toBeGreaterThan(fx(310));
+    expect(seatOf(through, 1)).toEqual(VACANT_SEAT);
+    expect(seatVacated(s, 7)).toBe(s);
+  });
+
+  it("brings a taken seat's body in at the respawn point when it is free, without counting a respawn", () => {
+    const s = seatTaken(startOf([restingSeat(fx(400), fx(248))]), 2);
+    expect(s.seats).toEqual([s.seats[0], VACANT_SEAT, { ...VACANT_SEAT, seated: 1, fallen: WAIT }]);
+    expect(step(room, s, [0, 0, INPUT.right]).seats[2]).toEqual({ ...POINT, input: INPUT.right });
+    expect(step(room, s, [0, 0, 0]).doneTick).toBe(0);
+    expect(seatTaken(s, 0)).toBe(s);
+    expect(() => seatTaken(s, MAX_SEATS)).toThrow(RangeError);
+    expect(() => seatTaken(s, -1)).toThrow(RangeError);
+  });
+});
+
+describe("startLevel and nextLevel (#73: restart and the level sequence)", () => {
+  it("restarts the level for everyone: bodies on their spawn points, objects and counts reset, the tick goes on", () => {
+    let s = seatVacated(initState(steps, 4), 1);
+    for (let t = 0; t < 600; t++) s = step(steps, s, [INPUT.right, INPUT.right, INPUT.jump | INPUT.right, INPUT.left]);
+    const restarted = startLevel(steps, { ...s, seats: s.seats.map((x) => ({ ...x, respawns: 3 })) });
+    const fresh = initState(steps, 4);
+    expect(restarted).toEqual({
+      ...fresh,
+      tick: s.tick,
+      startTick: s.tick,
+      seats: fresh.seats.map((x, i) => (i === 1 ? VACANT_SEAT : x)),
+      camera: initCamera(steps, [fx(24), fx(88), fx(120)]),
+    });
+    expect(() => startLevel({ ...steps, spawns: steps.spawns.slice(0, 2) }, s)).toThrow(
+      new RangeError("startLevel: 4 seats, 2 spawns"),
+    );
+  });
+
+  it("plays a two-level run: complete one, start the next, complete it, and the sequence ends", () => {
+    const second = compileLevel({ ...testRoom, id: "room-2", exit: { x: 16, y: 208, w: 96, h: 64 } });
+    if (!second.ok) throw new Error(second.problems.join("; "));
+    const sequence = ["test-room", "room-2"];
+    const first = last(until(room, initState(room, 2), [INPUT.right, INPUT.right], (s) => s.doneTick !== 0));
+    expect(levelResult(first)?.levelId).toBe("test-room");
+    expect(nextLevel(sequence, first.levelId)).toBe("room-2");
+    const next = startLevel(second.level, first);
+    expect(next).toMatchObject({ levelId: "room-2", tick: first.tick, startTick: first.tick, doneTick: 0 });
+    expect(isSafePoint(next)).toBe(false);
+    const end = last(until(second.level, next, [INPUT.left, INPUT.left], (s) => s.doneTick !== 0));
+    expect(levelResult(end)).toMatchObject({ levelId: "room-2", ticks: end.doneTick - first.tick });
+    expect(nextLevel(sequence, end.levelId)).toBeUndefined();
+    expect(nextLevel(sequence, "unknown")).toBeUndefined();
   });
 });
 
@@ -430,8 +644,12 @@ describe("hashState", () => {
     tick: 5,
     levelId: "level",
     camera: { x: fx(9) },
-    seats: [{ input: 1, x: fx(2), y: fx(7), vx: fx(3), vy: fx(-1), coyote: 4, buffer: 6 }],
+    seats: [
+      { input: 1, x: fx(2), y: fx(7), vx: fx(3), vy: fx(-1), coyote: 4, buffer: 6, seated: 1, fallen: 3, respawns: 2 },
+    ],
     objects: [1, 9],
+    startTick: 1,
+    doneTick: 4,
   };
   const seat = (patch: Partial<SeatState>) => ({ ...base.seats[0]!, ...patch });
 
@@ -453,6 +671,11 @@ describe("hashState", () => {
     ["vy", { ...base, seats: [seat({ vy: fx(1) })] }],
     ["coyote", { ...base, seats: [seat({ coyote: 5 })] }],
     ["buffer", { ...base, seats: [seat({ buffer: 7 })] }],
+    ["seated", { ...base, seats: [seat({ seated: 0 })] }],
+    ["fallen", { ...base, seats: [seat({ fallen: 4 })] }],
+    ["respawns", { ...base, seats: [seat({ respawns: 3 })] }],
+    ["start tick", { ...base, startTick: 2 }],
+    ["done tick", { ...base, doneTick: 5 }],
     ["camera", { ...base, camera: { x: fx(10) } }],
     ["object count", { ...base, objects: [1, 9, 0] }],
     ["object", { ...base, objects: [1, 8] }],

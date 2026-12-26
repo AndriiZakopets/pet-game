@@ -102,6 +102,15 @@ describe("compileLevel on a valid level", () => {
     expect(level.cols).toBe(MAX_COLS);
   });
 
+  it("accepts an exit exactly a body in size that touches the floor and a gate without overlapping them", () => {
+    expect(compiled({ ...base, exit: { x: 396, y: 248, w: 24, h: 24 } }).exit).toEqual({
+      x: fx(396),
+      y: fx(248),
+      w: fx(24),
+      h: fx(24),
+    });
+  });
+
   it("does not change the data it is given", () => {
     const copy = structuredClone(base);
     compileLevel(copy);
@@ -131,6 +140,14 @@ describe("compileLevel refuses an invalid level and names the problem", () => {
     ["an exit that is not a rectangle", { ...base, exit: { x: 1, y: 2 } }, "exit: a rectangle is { x, y, w, h }"],
     ["an empty exit", { ...base, exit: { x: 1, y: 2, w: 0, h: 5 } }, "exit: a rectangle is at least 1 px"],
     ["an exit outside the level", { ...base, exit: { x: 500, y: 200, w: 64, h: 72 } }, "exit: outside the level"],
+    [
+      "an exit narrower than a body",
+      { ...base, exit: { x: 400, y: 200, w: 23, h: 72 } },
+      "exit: 23 × 72 px; a body (24 × 24 px) fits wholly inside it",
+    ],
+    ["an exit lower than a body", { ...base, exit: { x: 400, y: 249, w: 64, h: 23 } }, "exit: 64 × 23 px"],
+    ["an exit over a solid tile", { ...base, exit: { x: 400, y: 200, w: 64, h: 73 } }, "exit: overlaps a solid tile"],
+    ["an exit over a gate", { ...base, exit: { x: 370, y: 200, w: 64, h: 72 } }, "exit: overlaps gate g1"],
     [
       "an unknown tile kind",
       { ...base, tiles: row(3, `${".".repeat(9)}~${".".repeat(22)}`) },

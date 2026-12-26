@@ -1,7 +1,7 @@
 {
   "name": "a body slides along a wall",
   "format": 1,
-  "simVersion": 5,
+  "simVersion": 6,
   "levelId": "test-steps",
   "seats": 1,
   "ticks": 1000,
@@ -17,5 +17,5 @@
     [641, 0, 6],
     [799, 0, 2]
   ],
-  "expected": { "hash": 719706632, "checkpoints": [385524846, 2045096543, 1506000640] }
+  "expected": { "hash": 4024515817, "checkpoints": [2988301231, 1056936622, 390236001] }
 }

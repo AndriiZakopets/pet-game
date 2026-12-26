@@ -47,6 +47,14 @@ export interface SeatState {
   readonly coyote: number;
   /** Jump buffer: ticks after this one in which an earlier `jump` press still jumps. */
   readonly buffer: number;
+  /**
+   * The seat's part in the level (`sim.ts`, #73), which this file carries over unchanged: whether a
+   * player holds the seat (1) or it is vacant (0); ticks since the body fell out of the level (0
+   * while it plays); how many times it fell out this level.
+   */
+  readonly seated: number;
+  readonly fallen: number;
+  readonly respawns: number;
 }
 
 /** The left edge's range a body may take: from `lo` to `hi`, both inclusive (the camera's view). */
@@ -65,7 +73,7 @@ export const bodyBox = (seat: { readonly x: Fx; readonly y: Fx }): Box => ({
   h: BODY_SIZE,
 });
 
-/** A body at rest at `x`, `y` with empty timers. */
+/** A seated player's body at rest at `x`, `y` with empty timers, in play, no respawns yet. */
 export const restingSeat = (x: Fx, y: Fx, input = 0): SeatState => ({
   input,
   x,
@@ -74,6 +82,9 @@ export const restingSeat = (x: Fx, y: Fx, input = 0): SeatState => ({
   vy: ZERO,
   coyote: 0,
   buffer: 0,
+  seated: 1,
+  fallen: 0,
+  respawns: 0,
 });
 
 /** `v` moved toward `target` by at most `rate`. */
@@ -237,6 +248,7 @@ export function stepBodies(
     }
     now.set(body, my.box);
     out.set(body, {
+      ...seat,
       input,
       x: my.box.x,
       y: my.box.y,

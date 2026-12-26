@@ -125,6 +125,20 @@ if (command === "add" && file !== undefined && name !== undefined) {
       ],
     ]),
   );
+  // test-room: two seats walk right into the exit zone and complete the level (#73); later ticks only count.
+  write("two seats reach the exit", holding("test-room", [[900, right]], 2));
+  // test-pit: seat 0 runs into the pit, falls out, waits and respawns on the spawn point at 248 px,
+  // then runs, jumps the pit and completes the level at the exit (#73).
+  write(
+    "a body falls out and respawns",
+    holding("test-pit", [
+      [700, right],
+      [100, 0],
+      [70, right],
+      [160, right | jump],
+      [300, right],
+    ]),
+  );
 } else {
   console.error("usage: record.ts add <replay.json> <name> | rerecord | scripted");
   process.exitCode = 1;

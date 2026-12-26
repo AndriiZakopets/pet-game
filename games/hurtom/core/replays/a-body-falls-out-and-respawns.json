@@ -1,0 +1,16 @@
+{
+  "name": "a body falls out and respawns",
+  "format": 1,
+  "simVersion": 6,
+  "levelId": "test-pit",
+  "seats": 1,
+  "ticks": 1330,
+  "changes": [
+    [1, 0, 2],
+    [701, 0, 0],
+    [801, 0, 2],
+    [871, 0, 6],
+    [1031, 0, 2]
+  ],
+  "expected": { "hash": 1094420111, "checkpoints": [2485752008, 3245415648, 3169154991, 2146759459, 3117149841] }
+}

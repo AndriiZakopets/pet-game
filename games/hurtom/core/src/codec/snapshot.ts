@@ -12,32 +12,37 @@
  * - **Keyframe:** the tick; the level id (its length as a byte, 1 to `MAX_ID`, then each UTF-16
  *   code unit); the camera's x (signed); the number of seats (a byte); per seat every field of
  *   `SEAT_FIELDS` in order, signed; the number of objects (a byte, at most `MAX_OBJECTS`); each
- *   object's value (#70: a plate or button 0 or 1, a gate's opening 0 to `gateTicks`).
+ *   object's value (#70: a plate or button 0 or 1, a gate's opening 0 to `gateTicks`); the level's
+ *   start tick and done tick (#73; the done tick 0 while the level is played, otherwise after the
+ *   start tick; both at most the tick).
  * - **Delta:** the ticks since the base (1 to `MAX_DELTA_GAP`); a change mask (bit 0 the camera,
- *   bit `1 + i` seat `i`, bit `1 + seats` the objects); the camera's change if its bit is set
+ *   bit `1 + i` seat `i`, bit `1 + seats` the objects, bit `2 + seats` the level's ticks); the camera's change if its bit is set
  *   (signed); per changed seat a field mask over `SEAT_FIELDS` and, for each field in it, the value's
  *   difference from the field's prediction (signed, never 0); if the objects' bit is set, the number
  *   of changed objects (at least 1) and per changed object, in index order, the index's gap after
- *   the one before (the first: the index itself) and the value's difference (signed, never 0). A
- *   delta keeps the base's level, seats and objects count; anything else is a keyframe
+ *   the one before (the first: the index itself) and the value's difference (signed, never 0); if
+ *   the level's bit is set, a mask (bit 0 the start tick, bit 1 the done tick, never 0) and each
+ *   changed value's difference modulo 2^32 (signed, never 0). A delta keeps the base's level, seats and objects count; anything else is a keyframe
  *   (`encodeSnapshot` picks).
  *
  * Predictions: a position moves by the mean of the base's and the new speed over the gap; a vertical
- * speed other than 0 gains gravity each tick up to the terminal speed; every other value, an
- * object's included, is predicted unchanged. So a body at rest or running at top speed costs
+ * speed other than 0 gains gravity each tick up to the terminal speed; a fallen body's wait other
+ * than 0 grows by the gap; every other value, an object's and the level's ticks included, is
+ * predicted unchanged. So a body at rest or running at top speed costs
  * nothing, and one falling freely costs at most a small position correction.
  *
  * Every byte string has at most one meaning and every state one encoding: the decoder refuses a
  * padded varint, a mask bit for an unchanged value, an unknown kind or bytes left over.
  *
  * A mechanic adds its state here (README.md → Wire codecs): a seat field is a row of
- * `SEAT_FIELDS`, and either change is a new `SNAPSHOT_CODEC_VERSION`. The objects part was added to
- * version 1 before it first shipped (#70), so it is not a new version.
+ * `SEAT_FIELDS`, and either change is a new `SNAPSHOT_CODEC_VERSION`. The objects part (#70), the
+ * seats' `seated`, `fallen` and `respawns` and the level's ticks (#73) were added to version 1
+ * before it first shipped, so they are not a new version.
  */
 import { fromRaw } from "../fixed.ts";
 import { INPUT_MASK } from "../input.ts";
 import { MAX_ID, MAX_OBJECTS } from "../level.ts";
-import { type HurtomState, type SeatState, TICK_TUNING } from "../sim.ts";
+import { type HurtomState, MAX_COUNT, type SeatState, TICK_TUNING } from "../sim.ts";
 import { MAX_COLS, MAX_SEATS, TILE_RAW, VIEW_COLS } from "../world.ts";
 import {
   ByteReader,
@@ -102,12 +107,20 @@ export const SEAT_FIELDS: readonly SeatField[] = [
   { key: "y", min: I32_MIN, max: I32_MAX, predict: (base, next, gap) => travelled(base.y, base.vy, next.vy, gap) },
   { key: "coyote", min: 0, max: TICK_TUNING.coyoteTicks },
   { key: "buffer", min: 0, max: TICK_TUNING.bufferTicks },
+  { key: "seated", min: 0, max: 1 },
+  {
+    key: "fallen",
+    min: 0,
+    max: MAX_COUNT,
+    predict: (base, _next, gap) => (base.fallen === 0 ? 0 : Math.min(base.fallen + gap, MAX_COUNT)),
+  },
+  { key: "respawns", min: 0, max: MAX_COUNT },
 ];
 
 /** An object's largest value: a gate fully open. */
 const MAX_OBJECT_VALUE = TICK_TUNING.gateTicks;
 
-/** The largest keyframe: header, tick, level id, camera, seat count, every seat field at full width, object count and values. */
+/** The largest keyframe: header, tick, level id, camera, seat count, every seat field at full width, object count and values, the level's ticks. */
 export const MAX_SNAPSHOT_BYTES =
   1 +
   MAX_VARINT_BYTES +
@@ -117,7 +130,12 @@ export const MAX_SNAPSHOT_BYTES =
   1 +
   MAX_SEATS * SEAT_FIELDS.length * MAX_VARINT_BYTES +
   1 +
-  MAX_OBJECTS * MAX_VARINT_BYTES;
+  MAX_OBJECTS * MAX_VARINT_BYTES +
+  2 * MAX_VARINT_BYTES;
+
+/** Whether the level's ticks fit the state's tick: started by then, done after the start or not yet (0). */
+const ticksValid = (tick: number, startTick: number, doneTick: number): boolean =>
+  inRange(startTick, 0, tick) && (doneTick === 0 || (doneTick > startTick && doneTick <= tick));
 
 const inRange = (value: number, min: number, max: number): boolean =>
   Number.isInteger(value) && value >= min && value <= max;
@@ -138,6 +156,9 @@ function checkState(state: HurtomState): void {
   for (const value of state.objects) {
     if (!inRange(value, 0, MAX_OBJECT_VALUE)) throw new RangeError(`snapshot: object ${value}`);
   }
+  if (!Number.isInteger(state.doneTick) || !ticksValid(state.tick, state.startTick, state.doneTick)) {
+    throw new RangeError(`snapshot: level ticks ${state.startTick}, ${state.doneTick} at tick ${state.tick}`);
+  }
 }
 
 /** The full state; throws a `RangeError` on a state outside the format. */
@@ -153,6 +174,8 @@ export function encodeKeyframe(state: HurtomState): Uint8Array {
   for (const seat of state.seats) for (const f of SEAT_FIELDS) out.signed(seat[f.key]);
   out.byte(state.objects.length);
   for (const value of state.objects) out.varint(value);
+  out.varint(state.startTick);
+  out.varint(state.doneTick);
   return out.bytes();
 }
 
@@ -196,8 +219,11 @@ export function encodeDelta(base: HurtomState, state: HurtomState): Uint8Array {
     const diff = (value - (base.objects[i] ?? value)) | 0;
     return diff === 0 ? [] : [{ i, diff }];
   });
+  const ticks = [(state.startTick - base.startTick) | 0, (state.doneTick - base.doneTick) | 0];
+  const ticksMask = ticks.reduce((m, d, bit) => (d === 0 ? m : m | (1 << bit)), 0);
   const seatChanges = seats.reduce((m, s, i) => (s.mask === 0 ? m : m | (1 << (i + 1))), camera === 0 ? 0 : 1);
-  const changes = objects.length === 0 ? seatChanges : seatChanges | (1 << (seats.length + 1));
+  const objectChanges = objects.length === 0 ? seatChanges : seatChanges | (1 << (seats.length + 1));
+  const changes = ticksMask === 0 ? objectChanges : objectChanges + 2 ** (seats.length + 2);
 
   const out = new ByteWriter(MAX_SNAPSHOT_BYTES);
   out.byte((SNAPSHOT_CODEC_VERSION << 1) | DELTA);
@@ -217,6 +243,10 @@ export function encodeDelta(base: HurtomState, state: HurtomState): Uint8Array {
       out.signed(diff);
       next = i + 1;
     }
+  }
+  if (ticksMask !== 0) {
+    out.varint(ticksMask);
+    for (const d of ticks) if (d !== 0) out.signed(d);
   }
   return out.bytes();
 }
@@ -264,12 +294,17 @@ function decodeKeyframe(read: ByteReader): Decoded<HurtomState> {
     if (value > MAX_OBJECT_VALUE) return refused("range");
     objects.push(value);
   }
+  const startTick = read.varint();
+  const doneTick = read.varint();
+  if (read.error === null && !ticksValid(tick, startTick, doneTick)) return refused("range");
   return finish(read, {
     tick,
     levelId: String.fromCharCode(...codes),
     camera: { x: fromRaw(cameraX) },
     seats,
     objects,
+    startTick,
+    doneTick,
   });
 }
 
@@ -279,7 +314,7 @@ function decodeDelta(read: ByteReader, base: HurtomState | null): Decoded<Hurtom
   const changes = read.varint();
   if (read.error !== null) return refused(read.error);
   if (base === null) return refused("base");
-  if (changes >= 2 ** (base.seats.length + 2) || base.tick + gap > MAX_U32) return refused("base");
+  if (changes >= 2 ** (base.seats.length + 3) || base.tick + gap > MAX_U32) return refused("base");
   let cameraX: number = base.camera.x;
   if ((changes & 1) !== 0) {
     const diff = read.signed();
@@ -326,17 +361,45 @@ function decodeDelta(read: ByteReader, base: HurtomState | null): Decoded<Hurtom
       next = i + 1;
     }
   }
+  const ticks = [base.startTick, base.doneTick];
+  if (changes >= 2 ** (base.seats.length + 2)) {
+    const mask = read.varint();
+    if (read.error !== null) return refused(read.error);
+    if (mask === 0 || mask > 3) return refused("malformed");
+    for (const bit of [0, 1]) {
+      if ((mask & (1 << bit)) === 0) continue;
+      const diff = read.signed();
+      if (read.error !== null) return refused(read.error);
+      if (diff === 0) return refused("malformed");
+      ticks[bit] = ((ticks[bit] ?? 0) + diff) >>> 0;
+    }
+  }
+  const [startTick = 0, doneTick = 0] = ticks;
+  if (!ticksValid(base.tick + gap, startTick, doneTick)) return refused("range");
   return finish(read, {
     tick: base.tick + gap,
     levelId: base.levelId,
     camera: { x: fromRaw(cameraX) },
     seats,
     objects,
+    startTick,
+    doneTick,
   });
 }
 
 /** A seat's fields before they are read; every field is set before it is used. */
-const blankSeat = (): Record<SeatKey, number> => ({ input: 0, x: 0, y: 0, vx: 0, vy: 0, coyote: 0, buffer: 0 });
+const blankSeat = (): Record<SeatKey, number> => ({
+  input: 0,
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  coyote: 0,
+  buffer: 0,
+  seated: 0,
+  fallen: 0,
+  respawns: 0,
+});
 
 /** A seat from its decoded fields, positions and speeds as `Fx`. */
 const toSeat = (s: Record<SeatKey, number>): SeatState => ({
@@ -347,6 +410,9 @@ const toSeat = (s: Record<SeatKey, number>): SeatState => ({
   vy: fromRaw(s.vy),
   coyote: s.coyote,
   buffer: s.buffer,
+  seated: s.seated,
+  fallen: s.fallen,
+  respawns: s.respawns,
 });
 
 function finish(read: ByteReader, state: HurtomState): Decoded<HurtomState> {

@@ -525,6 +525,19 @@ function findCycle(objects: readonly ObjectData[], byId: ReadonlyMap<string, Obj
   return undefined;
 }
 
+/**
+ * The exit zone (design.md → Win): inside the level, at least a body on each side, off solid tiles
+ * and gates, so a body can stand wholly inside it and the level can be completed.
+ */
+function checkExit(grid: Grid, exit: RectData, gates: readonly ObjectData[], problems: string[]): void {
+  if (exit.w < BODY_PX || exit.h < BODY_PX) {
+    problems.push(`exit: ${exit.w} × ${exit.h} px; a body (${BODY_PX} × ${BODY_PX} px) fits wholly inside it`);
+  }
+  checkPlaced(grid, exit, "exit", problems);
+  const gate = gates.find((g) => overlaps(exit, g));
+  if (gate !== undefined) problems.push(`exit: overlaps gate ${gate.id}`);
+}
+
 function checkLevel(data: LevelData, grid: Grid, problems: string[]): void {
   if (data.spawns.length !== MAX_SEATS) {
     const has = data.spawns.length === 0 ? "no spawn points" : `${data.spawns.length} spawn points`;
@@ -552,7 +565,7 @@ function checkLevel(data: LevelData, grid: Grid, problems: string[]): void {
     );
   }
   data.respawns.forEach((p, i) => placePoint(p, `respawns[${i}]`));
-  if (!inside(grid, data.exit)) problems.push("exit: outside the level");
+  checkExit(grid, data.exit, gates, problems);
   checkObjects(grid, data.objects, problems);
   checkRespawnCover(grid, [...data.spawns, ...data.respawns], problems);
 }

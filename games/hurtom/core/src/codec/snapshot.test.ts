@@ -4,7 +4,7 @@ import { fromRaw } from "../fixed.ts";
 import { INPUT, INPUT_MASK } from "../input.ts";
 import { type Level, MAX_ID, MAX_OBJECTS } from "../level.ts";
 import { levelById } from "../levels/index.ts";
-import { type HurtomState, type SeatState, TICK_TUNING, hashState, initState, step } from "../sim.ts";
+import { type HurtomState, MAX_COUNT, type SeatState, TICK_TUNING, hashState, initState, step } from "../sim.ts";
 import { MAX_COLS, MAX_SEATS, TILE_RAW, VIEW_COLS } from "../world.ts";
 import { MAX_U32 } from "./bytes.ts";
 import {
@@ -32,11 +32,24 @@ const seatArb: fc.Arbitrary<SeatState> = fc
     vy: fc.oneof(fc.integer({ min: -100_000, max: 100_000 }), fc.integer(I32)),
     coyote: fc.integer({ min: 0, max: TICK_TUNING.coyoteTicks }),
     buffer: fc.integer({ min: 0, max: TICK_TUNING.bufferTicks }),
+    seated: fc.integer({ min: 0, max: 1 }),
+    fallen: fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 2_000 }), fc.integer({ min: 0, max: MAX_COUNT })),
+    respawns: fc.oneof(fc.integer({ min: 0, max: 20 }), fc.integer({ min: 0, max: MAX_COUNT })),
   })
   .map((s) => ({ ...s, x: fromRaw(s.x), y: fromRaw(s.y), vx: fromRaw(s.vx), vy: fromRaw(s.vy) }));
 
 /** An object's value: a plate or button 0 or 1, a gate's opening up to `gateTicks`. */
 const objectArb = fc.integer({ min: 0, max: TICK_TUNING.gateTicks });
+
+/** A level's start and done ticks valid at `tick`: started by then, done after the start or not yet (0). */
+const ticksArb = (tick: number): fc.Arbitrary<{ startTick: number; doneTick: number }> =>
+  fc.integer({ min: 0, max: tick }).chain((startTick) =>
+    fc.record({
+      startTick: fc.constant(startTick),
+      doneTick:
+        startTick < tick ? fc.oneof(fc.constant(0), fc.integer({ min: startTick + 1, max: tick })) : fc.constant(0),
+    }),
+  );
 
 /** Any state the codec carries. */
 const stateArb: fc.Arbitrary<HurtomState> = fc
@@ -47,7 +60,7 @@ const stateArb: fc.Arbitrary<HurtomState> = fc
     seats: fc.array(seatArb, { maxLength: MAX_SEATS }),
     objects: fc.array(objectArb, { maxLength: MAX_OBJECTS }),
   })
-  .map((s) => ({ ...s, camera: { x: fromRaw(s.camera) } }));
+  .chain((s) => ticksArb(s.tick).map((ticks) => ({ ...s, ...ticks, camera: { x: fromRaw(s.camera) } })));
 
 const X_FIELD = SEAT_FIELDS.findIndex((f) => f.key === "x");
 const Y_FIELD = SEAT_FIELDS.findIndex((f) => f.key === "y");
@@ -64,8 +77,15 @@ const pairArb: fc.Arbitrary<[HurtomState, HurtomState]> = stateArb.chain((base) 
         ),
       ),
       objects: fc.tuple(...base.objects.map((v) => fc.oneof(fc.constant(v), objectArb))),
+      ticks: fc.option(fc.nat(), { nil: undefined }),
     })
-    .map(({ gap, camera, seats, objects }): [HurtomState, HurtomState] => {
+    .chain((picked) =>
+      (picked.ticks === undefined
+        ? fc.constant({ startTick: base.startTick, doneTick: base.doneTick })
+        : ticksArb(base.tick + picked.gap)
+      ).map((ticks) => ({ ...picked, ticks })),
+    )
+    .map(({ gap, camera, seats, objects, ticks }): [HurtomState, HurtomState] => {
       const next = base.seats.map((from, i) => {
         const [fresh, pick] = nth(seats, i);
         const out: Record<keyof SeatState, number> = { ...from };
@@ -84,6 +104,7 @@ const pairArb: fc.Arbitrary<[HurtomState, HurtomState]> = stateArb.chain((base) 
           camera: camera === undefined ? base.camera : { x: fromRaw(camera) },
           seats: next,
           objects,
+          ...ticks,
         },
       ];
     }),
@@ -154,10 +175,10 @@ describe("snapshot codec: keyframes", () => {
     expect(snapshotIsDelta(encodeKeyframe(state))).toBe(false);
   });
 
-  it("encodes the start of the test room in under 128 bytes", () => {
+  it("encodes the start of the test room in under 160 bytes", () => {
     const bytes = encodeKeyframe(START);
     expect(bytes[0]).toBe(SNAPSHOT_CODEC_VERSION << 1);
-    expect(bytes.length).toBeLessThan(128);
+    expect(bytes.length).toBeLessThan(160);
     expect(decodedAs(bytes, null)).toEqual(expected(START));
   });
 
@@ -178,6 +199,13 @@ describe("snapshot codec: keyframes", () => {
       { ...s, objects: Array.from({ length: MAX_OBJECTS + 1 }, () => 0) },
       { ...s, objects: [-1] },
       { ...s, objects: [TICK_TUNING.gateTicks + 1] },
+      { ...s, seats: [{ ...seat, seated: 2 }] },
+      { ...s, seats: [{ ...seat, fallen: -1 }] },
+      { ...s, seats: [{ ...seat, respawns: MAX_COUNT + 1 }] },
+      { ...s, startTick: 1 },
+      { ...s, doneTick: 1 },
+      { ...s, tick: 5, startTick: 3, doneTick: 3 },
+      { ...s, tick: 5, startTick: 3, doneTick: 3.5 },
     ]) {
       expect(() => encodeKeyframe(bad)).toThrow(RangeError);
     }
@@ -274,19 +302,27 @@ describe("snapshot codec: hostile bytes", () => {
       [d(1, 0), null, "base"],
       [d(0, 0), base, "range"],
       [d(0x81, 0x08, 0), base, "range"], // gap 1,025,
-      [d(1, 0x80, 0x08), base, "base"], // a change bit past the seats and the objects
+      [d(1, 0x80, 0x10), base, "base"], // a change bit past the seats, the objects and the level's ticks
       [d(1, 0x80, 0x04, 0), base, "malformed"], // the objects' bit, no objects changed
       [d(1, 0x80, 0x04, 1, 0, 1), base, "malformed"], // an object the base does not have
       [d(1, 1, 0), base, "malformed"], // camera change of 0
       [d(1, 1, 1), base, "range"], // camera -1 raw
       [d(1, 1), base, "truncated"],
       [d(1, 2, 0), base, "malformed"], // empty field mask
-      [d(1, 2, 0x80, 0x01), base, "malformed"], // field mask past the fields
+      [d(1, 2, 0x80, 0x08), base, "malformed"], // field mask past the fields
       [d(1, 2, 1, 0), base, "malformed"], // input change of 0
       [d(1, 2, 1, 2 * (INPUT_MASK + 1)), base, "range"],
       [d(1, 2, 1), base, "truncated"],
       [d(1, 2), base, "truncated"],
       [d(1, 0, 0), base, "trailing"],
+      [new Uint8Array([...kf.slice(0, -2), 1, 0]), null, "range"], // started after the tick
+      [new Uint8Array([...kf.slice(0, -2), 0, 1]), null, "range"], // done after the tick
+      [d(1, 0x80, 0x08, 0), base, "malformed"], // the level's bit, an empty mask
+      [d(1, 0x80, 0x08, 4), base, "malformed"], // a mask past the two ticks
+      [d(1, 0x80, 0x08, 1, 0), base, "malformed"], // a change of 0
+      [d(1, 0x80, 0x08, 1, 4), base, "range"], // started at tick 2, the state's tick 1
+      [d(1, 0x80, 0x08, 1), base, "truncated"],
+      [d(1, 0x80, 0x08), base, "truncated"],
       [d(1), base, "truncated"],
     ];
     expect(cases.map(([bytes, b]) => [label(bytes), decodeSnapshot(bytes, b)])).toEqual(
@@ -321,6 +357,18 @@ describe("snapshot codec: hostile bytes", () => {
     // Header, gap, change mask (two bytes), count, then (index gap, change) for objects 1 and 2.
     expect([...bytes]).toEqual([(SNAPSHOT_CODEC_VERSION << 1) | 1, 1, 0x80, 0x04, 2, 1, 1, 0, 2]);
     expect(decodeSnapshot(bytes, base)).toEqual({ ok: true, value: next });
+  });
+
+  it("carries the level's ticks in a delta only when they change", () => {
+    const next = { ...START, tick: START.tick + 1, doneTick: START.tick + 1 };
+    const bytes = encodeDelta(START, next);
+    // Header, gap, change mask (bit 10: the level's ticks), mask (the done tick), its change.
+    expect([...bytes]).toEqual([(SNAPSHOT_CODEC_VERSION << 1) | 1, 1, 0x80, 0x08, 2, 2]);
+    expect(decodeSnapshot(bytes, START)).toEqual({ ok: true, value: next });
+    // A restart at tick 2^32 - 2 after a start at tick 1: the change wraps modulo 2^32 and stays exact.
+    const late = { ...START, tick: MAX_U32 - 2, startTick: 1 };
+    const restarted = { ...late, tick: MAX_U32 - 1, startTick: MAX_U32 - 2 };
+    expect(decodeSnapshot(encodeDelta(late, restarted), late)).toEqual({ ok: true, value: restarted });
   });
 
   it("knows a delta from a keyframe only for its own version", () => {
