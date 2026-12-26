@@ -3,6 +3,8 @@
   "include": ["src", "build.ts", "vitest.config.ts"],
   "compilerOptions": { "outDir": "dist/tsc", "types": ["node"] },
   "references": [
+    { "path": "../../games/hurtom/core/tsconfig.core.json" },
+    { "path": "../../games/hurtom/definition" },
     { "path": "../../games/probe/definition" },
     { "path": "../../packages/game-contract" },
     { "path": "../../packages/room-protocol" },

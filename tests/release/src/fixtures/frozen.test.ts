@@ -1,6 +1,8 @@
 // The freeze against the base: new versions may be added, released fixtures never change.
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { frozenProblems } from "./frozen.ts";
+import { FIXTURE_SETS, frozenProblems } from "./frozen.ts";
 
 const BASE = { "protocol/v1/game.json": "aa", "snapshot/v1/state.json": "bb" };
 
@@ -32,5 +34,16 @@ describe("frozenProblems", () => {
       "released.json: protocol/v1/game.json has another hash than at the base",
       "released.json: snapshot/v1/state.json was removed",
     ]);
+  });
+});
+
+describe("FIXTURE_SETS", () => {
+  it("freezes the release suite's fixtures and Hurtom's snapshot codec fixtures, each with its released.json", () => {
+    expect(FIXTURE_SETS).toEqual([
+      { dir: "tests/release/fixtures", kinds: ["protocol", "snapshot"] },
+      { dir: "games/hurtom/core/fixtures/codec", kinds: ["snapshot"] },
+    ]);
+    const root = resolve(import.meta.dirname, "../../../..");
+    for (const { dir } of FIXTURE_SETS) expect(existsSync(resolve(root, dir, "released.json"))).toBe(true);
   });
 });

@@ -319,6 +319,12 @@ importers:
 
   apps/bots:
     dependencies:
+      '@pet-game/hurtom-definition':
+        specifier: workspace:*
+        version: link:../../games/hurtom/definition
+      '@pet-game/hurtom-manifest':
+        specifier: workspace:*
+        version: link:../../games/hurtom/manifest
       '@pet-game/probe-definition':
         specifier: workspace:*
         version: link:../../games/probe/definition
@@ -401,6 +407,12 @@ importers:
       '@pet-game/game-contract':
         specifier: workspace:*
         version: link:../../packages/game-contract
+      '@pet-game/hurtom-core':
+        specifier: workspace:*
+        version: link:../../games/hurtom/core
+      '@pet-game/hurtom-definition':
+        specifier: workspace:*
+        version: link:../../games/hurtom/definition
       '@pet-game/probe-definition':
         specifier: workspace:*
         version: link:../../games/probe/definition
@@ -435,6 +447,9 @@ importers:
       '@pet-game/game-contract':
         specifier: workspace:*
         version: link:../../packages/game-contract
+      '@pet-game/hurtom-manifest':
+        specifier: workspace:*
+        version: link:../../games/hurtom/manifest
       '@pet-game/probe-manifest':
         specifier: workspace:*
         version: link:../../games/probe/manifest
@@ -457,6 +472,12 @@ importers:
       '@pet-game/game-contract':
         specifier: workspace:*
         version: link:../../packages/game-contract
+      '@pet-game/hurtom-client':
+        specifier: workspace:*
+        version: link:../../games/hurtom/client
+      '@pet-game/hurtom-manifest':
+        specifier: workspace:*
+        version: link:../../games/hurtom/manifest
       '@pet-game/probe-client':
         specifier: workspace:*
         version: link:../../games/probe/client
@@ -519,6 +540,28 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  games/hurtom/client:
+    dependencies:
+      '@pet-game/game-contract':
+        specifier: workspace:*
+        version: link:../../../packages/game-contract
+      '@pet-game/hurtom-core':
+        specifier: workspace:*
+        version: link:../core
+      '@pet-game/hurtom-definition':
+        specifier: workspace:*
+        version: link:../definition
+      '@pet-game/hurtom-manifest':
+        specifier: workspace:*
+        version: link:../manifest
+      '@pet-game/sync-realtime':
+        specifier: workspace:*
+        version: link:../../../packages/sync-realtime
+    devDependencies:
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   games/hurtom/core:
     devDependencies:
       '@fast-check/vitest':
@@ -549,6 +592,34 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  games/hurtom/definition:
+    dependencies:
+      '@pet-game/game-contract':
+        specifier: workspace:*
+        version: link:../../../packages/game-contract
+      '@pet-game/hurtom-core':
+        specifier: workspace:*
+        version: link:../core
+      '@pet-game/hurtom-manifest':
+        specifier: workspace:*
+        version: link:../manifest
+      '@pet-game/sync-realtime':
+        specifier: workspace:*
+        version: link:../../../packages/sync-realtime
+    devDependencies:
+      '@fast-check/vitest':
+        specifier: 'catalog:'
+        version: 0.6.2(vitest@5.1.2)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.11.0
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   games/hurtom/levels:
     dependencies:
       '@pet-game/hurtom-core':
@@ -558,6 +629,22 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  games/hurtom/manifest:
+    dependencies:
+      '@pet-game/game-contract':
+        specifier: workspace:*
+        version: link:../../../packages/game-contract
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.11.0
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))

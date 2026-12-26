@@ -38,6 +38,15 @@
       "path": "games/hurtom/levels"
     },
     {
+      "path": "games/hurtom/client"
+    },
+    {
+      "path": "games/hurtom/definition"
+    },
+    {
+      "path": "games/hurtom/manifest"
+    },
+    {
       "path": "packages/game-contract"
     },
     {

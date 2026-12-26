@@ -1,0 +1,6 @@
+{
+  "hurtom.catalog.title": "Hurtom",
+  "hurtom.catalog.description": "A co-op platformer: jump on each other's heads, hold plates down and open gates so everyone reaches the exit.",
+  "hurtom.game.label": "Game field: Hurtom",
+  "hurtom.game.help": "Left and right arrows or A and D move, the up arrow, W or Space jumps, E or the down arrow interacts. Your character has a thick border; each one shows its seat number, and its player’s nickname above it. A plate or button that is on is drawn pressed down. The level is done when everyone stands in the exit zone, the striped area with a dashed frame."
+}

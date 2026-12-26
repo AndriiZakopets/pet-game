@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@pet-game/game-contract": "workspace:*",
+    "@pet-game/hurtom-core": "workspace:*",
+    "@pet-game/hurtom-definition": "workspace:*",
     "@pet-game/probe-definition": "workspace:*",
     "@pet-game/room-protocol": "workspace:*",
     "@pet-game/room-server": "workspace:*",

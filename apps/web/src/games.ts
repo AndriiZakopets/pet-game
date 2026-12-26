@@ -4,6 +4,7 @@
 // shell never imports a game's `core` or `definition` (the package boundary check in `scripts/checks`).
 import type { GameManifest } from "@pet-game/game-contract";
 import type { RealtimeGameClient } from "@pet-game/sync-realtime/client";
+import { hurtom } from "@pet-game/hurtom-manifest";
 import { probeEvent, probeRealtime } from "@pet-game/probe-manifest";
 
 type LoadClient = () => Promise<RealtimeGameClient<HTMLCanvasElement>>;
@@ -17,6 +18,7 @@ export interface GameEntry {
 export const REGISTRY: readonly GameEntry[] = [
   { manifest: probeEvent, loadClient: null },
   { manifest: probeRealtime, loadClient: async () => (await import("@pet-game/probe-client")).probeRealtimeClient },
+  { manifest: hurtom, loadClient: async () => (await import("@pet-game/hurtom-client")).hurtomClient },
 ];
 
 /** Every game a room can be created for. Hidden games are reached with `?game=<id>` on the home page. */

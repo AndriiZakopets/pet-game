@@ -1,0 +1,22 @@
+{
+  "name": "@pet-game/hurtom-client",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pet-game/game-contract": "workspace:*",
+    "@pet-game/hurtom-core": "workspace:*",
+    "@pet-game/hurtom-definition": "workspace:*",
+    "@pet-game/hurtom-manifest": "workspace:*",
+    "@pet-game/sync-realtime": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "catalog:"
+  }
+}
