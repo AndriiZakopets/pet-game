@@ -2,9 +2,9 @@
 //   node games/hurtom/core/fixtures/codec/record.ts
 // into `snapshot/v<snapshot codec version>/` and `input/v<input codec version>/`, then `pnpm format`.
 // Each codec has its own folders, so a bump of one never overwrites the other's files. A version's
-// fixtures never change once it has shipped (review-only until #57 freezes them; version 1 may be
-// re-recorded until it first ships): a new codec version adds its own folder, and
-// `src/codec/fixtures.test.ts` decodes every one.
+// fixtures never change once it has shipped: snapshot version 1 shipped with the game's registration
+// (#74), and `released.json` holds the SHA-256 of each shipped snapshot fixture. A new codec version
+// adds its own folder (and its hashes there), and `src/codec/fixtures.test.ts` decodes every one.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { INPUT_CODEC_VERSION, encodeInputs } from "../../src/codec/input.ts";
 import { SNAPSHOT_CODEC_VERSION, encodeDelta, encodeKeyframe } from "../../src/codec/snapshot.ts";

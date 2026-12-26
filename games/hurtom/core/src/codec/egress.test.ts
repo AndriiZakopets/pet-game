@@ -11,8 +11,9 @@
 // over the steps, so the snapshots carry objects that change.
 //
 // Counted: the game's own payload (state codec and input codec) and an estimate of the transport's
-// per-packet headers (research 001). Not yet: the sync-realtime framing around the payload (tick,
-// acks, relayed inputs), which #74 moves onto these codecs and measures on the wire.
+// per-packet headers (research 001). Not here: the sync-realtime framing around the payload (tick,
+// acks, relayed inputs); the room's total on the wire with it is games/hurtom/definition's
+// wire-total test.
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
