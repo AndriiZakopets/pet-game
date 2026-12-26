@@ -139,6 +139,142 @@ if (command === "add" && file !== undefined && name !== undefined) {
       [300, right],
     ]),
   );
+  // demo (#263): the two-seat solution of design.md → Demo level, played as people would, with pauses
+  // and no frame-exact timing (`src/levels/demo.test.ts` replays it with every press moved up to
+  // 10 ticks). Seat 1 spawns ahead, so it carries: it jumps the pit and stops beside the shelf. Seat 0
+  // follows, walks up against it, jumps, steers onto its head, then jumps from there onto the shelf
+  // and button 1. Seat 1 walks under the shelf and through the gate onto button 2; seat 0 steps off
+  // the shelf, walks through and hops over seat 1, which then follows it to the exit.
+  write(
+    "demo, two seats",
+    perSeat("demo", [
+      [
+        [160, 0],
+        [415, right],
+        [170, right | jump],
+        [62, 0],
+        [69, right],
+        [30, jump],
+        [25, right | jump],
+        [70, jump],
+        [70, 0],
+        [110, right | jump],
+        [530, 0],
+        [290, right],
+        [160, right | jump],
+        [723, right],
+      ],
+      [
+        [30, 0],
+        [372, right],
+        [170, right | jump],
+        [52, right],
+        [634, 0],
+        [391, right],
+        [703, 0],
+        [532, right],
+      ],
+    ]),
+  );
+  // demo (#263): the same with eight seats. Seat 7 carries and seat 6 climbs as above, while seats 0
+  // to 5 walk up to the pit and wait. Once the gate is half open they jump the pit one after another,
+  // walk through the gate and hop over seat 7 on button 2; when the last of them is past, seat 6
+  // comes down and follows, then seat 7.
+  write(
+    "demo, eight seats",
+    perSeat("demo", [
+      [
+        [315, 0],
+        [215, right],
+        [928, 0],
+        [201, right],
+        [170, right | jump],
+        [439, right],
+        [160, right | jump],
+        [1163, right],
+      ],
+      [
+        [292, 0],
+        [207, right],
+        [909, 0],
+        [164, right],
+        [170, right | jump],
+        [438, right],
+        [160, right | jump],
+        [1251, right],
+      ],
+      [
+        [269, 0],
+        [198, right],
+        [826, 0],
+        [127, right],
+        [170, right | jump],
+        [439, right],
+        [160, right | jump],
+        [900, right],
+        [502, 0],
+      ],
+      [
+        [246, 0],
+        [190, right],
+        [812, 0],
+        [90, right],
+        [170, right | jump],
+        [438, right],
+        [160, right | jump],
+        [900, right],
+        [585, 0],
+      ],
+      [
+        [223, 0],
+        [181, right],
+        [684, 0],
+        [53, right],
+        [170, right | jump],
+        [439, right],
+        [160, right | jump],
+        [900, right],
+        [781, 0],
+      ],
+      [
+        [200, 0],
+        [173, right],
+        [665, 0],
+        [15, right],
+        [170, right | jump],
+        [439, right],
+        [160, right | jump],
+        [900, right],
+        [869, 0],
+      ],
+      [
+        [140, 0],
+        [141, right],
+        [170, right | jump],
+        [62, 0],
+        [70, right],
+        [30, jump],
+        [25, right | jump],
+        [70, jump],
+        [70, 0],
+        [110, right | jump],
+        [1580, 0],
+        [291, right],
+        [160, right | jump],
+        [672, right],
+      ],
+      [
+        [40, 0],
+        [99, right],
+        [170, right | jump],
+        [52, right],
+        [604, 0],
+        [616, right],
+        [1478, 0],
+        [532, right],
+      ],
+    ]),
+  );
 } else {
   console.error("usage: record.ts add <replay.json> <name> | rerecord | scripted");
   process.exitCode = 1;
