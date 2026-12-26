@@ -67,7 +67,7 @@ export interface SeatInputsView {
  * Server → client: a netcode snapshot with relayed inputs. Version 1, a keyframe (the full state);
  * per seat: seat, applied, span (ticks covered), a presence bitmap of `ceil(span / 8)` bytes (bit
  * i: tick + 1 + i), then one byte per present input. Version 2 (`wire-v2.ts`) adds the delta base
- * and relays the inputs as runs; the server sends deltas once the game's codec hooks exist (#69).
+ * and relays the inputs as runs; the server sends deltas when the game has a delta codec (`core/delta.ts`).
  */
 export interface SnapshotMessage {
   readonly type: "snapshot";
