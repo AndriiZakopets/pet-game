@@ -8,7 +8,7 @@ import {
 } from "@pet-game/sync-realtime";
 import { walkGame } from "@pet-game/sync-realtime/fixtures/walk-game";
 import { describe, expect, it } from "vitest";
-import { RealtimeClient } from "./index.ts";
+import { RealtimeClient, simVersionMismatch } from "./index.ts";
 
 function client(options: { seat: number | null; channelVersion?: number; simVersion?: number }) {
   let time = 1_000;
@@ -90,14 +90,23 @@ describe("RealtimeClient on the game channel", () => {
     expect(messages()).toEqual([]);
   });
 
-  it("refuses the snapshots of a room on another simVersion and says outdated", () => {
-    const { c, snapshot, sync } = client({ seat: 0, channelVersion: 2, simVersion: walkGame.simVersion + 1 });
+  it.each([
+    ["newer", walkGame.simVersion + 1, "outdated"],
+    ["older", walkGame.simVersion - 1, "roomOutdated"],
+  ])("refuses the snapshots of a room on a %s simVersion and says which side is behind", (_name, room, status) => {
+    const { c, snapshot, sync } = client({ seat: 0, channelVersion: 2, simVersion: room });
     sync(10);
     snapshot(10);
     expect(c.outdated).toBe(true);
-    expect(c.status).toBe("outdated");
+    expect(c.status).toBe(status);
     expect(c.snapshotsReceived).toBe(0);
     expect(c.frame(1)).toBeNull();
+  });
+
+  it("orders simVersions: the larger is the newer game", () => {
+    expect(simVersionMismatch(3, 3)).toBeNull();
+    expect(simVersionMismatch(3, 4)).toBe("outdated");
+    expect(simVersionMismatch(4, 3)).toBe("roomOutdated");
   });
 
   it("plays a room on its own simVersion", () => {

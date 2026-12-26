@@ -1,6 +1,6 @@
 # ADR-0005: Netcode model — authoritative server, input delay, shared present
 
-- **Status:** Accepted (2026-12-05, revision 4, after four rounds of owner feedback and a live play test)
+- **Status:** Accepted (2026-12-05, revision 4, after four rounds of owner feedback and a live play test). Amended by the owner (2026-12-26, [PR #297](https://github.com/AndriiZakopets/pet-game/pull/297), [#69](https://github.com/AndriiZakopets/pet-game/issues/69)): a client with a mismatched `simVersion` refuses the snapshot stream instead of drawing server state, and says which side is behind.
 - **Date:** 2026-12-05
 - **Research:** [docs/research/001-netcode-architecture.md](../research/001-netcode-architecture.md); prototype in [prototypes/netcode/](https://github.com/AndriiZakopets/pet-game/tree/909decce2e573a107ca5e6e04025c5ff0032569c/prototypes/netcode/) (deleted by [#28](https://github.com/AndriiZakopets/pet-game/issues/28); the link points at the last commit that had it)
 
@@ -99,7 +99,7 @@ At the measured 39 ms round trip to Warsaw: 128/64 ≈ 70 ms, 256/128 ≈ 59 ms,
    - **Adaptive smoothing buffer:** draws up to 50 ms behind the present only while other players' inputs arrive late *and* were guessed wrong. It grows and shrinks by changing playback speed, never by jumping. Measured: 2–10 ms, 0% uneven ticks at 30 ms jitter with 2% loss.
    - **Interpolates between ticks** when drawing, so display refresh and tick rate never beat.
    - Freezes and shows "reconnecting" after 250 ms without snapshots.
-   - A client with a mismatched `simVersion` draws server state only, until it reloads.
+   - A client with a mismatched `simVersion` refuses the room's snapshot stream and never decodes it: a game's delta codec reads its own tuning, so a state decoded under other rules would be wrong without an error. It says which side is behind. When its game is older than the room's, the page asks for a reload, which loads the newer game. When it is newer (a new tab meeting a room that finishes its game on the previous build), a reload cannot help, so the page says the room is finishing its game on the previous version and offers to leave and create a new room. Known gaps, for [#299](https://github.com/AndriiZakopets/pet-game/issues/299) (loading the game client that matches the room): a game never ends today, so such a room stays on the previous build while anyone is in it; and during a rollback a reload can bring back the older page. *(Amended by the owner, 2026-12-26, [PR #297](https://github.com/AndriiZakopets/pet-game/pull/297): was "draws server state only, until it reloads".)*
 6. **Transport.**
    - The protocol is transport-agnostic (a port with adapters).
    - **UDP first: WebRTC DataChannel (unordered, no retransmits) via `node-datachannel`, with WebSocket as the fallback** when a DataChannel cannot open, switchable at runtime. In the live test the owner felt a clear difference in favour of UDP.
@@ -165,3 +165,8 @@ At the measured 39 ms round trip to Warsaw: 128/64 ≈ 70 ms, 256/128 ≈ 59 ms,
 - **Revision 4:** first play on the live server: "works great, even with jitter" (2026-12-05). Asked to maximise the feel by tuning; the live VM now runs a 256 Hz tick with 256 Hz snapshots (about 15 ms less own lag than 128/64 on a clean line, about 4.5× the egress, ≈ $4/month at 20 room-hours; report → "Tuning for the best feel"). The final tick and snapshot rate awaited the owner's verdict after more play; item 2 then said 128/64 and was set to 256/256 on acceptance.
 - **Accepted (2026-12-05):** "the netcode is clear": UDP with a switch to WebSocket, the server with physics and netcode on Node, infrastructure on Google Cloud. Latency now "feels much better", UDP is noticeably better than WebSocket, and stack physics feels right. Server language and runtime are formally decided in task-2; Rust/WebAssembly stays an option with explicit triggers (task-16).
 - **Revision 4, second play:** lag felt worse and riders looked interpolated. The causes were VM CPU throttling from a busy-wait tick loop, and a client bug that grew the smoothing buffer; both are fixed (report → "Second live play"). Jump rules changed (no lifting, no jump with someone on top) and assists were added; these are game rules, not part of this decision.
+
+## Revision log
+
+- 2026-12-05, accepted (see Owner's verdict).
+- 2026-12-26, amended by the owner ([PR #297](https://github.com/AndriiZakopets/pet-game/pull/297), [#69](https://github.com/AndriiZakopets/pet-game/issues/69)): Decision 5, a client with a mismatched `simVersion` refuses the snapshot stream and says which side is behind; the full solution is [#299](https://github.com/AndriiZakopets/pet-game/issues/299).

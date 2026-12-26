@@ -9,8 +9,8 @@ import { FormattedMessage } from "react-intl";
 import type { MemberView } from "@pet-game/room-protocol";
 import type { GameClientStatus, RealtimeGameClient, RealtimeLink } from "@pet-game/sync-realtime/client";
 import { realtimeClientLoader } from "../games.ts";
-import type { MessageId } from "../messages.ts";
 import type { RoomConnection } from "../room/connection.ts";
+import { gameStatusMessage, shownStatus } from "../room/game-status.ts";
 import { nicknameInSeat } from "../room/seats.ts";
 import type { RealtimeWelcome } from "../room/state.ts";
 
@@ -18,15 +18,6 @@ type Loaded =
   | { readonly phase: "loading" }
   | { readonly phase: "failed" }
   | { readonly phase: "ready"; readonly client: RealtimeGameClient<HTMLCanvasElement> };
-
-const STATUS: Readonly<Record<GameClientStatus | "loading" | "failed", MessageId | null>> = {
-  loading: "platform.game.loading",
-  failed: "platform.game.loadFailed",
-  syncing: "platform.game.syncing",
-  playing: null,
-  frozen: "platform.game.frozen",
-  outdated: "platform.room.outdated",
-};
 
 export interface GameViewProps {
   readonly gameId: string;
@@ -83,9 +74,8 @@ export function GameView({ gameId, seat, members, welcome, connection, connected
     return () => game.stop();
   }, [loaded, seat, welcome, connection]);
 
-  const game: GameClientStatus = !connected && status !== "outdated" ? "frozen" : status;
-  const shown = loaded.phase === "ready" ? game : loaded.phase;
-  const message = STATUS[shown];
+  const game = shownStatus(status, connected);
+  const message = gameStatusMessage(loaded.phase === "ready" ? game : loaded.phase);
   const texts = loaded.phase === "ready" ? loaded.client.texts(locale) : null;
   return (
     <section className="game" aria-labelledby="game-heading">

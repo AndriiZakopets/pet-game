@@ -421,7 +421,7 @@ function problemsOf(args: BotArgs, bots: readonly BotSummary[], lobby: boolean):
     const name = `bot ${i + 1}`;
     if (bot.seat === null) problems.push(`${name} has no seat`);
     // A room on another simVersion: the client refuses its snapshots, by design (live-compatibility.md rule 3).
-    if (!lobby && bot.status === "outdated") problems.push(`${name} ${OUTDATED}`);
+    if (!lobby && (bot.status === "outdated" || bot.status === "roomOutdated")) problems.push(`${name} ${OUTDATED}`);
     else if (!lobby && bot.snapshots === 0) problems.push(`${name} received no snapshot`);
     if (bot.ticksBack > 0) problems.push(`${name} drew ${bot.ticksBack} frames back in time`);
     if (!lobby && args.transport === "webrtc" && bot.transport !== "webrtc")

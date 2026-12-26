@@ -26,9 +26,11 @@ import {
   serverTickAt,
   simulateTo,
 } from "@pet-game/sync-realtime";
+import { simVersionMismatch } from "./game-client.ts";
 
 export type { GameSignal } from "@pet-game/sync-realtime";
 export type { GameClientStatus, GameClientTexts, RealtimeGameClient, RealtimeLink } from "./game-client.ts";
+export { simVersionMismatch } from "./game-client.ts";
 
 /** The subset of the W3C `RTCDataChannel` this shell uses. */
 export interface DataChannelLike {
@@ -79,7 +81,8 @@ export interface RealtimeClientOptions<S> {
   readonly channelVersion?: number;
   /**
    * The room's `simVersion`, from the server's `realtime` message. When it differs from the game's,
-   * the client refuses the snapshot stream and reports `outdated`: a state, and above all a delta,
+   * the client refuses the snapshot stream and reports `outdated` (its game is the older one) or
+   * `roomOutdated` (the room's is): a state, and above all a delta,
    * decoded under other rules would be wrong without an error (a game's codec may read its tuning).
    * The game's own `simVersion` when absent.
    */
@@ -94,8 +97,10 @@ export type ClientStatus =
   | "playing"
   /** No snapshot for `freezeMs`: drawn frozen with "reconnecting" (ADR-0005 → Decision 5). */
   | "frozen"
-  /** The room runs another `simVersion`: snapshots are refused until the page reloads. */
-  | "outdated";
+  /** The room runs a newer `simVersion`: snapshots are refused; a reload loads the newer game. */
+  | "outdated"
+  /** The room runs an older `simVersion` (it finishes its game on the previous build): snapshots are refused. */
+  | "roomOutdated";
 
 export interface Frame<S> extends Simulated<S> {
   /** How far between `previous` and `current` to draw, 0–1 (ADR-0005: interpolate between ticks). */
@@ -153,7 +158,11 @@ export class RealtimeClient<S> {
   }
 
   get status(): ClientStatus {
-    if (this.outdated) return "outdated";
+    const mismatch = simVersionMismatch(
+      this.options.game.simVersion,
+      this.options.simVersion ?? this.options.game.simVersion,
+    );
+    if (mismatch !== null) return mismatch;
     if (this.lastSnapshotAt === null || this.clock.samples.length === 0) return "syncing";
     return this.options.now() - this.lastSnapshotAt > this.options.config.freezeMs ? "frozen" : "playing";
   }
