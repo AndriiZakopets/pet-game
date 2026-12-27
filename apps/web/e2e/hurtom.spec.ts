@@ -107,13 +107,16 @@ test("two players start Hurtom, each moves their own character, one reconnects, 
   // The host's canvas is drawn in device pixels, so text and edges are sharp (#310): its backing
   // store is the shown size at the screen's pixel ratio of 2, still 16:9. The whole field and the
   // controls line under it show in the 1366 × 768 window without the player scrolling.
-  const shown = await canvas(host).evaluate((c) => ({
-    css: { width: c.clientWidth, height: c.clientHeight },
-    backing: { width: c.width, height: c.height },
-    top: c.getBoundingClientRect().top,
-    helpBottom: document.getElementById(c.getAttribute("aria-describedby") ?? "")?.getBoundingClientRect().bottom,
-    windowHeight: window.innerHeight,
-  }));
+  const shown = await canvas(host).evaluate((c) => {
+    if (!(c instanceof HTMLCanvasElement)) throw new Error("not a canvas");
+    return {
+      css: { width: c.clientWidth, height: c.clientHeight },
+      backing: { width: c.width, height: c.height },
+      top: c.getBoundingClientRect().top,
+      helpBottom: document.getElementById(c.getAttribute("aria-describedby") ?? "")?.getBoundingClientRect().bottom,
+      windowHeight: window.innerHeight,
+    };
+  });
   expect(Math.abs(shown.backing.width - shown.css.width * 2)).toBeLessThanOrEqual(1);
   expect(Math.abs(shown.backing.height - shown.css.height * 2)).toBeLessThanOrEqual(1);
   expect(shown.backing.width / shown.backing.height).toBeCloseTo(16 / 9, 2);

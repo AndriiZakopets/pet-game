@@ -31,7 +31,6 @@ const SEAT_FONT = "bold 11px system-ui, sans-serif";
 const COLOUR = {
   sky: "#f1f5f9",
   ground: "#475569",
-  groundTop: "#64748b",
   exitFill: "#dcfce7",
   exitStripe: "#86efac",
   exitFrame: "#15803d",
@@ -66,20 +65,26 @@ export function drawScene(
 ): void {
   const sx = context.canvas.width / VIEW.width;
   const sy = context.canvas.height / VIEW.height;
+  // The view's left edge is the camera's, moved by whole device pixels so edges stay sharp while it
+  // scrolls.
+  const shift = -Math.round(scene.cameraX * sx);
+  // A world rectangle filled with its edges on whole device pixels: at a fractional scale, two
+  // rectangles that touch (the rows of a wall) would otherwise show a faint seam between them.
   const fill = (colour: string, r: Rect) => {
+    const left = Math.round(r.x * sx) + shift;
+    const top = Math.round(r.y * sy);
+    context.setTransform(1, 0, 0, 1, 0, 0);
     context.fillStyle = colour;
-    context.fillRect(r.x, r.y, r.w, r.h);
+    context.fillRect(left, top, Math.round((r.x + r.w) * sx) + shift - left, Math.round((r.y + r.h) * sy) - top);
+    context.setTransform(sx, 0, 0, sy, shift, 0);
   };
-  context.setTransform(sx, 0, 0, sy, 0, 0);
-  fill(COLOUR.sky, { x: 0, y: 0, w: VIEW.width, h: VIEW.height });
-  // World coordinates from here: the view's left edge is the camera's, moved by whole device
-  // pixels so edges stay sharp while it scrolls.
-  context.setTransform(sx, 0, 0, sy, -Math.round(scene.cameraX * sx), 0);
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.fillStyle = COLOUR.sky;
+  context.fillRect(0, 0, context.canvas.width, context.canvas.height);
+  // World coordinates from here.
+  context.setTransform(sx, 0, 0, sy, shift, 0);
   drawExit(context, scene.exit);
-  for (const solid of scene.solids) {
-    fill(COLOUR.ground, solid);
-    fill(COLOUR.groundTop, { x: solid.x, y: solid.y, w: solid.w, h: 2 });
-  }
+  for (const solid of scene.solids) fill(COLOUR.ground, solid);
   for (const link of scene.links) drawLink(context, link);
   for (const gate of scene.gates) drawGate(context, gate);
   for (const plate of scene.plates) drawPlate(context, plate, false);
