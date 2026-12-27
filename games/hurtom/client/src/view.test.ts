@@ -14,13 +14,17 @@ import en from "@pet-game/hurtom-manifest/messages/en.json" with { type: "json" 
 import uk from "@pet-game/hurtom-manifest/messages/uk.json" with { type: "json" };
 import { describe, expect, it } from "vitest";
 import {
+  BACKING_MAX_PIXELS,
   LABEL_GAP,
   LABEL_LINE,
+  LABEL_MAX_WIDTH,
   type LabelBox,
   SEAT_COLOURS,
   VIEW,
+  backingSize,
   fitLabel,
   inputOf,
+  labelFitter,
   placeLabels,
   sceneOf,
   roundResultOf,
@@ -122,9 +126,10 @@ describe("sceneOf", () => {
       { x: 560, y: 268, w: 24, h: 4, on: false },
       { x: 260, y: 268, w: 24, h: 4, on: false },
     ]);
+    // Each gate's whole frame stays in the scene, so an open gate still shows where it stands.
     expect(closed.gates).toEqual([
-      { x: 592, y: 0, w: 16, h: 272 },
-      { x: 336, y: 0, w: 16, h: 200 },
+      { frame: { x: 592, y: 0, w: 16, h: 272 }, solid: { x: 592, y: 0, w: 16, h: 272 } },
+      { frame: { x: 336, y: 0, w: 16, h: 200 }, solid: { x: 336, y: 0, w: 16, h: 200 } },
     ]);
     expect(closed.buttons).toEqual([]);
     const open = { ...state, objects: [1, TICK_TUNING.gateTicks, 1, TICK_TUNING.gateTicks >> 1] };
@@ -134,7 +139,55 @@ describe("sceneOf", () => {
       { x: 560, y: 270, w: 24, h: 2, on: true },
       { x: 260, y: 270, w: 24, h: 2, on: true },
     ]);
-    expect(scene.gates).toEqual([{ x: 336, y: 0, w: 16, h: 100 }]);
+    expect(scene.gates).toEqual([
+      { frame: { x: 592, y: 0, w: 16, h: 272 }, solid: null },
+      { frame: { x: 336, y: 0, w: 16, h: 200 }, solid: { x: 336, y: 0, w: 16, h: 100 } },
+    ]);
+  });
+
+  it("links each plate to the gate it opens with a line from the plate's near edge to the gate's", () => {
+    const game = createHurtomGame("test-steps");
+    const steps = levelById("test-steps");
+    if (steps === undefined) throw new Error("test-steps missing");
+    const state = game.addPlayer(game.initialState(), 0);
+    // test-steps: the plate at 560 opens the gate at 592; the plate at 260 opens the gate at 336,
+    // which hangs from the ceiling to y 200, above the plate: the line turns up under the gate.
+    expect(sceneOf(steps, state, state, 1).links).toEqual([
+      {
+        points: [
+          { x: 584, y: 270 },
+          { x: 592, y: 270 },
+        ],
+        on: false,
+      },
+      {
+        points: [
+          { x: 284, y: 270 },
+          { x: 344, y: 270 },
+          { x: 344, y: 200 },
+        ],
+        on: false,
+      },
+    ]);
+    const pressed = { ...state, objects: [1, 0, 0, 0] };
+    expect(sceneOf(steps, pressed, pressed, 1).links.map((l) => l.on)).toEqual([true, false]);
+  });
+
+  it("links both of the demo's buttons to its gate, one from the shelf and one from beyond the gate", () => {
+    const demo = levelById("demo");
+    if (demo === undefined) throw new Error("demo missing");
+    const state = hurtomGame.addPlayer(hurtomGame.initialState(), 0);
+    const { links, gates } = sceneOf(demo, state, state, 1);
+    const gate = gates[0]?.frame;
+    if (gate === undefined) throw new Error("no gate");
+    expect(links).toHaveLength(2);
+    for (const { points } of links) {
+      const end = points.at(-1);
+      // Each line ends on the gate's near edge.
+      expect(end?.x === gate.x || end?.x === gate.x + gate.w).toBe(true);
+      expect(end?.y).toBeGreaterThanOrEqual(gate.y);
+      expect(end?.y).toBeLessThanOrEqual(gate.y + gate.h);
+    }
   });
 
   it("draws a button that is on pressed, as a plate", () => {
@@ -226,5 +279,65 @@ describe("placeLabels", () => {
   it("keeps a nickname inside the view at either edge", () => {
     expect(placeLabels([box(0, 10, 200, 60)], 512)[0]?.x).toBe(30);
     expect(placeLabels([box(0, 505, 200, 60)], 512)[0]?.x).toBe(482);
+  });
+});
+
+describe("backingSize", () => {
+  it("is the shown size in device pixels, so text and edges are drawn at the display's resolution", () => {
+    expect(backingSize(512, 288, 1)).toEqual({ width: 512, height: 288 });
+    expect(backingSize(928, 522, 2)).toEqual({ width: 1856, height: 1044 });
+    expect(backingSize(1000, 562.5, 1.25)).toEqual({ width: 1250, height: 703 });
+  });
+
+  it("is bounded, keeping the shown aspect ratio, so a 4K screen stays fast", () => {
+    const big = backingSize(1920, 1080, 2);
+    expect(big.width * big.height).toBeLessThanOrEqual(BACKING_MAX_PIXELS);
+    expect(big.width / big.height).toBeCloseTo(16 / 9, 2);
+    expect(big).toEqual({ width: 2560, height: 1440 });
+  });
+
+  it("falls back to one pixel per CSS pixel, and at least one pixel, for a hidden canvas or a missing ratio", () => {
+    expect(backingSize(0, 0, 2)).toEqual({ width: 1, height: 1 });
+    expect(backingSize(512, 288, Number.NaN)).toEqual({ width: 512, height: 288 });
+    expect(backingSize(512, 288, 0)).toEqual({ width: 512, height: 288 });
+  });
+});
+
+describe("labelFitter", () => {
+  it("fits each nickname once, in the first frame that draws it", () => {
+    let measures = 0;
+    const fit = labelFitter(10, (text) => {
+      measures++;
+      return text.length;
+    });
+    expect(fit("Оля")).toEqual({ text: "Оля", width: 3 });
+    expect(fit("abcdefghijk")).toEqual({ text: "abcdefghi…", width: 10 });
+    const first = measures;
+    for (let frame = 0; frame < 60; frame++) {
+      expect(fit("Оля")).toEqual({ text: "Оля", width: 3 });
+      expect(fit("abcdefghijk")).toEqual({ text: "abcdefghi…", width: 10 });
+    }
+    expect(measures).toBe(first);
+    fit("Андрій"); // a player who joins mid-game is fitted when first drawn
+    expect(measures).toBeGreaterThan(first);
+  });
+});
+
+/** Whether two placed labels' boxes overlap (or come closer than touching). */
+const overlap = (a: { x: number; y: number; w: number }, b: { x: number; y: number; w: number }) =>
+  Math.abs(a.y - b.y) < LABEL_LINE && Math.abs(a.x - b.x) < (a.w + b.w) / 2;
+
+describe("placeLabels with eight players", () => {
+  it.each([
+    ["side by side", (i: number) => ({ centerX: 200 + i * BODY_PX, top: 256 })],
+    ["in a tower", (i: number) => ({ centerX: 200, top: 256 - i * BODY_PX })],
+    ["in two towers", (i: number) => ({ centerX: 200 + (i % 2) * BODY_PX, top: 256 - (i >> 1) * BODY_PX })],
+    ["at the view's edge", (i: number) => ({ centerX: 4 + i * BODY_PX, top: 256 })],
+  ])("never draws two nicknames over each other, standing %s", (_name, at) => {
+    const boxes = Array.from({ length: 8 }, (_, seat) => ({ seat, ...at(seat), width: LABEL_MAX_WIDTH }));
+    const placed = placeLabels(boxes, VIEW.width).map((p) => ({ ...p, w: LABEL_MAX_WIDTH }));
+    expect(placed).toHaveLength(8);
+    for (const [i, a] of placed.entries())
+      for (const b of placed.slice(i + 1)) expect(overlap(a, b), `seats ${a.seat} and ${b.seat}`).toBe(false);
   });
 });

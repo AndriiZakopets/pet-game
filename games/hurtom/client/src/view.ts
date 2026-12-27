@@ -72,6 +72,30 @@ export interface SceneBody extends Rect {
   readonly seat: number;
 }
 
+/** A point in world pixels. */
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** A gate: where it stands closed and its solid part now. */
+export interface SceneGate {
+  /** The gate's whole box, drawn as a frame so an open gate still shows where it stands. */
+  readonly frame: Rect;
+  /** The part that is solid now, or null while the gate is fully open. */
+  readonly solid: Rect | null;
+}
+
+/**
+ * The line from a plate or button to a gate it opens, so a player sees what each one works: from
+ * the plate's edge nearest the gate, level with the plate, to the gate's near edge, or to under the
+ * gate and up to it when the gate hangs above the plate's height. `on` while the plate is on.
+ */
+export interface SceneLink {
+  readonly points: readonly Point[];
+  readonly on: boolean;
+}
+
 /** What one frame shows, in world pixels; `cameraX` is the view's left edge. */
 export interface Scene {
   readonly cameraX: number;
@@ -84,8 +108,9 @@ export interface Scene {
    */
   readonly plates: readonly (Rect & { readonly on: boolean })[];
   readonly buttons: readonly (Rect & { readonly on: boolean })[];
-  /** Each gate's solid part; a fully open gate is not listed. */
-  readonly gates: readonly Rect[];
+  readonly gates: readonly SceneGate[];
+  /** One line from each plate and button to each gate it opens. */
+  readonly links: readonly SceneLink[];
   /** The bodies in play (core README → Rendering: a fallen or waiting body is not drawn). */
   readonly bodies: readonly SceneBody[];
 }
@@ -128,6 +153,16 @@ function pressable(box: Box, value: number): Rect & { readonly on: boolean } {
   return { x: r.x, y: r.y + r.h - h, w: r.w, h, on: true };
 }
 
+/** The line from a plate's box to a gate's box (see `SceneLink`). */
+function linkPoints(from: Rect, gate: Rect): Point[] {
+  const y = from.y + from.h / 2;
+  const right = gate.x >= from.x + from.w; // the gate stands right of the plate
+  const start = { x: right ? from.x + from.w : from.x, y };
+  if (y >= gate.y && y <= gate.y + gate.h) return [start, { x: right ? gate.x : gate.x + gate.w, y }];
+  const middle = gate.x + gate.w / 2;
+  return [start, { x: middle, y }, { x: middle, y: y < gate.y ? gate.y : gate.y + gate.h }];
+}
+
 const lerp = (from: number, to: number, alpha: number): number => from + (to - from) * alpha;
 
 /**
@@ -145,7 +180,16 @@ export function sceneOf(level: Level, previous: HurtomState, current: HurtomStat
     gates: objects.flatMap(({ object, value }) => {
       if (object.kind !== "gate") return [];
       const box = gateBox(object, value, TICK_TUNING.gateTicks);
-      return box === undefined ? [] : [rect(box)];
+      return [{ frame: rect(object.box), solid: box === undefined ? null : rect(box) }];
+    }),
+    links: objects.flatMap(({ object, value }) => {
+      if (object.kind === "gate") return [];
+      const from = rect(object.box);
+      return objects.flatMap(({ object: gate }) =>
+        gate.kind === "gate" && object.links.includes(gate.id)
+          ? [{ points: linkPoints(from, rect(gate.box)), on: value === 1 }]
+          : [],
+      );
     }),
     bodies: current.seats.flatMap((seat, i) => {
       if (!inPlay(seat)) return [];
@@ -207,6 +251,48 @@ export function fitLabel(name: string, maxWidth: number, measure: (text: string)
     if (measure(label) <= maxWidth) return label;
   }
   return "…";
+}
+
+/** A nickname as drawn: the fitted text and its width in pixels. */
+export interface FittedLabel {
+  readonly text: string;
+  readonly width: number;
+}
+
+/**
+ * `fitLabel` with each nickname's result kept, so a frame measures only a name it has not seen
+ * (the fit runs up to ~24 `measureText` calls). `measure` must not change while the fitter lives:
+ * make a new one for another font.
+ */
+export function labelFitter(maxWidth: number, measure: (text: string) => number): (name: string) => FittedLabel {
+  const known = new Map<string, FittedLabel>();
+  return (name) => {
+    const seen = known.get(name);
+    if (seen !== undefined) return seen;
+    const text = fitLabel(name, maxWidth, measure);
+    const fitted = { text, width: measure(text) };
+    known.set(name, fitted);
+    return fitted;
+  };
+}
+
+/** The most device pixels the canvas holds: 2560 × 1440, so a 4K screen stays fast. */
+export const BACKING_MAX_PIXELS = 2560 * 1440;
+
+/**
+ * The canvas's backing store for a shown size in CSS pixels at a device pixel ratio: one pixel per
+ * device pixel, so text and edges are drawn at the display's resolution, bounded by
+ * `BACKING_MAX_PIXELS` at the shown aspect ratio. A ratio that is not a positive number counts as
+ * 1, and the store is at least 1 × 1 (a hidden canvas).
+ */
+export function backingSize(cssWidth: number, cssHeight: number, dpr: number): { width: number; height: number } {
+  const ratio = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  const area = cssWidth * cssHeight * ratio * ratio;
+  const scale = area > BACKING_MAX_PIXELS ? ratio * Math.sqrt(BACKING_MAX_PIXELS / area) : ratio;
+  return {
+    width: Math.max(1, Math.round(cssWidth * scale)),
+    height: Math.max(1, Math.round(cssHeight * scale)),
+  };
 }
 
 /** A nickname's height in pixels: the next line up when two would touch. */

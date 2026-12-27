@@ -36,8 +36,8 @@ test.afterEach(async () => {
   await Promise.all(players.splice(0).map((context) => context.close()));
 });
 
-async function newPlayer(browser: Browser): Promise<Page> {
-  const context = await browser.newContext({ locale: "uk-UA" });
+async function newPlayer(browser: Browser, options: Parameters<Browser["newContext"]>[0] = {}): Promise<Page> {
+  const context = await browser.newContext({ locale: "uk-UA", ...options });
   players.push(context);
   return context.newPage();
 }
@@ -69,7 +69,9 @@ test("two players start Hurtom, each moves their own character, one reconnects, 
   browser,
   browserName,
 }) => {
-  const host = await newPlayer(browser);
+  // The host plays on a high-density laptop screen: 1366 px wide, about 650 px of it left to the
+  // page below the browser's own bars (#310).
+  const host = await newPlayer(browser, { viewport: { width: 1366, height: 650 }, deviceScaleFactor: 2 });
   await host.goto("/uk/?game=hurtom");
   await host.getByLabel(uk["platform.play.nickname"]).fill("Оля");
   await host.getByRole("button", { name: uk["platform.play.create"] }).click();
@@ -102,6 +104,27 @@ test("two players start Hurtom, each moves their own character, one reconnects, 
     const ratio = await canvas(page).evaluate((c) => c.clientWidth / c.clientHeight);
     expect(ratio).toBeCloseTo(512 / 288, 1);
   }
+
+  // The host's canvas is drawn in device pixels, so text and edges are sharp (#310): its backing
+  // store is the shown size at the screen's pixel ratio of 2, still 16:9. The whole field and the
+  // controls line under it show in the 1366 × 650 window without the player scrolling.
+  const shown = await canvas(host).evaluate((c) => {
+    if (!(c instanceof HTMLCanvasElement)) throw new Error("not a canvas");
+    return {
+      css: { width: c.clientWidth, height: c.clientHeight },
+      backing: { width: c.width, height: c.height },
+      top: c.getBoundingClientRect().top,
+      bottom: c.getBoundingClientRect().bottom,
+      helpBottom: document.getElementById(c.getAttribute("aria-describedby") ?? "")?.getBoundingClientRect().bottom,
+      windowHeight: window.innerHeight,
+    };
+  });
+  expect(Math.abs(shown.backing.width - shown.css.width * 2)).toBeLessThanOrEqual(1);
+  expect(Math.abs(shown.backing.height - shown.css.height * 2)).toBeLessThanOrEqual(1);
+  expect(shown.backing.width / shown.backing.height).toBeCloseTo(16 / 9, 2);
+  expect(shown.top).toBeGreaterThanOrEqual(0);
+  expect(shown.bottom).toBeLessThanOrEqual(shown.windowHeight);
+  expect(shown.helpBottom).toBeLessThanOrEqual(shown.windowHeight);
 
   // Each player moves their own character. A key is held until the other player sees the move,
   // which they can only through inputs the server took and relayed. Both screens predict, so the
