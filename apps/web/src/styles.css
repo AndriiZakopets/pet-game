@@ -321,7 +321,7 @@ a {
    whole field shows on a laptop; it never gets narrower than 20rem (or the column). */
 .game-canvas {
   display: block;
-  width: min(100%, max(20rem, calc((100dvh - 9rem) * var(--game-aspect, 960 / 400))));
+  width: min(100%, max(20rem, calc((100dvh - 11rem) * var(--game-aspect, 960 / 400))));
   height: auto;
   margin-inline: auto;
   aspect-ratio: 960 / 400;
