@@ -11,14 +11,18 @@ export interface MenuKeyPress {
   readonly shiftKey: boolean;
   /** An IME's composition ends with Escape: that press is the IME's, not the menu's. */
   readonly isComposing?: boolean;
+  /** A held key's auto-repeat: only the first press counts, or a held Esc would flicker the menu. */
+  readonly repeat?: boolean;
 }
 
 /**
  * Whether the key opens the menu: Escape by itself. With a modifier it stays the browser's, and
- * during an IME composition it belongs to the IME (accessibility.md rule 1: never trap a key).
+ * during an IME composition it belongs to the IME (accessibility.md rule 1: never trap a key). A
+ * held key's auto-repeat is not a press.
  */
 export function isMenuKey(key: MenuKeyPress): boolean {
-  if (key.altKey || key.ctrlKey || key.metaKey || key.shiftKey || key.isComposing === true) return false;
+  if (key.altKey || key.ctrlKey || key.metaKey || key.shiftKey || key.isComposing === true || key.repeat === true)
+    return false;
   return key.code === "Escape";
 }
 

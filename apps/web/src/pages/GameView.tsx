@@ -134,18 +134,49 @@ export function GameView(props: GameViewProps) {
     setResult((shown) => shownResult(shown, reported, roster.current));
   }, [reported]);
 
+  // A finished round closes the menu, so the results' focus and announcement reach the player.
+  useEffect(() => {
+    if (result !== null) setMenuOpen(false);
+  }, [result]);
+
   // Focus follows the round, but only from where the player was: from the game (or nowhere) to the
   // results when it ends, and from the results back to the game when the host plays again.
+  // An open menu holds focus, so the move waits until it has closed, and then one more frame: the
+  // dialog hands focus back to where it was as it unmounts, and the results come after that.
   const hadResult = useRef(false);
+  const menuWasOpen = useRef(false);
   useEffect(() => {
+    if (menuOpen) menuWasOpen.current = true;
     const finished = result !== null;
-    if (finished === hadResult.current) return;
+    if (finished === hadResult.current || menuOpen) return undefined;
     hadResult.current = finished;
-    const active = document.activeElement;
-    const nowhere = active === null || active === document.body;
-    if (finished && (nowhere || active === canvas.current)) heading.current?.focus();
-    else if (!finished && (nowhere || results.current?.contains(active) === true)) canvas.current?.focus();
-  }, [result]);
+    const move = () => {
+      const active = document.activeElement;
+      const nowhere = active === null || active === document.body;
+      if (finished && (nowhere || active === canvas.current)) heading.current?.focus();
+      else if (!finished && (nowhere || results.current?.contains(active) === true)) canvas.current?.focus();
+    };
+    if (!menuWasOpen.current) {
+      move();
+      return undefined;
+    }
+    menuWasOpen.current = false;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(move);
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [result, menuOpen]);
+
+  // The menu opens over the game field: focus is on it first, so it comes back to it when the
+  // menu closes (from the button too), where the arrow keys play and Space does not reopen the menu.
+  const openMenu = () => {
+    canvas.current?.focus({ preventScroll: true });
+    setMenuOpen(true);
+  };
 
   const game = shownStatus(status, connected);
   const message = gameStatusMessage(loaded.phase === "ready" ? game : loaded.phase);
@@ -159,7 +190,7 @@ export function GameView(props: GameViewProps) {
         <h2 id="game-heading">
           <FormattedMessage id="platform.game.heading" />
         </h2>
-        <MenuButton onPress={() => setMenuOpen(true)} />
+        <MenuButton onPress={openMenu} />
       </div>
       <GameMenu
         isOpen={menuOpen}

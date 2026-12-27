@@ -46,10 +46,8 @@ async function bodies(page: Page): Promise<{ seat: number; x: number }[]> {
   );
 }
 
-test("two players finish a level, see and hear the results, and the host plays again", async ({
-  browser,
-  browserName,
-}) => {
+/** A host and a guest in a started room on the finish pair, both playing `test-room`. */
+async function startRoom(browser: Browser): Promise<{ host: Page; guest: Page }> {
   const host = await newPlayer(browser);
   await host.goto("/uk/?game=hurtom");
   await host.getByLabel(uk["platform.play.nickname"]).fill("Оля");
@@ -71,6 +69,14 @@ test("two players finish a level, see and hear the results, and the host plays a
     await expect(announcement(page)).toHaveText("");
     await expect(page.getByTestId("needs-players")).toHaveText("");
   }
+  return { host, guest };
+}
+
+test("two players finish a level, see and hear the results, and the host plays again", async ({
+  browser,
+  browserName,
+}) => {
+  const { host, guest } = await startRoom(browser);
   const spawns = await bodies(host);
   expect(spawns.map((b) => b.seat)).toEqual([0, 1]);
 
@@ -123,4 +129,29 @@ test("two players finish a level, see and hear the results, and the host plays a
     .poll(async () => (await bodies(host)).find((b) => b.seat === 1)?.x ?? 0)
     .toBeGreaterThan(spawns[1]?.x ?? 0);
   await guest.keyboard.up("ArrowRight");
+});
+
+test("a round that finishes closes an open menu, and focus and the announcement reach the results", async ({
+  browser,
+}) => {
+  const { host, guest } = await startRoom(browser);
+
+  // The guest walks into the exit alone and stops against the wall; the round is not finished yet.
+  await guest.keyboard.down("ArrowRight");
+  await expect
+    .poll(async () => (await bodies(host)).find((b) => b.seat === 1)?.x ?? 0, { timeout: 15_000 })
+    .toBeGreaterThan(400);
+  await guest.keyboard.press("Escape");
+  const menu = guest.getByRole("dialog", { name: uk["platform.menu.title"] });
+  await expect(menu).toBeVisible();
+  await guest.keyboard.up("ArrowRight");
+
+  // The host walks in: the round finishes while the guest's menu is open.
+  await host.keyboard.down("ArrowRight");
+  for (const page of [host, guest]) await expect(results(page)).toBeVisible({ timeout: 20_000 });
+  await host.keyboard.up("ArrowRight");
+
+  await expect(menu).toHaveCount(0);
+  await expect(guest.getByRole("heading", { name: uk["platform.results.heading"] })).toBeFocused();
+  await expect(announcement(guest)).toHaveText(/^Раунд завершено за \d+:\d\d,\d\.$/);
 });

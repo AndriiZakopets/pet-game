@@ -17,6 +17,11 @@ describe("isMenuKey", () => {
     expect(isMenuKey({ code: "Escape", ...none, isComposing: true })).toBe(false);
     expect(isMenuKey({ code: "Escape", ...none, isComposing: false })).toBe(true);
   });
+
+  it("ignores a held Escape's auto-repeat, which is not a new press", () => {
+    expect(isMenuKey({ code: "Escape", ...none, repeat: true })).toBe(false);
+    expect(isMenuKey({ code: "Escape", ...none, repeat: false })).toBe(true);
+  });
 });
 
 describe("menuItems", () => {

@@ -165,12 +165,28 @@ test("the Menu button and a click outside open and close it; Resume returns to t
   await expect(item(guest, "leave")).toBeVisible();
   await item(guest, "resume").click();
   await expect(dialog(guest)).toHaveCount(0);
-  await expect(menuButton(guest)).toBeFocused();
+  // Focus is on the game field, not the button: the arrow keys play, and Space does not reopen the menu.
+  await expect(canvas(guest)).toBeFocused();
+  await guest.keyboard.press("Space");
+  await expect(dialog(guest)).toHaveCount(0);
 
   await menuButton(guest).click();
   await expect(dialog(guest)).toBeVisible();
   await guest.mouse.click(4, 4); // on the backdrop
   await expect(dialog(guest)).toHaveCount(0);
+  await expect(canvas(guest)).toBeFocused();
+
+  // A held Esc is one press: its auto-repeat neither closes the menu nor flickers it.
+  await guest.keyboard.down("Escape");
+  await expect(dialog(guest)).toBeVisible();
+  await guest.keyboard.down("Escape"); // the key is down already: this one is the auto-repeat
+  await guest.keyboard.down("Escape");
+  await guest.waitForTimeout(300);
+  await expect(dialog(guest)).toBeVisible();
+  await guest.keyboard.up("Escape");
+  await guest.keyboard.press("Escape");
+  await expect(dialog(guest)).toHaveCount(0);
+  await expect(canvas(guest)).toBeFocused();
 
   // The host's menu has Restart, in order: Resume, Restart, Leave.
   await host.keyboard.press("Escape");

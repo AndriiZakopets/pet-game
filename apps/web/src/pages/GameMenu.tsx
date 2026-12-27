@@ -4,12 +4,13 @@
 // it closes, and Esc or a click outside closes it. The game keeps running for the others
 // meanwhile: opening it pauses nothing, and the field blurring lets go of the keys held
 // (games/hurtom/client/src/keys.ts), so nobody's character walks on by itself.
+import { type ReactNode, useEffect, useRef } from "react";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { FormattedMessage } from "react-intl";
 import type { GameManifest } from "@pet-game/game-contract";
 import { type GameFormat, useGameText } from "../game-text.ts";
 import type { MessageId } from "../messages.ts";
-import { type PlayerRow, menuItems } from "../room/menu.ts";
+import { type PlayerRow, isMenuKey, menuItems } from "../room/menu.ts";
 
 export interface GameMenuProps {
   readonly isOpen: boolean;
@@ -40,60 +41,89 @@ export function GameMenu(props: GameMenuProps) {
   const close = () => onOpenChange(false);
   const items = menuItems(isHost);
   return (
-    <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className="menu-overlay">
+    // Esc closes it through `EscapeCloses` below, which ignores a held key's auto-repeat.
+    <ModalOverlay
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      isDismissable
+      isKeyboardDismissDisabled
+      className="menu-overlay"
+    >
       <Modal className="menu-modal">
         <Dialog className="menu" aria-labelledby="menu-heading">
-          <Heading slot="title" id="menu-heading" className="menu-heading">
-            <FormattedMessage id="platform.menu.title" />
-          </Heading>
-          <p className="muted">
-            <FormattedMessage id="platform.menu.keepsRunning" />
-          </p>
-          <div className="menu-actions">
-            {items.includes("resume") && (
-              <Button className="button primary" autoFocus onPress={close}>
-                <FormattedMessage id="platform.menu.resume" />
-              </Button>
-            )}
-            {items.includes("restart") && (
-              <Button
-                className="button"
-                isDisabled={!connected}
-                onPress={() => {
-                  onRestart();
-                  close();
-                }}
-              >
-                <FormattedMessage id="platform.menu.restart" />
-              </Button>
-            )}
-            {items.includes("leave") && (
-              <Button className="button" onPress={onLeave}>
-                <FormattedMessage id="platform.menu.leave" />
-              </Button>
-            )}
-          </div>
-          <section aria-labelledby="menu-players-heading">
-            <h3 id="menu-players-heading">
-              <FormattedMessage id="platform.menu.players" />
-            </h3>
-            <PlayerList players={players} />
-          </section>
-          <section aria-labelledby="menu-controls-heading">
-            <h3 id="menu-controls-heading">
-              <FormattedMessage id="platform.menu.controls" />
-            </h3>
-            <ul className="menu-controls">
-              {game !== null && <GameControls game={game} />}
-              <li>
-                <FormattedMessage id="platform.menu.menuKey" />
-              </li>
-            </ul>
-          </section>
+          <EscapeCloses onClose={close}>
+            <Heading slot="title" id="menu-heading" className="menu-heading">
+              <FormattedMessage id="platform.menu.title" />
+            </Heading>
+            <p className="muted">
+              <FormattedMessage id="platform.menu.keepsRunning" />
+            </p>
+            <div className="menu-actions">
+              {items.includes("resume") && (
+                <Button className="button primary" autoFocus onPress={close}>
+                  <FormattedMessage id="platform.menu.resume" />
+                </Button>
+              )}
+              {items.includes("restart") && (
+                <Button
+                  className="button"
+                  isDisabled={!connected}
+                  onPress={() => {
+                    onRestart();
+                    close();
+                  }}
+                >
+                  <FormattedMessage id="platform.menu.restart" />
+                </Button>
+              )}
+              {items.includes("leave") && (
+                <Button className="button" onPress={onLeave}>
+                  <FormattedMessage id="platform.menu.leave" />
+                </Button>
+              )}
+            </div>
+            <section aria-labelledby="menu-players-heading">
+              <h3 id="menu-players-heading">
+                <FormattedMessage id="platform.menu.players" />
+              </h3>
+              <PlayerList players={players} />
+            </section>
+            <section aria-labelledby="menu-controls-heading">
+              <h3 id="menu-controls-heading">
+                <FormattedMessage id="platform.menu.controls" />
+              </h3>
+              <ul className="menu-controls">
+                {game !== null && <GameControls game={game} />}
+                <li>
+                  <FormattedMessage id="platform.menu.menuKey" />
+                </li>
+              </ul>
+            </section>
+          </EscapeCloses>
         </Dialog>
       </Modal>
     </ModalOverlay>
   );
+}
+
+/**
+ * Closes the menu on Esc pressed inside it, once per press: the dialog's own Esc handling is off
+ * (`isKeyboardDismissDisabled`) because it would also act on a held key's auto-repeat.
+ */
+function EscapeCloses({ onClose, children }: { readonly onClose: () => void; readonly children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = box.current;
+    if (element === null) return () => {};
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isMenuKey(event)) return;
+      event.preventDefault();
+      onClose();
+    };
+    element.addEventListener("keydown", onKeyDown);
+    return () => element.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+  return <div ref={box}>{children}</div>;
 }
 
 /** The game's own controls lines (its manifest's `controlsKeys`), in the page's locale. */
