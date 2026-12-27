@@ -1,7 +1,10 @@
 /**
  * Hurtom's client bundle (ADR-0007 → `games/<id>/client`), loaded lazily by the web shell once the
  * room is in game: the `sync-realtime` client over the platform's link, the keyboard, and the
- * smallest renderer (draw.ts; the PixiJS one is #75). The canvas mirrors what it shows, for tests
+ * smallest renderer (draw.ts; the PixiJS one is #75). Every frame it checks the canvas's shown size
+ * and the device pixel ratio and, when either changed (a resize, a zoom, the window moved to
+ * another screen), resizes the backing store to `backingSize`, so the picture stays sharp. The
+ * canvas mirrors what it shows, for tests
  * and debugging: `data-bodies` (each body in play: seat, position in pixels, nickname),
  * `data-level`, `data-camera` (the shared camera's left edge in pixels, which the drawing scrolls
  * by), `data-result` and `data-transport` (the game channel in use). `data-result` is the
@@ -22,8 +25,8 @@ import {
   type RealtimeLink,
   simVersionMismatch,
 } from "@pet-game/sync-realtime/client";
-import { drawScene } from "./draw.ts";
-import { VIEW, inputOf, roundResultOf, sceneOf, texts } from "./view.ts";
+import { LABEL_FONT, drawScene } from "./draw.ts";
+import { LABEL_MAX_WIDTH, VIEW, backingSize, inputOf, labelFitter, roundResultOf, sceneOf, texts } from "./view.ts";
 
 function createPeerConnection(): PeerConnectionLike {
   return new RTCPeerConnection();
@@ -41,12 +44,24 @@ function mount(
     onStatus(mismatch ?? "outdated");
     return { stop: () => {} };
   }
-  canvas.width = VIEW.width;
-  canvas.height = VIEW.height;
-  // The shell's frame sizes the canvas to its own aspect ratio; draw at the game's, without stretching.
+  // The shell's frame sizes the canvas to its own aspect ratio; draw at the game's, without
+  // stretching. `--game-aspect` lets the shell fit the field to the window's height too.
   const shellRatio = canvas.style.aspectRatio;
-  canvas.style.aspectRatio = `${VIEW.width} / ${VIEW.height}`;
+  const aspect = `${VIEW.width} / ${VIEW.height}`;
+  canvas.style.aspectRatio = aspect;
+  canvas.style.setProperty("--game-aspect", aspect);
   const context = canvas.getContext("2d");
+  const resize = () => {
+    const { width, height } = backingSize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+  };
+  // Measured once per nickname, with the font the labels are drawn in.
+  const fit = labelFitter(LABEL_MAX_WIDTH, (text) => {
+    if (context === null) return 0;
+    context.font = LABEL_FONT;
+    return context.measureText(text).width;
+  });
   const client = new RealtimeClient({
     game: hurtomGame,
     config: link.config,
@@ -92,7 +107,8 @@ function mount(
     if (drawn !== null) {
       const { current } = drawn;
       const scene = sceneOf(levelOf(current), drawn.previous, current, drawn.alpha);
-      if (context !== null) drawScene(context, scene, link.seat, (seat) => link.nicknameOf(seat));
+      resize();
+      if (context !== null) drawScene(context, scene, link.seat, (seat) => link.nicknameOf(seat), fit);
       canvas.dataset["level"] = current.levelId;
       canvas.dataset["camera"] = String(toNumber(current.camera.x));
       canvas.dataset["bodies"] = JSON.stringify(
@@ -124,6 +140,7 @@ function mount(
       offSignal();
       client.stop();
       canvas.style.aspectRatio = shellRatio;
+      canvas.style.removeProperty("--game-aspect");
     },
   };
 }
