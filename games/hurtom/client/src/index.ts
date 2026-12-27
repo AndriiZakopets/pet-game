@@ -28,16 +28,7 @@ import {
 } from "@pet-game/sync-realtime/client";
 import { LABEL_FONT, drawScene } from "./draw.ts";
 import { KeyHold } from "./keys.ts";
-import {
-  LABEL_MAX_WIDTH,
-  VIEW,
-  backingSize,
-  labelFitter,
-  roundResultOf,
-  sceneOf,
-  seatColour,
-  texts,
-} from "./view.ts";
+import { LABEL_MAX_WIDTH, VIEW, backingSize, labelFitter, roundResultOf, sceneOf, seatColour, texts } from "./view.ts";
 
 function createPeerConnection(): PeerConnectionLike {
   return new RTCPeerConnection();

@@ -155,10 +155,10 @@ export function GameView(props: GameViewProps) {
   const players = playerRows(members, props.hostId, props.you, (taken) => client?.seatColour?.(taken) ?? null);
   return (
     <section ref={frame} className="game" aria-labelledby="game-heading">
-      <h2 id="game-heading">
-        <FormattedMessage id="platform.game.heading" />
-      </h2>
-      <div className="game-bar">
+      <div className="game-header">
+        <h2 id="game-heading">
+          <FormattedMessage id="platform.game.heading" />
+        </h2>
         <MenuButton onPress={() => setMenuOpen(true)} />
       </div>
       <GameMenu

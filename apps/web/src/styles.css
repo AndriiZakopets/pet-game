@@ -432,6 +432,15 @@ a {
   border-radius: 0.125rem;
 }
 
-.game-bar {
+/* The game's heading with the Menu button beside it, one row, so the field keeps its room. */
+.game-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.game-header h2 {
   margin-block: 0.5rem;
 }
