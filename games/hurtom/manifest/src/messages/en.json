@@ -1,12 +1,12 @@
 {
   "hurtom.catalog.title": "Hurtom",
-  "hurtom.catalog.description": "A co-op platformer: jump on each other's heads, hold plates down and open gates so everyone reaches the exit.",
+  "hurtom.catalog.description": "A co-op platformer: jump on each other's heads, hold buttons down and open gates so everyone reaches the exit.",
   "hurtom.howTo.goal": "Everyone has to reach the exit together: the striped area with a dashed frame. The level is done when all players stand in it.",
   "hurtom.howTo.stack": "Stand on each other’s heads to reach high places. A player with someone on top cannot jump.",
-  "hurtom.howTo.plates": "A plate works only while someone stands on it. A gate stays open while a plate that opens it is held down, so someone has to stay on the plate while the others pass.",
+  "hurtom.howTo.buttons": "A button works only while someone stands on it, and then the gate is open. The first button is before the gate, the second beyond it: once someone stands on the second, the one who held the first can follow.",
   "hurtom.howTo.fall": "A player who falls into the pit is back after a second.",
   "hurtom.controls.move": "Move: the left and right arrow keys, or A and D.",
   "hurtom.controls.jump": "Jump: the up arrow key, W or the space bar.",
   "hurtom.game.label": "Game field: Hurtom",
-  "hurtom.game.help": "Left and right arrows or A and D move, the up arrow, W or Space jumps, E or the down arrow interacts. Your character has a thick border; each one shows its seat number, and its player’s nickname above it. A plate or button that is on is drawn pressed down. The level is done when everyone stands in the exit zone, the striped area with a dashed frame."
+  "hurtom.game.help": "Left and right arrows or A and D move, the up arrow, W or Space jumps, E or the down arrow interacts. Your character has a thick border; each one shows its seat number, and its player’s nickname above it. A button someone stands on is drawn pressed down. The level is done when everyone stands in the exit zone, the striped area with a dashed frame."
 }

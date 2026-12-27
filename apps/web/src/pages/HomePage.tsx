@@ -7,18 +7,28 @@ import { Button, FieldError, Form, Input, Label, Text, TextField } from "react-a
 import { FormattedMessage } from "react-intl";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import type { GameManifest } from "@pet-game/game-contract";
-import { parseRoomCode } from "@pet-game/room-core";
+import { normalizeNickname, parseRoomCode } from "@pet-game/room-core";
 import { useGameText } from "../game-text.ts";
 import { CATALOG, gameById } from "../games.ts";
+import { getIdentity, setNickname } from "../identity-store.ts";
 import { DEFAULT_LOCALE } from "../locales.ts";
 import { useTitle } from "../title.ts";
+import { NicknameField } from "./NicknameField.tsx";
 
-/** One game of the catalog: its title (the link to its page), description and player count. */
+/**
+ * One game of the catalog: its title (the link to its page), description and player count. While
+ * the game's strings load, or if they cannot, the card still links to the page under a generic name.
+ */
 function GameCard({ game, locale }: { readonly game: GameManifest; readonly locale: string }) {
   const text = useGameText(game);
   if (text.status !== "ready") {
     return (
       <li className="game-card">
+        <h3>
+          <Link to={`/${locale}/games/${game.id}`}>
+            <FormattedMessage id="platform.game.heading" />
+          </Link>
+        </h3>
         {text.status === "failed" && (
           <p role="alert" className="form-error">
             <FormattedMessage id="platform.game.loadFailed" />
@@ -48,17 +58,32 @@ export function HomePage() {
   const [search] = useSearchParams();
   const [code, setCode] = useState("");
   const [codeInvalid, setCodeInvalid] = useState(false);
+  // A browser that already has a nickname can change it here, before it joins; one that has none
+  // is asked on the invite page (ADR-0017), so the form shows the code alone.
+  const [nicknameKept] = useState(() => getIdentity().nickname !== null);
+  const [nickname, setNicknameText] = useState(() => getIdentity().nickname ?? "");
+  const [nicknameInvalid, setNicknameInvalid] = useState(false);
 
   const linked = gameById(search.get("game"));
   if (linked !== null) return <Navigate replace to={`/${locale}/games/${linked.id}`} />;
 
   const join = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const form = event.currentTarget;
     const parsed = parseRoomCode(code);
     setCodeInvalid(parsed === null);
     if (parsed === null) {
-      event.currentTarget.querySelector("input")?.focus();
+      form.querySelector<HTMLInputElement>("input[name=code]")?.focus();
       return;
+    }
+    if (nicknameKept) {
+      const name = normalizeNickname(nickname);
+      setNicknameInvalid(name === null);
+      if (name === null) {
+        form.querySelector<HTMLInputElement>("input[name=nickname]")?.focus();
+        return;
+      }
+      setNickname(name);
     }
     // The room page asks for a nickname first when this browser has none (ADR-0017).
     await navigate(`/${locale}/rooms/${parsed}`);
@@ -87,6 +112,16 @@ export function HomePage() {
           <FormattedMessage id="platform.home.joinHeading" />
         </h2>
         <Form className="join-form" validationBehavior="aria" onSubmit={(event) => void join(event)}>
+          {nicknameKept && (
+            <NicknameField
+              value={nickname}
+              onChange={(value) => {
+                setNicknameText(value);
+                if (nicknameInvalid) setNicknameInvalid(normalizeNickname(value) === null);
+              }}
+              invalid={nicknameInvalid}
+            />
+          )}
           <TextField
             className="field"
             name="code"

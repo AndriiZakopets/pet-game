@@ -45,7 +45,7 @@ test("from the home page to the lobby: open the game, read how to play, create a
   for (const key of [
     "hurtom.howTo.goal",
     "hurtom.howTo.stack",
-    "hurtom.howTo.plates",
+    "hurtom.howTo.buttons",
     "hurtom.howTo.fall",
     "hurtom.controls.move",
     "hurtom.controls.jump",

@@ -185,6 +185,37 @@ test("create needs a valid nickname", async ({ page }) => {
   await expect(page).toHaveURL("/en/games/probe-event");
 });
 
+test("a returning player can rename on the home page before joining; a new player sees only the code box", async ({
+  browser,
+}) => {
+  const host = await newPlayer(browser);
+  const code = await createRoom(host, "Оля");
+
+  const newcomer = await newPlayer(browser);
+  await newcomer.goto("/uk/");
+  await expect(newcomer.getByLabel(uk["platform.play.code"])).toBeVisible();
+  await expect(newcomer.getByLabel(uk["platform.play.nickname"])).toHaveCount(0);
+
+  // This browser made a room under "Андрій" before: the home page offers that name for a change.
+  const returning = await newPlayer(browser);
+  await createRoom(returning, "Андрій");
+  await returning.goto("/uk/");
+  const nickname = returning.getByLabel(uk["platform.play.nickname"]);
+  await expect(nickname).toHaveValue("Андрій");
+  await nickname.fill("   ");
+  await returning.getByLabel(uk["platform.play.code"]).fill(code);
+  await returning.getByRole("button", { name: uk["platform.play.join"] }).click();
+  await expect(nickname).toHaveAttribute("aria-invalid", "true");
+  await expect(nickname).toBeFocused();
+  await expect(returning).toHaveURL("/uk/");
+
+  await nickname.fill("Андрій Новий");
+  await returning.getByRole("button", { name: uk["platform.play.join"] }).click();
+  await expect(returning).toHaveURL(`/uk/rooms/${code}`);
+  await expect(memberNames(host)).toHaveText(["Оля", "Андрій Новий"]);
+  await expect(member(returning, "Андрій Новий")).toContainText(uk["platform.room.you"]);
+});
+
 test("the nickname is kept across reloads and shows as text, markup and all", async ({ browser }) => {
   const host = await newPlayer(browser);
   const nickname = '<b>Оля</b> & "Sam"';

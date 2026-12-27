@@ -36,7 +36,7 @@ export const hurtom: GameManifest<Record<string, never>> = {
     hidden: false,
     titleKey: "hurtom.catalog.title",
     descriptionKey: "hurtom.catalog.description",
-    howToPlayKeys: ["hurtom.howTo.goal", "hurtom.howTo.stack", "hurtom.howTo.plates", "hurtom.howTo.fall"],
+    howToPlayKeys: ["hurtom.howTo.goal", "hurtom.howTo.stack", "hurtom.howTo.buttons", "hurtom.howTo.fall"],
     controlsKeys: ["hurtom.controls.move", "hurtom.controls.jump"],
   },
   i18n: {

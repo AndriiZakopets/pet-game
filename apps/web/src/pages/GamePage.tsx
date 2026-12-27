@@ -2,7 +2,7 @@
 // controls, and the way into a room of it: a nickname and "Create room". Every text of the game
 // comes from its manifest's catalogs; the page knows no game by name. A hidden game has a page
 // too, which the home page does not link (ADR-0011).
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { FormattedMessage, useIntl } from "react-intl";
 import { Link, useNavigate, useParams } from "react-router";
@@ -38,6 +38,14 @@ function GameDetails({ game }: { readonly game: GameManifest }) {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<MessageId | null>(null);
   const nicknameRef = useRef<HTMLDivElement>(null);
+  // A room made after the player left the page is not theirs to enter.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   // The tab's title is the game's once its strings are in.
   const platform = useIntl();
@@ -65,6 +73,7 @@ function GameDetails({ game }: { readonly game: GameManifest }) {
     if (!takeNickname()) return;
     setCreating(true);
     const result = await createRoom(game.id);
+    if (!mounted.current) return;
     setCreating(false);
     if (result.ok) await navigate(`/${locale}/rooms/${result.code}`);
     else setCreateError(CREATE_ERRORS[result.reason]);
@@ -79,11 +88,22 @@ function GameDetails({ game }: { readonly game: GameManifest }) {
       </p>
       {text.status === "ready" ? (
         <GameInfo game={game} format={text.format} />
-      ) : text.status === "failed" ? (
-        <p role="alert" className="form-error">
-          <FormattedMessage id="platform.game.loadFailed" />
-        </p>
-      ) : null}
+      ) : (
+        <>
+          <h1>
+            <FormattedMessage id="platform.game.heading" />
+          </h1>
+          {text.status === "failed" ? (
+            <p role="alert" className="form-error">
+              <FormattedMessage id="platform.game.loadFailed" />
+            </p>
+          ) : (
+            <p role="status">
+              <FormattedMessage id="platform.game.loading" />
+            </p>
+          )}
+        </>
+      )}
       <section className="play" aria-labelledby="play-heading">
         <h2 id="play-heading">
           <FormattedMessage id="platform.play.heading" />
