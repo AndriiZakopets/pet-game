@@ -81,7 +81,7 @@ test("two players finish a level, see and hear the results, and the host plays a
 
   for (const page of [host, guest]) {
     // Announced in the live region, and focus moved from the game to the results' heading.
-    await expect(announcement(page)).toHaveText(/^Рівень пройдено за \d+:\d\d,\d\.$/);
+    await expect(announcement(page)).toHaveText(/^Раунд завершено за \d+:\d\d,\d\.$/);
     await expect(page.getByRole("heading", { name: uk["platform.results.heading"] })).toBeFocused();
     await expect(results(page)).toContainText(/Час: \d+:\d\d,\d/);
     const rows = results(page).getByRole("row");

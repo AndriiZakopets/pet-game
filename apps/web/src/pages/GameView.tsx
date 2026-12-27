@@ -21,7 +21,7 @@ import { type ShownResult, formatDuration, joinedAfterFinish, needsPlayers, show
 import { nicknameInSeat } from "../room/seats.ts";
 import type { RealtimeWelcome } from "../room/state.ts";
 
-/** A restart that gets no answer and no new round within this long lets the host press again. */
+/** A restart that gets no answer and no new round within this long fails: the host may press again. */
 const RESTART_WAIT_MS = 5_000;
 
 type Loaded =
@@ -143,6 +143,7 @@ export function GameView(props: GameViewProps) {
           seat={seat}
           valueLabel={texts?.resultValue ?? null}
           isHost={props.isHost}
+          connected={connected}
           error={props.error}
           onRestart={props.onRestart}
           sectionRef={results}
@@ -179,25 +180,33 @@ function Results(props: {
   readonly seat: number | null;
   readonly valueLabel: string | null;
   readonly isHost: boolean;
+  /** False while the control channel reconnects: "Play again" waits for it. */
+  readonly connected: boolean;
   readonly error: ErrorReason | null;
   readonly onRestart: () => void;
   readonly sectionRef: RefObject<HTMLElement | null>;
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
 }) {
-  const { result, time, seat, valueLabel, isHost, error, onRestart } = props;
-  // One restart at a time: a second press waits for the answer, the new round or RESTART_WAIT_MS.
+  const { result, time, seat, valueLabel, isHost, connected, error, onRestart } = props;
+  // One restart at a time: a second press waits for the answer, the new round or RESTART_WAIT_MS,
+  // after which the restart counts as failed.
   const [pending, setPending] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
   useEffect(() => {
     if (error !== null) setPending(false);
   }, [error]);
   useEffect(() => {
     if (!pending) return undefined;
-    const timer = setTimeout(() => setPending(false), RESTART_WAIT_MS);
+    const timer = setTimeout(() => {
+      setPending(false);
+      setTimedOut(true);
+    }, RESTART_WAIT_MS);
     return () => clearTimeout(timer);
   }, [pending]);
   const press = () => {
-    if (pending) return;
+    if (pending || !connected) return;
     setPending(true);
+    setTimedOut(false);
     onRestart();
   };
   return (
@@ -238,17 +247,19 @@ function Results(props: {
         </p>
       )}
       {isHost ? (
-        <Button className="button primary" onPress={press}>
-          <FormattedMessage id="platform.results.playAgain" />
-        </Button>
+        <>
+          <Button className="button primary" isDisabled={!connected} onPress={press}>
+            <FormattedMessage id="platform.results.playAgain" />
+          </Button>
+          <p role="alert" className="form-error">
+            {(error !== null || timedOut) && <FormattedMessage id="platform.results.restartFailed" />}
+          </p>
+        </>
       ) : (
         <p>
           <FormattedMessage id="platform.results.waitForHost" />
         </p>
       )}
-      <p role="alert" className="form-error">
-        {error !== null && <FormattedMessage id="platform.results.restartFailed" />}
-      </p>
     </section>
   );
 }

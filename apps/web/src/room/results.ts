@@ -13,8 +13,9 @@ export interface ShownResult {
 /**
  * The result the page shows after the game client reported `reported`. A round's result does not
  * change once shown: the first one the page sees stays, with its nicknames, while a seat vacated
- * afterwards drops out of the game's own (its completing tick's result is the round's). `null` once
- * the round starts over.
+ * afterwards drops out of the game's own (its completing tick's result is the round's). A result
+ * with another time is another round (the page missed a whole one in between): it replaces the
+ * shown one. `null` once the round starts over.
  */
 export function shownResult(
   shown: ShownResult | null,
@@ -22,7 +23,7 @@ export function shownResult(
   members: readonly MemberView[],
 ): ShownResult | null {
   if (reported === null) return null;
-  if (shown !== null) return shown;
+  if (shown !== null && shown.timeMs === reported.timeMs) return shown;
   return {
     timeMs: reported.timeMs,
     players: reported.players.map((p) => ({ ...p, nickname: nicknameInSeat(members, p.seat) })),

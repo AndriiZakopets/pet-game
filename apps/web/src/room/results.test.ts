@@ -33,6 +33,15 @@ describe("shownResult", () => {
     expect(shownResult(shown, { ...finished, players: [{ seat: 0, value: 0 }] }, [OLYA])).toBe(shown);
   });
 
+  it("shows the next round's result when the page missed the restart in between (another time)", () => {
+    const shown = shownResult(null, finished, [OLYA, ANDRII]);
+    const next = { timeMs: 9_000, players: [{ seat: 0, value: 1 }] };
+    expect(shownResult(shown, next, [OLYA])).toEqual({
+      timeMs: 9_000,
+      players: [{ seat: 0, nickname: "Оля", value: 1 }],
+    });
+  });
+
   it("clears once the round starts over, and shows nothing while it is played", () => {
     const shown = shownResult(null, finished, [OLYA, ANDRII]);
     expect(shownResult(shown, null, [OLYA, ANDRII])).toBeNull();
