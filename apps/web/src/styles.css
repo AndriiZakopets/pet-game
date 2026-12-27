@@ -316,12 +316,16 @@ a {
   border: 0;
 }
 
-/* The game frame: the canvas keeps the game's aspect ratio and fits the column. */
+/* The game frame: the canvas keeps the game's aspect ratio (a game client sets --game-aspect) and
+   fits the column and the window's height, leaving room for the controls line below it, so the
+   whole field shows on a laptop. */
 .game-canvas {
   display: block;
-  width: 100%;
+  width: min(100%, calc((100dvh - 6rem) * var(--game-aspect, 960 / 400)));
   height: auto;
+  margin-inline: auto;
   aspect-ratio: 960 / 400;
+  scroll-margin-block: 0.5rem;
   border: 1px solid var(--border, #64748b);
   border-radius: 4px;
 }

@@ -58,6 +58,7 @@ export function GameView(props: GameViewProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const results = useRef<HTMLElement>(null);
+  const help = useRef<HTMLParagraphElement>(null);
   const focused = useRef(false);
   const helpId = useId();
   const roster = useRef(members);
@@ -90,9 +91,13 @@ export function GameView(props: GameViewProps) {
     };
     const game = loaded.client.mount(surface, link, setStatus, setReported);
     // The game takes focus once, when it first appears; a later remount leaves focus alone.
+    // The page scrolls the least that shows the whole field and the controls line under it (the
+    // stylesheet keeps the two within the window's height).
     if (!focused.current) {
       focused.current = true;
-      surface.focus();
+      surface.focus({ preventScroll: true });
+      surface.scrollIntoView({ block: "nearest" });
+      help.current?.scrollIntoView({ block: "nearest" });
     }
     return () => game.stop();
   }, [loaded, seat, welcome, connection]);
@@ -161,7 +166,7 @@ export function GameView(props: GameViewProps) {
             aria-describedby={helpId}
             data-status={game}
           />
-          <p id={helpId}>
+          <p id={helpId} ref={help}>
             {texts.help} <FormattedMessage id="platform.game.focusHint" />
           </p>
         </>
