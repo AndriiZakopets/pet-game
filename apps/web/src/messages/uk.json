@@ -82,5 +82,15 @@
   "platform.results.playAgain": "Грати знову",
   "platform.results.waitForHost": "Чекаємо, доки хост почне знову.",
   "platform.results.joinedAfter": "Ви приєдналися, коли раунд уже завершився: ви граєте з наступного, щойно хост почне знову.",
-  "platform.results.restartFailed": "Не вдалося почати знову. Спробуйте ще раз."
+  "platform.results.restartFailed": "Не вдалося почати знову. Спробуйте ще раз.",
+  "platform.menu.open": "Меню",
+  "platform.menu.title": "Меню гри",
+  "platform.menu.resume": "Повернутися до гри",
+  "platform.menu.restart": "Почати рівень спочатку",
+  "platform.menu.leave": "Вийти з кімнати",
+  "platform.menu.players": "Гравці",
+  "platform.menu.controls": "Керування",
+  "platform.menu.menuKey": "Меню: клавіша Esc.",
+  "platform.menu.keepsRunning": "Гра триває для інших гравців, поки меню відкрите.",
+  "platform.menu.restartFailed": "Не вдалося почати рівень спочатку. Спробуйте ще раз."
 }

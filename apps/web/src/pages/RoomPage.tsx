@@ -112,6 +112,10 @@ function Lobby({ code, locale }: { readonly code: RoomCode; readonly locale: str
                 connected={state.phase === "joined"}
                 error={state.phase === "joined" ? state.error : null}
                 locale={locale}
+                onLeave={() => {
+                  leave();
+                  void navigate(`/${locale}/games/${room.gameId}`);
+                }}
               />
             )}
           <Invite code={code} locale={locale} />
@@ -259,6 +263,7 @@ function InGame(props: {
   readonly connected: boolean;
   readonly error: ErrorReason | null;
   readonly locale: string;
+  readonly onLeave: () => void;
 }) {
   const { room, you, welcome, connection, connected, error, locale } = props;
   const seat = room.members.find((m) => m.playerId === you)?.seat ?? null;
@@ -272,8 +277,11 @@ function InGame(props: {
       connected={connected}
       locale={locale}
       isHost={room.hostId === you}
+      hostId={room.hostId}
+      you={you}
       error={error}
       onRestart={() => connection.restartGame()}
+      onLeave={props.onLeave}
       minPlayers={gameById(room.gameId)?.players.min ?? 1}
     />
   );

@@ -8,18 +8,23 @@
 // A finished round shows its results above the game (#301): announced in a live region, with focus
 // moved to them from the game, "Play again" for the host and "waiting for the host" for the others,
 // and back to the game once the host plays again. The room stays In game meanwhile (#300).
+//
+// The in-game menu (#262, `GameMenu.tsx`) opens from its button or with Esc anywhere in the frame;
+// it pauses nothing, and the game lets go of the keys held when the field loses focus.
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { FormattedMessage } from "react-intl";
 import type { RoundResult } from "@pet-game/game-contract";
 import type { ErrorReason, MemberView } from "@pet-game/room-protocol";
 import type { GameClientStatus, RealtimeGameClient, RealtimeLink } from "@pet-game/sync-realtime/client";
-import { realtimeClientLoader } from "../games.ts";
 import type { RoomConnection } from "../room/connection.ts";
+import { gameById, realtimeClientLoader } from "../games.ts";
 import { gameStatusMessage, shownStatus } from "../room/game-status.ts";
+import { isMenuKey, playerRows } from "../room/menu.ts";
 import { type ShownResult, formatDuration, joinedAfterFinish, needsPlayers, shownResult } from "../room/results.ts";
 import { nicknameInSeat } from "../room/seats.ts";
 import type { RealtimeWelcome } from "../room/state.ts";
+import { GameMenu, MenuButton } from "./GameMenu.tsx";
 
 /** A restart that gets no answer and no new round within this long fails: the host may press again. */
 const RESTART_WAIT_MS = 5_000;
@@ -39,12 +44,17 @@ export interface GameViewProps {
   /** False while the control channel reconnects: the game shows as frozen. */
   readonly connected: boolean;
   readonly locale: string;
-  /** Whether this player is the room's host: the one who plays again. */
+  /** Whether this player is the room's host: the one who plays again and restarts the level. */
   readonly isHost: boolean;
+  /** The room's host and this player, by id: the menu's player list tags them. */
+  readonly hostId: string | null;
+  readonly you: string | null;
   /** The server's answer to the player's last request (a refused restart); `null` for none. */
   readonly error: ErrorReason | null;
   /** The host's "Play again": the room protocol's `restart`. */
   readonly onRestart: () => void;
+  /** The menu's "Leave the room": leaves the room and goes back to the game's page. */
+  readonly onLeave: () => void;
   /** The game's minimum of players: fewer seated cannot finish it (the manifest's `players.min`). */
   readonly minPlayers: number;
 }
@@ -55,6 +65,9 @@ export function GameView(props: GameViewProps) {
   const [status, setStatus] = useState<GameClientStatus>("syncing");
   const [reported, setReported] = useState<RoundResult | null>(null);
   const [result, setResult] = useState<ShownResult | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [restartAsked, setRestartAsked] = useState(false);
+  const frame = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const results = useRef<HTMLElement>(null);
@@ -63,6 +76,19 @@ export function GameView(props: GameViewProps) {
   const helpId = useId();
   const roster = useRef(members);
   roster.current = members;
+
+  // Esc anywhere in the frame opens the menu; once open, the dialog closes itself on Esc.
+  useEffect(() => {
+    const section = frame.current;
+    if (section === null) return () => {};
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isMenuKey(event)) return;
+      event.preventDefault();
+      setMenuOpen(true);
+    };
+    section.addEventListener("keydown", onKeyDown);
+    return () => section.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     const load = realtimeClientLoader(gameId);
@@ -125,13 +151,37 @@ export function GameView(props: GameViewProps) {
   const message = gameStatusMessage(loaded.phase === "ready" ? game : loaded.phase);
   const texts = loaded.phase === "ready" ? loaded.client.texts(locale) : null;
   const time = result === null ? null : formatDuration(result.timeMs, locale);
+  const client = loaded.phase === "ready" ? loaded.client : null;
+  const players = playerRows(members, props.hostId, props.you, (taken) => client?.seatColour?.(taken) ?? null);
   return (
-    <section className="game" aria-labelledby="game-heading">
+    <section ref={frame} className="game" aria-labelledby="game-heading">
       <h2 id="game-heading">
         <FormattedMessage id="platform.game.heading" />
       </h2>
+      <div className="game-bar">
+        <MenuButton onPress={() => setMenuOpen(true)} />
+      </div>
+      <GameMenu
+        isOpen={menuOpen}
+        onOpenChange={setMenuOpen}
+        game={gameById(gameId)}
+        players={players}
+        isHost={props.isHost}
+        connected={connected}
+        onRestart={() => {
+          setRestartAsked(true);
+          props.onRestart();
+        }}
+        onLeave={props.onLeave}
+      />
       <p role="status" className="room-status">
         {message !== null && <FormattedMessage id={message} />}
+      </p>
+      {/* A restart from the menu the server refused; the results show their own when they are up. */}
+      <p role="alert" className="form-error">
+        {restartAsked && props.error !== null && result === null && (
+          <FormattedMessage id="platform.menu.restartFailed" />
+        )}
       </p>
       {/* Mounted before the round ends, empty, so screen readers know the region before it speaks. */}
       <p role="status" className="visually-hidden" data-testid="results-announcement">

@@ -82,5 +82,15 @@
   "platform.results.playAgain": "Play again",
   "platform.results.waitForHost": "Waiting for the host to play again.",
   "platform.results.joinedAfter": "You joined after the round ended: you play from the next one, as soon as the host plays again.",
-  "platform.results.restartFailed": "Could not start again. Try again."
+  "platform.results.restartFailed": "Could not start again. Try again.",
+  "platform.menu.open": "Menu",
+  "platform.menu.title": "Game menu",
+  "platform.menu.resume": "Resume",
+  "platform.menu.restart": "Restart the level",
+  "platform.menu.leave": "Leave the room",
+  "platform.menu.players": "Players",
+  "platform.menu.controls": "Controls",
+  "platform.menu.menuKey": "Menu: the Esc key.",
+  "platform.menu.keepsRunning": "The game goes on for the other players while the menu is open.",
+  "platform.menu.restartFailed": "Could not restart the level. Try again."
 }
