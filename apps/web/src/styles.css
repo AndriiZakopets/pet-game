@@ -318,10 +318,10 @@ a {
 
 /* The game frame: the canvas keeps the game's aspect ratio (a game client sets --game-aspect) and
    fits the column and the window's height, leaving room for the controls line below it, so the
-   whole field shows on a laptop. */
+   whole field shows on a laptop; it never gets narrower than 20rem (or the column). */
 .game-canvas {
   display: block;
-  width: min(100%, calc((100dvh - 6rem) * var(--game-aspect, 960 / 400)));
+  width: min(100%, max(20rem, calc((100dvh - 9rem) * var(--game-aspect, 960 / 400))));
   height: auto;
   margin-inline: auto;
   aspect-ratio: 960 / 400;

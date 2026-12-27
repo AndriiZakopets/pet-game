@@ -91,13 +91,14 @@ export function GameView(props: GameViewProps) {
     };
     const game = loaded.client.mount(surface, link, setStatus, setReported);
     // The game takes focus once, when it first appears; a later remount leaves focus alone.
-    // The page scrolls the least that shows the whole field and the controls line under it (the
-    // stylesheet keeps the two within the window's height).
+    // The page scrolls the least that shows the controls line under the field, then the field
+    // itself, which wins when the window is too short for both (the stylesheet sizes the field to
+    // leave room for the line).
     if (!focused.current) {
       focused.current = true;
       surface.focus({ preventScroll: true });
-      surface.scrollIntoView({ block: "nearest" });
       help.current?.scrollIntoView({ block: "nearest" });
+      surface.scrollIntoView({ block: "nearest" });
     }
     return () => game.stop();
   }, [loaded, seat, welcome, connection]);

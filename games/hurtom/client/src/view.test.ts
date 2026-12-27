@@ -128,8 +128,8 @@ describe("sceneOf", () => {
     ]);
     // Each gate's whole frame stays in the scene, so an open gate still shows where it stands.
     expect(closed.gates).toEqual([
-      { frame: { x: 592, y: 0, w: 16, h: 272 }, solid: { x: 592, y: 0, w: 16, h: 272 }, opening: false },
-      { frame: { x: 336, y: 0, w: 16, h: 200 }, solid: { x: 336, y: 0, w: 16, h: 200 }, opening: false },
+      { frame: { x: 592, y: 0, w: 16, h: 272 }, solid: { x: 592, y: 0, w: 16, h: 272 } },
+      { frame: { x: 336, y: 0, w: 16, h: 200 }, solid: { x: 336, y: 0, w: 16, h: 200 } },
     ]);
     expect(closed.buttons).toEqual([]);
     const open = { ...state, objects: [1, TICK_TUNING.gateTicks, 1, TICK_TUNING.gateTicks >> 1] };
@@ -140,8 +140,8 @@ describe("sceneOf", () => {
       { x: 260, y: 270, w: 24, h: 2, on: true },
     ]);
     expect(scene.gates).toEqual([
-      { frame: { x: 592, y: 0, w: 16, h: 272 }, solid: null, opening: true },
-      { frame: { x: 336, y: 0, w: 16, h: 200 }, solid: { x: 336, y: 0, w: 16, h: 100 }, opening: true },
+      { frame: { x: 592, y: 0, w: 16, h: 272 }, solid: null },
+      { frame: { x: 336, y: 0, w: 16, h: 200 }, solid: { x: 336, y: 0, w: 16, h: 100 } },
     ]);
   });
 

@@ -78,14 +78,12 @@ export interface Point {
   readonly y: number;
 }
 
-/** A gate: where it stands closed, its solid part now, and whether something holds it open. */
+/** A gate: where it stands closed and its solid part now. */
 export interface SceneGate {
   /** The gate's whole box, drawn as a frame so an open gate still shows where it stands. */
   readonly frame: Rect;
   /** The part that is solid now, or null while the gate is fully open. */
   readonly solid: Rect | null;
-  /** True while any plate or button that opens it is on (the gate opens, or stays open). */
-  readonly opening: boolean;
 }
 
 /**
@@ -182,8 +180,7 @@ export function sceneOf(level: Level, previous: HurtomState, current: HurtomStat
     gates: objects.flatMap(({ object, value }) => {
       if (object.kind !== "gate") return [];
       const box = gateBox(object, value, TICK_TUNING.gateTicks);
-      const opening = object.sources.some((i) => current.objects[i] === 1);
-      return [{ frame: rect(object.box), solid: box === undefined ? null : rect(box), opening }];
+      return [{ frame: rect(object.box), solid: box === undefined ? null : rect(box) }];
     }),
     links: objects.flatMap(({ object, value }) => {
       if (object.kind === "gate") return [];
