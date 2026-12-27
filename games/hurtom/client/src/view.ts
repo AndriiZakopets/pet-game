@@ -25,8 +25,9 @@ import en from "@pet-game/hurtom-manifest/messages/en.json" with { type: "json" 
 import uk from "@pet-game/hurtom-manifest/messages/uk.json" with { type: "json" };
 
 /**
- * `KeyboardEvent.code`, so the keys sit in the same place on every layout (Ukrainian too). The full
- * layout, with remapping, is #261's; these are the four inputs the game has.
+ * `KeyboardEvent.code`, so the keys sit in the same place on every layout (Ukrainian too). Remapping and
+ * the gamepad are #76's; these are the four inputs the game has, and Esc, which opens the shell's menu,
+ * is none of them.
  */
 const KEYS: Readonly<Record<string, number>> = {
   ArrowLeft: INPUT.left,
@@ -232,6 +233,11 @@ export function roundResultOf(state: HurtomState): RoundResult | null {
 
 /** One colour per seat; the seat number is drawn too, so colour is never the only cue. */
 export const SEAT_COLOURS = ["#c2410c", "#1d4ed8", "#15803d", "#7e22ce", "#b91c1c", "#0e7490", "#a16207", "#be185d"];
+
+/** The colour of the body in `seat`: what the shell's player list shows beside the nickname (#262). */
+export function seatColour(seat: number): string | null {
+  return SEAT_COLOURS[seat] ?? null;
+}
 
 /** The widest a nickname above a body may be, in pixels: four bodies. */
 export const LABEL_MAX_WIDTH = 96;
