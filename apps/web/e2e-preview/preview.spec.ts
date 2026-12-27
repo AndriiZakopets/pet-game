@@ -17,6 +17,8 @@ test("the preview serves its headers, breaks no CSP rule, and two players meet i
   expect(response?.headers()["content-security-policy"]).toContain("connect-src");
   expect(response?.headers()["strict-transport-security"]).toBeDefined();
 
+  // `probe-event` is hidden from the home page; its own page makes the room.
+  await host.goto("/uk/games/probe-event");
   await host.getByLabel(uk["platform.play.nickname"]).fill("Оля");
   await host.getByRole("button", { name: uk["platform.play.create"] }).click();
   await expect(host).toHaveURL(/\/uk\/rooms\/[23456789A-HJKMNP-Z]{6}$/);

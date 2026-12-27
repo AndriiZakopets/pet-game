@@ -1,7 +1,9 @@
 // Rooms on the standard pool in real browsers (#138): create a room, join it by code and by
 // invite link from other browser contexts (one context per player, each with its own browser
 // identity), the lobby's member list and announcements, a language switch that keeps the room,
-// keyboard-only use, and axe at WCAG 2.2 AA on the new pages.
+// keyboard-only use, and axe at WCAG 2.2 AA on the new pages. Rooms are made on a game's own
+// page (`/<locale>/games/<id>`, #259); `probe-event` is hidden from the home page, so these tests
+// open its page directly. The catalog's way in is `catalog.spec.ts`.
 import { AxeBuilder } from "@axe-core/playwright";
 import { type Browser, type BrowserContext, type Locator, type Page, expect, test } from "@playwright/test";
 import en from "../src/messages/en.json" with { type: "json" };
@@ -33,7 +35,7 @@ test.afterEach(async () => {
 
 async function createRoom(page: Page, nickname: string, locale: Locale = "uk"): Promise<string> {
   const m = MESSAGES[locale];
-  await page.goto(`/${locale}/`);
+  await page.goto(`/${locale}/games/probe-event`);
   await page.getByLabel(m["platform.play.nickname"]).fill(nickname);
   await page.getByRole("button", { name: m["platform.play.create"] }).click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/rooms/[23456789A-HJKMNP-Z]{6}$`));
@@ -68,9 +70,12 @@ test("one player creates a room, others join by code and by invite link, and eve
   // Join by code, typed in lower case with a hyphen.
   const guest = await newPlayer(browser);
   await guest.goto("/uk/");
-  await guest.getByLabel(uk["platform.play.nickname"]).fill("Андрій");
   await guest.getByLabel(uk["platform.play.code"]).fill(`${code.slice(0, 3)}-${code.slice(3)}`.toLowerCase());
   await guest.getByRole("button", { name: uk["platform.play.join"] }).click();
+  // A browser with no nickname is asked for one first, then enters the room.
+  await expect(guest).toHaveURL(`/uk/join/${code}`);
+  await guest.getByLabel(uk["platform.play.nickname"]).fill("Андрій");
+  await guest.getByRole("button", { name: uk["platform.join.submit"] }).click();
   await expect(guest).toHaveURL(`/uk/rooms/${code}`);
   await expect(memberNames(guest)).toHaveText(["Оля", "Андрій"]);
   await expect(memberNames(host)).toHaveText(["Оля", "Андрій"]);
@@ -150,7 +155,6 @@ test("an unknown code says so in an alert with a way home; a malformed code is c
   page,
 }) => {
   await page.goto("/en/");
-  await page.getByLabel(en["platform.play.nickname"]).fill("Sam");
   const codeField = page.getByLabel(en["platform.play.code"]);
   await codeField.fill("abc");
   await page.getByRole("button", { name: en["platform.play.join"] }).click();
@@ -161,6 +165,9 @@ test("an unknown code says so in an alert with a way home; a malformed code is c
 
   await codeField.fill("ZZZ-ZZZ");
   await page.getByRole("button", { name: en["platform.play.join"] }).click();
+  await expect(page).toHaveURL("/en/join/ZZZZZZ");
+  await page.getByLabel(en["platform.play.nickname"]).fill("Sam");
+  await page.getByRole("button", { name: en["platform.join.submit"] }).click();
   await expect(page).toHaveURL("/en/rooms/ZZZZZZ");
   await expect(page.getByRole("alert")).toHaveText(en["platform.room.notFound"]);
   await page.getByRole("link", { name: en["platform.notFound.home"] }).click();
@@ -168,14 +175,45 @@ test("an unknown code says so in an alert with a way home; a malformed code is c
 });
 
 test("create needs a valid nickname", async ({ page }) => {
-  await page.goto("/en/");
+  await page.goto("/en/games/probe-event");
   const nickname = page.getByLabel(en["platform.play.nickname"]);
   await nickname.fill("   ");
   await page.getByRole("button", { name: en["platform.play.create"] }).click();
   await expect(nickname).toHaveAttribute("aria-invalid", "true");
   await expect(nickname).toBeFocused();
   await expect(page.getByText(pattern(en["platform.play.nicknameInvalid"]))).toBeVisible();
-  await expect(page).toHaveURL("/en/");
+  await expect(page).toHaveURL("/en/games/probe-event");
+});
+
+test("a returning player can rename on the home page before joining; a new player sees only the code box", async ({
+  browser,
+}) => {
+  const host = await newPlayer(browser);
+  const code = await createRoom(host, "Оля");
+
+  const newcomer = await newPlayer(browser);
+  await newcomer.goto("/uk/");
+  await expect(newcomer.getByLabel(uk["platform.play.code"])).toBeVisible();
+  await expect(newcomer.getByLabel(uk["platform.play.nickname"])).toHaveCount(0);
+
+  // This browser made a room under "Андрій" before: the home page offers that name for a change.
+  const returning = await newPlayer(browser);
+  await createRoom(returning, "Андрій");
+  await returning.goto("/uk/");
+  const nickname = returning.getByLabel(uk["platform.play.nickname"]);
+  await expect(nickname).toHaveValue("Андрій");
+  await nickname.fill("   ");
+  await returning.getByLabel(uk["platform.play.code"]).fill(code);
+  await returning.getByRole("button", { name: uk["platform.play.join"] }).click();
+  await expect(nickname).toHaveAttribute("aria-invalid", "true");
+  await expect(nickname).toBeFocused();
+  await expect(returning).toHaveURL("/uk/");
+
+  await nickname.fill("Андрій Новий");
+  await returning.getByRole("button", { name: uk["platform.play.join"] }).click();
+  await expect(returning).toHaveURL(`/uk/rooms/${code}`);
+  await expect(memberNames(host)).toHaveText(["Оля", "Андрій Новий"]);
+  await expect(member(returning, "Андрій Новий")).toContainText(uk["platform.room.you"]);
 });
 
 test("the nickname is kept across reloads and shows as text, markup and all", async ({ browser }) => {
@@ -185,8 +223,8 @@ test("the nickname is kept across reloads and shows as text, markup and all", as
   await expect(memberNames(host)).toHaveText([nickname]);
   await expect(host.locator(".member-list b")).toHaveCount(0);
 
-  // The browser keeps it: the home page asks no new name, the field shows the kept one.
-  await host.goto("/uk/");
+  // The browser keeps it: the game's page asks no new name, the field shows the kept one.
+  await host.goto("/uk/games/probe-event");
   await host.reload();
   await expect(host.getByLabel(uk["platform.play.nickname"])).toHaveValue(nickname);
 });
@@ -215,9 +253,10 @@ async function tabTo(page: Page, target: Locator) {
 
 test("create and join work keyboard-only with a visible focus indicator", async ({ browser }) => {
   const host = await newPlayer(browser);
-  await host.goto("/uk/");
+  await host.goto("/uk/games/probe-event");
   await expect(host.getByLabel(uk["platform.play.nickname"])).toBeVisible();
   await host.keyboard.press("Tab"); // the language switch
+  await host.keyboard.press("Tab"); // the way back to the home page
   await host.keyboard.press("Tab");
   await expect(host.getByLabel(uk["platform.play.nickname"])).toBeFocused();
   await expectVisibleFocus(host);
@@ -232,14 +271,15 @@ test("create and join work keyboard-only with a visible focus indicator", async 
 
   const guest = await newPlayer(browser);
   await guest.goto("/uk/");
-  await guest.keyboard.press("Tab");
-  await guest.keyboard.press("Tab");
-  await guest.keyboard.type("Андрій");
-  await guest.keyboard.press("Tab"); // create
+  await guest.keyboard.press("Tab"); // the language switch
+  await guest.keyboard.press("Tab"); // the game's link
   await guest.keyboard.press("Tab"); // the code field
   await expect(guest.getByLabel(uk["platform.play.code"])).toBeFocused();
   await expectVisibleFocus(guest);
   await guest.keyboard.type(code.toLowerCase());
+  await guest.keyboard.press("Enter");
+  await expect(guest).toHaveURL(`/uk/join/${code}`);
+  await guest.getByLabel(uk["platform.play.nickname"]).fill("Андрій");
   await guest.keyboard.press("Enter");
   await expect(guest).toHaveURL(`/uk/rooms/${code}`);
   await expect(memberNames(guest)).toHaveText(["Оля", "Андрій"]);
@@ -271,10 +311,16 @@ test.describe("axe finds no WCAG 2.2 AA violations on the room pages", () => {
     }
   }
 
-  test("home page with field errors", async ({ page }) => {
+  test("home page with a field error", async ({ page }) => {
     await page.goto("/uk/");
     await page.locator("input[name=code]").fill("abc");
     await page.locator("form.join-form button[type=submit]").click();
+    await expect(page.locator("input[name=code]")).toHaveAttribute("aria-invalid", "true");
+    expect((await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze()).violations).toEqual([]);
+  });
+
+  test("a game's page with a field error", async ({ page }) => {
+    await page.goto("/uk/games/probe-event");
     await page.locator(".play > .actions button").click();
     await expect(page.locator("input[name=nickname]")).toHaveAttribute("aria-invalid", "true");
     expect((await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze()).violations).toEqual([]);

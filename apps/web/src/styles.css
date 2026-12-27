@@ -150,6 +150,39 @@ a {
   outline-color: var(--selected-text);
 }
 
+/* The catalog on the home page and a game's page. */
+.catalog {
+  margin-top: 2rem;
+}
+
+.game-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.game-card {
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.game-card h3,
+.game-card p {
+  margin: 0 0 0.5rem;
+}
+
+.game-card :last-child {
+  margin-bottom: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
 /* Room flows: home page actions, the invite page and the lobby. */
 .play,
 .invite,

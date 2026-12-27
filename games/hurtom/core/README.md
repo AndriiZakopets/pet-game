@@ -122,7 +122,7 @@ A **golden replay** is a replay file plus `name` and `expected`: the state hash 
 
 ### Add a replay from a local game as a golden
 
-1. Play the situation you want to keep in a local game (`pnpm dev`, then create a room with `?game=hurtom`). Dumping a local room's inputs as a `ReplayData` file is [#306](https://github.com/AndriiZakopets/pet-game/issues/306); until then, write the file by hand or with a script (`record.ts scripted` shows how).
+1. Play the situation you want to keep in a local game (`pnpm dev`, then open Hurtom on the home page and create a room). Dumping a local room's inputs as a `ReplayData` file is [#306](https://github.com/AndriiZakopets/pet-game/issues/306); until then, write the file by hand or with a script (`record.ts scripted` shows how).
 2. Turn it into a golden: `node games/hurtom/core/replays/record.ts add <replay.json> "<name>"`. It plays the replay on Node and writes `replays/<name as a slug>.json` with the hashes.
 3. `pnpm format`, then run `pnpm --filter @pet-game/hurtom-core test` and `pnpm --filter @pet-game/hurtom-core e2e` and commit the file.
 

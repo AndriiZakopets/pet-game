@@ -1,10 +1,10 @@
 /**
  * Hurtom's manifest (ADR-0007 → `games/<id>/manifest`; the game is Гуртом / Hurtom, id `hurtom`,
  * #61): what the web shell and the standard room server know about the game without loading its
- * simulation. Hidden from the catalog until the owner releases it (#82): hidden means not listed,
- * so `?game=hurtom` reaches it wherever the build runs, as `?game=probe-realtime` does (a local
- * stack, staging, and production after the next Release PR). Schemas use `zod/mini`, so the shell
- * stays small.
+ * simulation. Listed on the home page from the MVP demo on (#259); it was hidden while it was built
+ * (#82), so the owner's merge of the Release PR is what puts it in production. `?game=hurtom`
+ * still reaches it, as `?game=probe-realtime` reaches that hidden game. Schemas use `zod/mini`, so
+ * the shell stays small.
  */
 import type { GameManifest, GameSettings, MessageCatalog } from "@pet-game/game-contract";
 import * as z from "zod/mini";
@@ -32,7 +32,13 @@ export const hurtom: GameManifest<Record<string, never>> = {
   // No control messages yet: the host's `restart` is #301's.
   messages: z.never(),
   hosting: { pool: "realtime" },
-  catalog: { hidden: true, titleKey: "hurtom.catalog.title", descriptionKey: "hurtom.catalog.description" },
+  catalog: {
+    hidden: false,
+    titleKey: "hurtom.catalog.title",
+    descriptionKey: "hurtom.catalog.description",
+    howToPlayKeys: ["hurtom.howTo.goal", "hurtom.howTo.stack", "hurtom.howTo.buttons", "hurtom.howTo.fall"],
+    controlsKeys: ["hurtom.controls.move", "hurtom.controls.jump"],
+  },
   i18n: {
     namespace: "hurtom",
     catalogs: {

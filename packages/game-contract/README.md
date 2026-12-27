@@ -8,7 +8,7 @@ A game is four packages, `games/<id>/{core,manifest,definition,client}`, and may
 
 | Type | Package | What it holds | Imported by |
 |---|---|---|---|
-| `GameManifest` | `games/<id>/manifest` | `id`; `versions` (`simVersion`, `gameProtocol`, `snapshot`); `players` (`min`, `max`, `seatHoldMs`); `settings` (schema, defaults, the settings section's message keys); `messages` (the schema of the game's control messages); `hosting.pool`; `catalog` (`hidden`, title and description keys); `i18n` (the namespace, which is the id, and one lazy catalog per locale) | the web shell and the standard room server (every manifest), the definition, the client |
+| `GameManifest` | `games/<id>/manifest` | `id`; `versions` (`simVersion`, `gameProtocol`, `snapshot`); `players` (`min`, `max`, `seatHoldMs`); `settings` (schema, defaults, the settings section's message keys); `messages` (the schema of the game's control messages); `hosting.pool`; `catalog` (`hidden`, title and description keys, and the optional `howToPlayKeys` and `controlsKeys` the game's own page lists); `i18n` (the namespace, which is the id, and one lazy catalog per locale) | the web shell and the standard room server (every manifest), the definition, the client |
 | `GameDefinition<S, Sync>` | `games/<id>/definition` | `manifest`; `sync`, the kit's game shape (for the realtime kit `RealtimeGame<S>` from `@pet-game/sync-realtime`), with `isSafePoint`; `snapshot { encode, decode, migrate }` | the room server of the game's pool, the bots, the game's client |
 | `GameClientModule` | `games/<id>/client` | `gameId` and `texts(locale)`; a kit extends it with how the game mounts (`RealtimeGameClient` in `@pet-game/sync-realtime/client`) | the web shell, as a lazy chunk |
 
@@ -44,7 +44,7 @@ describeGameConformance({
 A game with no definition yet calls `describeManifestConformance(manifest)`. The kit fails a game when:
 
 - the manifest: the id is not lowercase letters, digits and `-`; a version is not a whole number of at least 1; `players.min` is below 1 or above `players.max`; the settings defaults fail the schema; the namespace is not the id;
-- the catalogs: the uk and en catalogs differ in IDs; an ID is outside the namespace or has no text; the title, the description or a settings message key is missing in a locale;
+- the catalogs: the uk and en catalogs differ in IDs; an ID is outside the namespace or has no text; the title, the description, a how-to-play, a controls or a settings message key is missing in a locale;
 - the definition: it names another manifest; `sync.simVersion` or `sync.maxPlayers`, where the kit's shape has them, differ from the manifest; `decode(encode(state))` is not the state; `decode` throws on random bytes; `migrate` changes bytes at the current version or accepts a version the game never had; an older snapshot version has no sample or its sample does not migrate to a state;
 - the sync functions: `play` gives a different result for the same input, or changes its input.
 
@@ -61,7 +61,7 @@ Two checks hold the package boundaries ([engineering.md → Package boundaries](
 
 1. **Name and design.** The id is the game's working id (lowercase, `-`), also its message namespace; the design document is `docs/games/<id>/design.md`.
 2. **Core** (`games/<id>/core`): the pure simulation ([engineering.md → Purity rules](../../docs/standards/engineering.md#purity-rules-for-core-paths)); its `SIM_VERSION`.
-3. **Manifest** (`games/<id>/manifest`): export a `GameManifest`. Dependencies: `@pet-game/game-contract` and `zod` only (build schemas with `zod/mini`). Put the catalogs in `src/messages/{uk,en}.json` with the title and description keys (a manifest package with two games, like `games/probe/manifest`, uses one folder per id: `src/messages/<id>/{uk,en}.json`), load them with `() => import("./messages/uk.json", { with: { type: "json" } })`, and export `"./messages/*"` if the client bundles them. Copy `versions.simVersion` from the core.
+3. **Manifest** (`games/<id>/manifest`): export a `GameManifest`. Dependencies: `@pet-game/game-contract` and `zod` only (build schemas with `zod/mini`). Put the catalogs in `src/messages/{uk,en}.json` with the title and description keys, and, for a game the home page lists (`catalog.hidden: false`), the `howToPlayKeys` and `controlsKeys` its own page shows, one short message each (the kit checks the keys it finds exist in both locales but does not require them: a reviewer checks that a listed game has them) (a manifest package with two games, like `games/probe/manifest`, uses one folder per id: `src/messages/<id>/{uk,en}.json`), load them with `() => import("./messages/uk.json", { with: { type: "json" } })`, and export `"./messages/*"` if the client bundles them. Copy `versions.simVersion` from the core.
 4. **Definition** (`games/<id>/definition`): export a `GameDefinition` whose `manifest` is the manifest, whose `sync` is the kit's game shape built from the core and whose `snapshot` is the state codec; `migrate` passes the current version through.
 5. **Client** (`games/<id>/client`): export the kit's client module (`RealtimeGameClient<HTMLCanvasElement>` for the realtime kit); its strings come from the manifest's catalogs. Show each player's nickname over their player: the realtime link's `nicknameOf(seat)` gives it as the member list has it now, and the game draws it as text only (canvas `fillText`, never markup).
 6. **Conformance:** call `describeGameConformance` in the definition's tests, with a `play` that runs the sync functions; run `pnpm --filter @pet-game/<id>-definition test`.
@@ -71,4 +71,4 @@ Two checks hold the package boundaries ([engineering.md → Package boundaries](
    - `apps/room-server-realtime/src/games.ts`: `realtimeEntry(<definition>)` in `REALTIME_GAMES` for a realtime-pool game;
    - each app's `package.json` and `tsconfig.json` references.
 8. **Lint:** add `@pet-game/<id>-*` to the platform and `@pet-game/<id>-core` to the web shell's `no-restricted-imports` groups in `.oxlintrc.json`, and the new packages to the root `tsconfig.json` references.
-9. **Check:** `pnpm verify` (it runs `pnpm boundaries:check`), then `pnpm dev` and create a room of the game with `?game=<id>` while it is hidden.
+9. **Check:** `pnpm verify` (it runs `pnpm boundaries:check`), then `pnpm dev` and open the game's page, `/uk/games/<id>` (or `/uk/?game=<id>`), and create a room there; the home page lists it unless `catalog.hidden` is true.

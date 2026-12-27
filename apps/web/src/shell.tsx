@@ -1,19 +1,20 @@
 // The platform shell: routes, the locale layout and its pages.
 // Routing (React Router in declarative mode; ADR-0024): every page lives under `/:locale/`.
 // A path without a shipped locale redirects to the same path under the picked locale.
-// Pages: home (`/<locale>/`), the invite link (`/<locale>/join/<code>`), the lobby (`/<locale>/rooms/<code>`).
+// Pages: home (`/<locale>/`), a game's page (`/<locale>/games/<id>`), the invite link (`/<locale>/join/<code>`), the lobby (`/<locale>/rooms/<code>`).
 import { useEffect } from "react";
 import { I18nProvider } from "react-aria-components";
 import { FormattedMessage, IntlProvider } from "react-intl";
-import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router";
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router";
 import { MESSAGES } from "./messages.ts";
 import { LanguageSelect } from "./LanguageSelect.tsx";
 import { DEFAULT_LOCALE, isLocale, localizedPath, pickLocale } from "./locales.ts";
+import { GamePage } from "./pages/GamePage.tsx";
 import { HomePage } from "./pages/HomePage.tsx";
 import { JoinPage } from "./pages/JoinPage.tsx";
+import { NotFoundPage } from "./pages/NotFoundPage.tsx";
 import { RoomPage } from "./pages/RoomPage.tsx";
 import { readStoredLocale } from "./storage.ts";
-import { useTitle } from "./title.ts";
 
 /** Sends a path without a shipped locale to the same path under the picked one. */
 function ToLocale() {
@@ -59,29 +60,13 @@ function HtmlLang({ locale }: { readonly locale: string }) {
   return null;
 }
 
-function NotFoundPage() {
-  useTitle("platform.notFound.title");
-  const { locale } = useParams();
-  return (
-    <>
-      <h1>
-        <FormattedMessage id="platform.notFound.title" />
-      </h1>
-      <p>
-        <Link to={`/${locale ?? DEFAULT_LOCALE}/`}>
-          <FormattedMessage id="platform.notFound.home" />
-        </Link>
-      </p>
-    </>
-  );
-}
-
 export function Shell() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/:locale" element={<LocaleLayout />}>
           <Route index element={<HomePage />} />
+          <Route path="games/:gameId" element={<GamePage />} />
           <Route path="join/:code" element={<JoinPage />} />
           <Route path="rooms/:code" element={<RoomPage />} />
           <Route path="*" element={<NotFoundPage />} />

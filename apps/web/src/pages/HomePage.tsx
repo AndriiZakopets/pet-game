@@ -1,71 +1,91 @@
-// The home page (GLOSSARY → home page): for now the site's title and the way into a room —
-// a nickname, "Create room", and the room code box. The catalog (#41) comes in Phase C.
-import { type FormEvent, useRef, useState } from "react";
+// The home page (GLOSSARY → home page): the site's title, the catalog of the games their
+// manifests do not hide (#259; the full catalog is #41), and the way in by a room code. Each game
+// has its own page (`/<locale>/games/<id>`) with its rules and "Create room". The old
+// `?game=<id>` link still works: it opens that game's page, hidden games included (ADR-0011).
+import { type FormEvent, useState } from "react";
 import { Button, FieldError, Form, Input, Label, Text, TextField } from "react-aria-components";
 import { FormattedMessage } from "react-intl";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import type { GameManifest } from "@pet-game/game-contract";
 import { normalizeNickname, parseRoomCode } from "@pet-game/room-core";
+import { useGameText } from "../game-text.ts";
+import { CATALOG, gameById } from "../games.ts";
 import { getIdentity, setNickname } from "../identity-store.ts";
-import { DEFAULT_GAME, gameById } from "../games.ts";
 import { DEFAULT_LOCALE } from "../locales.ts";
-import type { MessageId } from "../messages.ts";
-import { createRoom } from "../room/api.ts";
 import { useTitle } from "../title.ts";
 import { NicknameField } from "./NicknameField.tsx";
 
-const CREATE_ERRORS = {
-  "rate-limited": "platform.play.rateLimited",
-  unreachable: "platform.play.unreachable",
-  failed: "platform.play.createFailed",
-} as const satisfies Record<string, MessageId>;
+/**
+ * One game of the catalog: its title (the link to its page), description and player count. While
+ * the game's strings load, or if they cannot, the card still links to the page under a generic name.
+ */
+function GameCard({ game, locale }: { readonly game: GameManifest; readonly locale: string }) {
+  const text = useGameText(game);
+  if (text.status !== "ready") {
+    return (
+      <li className="game-card">
+        <h3>
+          <Link to={`/${locale}/games/${game.id}`}>
+            <FormattedMessage id="platform.game.heading" />
+          </Link>
+        </h3>
+        {text.status === "failed" && (
+          <p role="alert" className="form-error">
+            <FormattedMessage id="platform.game.loadFailed" />
+          </p>
+        )}
+      </li>
+    );
+  }
+  const { format } = text;
+  return (
+    <li className="game-card">
+      <h3>
+        <Link to={`/${locale}/games/${game.id}`}>{format(game.catalog.titleKey)}</Link>
+      </h3>
+      <p>{format(game.catalog.descriptionKey)}</p>
+      <p className="muted">
+        <FormattedMessage id="platform.catalog.players" values={{ min: game.players.min, max: game.players.max }} />
+      </p>
+    </li>
+  );
+}
 
 export function HomePage() {
   useTitle("platform.home.title");
   const navigate = useNavigate();
   const locale = useParams().locale ?? DEFAULT_LOCALE;
-  // Until the catalog (#41), `?game=<id>` picks a hidden game such as `probe-realtime` (ADR-0011).
   const [search] = useSearchParams();
-  const game = gameById(search.get("game")) ?? DEFAULT_GAME;
-  const [nickname, setNicknameText] = useState(() => getIdentity().nickname ?? "");
-  const [nicknameInvalid, setNicknameInvalid] = useState(false);
   const [code, setCode] = useState("");
   const [codeInvalid, setCodeInvalid] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<MessageId | null>(null);
-  const nicknameRef = useRef<HTMLDivElement>(null);
+  // A browser that already has a nickname can change it here, before it joins; one that has none
+  // is asked on the invite page (ADR-0017), so the form shows the code alone.
+  const [nicknameKept] = useState(() => getIdentity().nickname !== null);
+  const [nickname, setNicknameText] = useState(() => getIdentity().nickname ?? "");
+  const [nicknameInvalid, setNicknameInvalid] = useState(false);
 
-  /** Saves a valid nickname, or marks the field and moves focus to it. */
-  const takeNickname = (): boolean => {
-    const name = normalizeNickname(nickname);
-    setNicknameInvalid(name === null);
-    if (name === null) {
-      nicknameRef.current?.querySelector("input")?.focus();
-      return false;
-    }
-    setNickname(name);
-    return true;
-  };
-
-  const create = async () => {
-    if (creating) return;
-    setCreateError(null);
-    if (!takeNickname()) return;
-    setCreating(true);
-    const result = await createRoom(game.id);
-    setCreating(false);
-    if (result.ok) await navigate(`/${locale}/rooms/${result.code}`);
-    else setCreateError(CREATE_ERRORS[result.reason]);
-  };
+  const linked = gameById(search.get("game"));
+  if (linked !== null) return <Navigate replace to={`/${locale}/games/${linked.id}`} />;
 
   const join = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const form = event.currentTarget;
     const parsed = parseRoomCode(code);
     setCodeInvalid(parsed === null);
     if (parsed === null) {
-      event.currentTarget.querySelector("input")?.focus();
+      form.querySelector<HTMLInputElement>("input[name=code]")?.focus();
       return;
     }
-    if (!takeNickname()) return;
+    if (nicknameKept) {
+      const name = normalizeNickname(nickname);
+      setNicknameInvalid(name === null);
+      if (name === null) {
+        form.querySelector<HTMLInputElement>("input[name=nickname]")?.focus();
+        return;
+      }
+      setNickname(name);
+    }
+    // The room page asks for a nickname first when this browser has none (ADR-0017).
     await navigate(`/${locale}/rooms/${parsed}`);
   };
 
@@ -77,35 +97,31 @@ export function HomePage() {
       <p>
         <FormattedMessage id="platform.home.intro" />
       </p>
-      <section className="play" aria-labelledby="play-heading">
-        <h2 id="play-heading">
-          <FormattedMessage id="platform.play.heading" />
+      <section className="catalog" aria-labelledby="games-heading">
+        <h2 id="games-heading">
+          <FormattedMessage id="platform.home.games" />
         </h2>
-        <div ref={nicknameRef}>
-          <NicknameField
-            value={nickname}
-            onChange={(value) => {
-              setNicknameText(value);
-              if (nicknameInvalid) setNicknameInvalid(normalizeNickname(value) === null);
-            }}
-            invalid={nicknameInvalid}
-          />
-        </div>
-        <div className="actions">
-          {/* Not `isPending`: React Aria announces that through the button's label, and after the
-              page moves to the room the label is gone, leaving an empty announcement (axe:
-              role-img-alt). The status region below says it instead. */}
-          <Button className="button primary" aria-disabled={creating} onPress={() => void create()}>
-            <FormattedMessage id="platform.play.create" />
-          </Button>
-        </div>
-        <p role="status" className="room-status">
-          {creating && <FormattedMessage id="platform.play.creating" />}
-        </p>
-        <div role="alert" className="form-error">
-          {createError !== null && <FormattedMessage id={createError} />}
-        </div>
+        <ul className="game-list">
+          {CATALOG.map((game) => (
+            <GameCard key={game.id} game={game} locale={locale} />
+          ))}
+        </ul>
+      </section>
+      <section className="play" aria-labelledby="join-heading">
+        <h2 id="join-heading">
+          <FormattedMessage id="platform.home.joinHeading" />
+        </h2>
         <Form className="join-form" validationBehavior="aria" onSubmit={(event) => void join(event)}>
+          {nicknameKept && (
+            <NicknameField
+              value={nickname}
+              onChange={(value) => {
+                setNicknameText(value);
+                if (nicknameInvalid) setNicknameInvalid(normalizeNickname(value) === null);
+              }}
+              invalid={nicknameInvalid}
+            />
+          )}
           <TextField
             className="field"
             name="code"

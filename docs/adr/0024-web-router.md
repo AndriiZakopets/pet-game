@@ -9,7 +9,7 @@
 
 ADR-0006 picked React 19 on Vite 8 as a static SPA and left the router to the walking skeleton (#28, slice [#137](https://github.com/AndriiZakopets/pet-game/issues/137)). What the shell needs from a router:
 
-- **Locale in the URL.** Every page lives under `/<locale>/` (GLOSSARY → home page): `/<locale>/`, later `/<locale>/games/<id>` and the invite link `/<locale>/join/<code>`. A path without a shipped locale redirects to the same path under the picked one.
+- **Locale in the URL.** Every page lives under `/<locale>/` (GLOSSARY → home page): `/<locale>/`, a game's page `/<locale>/games/<id>` ([#259](https://github.com/AndriiZakopets/pet-game/issues/259)) and the invite link `/<locale>/join/<code>`. A path without a shipped locale redirects to the same path under the picked one.
 - **Client-side navigation** so the language switch changes the URL without a reload (`docs/standards/i18n.md` rule 5).
 - **A lazy game bundle on the game route** (ADR-0006). `React.lazy` does this with any router.
 - **No data loading through the router.** Rooms talk to the room server over WebSocket or WebRTC (ADR-0017); there are no per-page HTTP loaders to run before render.

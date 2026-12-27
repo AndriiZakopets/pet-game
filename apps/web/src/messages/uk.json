@@ -1,6 +1,12 @@
 {
   "platform.home.title": "Ігри для друзів",
-  "platform.home.intro": "Незабаром тут з’являться ігри, у які можна грати з друзями просто в браузері.",
+  "platform.home.intro": "Прості онлайн-ігри для друзів: оберіть гру, створіть кімнату й надішліть друзям посилання або код.",
+  "platform.home.games": "Ігри",
+  "platform.home.joinHeading": "Приєднатися за кодом",
+  "platform.catalog.players": "Гравців: {min, number}–{max, number}",
+  "platform.gamePage.back": "Усі ігри",
+  "platform.gamePage.howTo": "Як грати",
+  "platform.gamePage.controls": "Керування",
   "platform.locale.label": "Мова",
   "platform.footer.build": "Збірка {build}",
   "platform.notFound.title": "Сторінку не знайдено",

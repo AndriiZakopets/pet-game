@@ -21,11 +21,15 @@ export const REGISTRY: readonly GameEntry[] = [
   { manifest: hurtom, loadClient: async () => (await import("@pet-game/hurtom-client")).hurtomClient },
 ];
 
-/** Every game a room can be created for. Hidden games are reached with `?game=<id>` on the home page. */
+/** Every game a room can be created for, hidden ones too: `/<locale>/games/<id>` and `?game=<id>` reach them. */
 export const GAMES: readonly GameManifest[] = REGISTRY.map((entry) => entry.manifest);
 
-/** The game made when no `?game=` names a known one. */
-export const DEFAULT_GAME = probeEvent;
+/** The games a manifest does not hide: what the home page lists. A new game needs no page code. */
+export function listedGames(games: readonly GameManifest[]): readonly GameManifest[] {
+  return games.filter((game) => !game.catalog.hidden);
+}
+
+export const CATALOG: readonly GameManifest[] = listedGames(GAMES);
 
 export function gameById(id: string | null): GameManifest | null {
   return GAMES.find((game) => game.id === id) ?? null;
