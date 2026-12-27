@@ -8,5 +8,6 @@
   "hurtom.controls.move": "Move: the left and right arrow keys, or A and D.",
   "hurtom.controls.jump": "Jump: the up arrow key, W or the space bar.",
   "hurtom.game.label": "Game field: Hurtom",
-  "hurtom.game.help": "Left and right arrows or A and D move, the up arrow, W or Space jumps, E or the down arrow interacts. Your character has a thick border; each one shows its seat number, and its player’s nickname above it. A button someone stands on is drawn pressed down. The level is done when everyone stands in the exit zone, the striped area with a dashed frame."
+  "hurtom.game.help": "Left and right arrows or A and D move, the up arrow, W or Space jumps, E or the down arrow interacts. Your character has a thick border; each one shows its seat number, and its player’s nickname above it. A button someone stands on is drawn pressed down. The level is done when everyone stands in the exit zone, the striped area with a dashed frame.",
+  "hurtom.results.value": "Respawns"
 }

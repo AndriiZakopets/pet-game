@@ -42,6 +42,13 @@ export interface RealtimeGame<S> {
   /** Whether the room may migrate at this tick (ADR-0017 → Safe points). */
   isSafePoint(state: S, tick: number): boolean;
   /**
+   * The host's restart (#301): the state started again with the same seats, for example the level
+   * from its start. The server applies it between two ticks, so it reaches every client in the
+   * next snapshot, as a seat change does, and their prediction rolls back to it. Without one the
+   * game has no restart and the room server refuses the host's.
+   */
+  restart?(state: S): S;
+  /**
    * The game's delta codec. With one, a game channel 2 connection gets each snapshot as a delta
    * against the latest one it acknowledged, when the server still holds it; without, every
    * snapshot is a keyframe.

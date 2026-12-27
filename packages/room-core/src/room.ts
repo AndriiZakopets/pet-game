@@ -101,6 +101,8 @@ export type RoomEvent =
   | { readonly type: "hostReady"; readonly now: number }
   /** The host takes the start back before the hand-off begins. */
   | { readonly type: "cancelStart"; readonly by: string; readonly now: number }
+  /** The host starts the running game again: "Play again" and "Restart level" (#301). */
+  | { readonly type: "restart"; readonly by: string; readonly now: number }
   /** The start hand-off failed: back to Lobby. */
   | { readonly type: "startFailed"; readonly reason: StartFailure; readonly now: number }
   /** The process that claimed the hand-off begins the game. */
@@ -120,6 +122,8 @@ export type RoomEffect =
   | { readonly type: "handOff" }
   /** The start went back to Lobby: tell the host why, so they can try again. */
   | { readonly type: "startFailed"; readonly reason: StartFailure }
+  /** The host's restart: start the running game again with the same seats (the game's restart hook). */
+  | { readonly type: "restartGame" }
   /** The room closed. */
   | { readonly type: "closed"; readonly reason: "empty" };
 
@@ -174,6 +178,7 @@ export function reduceRoom(room: Room, event: RoomEvent): RoomOutcome {
   if (event.type === "start") return start(room, event);
   if (event.type === "hostReady") return hostReady(room);
   if (event.type === "cancelStart") return cancelStart(room, event.by, event.now);
+  if (event.type === "restart") return restart(room, event.by);
   if (event.type === "startFailed") {
     return room.status === "starting" ? changed(...backToLobby(room, event.reason, event.now)) : unchanged(room);
   }
@@ -271,6 +276,18 @@ function cancelStart(room: Room, by: string, now: number): RoomOutcome {
   if (room.status !== "starting" || room.startAttempt === null || room.startAttempt.hostReady)
     return reject("invalid-state");
   return changed({ ...room, status: "lobby", startAttempt: null, lastActivityAt: now }, CHANGED);
+}
+
+/**
+ * The host restarts the game while the room is in it. The room itself does not change: members,
+ * seats and the host stay, and the room stays In game (the platform's Intermission and Ended states
+ * are #58's); the game starts again from its effect.
+ */
+function restart(room: Room, by: string): RoomOutcome {
+  if (findMember(room, by) === undefined) return reject("not-a-member");
+  if (room.hostId !== by) return reject("not-host");
+  if (room.status !== "inGame") return reject("invalid-state");
+  return changed(room, [{ type: "restartGame" }]);
 }
 
 /** Starting → Lobby with every member, seat and the host as they are; the host hears why. */

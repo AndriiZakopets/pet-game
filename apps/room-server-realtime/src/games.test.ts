@@ -3,7 +3,7 @@ import { hurtomDefinition } from "@pet-game/hurtom-definition";
 import { probeRealtimeDefinition } from "@pet-game/probe-definition";
 import { DEFAULT_REALTIME_CONFIG } from "@pet-game/sync-realtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { REALTIME_GAMES } from "./games.ts";
+import { REALTIME_GAMES, type RealtimeEntry, realtimeGames } from "./games.ts";
 import { simVersionsOf } from "./runtime.ts";
 
 describe("the realtime pool's registry", () => {
@@ -62,5 +62,40 @@ describe("hurtom on the realtime pool", () => {
     moved.stop();
     // A snapshot this build cannot read starts no resumed game.
     expect(start(quiet, { ...finished, state: "AAAA" }).resumed).toBe(false);
+  });
+});
+
+describe("hurtom's restart and the local stack's level (#301)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const quiet = { sendEach: () => {} };
+  const start = (games: readonly RealtimeEntry[], id: string) => {
+    const entry = games.find((g) => g.manifest.id === id);
+    if (entry === undefined) throw new Error(`${id} is not registered`);
+    return entry.start({ config: DEFAULT_REALTIME_CONFIG })(quiet);
+  };
+
+  it("offers the host's restart for hurtom, which has one, and none for the probe game", () => {
+    const hurtom = start(REALTIME_GAMES, "hurtom");
+    hurtom.setSeats([0, 1]);
+    vi.advanceTimersByTime(20);
+    expect(hurtom.restart?.()).toBe(true);
+    hurtom.stop();
+    expect(hurtom.restart?.()).toBe(false);
+    const probe = start(REALTIME_GAMES, "probe-realtime");
+    expect("restart" in probe).toBe(false);
+    probe.stop();
+  });
+
+  it("plays the level a local stack names, with the same simVersion, and refuses one the build does not know", () => {
+    const games = realtimeGames("test-room");
+    expect(simVersionsOf(new Map(games.map((g) => [g.manifest.id, g])))).toEqual(
+      simVersionsOf(new Map(REALTIME_GAMES.map((g) => [g.manifest.id, g]))),
+    );
+    expect(() => realtimeGames("no-such-level")).toThrow(RangeError);
   });
 });

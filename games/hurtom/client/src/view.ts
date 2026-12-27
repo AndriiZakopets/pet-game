@@ -2,13 +2,14 @@
 // ticks, and the game's own strings (i18n.md rule 8: the `hurtom` namespace). The scene is plain
 // data in pixels, so the renderer (`draw.ts` now, the PixiJS one of #75 later) only draws it, and
 // the canvas's `data-*` mirrors are read from it.
-import type { GameClientTexts } from "@pet-game/game-contract";
+import type { GameClientTexts, RoundResult } from "@pet-game/game-contract";
 import {
   BODY_PX,
   type Box,
   type HurtomState,
   INPUT,
   type Level,
+  TICK_HZ,
   TICK_TUNING,
   TILE,
   TILE_PX,
@@ -16,6 +17,7 @@ import {
   VIEW_WIDTH_PX,
   gateBox,
   inPlay,
+  levelResult,
   toNumber,
 } from "@pet-game/hurtom-core";
 // The catalogs live with the manifest (its `i18n`); the client bundles them for its own strings.
@@ -167,7 +169,21 @@ const CATALOGS: Readonly<Record<string, typeof uk>> = { uk, en };
 /** The game's strings in `locale`, or in Ukrainian, the primary locale. */
 export function texts(locale: string): GameClientTexts {
   const m = CATALOGS[locale] ?? uk;
-  return { label: m["hurtom.game.label"], help: m["hurtom.game.help"] };
+  return { label: m["hurtom.game.label"], help: m["hurtom.game.help"], resultValue: m["hurtom.results.value"] };
+}
+
+/**
+ * The level's result as the shell shows it (#301): the core's `levelResult` with its time in
+ * milliseconds and each player's respawns as the number the results name; `null` while the level
+ * is played. Read it from an authoritative snapshot, never from the predicted state.
+ */
+export function roundResultOf(state: HurtomState): RoundResult | null {
+  const result = levelResult(state);
+  if (result === null) return null;
+  return {
+    timeMs: Math.round((result.ticks * 1_000) / TICK_HZ),
+    players: result.players.map((p) => ({ seat: p.seat, value: p.respawns })),
+  };
 }
 
 /** One colour per seat; the seat number is drawn too, so colour is never the only cue. */

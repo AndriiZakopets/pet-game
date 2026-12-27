@@ -297,15 +297,17 @@ export interface LevelResult {
 }
 
 /**
- * The result of the state's level once it is complete; `null` while it is played. Read it on the
- * completing tick: a seat taken or vacated afterwards changes the players it lists.
+ * The result of the state's level once it is complete; `null` while it is played. It lists the
+ * seated bodies in play: on the completing tick every seated player, and later never a seat taken
+ * after it (seated, but with no body until a restart). Read it on the completing tick: a seat
+ * vacated afterwards drops out of it.
  */
 export function levelResult(state: HurtomState): LevelResult | null {
   if (state.doneTick === 0) return null;
   return {
     levelId: state.levelId,
     ticks: state.doneTick - state.startTick,
-    players: state.seats.flatMap((s, seat) => (s.seated === 1 ? [{ seat, respawns: s.respawns }] : [])),
+    players: state.seats.flatMap((s, seat) => (inPlay(s) ? [{ seat, respawns: s.respawns }] : [])),
   };
 }
 

@@ -30,6 +30,12 @@ export interface Config {
   readonly realtime: RealtimeConfig;
   /** `IN_GAME_MOVES=1`: a drain moves rooms in a game at safe points (#142); off by default. */
   readonly inGameMoves: boolean;
+  /**
+   * `--hurtom-level=<id>`: every Hurtom room plays this level instead of the definition's. Local
+   * test stacks only (the e2e's finished-game route, #301): a flag with no environment variable,
+   * which no deploy passes, and refused with the cloud store. `null`: the definition's level.
+   */
+  readonly hurtomLevel: string | null;
 }
 
 export const LOCAL_ORIGINS = ["http://localhost:5173", "http://localhost:4173"] as const;
@@ -66,7 +72,7 @@ function list(text: string | undefined): string[] {
  * Flags win over environment variables: `--port=` / `PORT`, `HOST`, `--store=file|memory|firestore|emulator` /
  * `ROOM_STORE` (Firestore: `GOOGLE_CLOUD_PROJECT`, `FIRESTORE_EMULATOR_HOST`), `--store-dir=` / `ROOM_STORE_DIR`, `ALLOWED_ORIGINS`, `MANIFEST_URL`, `BUILD`, `LINEAGE`,
  * `PUBLIC_URL`, `TRUST_PROXY=1`, `UDP_PORT_BEGIN`, `UDP_PORT_END`, `ICE_SERVERS` (comma-separated
- * STUN URLs), `RTC_BIND_ADDRESS` (default: `HOST` when it is loopback, else every interface), `NETCODE_*`, `IN_GAME_MOVES=1`. `--relaxed-limits` and `--no-webrtc` are flags only.
+ * STUN URLs), `RTC_BIND_ADDRESS` (default: `HOST` when it is loopback, else every interface), `NETCODE_*`, `IN_GAME_MOVES=1`. `--relaxed-limits`, `--no-webrtc` and `--hurtom-level=` are flags only.
  */
 export function parseConfig(
   argv: readonly string[],
@@ -84,7 +90,7 @@ export function parseConfig(
     else if (arg.startsWith("--")) throw new Error(`unknown argument ${arg}; flags take the form --name=value`);
   }
   for (const name of flags.keys()) {
-    if (!["port", "store", "store-dir"].includes(name)) throw new Error(`unknown flag --${name}`);
+    if (!["port", "store", "store-dir", "hurtom-level"].includes(name)) throw new Error(`unknown flag --${name}`);
   }
 
   const port = integer("port", flags.get("port") ?? env["PORT"] ?? String(DEFAULT_PORT), 0, 65_535);
@@ -93,6 +99,9 @@ export function parseConfig(
     flags.get("store-dir") ?? env["ROOM_STORE_DIR"] ?? defaultStoreDir,
     env,
   );
+  const hurtomLevel = flags.get("hurtom-level") ?? null;
+  if (hurtomLevel !== null && (hurtomLevel === "" || store.kind === "firestore"))
+    throw new Error("--hurtom-level is for a local stack only: a level id, with a file or memory store");
   const manifestUrl = env["MANIFEST_URL"] === undefined || env["MANIFEST_URL"] === "" ? null : env["MANIFEST_URL"];
 
   const portRangeBegin = integer("UDP_PORT_BEGIN", env["UDP_PORT_BEGIN"] ?? String(DEFAULT_UDP_PORTS[0]), 1, 65_535);
@@ -131,5 +140,6 @@ export function parseConfig(
     webrtc: webrtc ? { portRangeBegin, portRangeEnd, iceServers: list(env["ICE_SERVERS"]), bindAddress } : null,
     realtime,
     inGameMoves: env["IN_GAME_MOVES"] === "1",
+    hurtomLevel,
   };
 }

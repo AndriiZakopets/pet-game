@@ -442,6 +442,34 @@ describe("cancel start", () => {
   });
 });
 
+describe("restart (#301)", () => {
+  const inGame = () => apply(starting(), { type: "begin", now: 7 });
+
+  it("lets the host restart the game while it runs: the room stays as it is, the game restarts", () => {
+    const room = inGame();
+    expect(reduceRoom(room, { type: "restart", by: "a", now: 9 })).toEqual({
+      ok: true,
+      room,
+      effects: [{ type: "restartGame" }],
+    });
+  });
+
+  it.each([
+    ["a guest", inGame, "b", "not-host"],
+    ["a stranger", inGame, "x", "not-a-member"],
+    ["the host in Lobby", lobby, "a", "invalid-state"],
+    ["the host while Starting", starting, "a", "invalid-state"],
+    [
+      "the former host after a transfer",
+      () => apply(inGame(), { type: "transferHost", by: "a", target: "b", now: 8 }),
+      "a",
+      "not-host",
+    ],
+  ])("refuses a restart by %s", (_name, room, by, reason) => {
+    expect(reduceRoom(room(), { type: "restart", by, now: 9 })).toEqual({ ok: false, reason });
+  });
+});
+
 describe("start failed", () => {
   it("goes back to Lobby when the hand-off fails, and tells the host", () => {
     const failed = reduceRoom(apply(starting(), ready), { type: "startFailed", reason: "handOff", now: 9 });

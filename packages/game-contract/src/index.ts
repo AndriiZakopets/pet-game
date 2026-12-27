@@ -112,6 +112,23 @@ export interface GameClientTexts {
   readonly label: string;
   /** How to play: the controls. */
   readonly help: string;
+  /**
+   * The name of the number a round's results show for each player (Hurtom: "Respawns"), the
+   * column header of the results table (`RoundResult.players[].value`). Absent: no column.
+   */
+  readonly resultValue?: string;
+}
+
+/**
+ * A finished round as the shell shows it (#301): its time and, for each player who played it to
+ * the end, one number the game names (`GameClientTexts.resultValue`). A game's client reports it
+ * from its authoritative state, never from a prediction, and `null` while the round is played.
+ */
+export interface RoundResult {
+  /** The round's time, from its start to the tick it was finished on. */
+  readonly timeMs: number;
+  /** In seat order. A seated player missing from it has a seat but did not play the round. */
+  readonly players: readonly { readonly seat: number; readonly value: number }[];
 }
 
 /**

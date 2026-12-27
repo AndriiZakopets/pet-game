@@ -1,7 +1,7 @@
 import type { RoomView } from "@pet-game/room-protocol";
 import { DEFAULT_REALTIME_CONFIG } from "@pet-game/sync-realtime";
 import { describe, expect, it } from "vitest";
-import { INITIAL, type RoomState, backoffMs, dropped, isFinal, receive } from "./state.ts";
+import { INITIAL, type RoomState, backoffMs, dropped, isFinal, receive, requested } from "./state.ts";
 
 const ROOM: RoomView = {
   code: "K7MQ4X",
@@ -44,6 +44,16 @@ describe("receive", () => {
     expect(refused).toEqual({ ...joined, error: "start-failed" });
     // The answer stays until the room next changes.
     expect(receive(refused, { type: "room", seq: 3, you: "a", room: ROOM })).toMatchObject({ error: null });
+  });
+
+  it("keeps the game on an older server's answer to a restart it does not know, and clears it for the next request", () => {
+    // live-compatibility.md rule 2: a server before #301 answers `restart` with invalid-message.
+    const playing: RoomState = { ...joined, room: { ...ROOM, status: "inGame" }, realtime: SETTINGS };
+    const refused = receive(playing, { type: "error", reason: "invalid-message" });
+    expect(refused).toEqual({ ...playing, error: "invalid-message" });
+    expect(requested(refused)).toEqual(playing);
+    expect(requested(playing)).toBe(playing);
+    expect(requested(INITIAL)).toBe(INITIAL);
   });
 
   it("follows a migrate with the view kept, then takes the game's settings from the new pool", () => {

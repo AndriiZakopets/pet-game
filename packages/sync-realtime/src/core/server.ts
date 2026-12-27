@@ -60,6 +60,15 @@ export function setSeats<S>(game: RealtimeGame<S>, room: ServerRoom<S>, seats: r
 }
 
 /**
+ * The host's restart between two ticks: the game's `restart` of the room's state, at the same tick
+ * and with the same seats and the inputs they already sent, so the next tick plays on from it. The
+ * room as it was when the game has no restart.
+ */
+export function restartServerRoom<S>(game: RealtimeGame<S>, room: ServerRoom<S>): ServerRoom<S> {
+  return game.restart === undefined ? room : { ...room, state: game.restart(room.state) };
+}
+
+/**
  * Takes a seat's inputs for `firstTick` onwards. Kept: ticks after the room's tick and at most
  * `maxAheadTicks` ahead; an input already held for a tick is never replaced (ADR-0005: the server
  * never accepts an input for a tick it has already simulated).

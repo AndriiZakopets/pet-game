@@ -5,16 +5,13 @@ import { fileURLToPath } from "node:url";
 import { createRoomServer, jsonLogger, manifestSource, metadataToken, openRoomStore } from "@pet-game/room-server";
 import { createWebRtcTransport } from "@pet-game/transport-webrtc";
 import { parseConfig } from "./config.ts";
-import { REALTIME_GAMES } from "./games.ts";
+import { REALTIME_GAMES, realtimeGames } from "./games.ts";
 import { gameRuntime, simVersionsOf } from "./runtime.ts";
-
-/** The realtime games this build runs, by game id: the runtime's and `--sim-versions`'s one list. */
-const GAMES = new Map(REALTIME_GAMES.map((game) => [game.manifest.id, game]));
 
 // `main.js --sim-versions` prints the games' simVersions and exits: the release pipeline reads them
 // off the build's own image into its manifest entry (scripts/release/deploy.sh sim-versions).
 if (process.argv[2] === "--sim-versions") {
-  console.log(JSON.stringify(simVersionsOf(GAMES)));
+  console.log(JSON.stringify(simVersionsOf(new Map(REALTIME_GAMES.map((game) => [game.manifest.id, game])))));
   process.exit(0);
 }
 
@@ -26,6 +23,8 @@ const RELAXED_LIMITS = {
 
 const defaultStoreDir = fileURLToPath(new URL("../../../.local/rooms", import.meta.url));
 const config = parseConfig(process.argv.slice(2), process.env, defaultStoreDir);
+/** The realtime games this process runs, by game id (a local test stack may pick Hurtom's level). */
+const GAMES = new Map(realtimeGames(config.hurtomLevel).map((game) => [game.manifest.id, game]));
 const token = metadataToken();
 const logger = jsonLogger({ env: config.lineage, build: config.build, pool: "realtime" });
 
@@ -45,7 +44,7 @@ const server = createRoomServer({
   build: config.build,
   pool: "realtime",
   publicUrl: config.publicUrl,
-  games: REALTIME_GAMES.map((game) => game.manifest),
+  games: [...GAMES.values()].map((game) => game.manifest),
   store: openRoomStore(config.store, config.lineage, token),
   ...(config.manifestUrl === null ? {} : { manifest: { read: manifestSource(config.manifestUrl, { token }) } }),
   allowedOrigins: config.allowedOrigins,

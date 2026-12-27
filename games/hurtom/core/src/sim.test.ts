@@ -655,6 +655,11 @@ describe("step: the exit (#73; design.md → Win)", () => {
         { seat: 2, respawns: 2 },
       ],
     });
+    // A seat taken after the completing tick has no body until a restart, so the result leaves it out (#301).
+    const late = seatTaken(room, done, 1);
+    expect(late.seats[1]).toMatchObject({ seated: 1 });
+    expect(inPlay(late.seats[1] ?? VACANT_SEAT)).toBe(false);
+    expect(levelResult(step(room, late, [0, 0, 0]))).toEqual(levelResult(done));
   });
 });
 

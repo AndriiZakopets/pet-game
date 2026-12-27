@@ -29,6 +29,7 @@ export {
   createServerRoom,
   resumeServerRoom,
   receiveInputs,
+  restartServerRoom,
   setSeats,
   snapshotOf,
 } from "./server.ts";

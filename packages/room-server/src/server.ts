@@ -897,6 +897,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     if (member === null || live === undefined) return send(client, { type: "error", reason: "not-a-member" });
     if (message.type === "rtc") return handleSignal(client, live, message.signal);
     const t = now();
+    if (message.type === "restart") return restartGame(client, live, member.playerId, t);
     let event: RoomEvent;
     if (message.type === "start") {
       // Only a realtime-pool game starts for now: event-driven games wait for `sync-event`.
@@ -911,6 +912,22 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     else event = { type: "transferHost", by: member.playerId, target: message.playerId, now: t };
     const rejection = apply(live, event);
     if (rejection !== null) send(client, { type: "error", reason: REJECTION_ERRORS[rejection] });
+  }
+
+  /**
+   * The host's restart (#301): room-core checks who asks and the room's state; the running game
+   * takes it between two ticks. A room leaving this process, a game frozen for a drain's move (its
+   * snapshot is already taken: a restart now would be lost with the move) or a game without a
+   * restart answers `invalid-state`, and the game runs on unchanged.
+   */
+  function restartGame(client: ClientConnection, live: LiveRoom, by: string, t: number): void {
+    const outcome = reduceRoom(live.room, { type: "restart", by, now: t });
+    if (!outcome.ok) return send(client, { type: "error", reason: REJECTION_ERRORS[outcome.reason] });
+    live.room = outcome.room;
+    const restarted =
+      outcome.effects.some((e) => e.type === "restartGame") && !live.handingOff && live.game?.restart?.() === true;
+    if (!restarted) return send(client, { type: "error", reason: "invalid-state" });
+    logger.log("INFO", "game restarted", { roomId: live.room.code, playerId: by });
   }
 
   /** WebRTC signalling for the game channel: an offer opens the client's DataChannel peer. */

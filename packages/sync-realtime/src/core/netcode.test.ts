@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import { emptyClient, receiveSnapshot, scheduleInputs, simulateTo } from "./client.ts";
 import { EMPTY_CLOCK, addClockSample, bestSample, inputDelayTicks, serverTickAt } from "./clock.ts";
 import { DEFAULT_REALTIME_CONFIG, effectiveConfig, msToTicks } from "./config.ts";
-import { walkGame as game, walkDeltaGame } from "./fixtures/walk-game.ts";
+import { walkGame as game, walkDeltaGame, walkRestartGame } from "./fixtures/walk-game.ts";
 import { DELTA_HISTORY } from "./delta.ts";
 import {
   acknowledge,
   advance,
   createServerRoom,
   receiveInputs,
+  restartServerRoom,
   resumeServerRoom,
   setSeats,
   snapshotOf,
@@ -32,6 +33,17 @@ describe("server room", () => {
     expect(moved.tick).toBe(700);
     expect(setSeats(game, moved, [3, 0])).toBe(moved); // the seats it came with: nobody added twice
     expect(advance(game, moved, 10)).toMatchObject({ tick: 701, state: [5, null, null, 9] });
+  });
+
+  it("restarts between two ticks: the game's restart of the state, the tick, seats and held inputs kept", () => {
+    const played = advance(walkRestartGame, receiveInputs(walkRestartGame, room0, 0, 1, [1, 1, 1], 10), 10);
+    expect(played).toMatchObject({ tick: 1, state: [1, 100, null, null] });
+    const restarted = restartServerRoom(walkRestartGame, played);
+    expect(restarted).toEqual({ ...played, state: [0, 100, null, null] });
+    // The inputs it held still play at their ticks, from the restarted state.
+    expect(advance(walkRestartGame, restarted, 10)).toMatchObject({ tick: 2, state: [1, 100, null, null] });
+    // A game without a restart: the room as it was.
+    expect(restartServerRoom(game, played)).toBe(played);
   });
 
   it("keeps inputs for future ticks within reach, masked, never replacing one", () => {

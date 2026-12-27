@@ -10,7 +10,7 @@ import {
   encodeGameMessage,
   type GameMessage,
 } from "@pet-game/sync-realtime";
-import { walkDeltaGame, walkGame } from "@pet-game/sync-realtime/fixtures/walk-game";
+import { walkDeltaGame, walkGame, walkRestartGame } from "@pet-game/sync-realtime/fixtures/walk-game";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type GameConnection, MAX_CLIENT_MESSAGE_BYTES, startRealtimeRoom } from "./index.ts";
 
@@ -27,10 +27,14 @@ const ack = (tick: number) => encodeGameMessage({ type: "inputs", firstTick: 0, 
 /** A protocol 1 connection: the game channel as it was before #69. */
 const V1: GameConnection = { id: 1, version: 1 };
 
-function start(onSkip?: (ticks: number) => void, resume?: Parameters<typeof startRealtimeRoom>[0]["resume"]) {
+function start(
+  onSkip?: (ticks: number) => void,
+  resume?: Parameters<typeof startRealtimeRoom>[0]["resume"],
+  game = walkGame,
+) {
   const sent: GameMessage[] = [];
   const room = startRealtimeRoom({
-    game: walkGame,
+    game,
     config: DEFAULT_REALTIME_CONFIG,
     sendEach: (encode) => {
       const bytes = encode(V1);
@@ -149,6 +153,42 @@ describe("startRealtimeRoom", () => {
     vi.advanceTimersByTime(30);
     expect(room.current()).toMatchObject({ tick: 503, state: [42, null, 7, null] });
     expect(sent[0]).toMatchObject({ type: "snapshot", tick: 501 });
+    room.stop();
+  });
+
+  it("restarts between two ticks, so the next snapshot carries it; refuses while frozen or stopped", async () => {
+    const { room, sent } = start(undefined, undefined, walkRestartGame);
+    room.setSeats([0, 1]);
+    room.receive(V1, 0, encodeGameMessage({ type: "inputs", firstTick: 1, buttons: [1, 1, 1, 1, 1] }), () => {});
+    vi.advanceTimersByTime(50); // tick 5
+    expect(room.current().state).toEqual([5, 100, null, null]);
+    expect(room.restart()).toBe(true);
+    expect(room.current()).toMatchObject({ tick: 5, state: [0, 100, null, null] });
+    vi.advanceTimersByTime(10);
+    expect(sent.at(-1)).toMatchObject({ type: "snapshot", tick: 6 });
+    // Tick 6 played from the restarted state: seat 0 repeats its last input, one step from its start.
+    const last = sent.at(-1);
+    if (last?.type !== "snapshot") throw new Error("no snapshot sent");
+    expect(walkRestartGame.decodeState(last.state)).toEqual([1, 100, null, null]);
+
+    // Frozen for a move, the snapshot is taken: a restart now would not move with the room.
+    const frozen = room.freezeAtSafePoint();
+    vi.advanceTimersByTime(1_000);
+    const at = await frozen;
+    expect(room.restart()).toBe(false);
+    expect(room.current().state).toBe(at?.state);
+    room.thaw();
+    expect(room.restart()).toBe(true);
+    room.stop();
+    expect(room.restart()).toBe(false);
+  });
+
+  it("refuses a restart for a game without one", () => {
+    const { room } = start();
+    room.setSeats([0]);
+    const before = room.current();
+    expect(room.restart()).toBe(false);
+    expect(room.current()).toBe(before);
     room.stop();
   });
 
