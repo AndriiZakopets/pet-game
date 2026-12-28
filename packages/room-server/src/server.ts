@@ -89,6 +89,8 @@ export interface RoomServerOptions {
   readonly limits?: Partial<Limits>;
   /** How often room timers are checked (host away, seat hold, empty close). */
   readonly tickMs?: number;
+  /** Between WebSocket heartbeat pings (transport-ws `HEARTBEAT_MS` by default), for tests. */
+  readonly heartbeatMs?: number;
   /** `false`: `POST /api/rooms` is not served (the realtime pool: rooms are born on the standard pool). */
   readonly createsRooms?: boolean;
   /** Standard pool: where realtime-pool games are handed off when the host starts them. */
@@ -1026,7 +1028,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       connection.onBinary((bytes) => receiveGame(client, bytes, (reply) => connection.sendBinary(reply)));
     }
 
-    connection.onClose(() => {
+    connection.onClose((cause) => {
       client.closed = true;
       client.datagram?.close();
       const left = (connectionsPerIp.get(ipHash) ?? 1) - 1;
@@ -1034,6 +1036,13 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       else connectionsPerIp.set(ipHash, left);
       const member = client.member;
       client.member = null;
+      // The path to the peer died unseen (#315): say so, with the room it was in.
+      if (cause === "no-pong")
+        logger.log(
+          "WARNING",
+          "connection dropped: no answer to the heartbeat",
+          member === null ? {} : { roomId: member.code, playerId: member.playerId },
+        );
       if (member === null) return;
       const live = rooms.get(member.code);
       if (live === undefined || live.connections.get(member.playerId) !== client) return;
@@ -1202,6 +1211,7 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       return { accept: true };
     },
     onConnection,
+    ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
   });
 
   const tickMs = options.tickMs ?? 1_000;

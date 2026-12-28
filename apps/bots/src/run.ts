@@ -239,10 +239,15 @@ class Bot<S> {
         this.see(bytes);
       } else if (typeof event.data === "string") this.onControl(JSON.parse(event.data));
     });
-    // As in a browser, the close that follows an error says what happened; unheard, `ws` would throw it.
-    socket.addEventListener("error", () => {});
+    // The close that follows an error says that it happened; unheard, `ws` would throw it. Its
+    // message says why (a refused upgrade's status, a connect timeout): kept for the close (#315).
+    let failure: string | null = null;
+    socket.addEventListener("error", (event) => {
+      failure ??= event.message;
+    });
     socket.addEventListener("close", (event) => {
-      if (this.socket === socket && event.code !== 1000) this.errors.push(`control channel closed: ${event.code}`);
+      if (this.socket === socket && event.code !== 1000)
+        this.errors.push(`control channel closed: ${event.code}${failure === null ? "" : ` (${failure})`}`);
     });
   }
 

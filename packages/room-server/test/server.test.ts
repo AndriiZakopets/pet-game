@@ -334,6 +334,30 @@ describe("browser identity across connections", () => {
     });
   });
 
+  it("drops a member whose connection answers no heartbeat, keeps its seat and logs the room (#315)", async () => {
+    h = await startServer({ heartbeatMs: 50 });
+    const code = await createRoom(h);
+    const host = await ready();
+    await host.join(code, identity("Host"));
+    const guestWho = identity("Guest");
+    const guest = await ready();
+    await guest.join(code, guestWho);
+    guest.socket.pause(); // reads nothing more, so it answers no ping: a path that died unseen
+    const away = await host.next(
+      (m): m is Extract<ServerMessage, { type: "room" }> =>
+        isRoom(m) && m.room.members.some((x) => x.playerId === guestWho.playerId && !x.connected),
+    );
+    expect(away.room.members[1]?.seat).toBe(1);
+    expect(logLines(h)).toContainEqual(
+      expect.objectContaining({
+        severity: "WARNING",
+        message: "connection dropped: no answer to the heartbeat",
+        roomId: code,
+        playerId: guestWho.playerId,
+      }),
+    );
+  });
+
   it("does not seat a connection that closed while its room was read from the store", async () => {
     const shared = memoryRoomStore();
     const first = await startServer({ store: shared });

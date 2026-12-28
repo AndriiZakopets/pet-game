@@ -2,22 +2,40 @@ import { type Server, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
-import { type Connection, type UpgradeDecision, attachWebSocketServer, rawBytes, rawText } from "./index.ts";
+import {
+  type CloseCause,
+  type Connection,
+  type UpgradeDecision,
+  attachWebSocketServer,
+  rawBytes,
+  rawText,
+} from "./index.ts";
 
 let server: Server;
 let attached: { close(): void } | undefined;
 
-async function start(decide: () => UpgradeDecision, onConnection: (c: Connection) => void): Promise<string> {
+async function start(
+  decide: () => UpgradeDecision,
+  onConnection: (c: Connection) => void,
+  heartbeatMs?: number,
+): Promise<string> {
   server = createServer((_, response) => response.writeHead(404).end());
-  attached = attachWebSocketServer(server, { path: "/ws", maxFrameBytes: 64, decide, onConnection });
+  attached = attachWebSocketServer(server, {
+    path: "/ws",
+    maxFrameBytes: 64,
+    decide,
+    onConnection,
+    ...(heartbeatMs === undefined ? {} : { heartbeatMs }),
+  });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address: AddressInfo | string | null = server.address();
   if (address === null || typeof address === "string") throw new Error("not listening");
   return `ws://127.0.0.1:${address.port}`;
 }
 
-function open(url: string): Promise<WebSocket> {
-  const socket = new WebSocket(url);
+/** `autoPong: false`: a peer whose path died, which answers no ping. */
+function open(url: string, autoPong = true): Promise<WebSocket> {
+  const socket = new WebSocket(url, { autoPong });
   return new Promise((resolve, reject) => {
     socket.once("open", () => resolve(socket));
     socket.once("error", reject);
@@ -110,5 +128,48 @@ describe("attachWebSocketServer", () => {
     connection?.close(1008, "policy");
     expect(await closeCode).toBe(1008);
     expect(() => connection?.send("late")).not.toThrow();
+  });
+
+  it("pings an idle connection and keeps it while it answers (#315)", async () => {
+    const causes: CloseCause[] = [];
+    const url = await start(
+      () => ({ accept: true }),
+      (c) => c.onClose((cause) => causes.push(cause)),
+      20,
+    );
+    const socket = await open(`${url}/ws`);
+    let pings = 0;
+    socket.on("ping", () => pings++);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(pings).toBeGreaterThanOrEqual(3);
+    expect(socket.readyState).toBe(WebSocket.OPEN);
+    expect(causes).toEqual([]);
+    socket.close();
+  });
+
+  it("terminates a connection that answers no ping, and reports it as no-pong (#315)", async () => {
+    const causes: CloseCause[] = [];
+    const url = await start(
+      () => ({ accept: true }),
+      (c) => c.onClose((cause) => causes.push(cause)),
+      20,
+    );
+    const socket = await open(`${url}/ws`, false);
+    const closeCode = new Promise<number>((resolve) => socket.once("close", resolve));
+    expect(await closeCode).toBe(1006);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(causes).toEqual(["no-pong"]);
+  });
+
+  it("reports an ordinary close as closed", async () => {
+    const causes: CloseCause[] = [];
+    const url = await start(
+      () => ({ accept: true }),
+      (c) => c.onClose((cause) => causes.push(cause)),
+    );
+    const socket = await open(`${url}/ws`);
+    socket.close(1000);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(causes).toEqual(["closed"]);
   });
 });
