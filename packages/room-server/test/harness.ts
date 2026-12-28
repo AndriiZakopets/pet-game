@@ -45,6 +45,7 @@ export interface Harness {
 export interface HarnessOptions {
   readonly store?: RoomStore;
   readonly tickMs?: number;
+  readonly heartbeatMs?: number;
   readonly clock?: { now: number };
   readonly limits?: RoomServerOptions["limits"];
   /** The pool, games and pool-only ports; the standard pool with `GAME` by default. */
@@ -89,6 +90,7 @@ export async function startServer(options: HarnessOptions = {}): Promise<Harness
     ),
     now: () => clock.now,
     tickMs: options.tickMs ?? 60_000,
+    ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
     ...(options.limits === undefined ? {} : { limits: options.limits }),
     ...(options.manifest === undefined ? {} : { manifest: options.manifest }),
     ...(options.fault === undefined ? {} : { fault: options.fault }),

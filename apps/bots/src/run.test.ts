@@ -372,6 +372,43 @@ describe("bots", () => {
     for (const bot of summary.bots) expect(bot.url).toBe(realtimeUrl);
   }, 30_000);
 
+  it("say why the connection to their room's next build failed (#315)", async () => {
+    const store = memoryRoomStore();
+    let manifest: ReleaseManifest | null = null;
+    const read = { read: async () => manifest, pollMs: 3_600_000 };
+    const s1 = await listenTwice({ build: "s1", pool: "standard", games: [probeEvent], store, manifest: read });
+    // The next build refuses every upgrade, as a server over its connection limit does.
+    const http = createHttpServer((_, response) => response.writeHead(404).end());
+    const ws = attachWebSocketServer(http, {
+      path: "/ws",
+      maxFrameBytes: 4_096,
+      decide: () => ({ accept: false, status: 429 }),
+      onConnection: () => {},
+    });
+    await new Promise<void>((done) => http.listen(0, "127.0.0.1", done));
+    closers.push(() => new Promise<void>((done) => (ws.close(), http.close(() => done()))));
+    const address = http.address();
+    if (address === null || typeof address === "string") throw new Error("not listening");
+    const s2Url = `http://127.0.0.1:${address.port}`;
+    const s2 = { commit: "0".repeat(40), build: "s2", url: s2Url };
+    const summary = await runBots(
+      { ...DEFAULT_ARGS, url: s1.url, game: probeEvent.id, players: 2, durationMs: 1_000, transport: "websocket" },
+      probeRealtimeGame,
+      {
+        lobby: true,
+        log: (line) => {
+          if (!line.startsWith("playing")) return;
+          manifest = { version: 1, lineage: "ci", deployables: { "room-server-standard": s2 } };
+          void s1.server.pollManifest();
+        },
+      },
+    );
+    expect(summary.problems).toEqual([
+      "bot 1: control channel closed: 1006 (Unexpected server response: 429)",
+      "bot 2: control channel closed: 1006 (Unexpected server response: 429)",
+    ]);
+  }, 30_000);
+
   it("end at once with the server's reject when it speaks no protocol version they do", async () => {
     const http = createHttpServer((request, response) => {
       response.writeHead(201, { "content-type": "application/json" }).end(JSON.stringify({ code: "ABCDEF" }));

@@ -34,11 +34,9 @@ import { type Part, startParts } from "./form-b-parts.ts";
 const log = (line: string) => process.stderr.write(`[drill] ${line}\n`);
 
 /** room-standard's Cloud Run tags on staging; `null` when they cannot be read. */
-function readTags(): string[] | null {
+async function readTags(): Promise<string[] | null> {
   try {
-    return deploy("tags", LINEAGE)
-      .split(/\s+/)
-      .filter((t) => t !== "");
+    return (await deploy("tags", LINEAGE)).split(/\s+/).filter((t) => t !== "");
   } catch (error) {
     log(`could not read room-standard's tags: ${String(error)}`);
     return null;
@@ -47,11 +45,11 @@ function readTags(): string[] | null {
 
 async function main(command: readonly string[]): Promise<number> {
   const dir = mkdtempSync(join(tmpdir(), "drill-"));
-  const before = manifestNow(dir, "n.json");
+  const before = await manifestNow(dir, "n.json");
   if (before === null) throw new Error("staging has no release manifest");
   const parts = drillParts(before);
   if (parts.length === 0) throw new Error("staging runs no room server to drill");
-  const mainUrl = deploy("main-url", LINEAGE);
+  const mainUrl = await deploy("main-url", LINEAGE);
   const stop = new AbortController();
   const bots = await startParts(
     parts,
@@ -65,10 +63,10 @@ async function main(command: readonly string[]): Promise<number> {
   const status = await runRelease(command, watcher.feed);
   const faultSeen = watcher.seen();
   log(`the release exited ${status}${faultSeen ? ", on the injected fault in its canary" : ""}`);
-  const after = manifestNow(dir, "after.json");
+  const after = await manifestNow(dir, "after.json");
   const build = process.env["BUILD"];
   if (build === undefined || build === "") throw new Error("BUILD is not set (rollback-drill.sh sets it)");
-  const tagsAfter = readTags();
+  const tagsAfter = await readTags();
   log(`playing ${PLAY_AFTER_MS / 1_000} s more`);
   await sleep(PLAY_AFTER_MS);
   stop.abort();
