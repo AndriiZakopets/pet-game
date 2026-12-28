@@ -1,6 +1,7 @@
 /**
  * Hurtom's client bundle (ADR-0007 → `games/<id>/client`), loaded lazily by the web shell once the
- * room is in game: the `sync-realtime` client over the platform's link, the keyboard, and the
+ * room is in game: the `sync-realtime` client over the platform's link, the keyboard (`keys.ts`: held
+ * keys are let go when the field loses focus), and the
  * smallest renderer (draw.ts; the PixiJS one is #75). Every frame it checks the canvas's shown size
  * and the device pixel ratio and, when either changed (a resize, a zoom, the window moved to
  * another screen), resizes the backing store to `backingSize`, so the picture stays sharp. The
@@ -26,7 +27,8 @@ import {
   simVersionMismatch,
 } from "@pet-game/sync-realtime/client";
 import { LABEL_FONT, drawScene } from "./draw.ts";
-import { LABEL_MAX_WIDTH, VIEW, backingSize, inputOf, labelFitter, roundResultOf, sceneOf, texts } from "./view.ts";
+import { KeyHold } from "./keys.ts";
+import { LABEL_MAX_WIDTH, VIEW, backingSize, labelFitter, roundResultOf, sceneOf, seatColour, texts } from "./view.ts";
 
 function createPeerConnection(): PeerConnectionLike {
   return new RTCPeerConnection();
@@ -76,18 +78,15 @@ function mount(
   const offMessage = link.onMessage((bytes) => client.receive(bytes));
   const offSignal = link.onSignal((signal) => client.receiveSignal(signal));
 
-  const held = new Map<string, number>();
-  const inputs = () => [...held.values()].reduce((bits, bit) => bits | bit, 0);
+  const keys = new KeyHold();
   const keyDown = (event: KeyboardEvent) => {
-    const bit = inputOf(event);
-    if (bit === 0) return; // not the game's key: the browser keeps it
-    event.preventDefault(); // arrows and Space would scroll the page
-    held.set(event.code, bit);
+    // Not the game's key: the browser keeps it (Esc opens the shell's menu from here).
+    if (keys.press(event)) event.preventDefault(); // arrows and Space would scroll the page
   };
-  const keyUp = (event: KeyboardEvent) => {
-    held.delete(event.code);
-  };
-  const release = () => held.clear();
+  const keyUp = (event: KeyboardEvent) => keys.release(event.code);
+  // Focus leaving the field (the menu opening, a click elsewhere, another window) lets go of every
+  // key: their release would go elsewhere, and the character would keep walking.
+  const release = () => keys.releaseAll();
   canvas.addEventListener("keydown", keyDown);
   canvas.addEventListener("keyup", keyUp);
   canvas.addEventListener("blur", release);
@@ -97,7 +96,7 @@ function mount(
   let reported: string | null = null;
   let frame = 0;
   const tick = () => {
-    const drawn = client.frame(inputs());
+    const drawn = client.frame(keys.inputs());
     const next: GameClientStatus = drawn === null ? "syncing" : client.status;
     if (next !== status) {
       status = next;
@@ -148,5 +147,6 @@ function mount(
 export const hurtomClient: RealtimeGameClient<HTMLCanvasElement> = {
   gameId: "hurtom",
   texts,
+  seatColour,
   mount,
 };

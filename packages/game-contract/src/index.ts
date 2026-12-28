@@ -138,4 +138,11 @@ export interface RoundResult {
 export interface GameClientModule {
   readonly gameId: string;
   texts(locale: string): GameClientTexts;
+  /**
+   * The colour (a CSS colour) the game draws the player in `seat` with, for the shell's player
+   * list (#262), or `null` for a seat with none. Absent: the game tells its players apart some
+   * other way and the list shows no colour. The list names the seat by number too, so the colour
+   * is never the only cue.
+   */
+  seatColour?(seat: number): string | null;
 }

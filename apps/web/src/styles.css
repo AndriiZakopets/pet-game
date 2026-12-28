@@ -374,3 +374,73 @@ a {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
+/* The in-game menu (#262): a modal dialog over the page, the game running behind it. */
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 0.6);
+}
+
+.menu-modal {
+  width: min(32rem, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.menu {
+  padding: 1rem 1.25rem;
+  outline: none;
+}
+
+.menu-heading {
+  margin-block: 0 0.5rem;
+  font-size: 1.5rem;
+}
+
+.menu h3 {
+  margin-block: 1rem 0.5rem;
+}
+
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
+
+.menu-controls {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+/* A seat's colour beside its nickname: a square with a border, so it shows on any background. */
+.seat-colour {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  border: 2px solid var(--text);
+  border-radius: 0.125rem;
+}
+
+/* The game's heading with the Menu button beside it, one row, so the field keeps its room. */
+.game-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.game-header h2 {
+  margin-block: 0.5rem;
+}

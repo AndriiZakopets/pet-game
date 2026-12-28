@@ -28,6 +28,7 @@ import {
   placeLabels,
   sceneOf,
   roundResultOf,
+  seatColour,
   solidRuns,
   texts,
 } from "./view.ts";
@@ -244,6 +245,12 @@ describe("roundResultOf (#301)", () => {
 it("is the level's view and has a colour for every seat", () => {
   expect(VIEW).toEqual({ width: 512, height: 288 });
   expect(SEAT_COLOURS).toHaveLength(8);
+});
+
+it("gives the shell each seat's colour, and none for a seat the game does not have", () => {
+  SEAT_COLOURS.forEach((colour, seat) => expect(seatColour(seat)).toBe(colour));
+  expect(seatColour(8)).toBeNull();
+  expect(seatColour(-1)).toBeNull();
 });
 
 /** One pixel per UTF-16 unit stands in for the canvas's `measureText`. */
