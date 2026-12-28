@@ -74,19 +74,30 @@ export const PART_SPACING_MS = 20_000;
 
 const log = (line: string) => process.stderr.write(`[form-b] ${line}\n`);
 
-export function deploy(...args: string[]): string {
+/**
+ * One deploy.sh command; its stdout, trimmed. Asynchronous: the bots play in this process, and a
+ * gcloud call takes seconds (8 s once). A synchronous call stopped their event loop right after a
+ * release, when their rooms move: the moved bots' first snapshots waited it out, which Form B
+ * counted as slow resumes, and handshakes to B died meanwhile (#315).
+ */
+export async function deploy(...args: string[]): Promise<string> {
   // DEPLOY_SH: a stub for a dry run on localhost, as in release-lineage.test.sh.
-  return execFileSync("bash", [process.env["DEPLOY_SH"] ?? join(ROOT, "scripts/release/deploy.sh"), ...args], {
-    cwd: ROOT,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "inherit"],
-  }).trim();
+  const script = process.env["DEPLOY_SH"] ?? join(ROOT, "scripts/release/deploy.sh");
+  const child = spawn("bash", [script, ...args], { cwd: ROOT, stdio: ["ignore", "pipe", "inherit"] });
+  const out: Buffer[] = [];
+  child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
+  const code = await new Promise<number | null>((done, fail) => {
+    child.once("error", fail);
+    child.once("close", done);
+  });
+  if (code !== 0) throw new Error(`deploy.sh ${args[0] ?? ""} exited ${String(code)}`);
+  return Buffer.concat(out).toString("utf8").trim();
 }
 
 /** Staging's manifest now; `null` before its first release. */
-export function manifestNow(dir: string, name: string): ReleaseManifest | null {
+export async function manifestNow(dir: string, name: string): Promise<ReleaseManifest | null> {
   const file = join(dir, name);
-  return deploy("manifest-get", LINEAGE, file) === "0" ? null : parseManifest(readFileSync(file, "utf8"));
+  return (await deploy("manifest-get", LINEAGE, file)) === "0" ? null : parseManifest(readFileSync(file, "utf8"));
 }
 
 export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -149,7 +160,7 @@ async function warmTargets(parts: readonly Part[], hosts: HostCache): Promise<vo
     const started = performance.now();
     try {
       // Inside the try: a failed `gcloud projects describe` must not keep the release from running.
-      const url = deploy("tag-url", LINEAGE, build);
+      const url = await deploy("tag-url", LINEAGE, build);
       await hosts.warm(url);
       log(`${part}: resolved B's host in ${Math.round(performance.now() - started)} ms (${new URL(url).hostname})`);
     } catch (error) {
@@ -212,9 +223,9 @@ async function inGameMovesOf(url: string | undefined): Promise<boolean | null> {
 }
 
 /** Records `verdict` on the release's builds in staging's manifest (with the generation it read: no lost update). */
-function recordVerdict(dir: string, verdict: Verdict, commit: string, builds: readonly string[]): void {
+async function recordVerdict(dir: string, verdict: Verdict, commit: string, builds: readonly string[]): Promise<void> {
   const file = join(dir, `${verdict}.json`);
-  const generation = deploy("manifest-get", LINEAGE, file);
+  const generation = await deploy("manifest-get", LINEAGE, file);
   execFileSync(
     process.execPath,
     [join(ROOT, "scripts/release/manifest.ts"), "form-b", file, verdict, commit, ...builds],
@@ -223,13 +234,13 @@ function recordVerdict(dir: string, verdict: Verdict, commit: string, builds: re
       stdio: ["ignore", "inherit", "inherit"],
     },
   );
-  deploy("manifest-put", LINEAGE, file, generation);
+  await deploy("manifest-put", LINEAGE, file, generation);
   log(`recorded on staging's manifest: ${verdict} (${builds.join(", ")})`);
 }
 
 async function main(commit: string, command: readonly string[]): Promise<number> {
   const dir = mkdtempSync(join(tmpdir(), "form-b-"));
-  const before = manifestNow(dir, "n.json");
+  const before = await manifestNow(dir, "n.json");
   const parts = partsOf(before, {
     standard: process.env["STANDARD_IMAGE"] ?? "",
     realtime: process.env["REALTIME_IMAGE"] ?? "",
@@ -249,7 +260,7 @@ async function main(commit: string, command: readonly string[]): Promise<number>
     parts,
     record: async (verdict, judgedParts) => recordVerdict(dir, verdict, commit, partBuilds(judgedParts, process.env)),
     start: async () => {
-      const mainUrl = deploy("main-url", LINEAGE);
+      const mainUrl = await deploy("main-url", LINEAGE);
       await warmTargets(parts, hosts);
       bots = await startParts(
         parts,
@@ -281,7 +292,7 @@ async function main(commit: string, command: readonly string[]): Promise<number>
       if (bots === undefined) throw new Error("the bots never started");
       const { running, playing, notStarted } = bots;
       // Where each part's rooms go now: B's entry in the promoted manifest.
-      const after = manifestNow(dir, "b.json");
+      const after = await manifestNow(dir, "b.json");
       const realtimeB = after?.deployables["room-server-realtime"];
       const targets = {
         realtime: parts.includes("realtime") ? (realtimeB?.url ?? null) : null,
