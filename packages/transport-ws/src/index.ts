@@ -28,8 +28,9 @@ export type CloseCause = "closed" | "no-pong";
 /**
  * Between heartbeat pings (#315). An idle connection (a lobby) sends nothing for minutes; a NAT or
  * proxy on the way may then drop it without either end knowing, and a `migrate` sent into it is
- * lost. A ping every interval keeps the path's mappings fresh, and a connection that answered no
- * ping by the next one is dead: it is terminated, so the room sees the player leave.
+ * lost. A ping every interval keeps the path's mappings fresh, and an open connection that sent
+ * nothing (no pong, no message) by the next one is dead: it is terminated, so the room sees the
+ * player leave.
  */
 export const HEARTBEAT_MS = 25_000;
 
@@ -73,6 +74,7 @@ export function attachWebSocketServer(server: Server, options: WebSocketServerOp
   const alive = new Map<WebSocket, { answered: boolean; cause: CloseCause }>();
   const heartbeat = setInterval(() => {
     for (const [ws, state] of alive) {
+      if (ws.readyState !== ws.OPEN) continue; // closing: its close comes on its own
       if (!state.answered) {
         state.cause = "no-pong";
         ws.terminate();
@@ -92,6 +94,7 @@ export function attachWebSocketServer(server: Server, options: WebSocketServerOp
     wss.handleUpgrade(request, socket, head, (ws) => {
       const state: { answered: boolean; cause: CloseCause } = { answered: true, cause: "closed" };
       alive.set(ws, state);
+      // A pong, or any message (below), since the last ping: the peer is there.
       ws.on("pong", () => {
         state.answered = true;
       });
@@ -99,6 +102,7 @@ export function attachWebSocketServer(server: Server, options: WebSocketServerOp
       const handlers: ((text: string) => void)[] = [];
       const binaryHandlers: ((bytes: Uint8Array) => void)[] = [];
       ws.on("message", (data, isBinary) => {
+        state.answered = true; // any frame from the peer shows its path is alive
         if (isBinary) {
           if (binaryHandlers.length === 0) return ws.close(1003, "text frames only");
           const bytes = rawBytes(data);

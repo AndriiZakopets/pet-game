@@ -135,13 +135,40 @@ describe("attachWebSocketServer", () => {
     const url = await start(
       () => ({ accept: true }),
       (c) => c.onClose((cause) => causes.push(cause)),
-      20,
+      50,
     );
     const socket = await open(`${url}/ws`);
-    let pings = 0;
-    socket.on("ping", () => pings++);
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(pings).toBeGreaterThanOrEqual(3);
+    // Three pings answered: past two heartbeats that would have ended a silent connection.
+    await new Promise<void>((resolve) => {
+      let pings = 0;
+      socket.on("ping", () => {
+        pings += 1;
+        if (pings === 3) resolve();
+      });
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(socket.readyState).toBe(WebSocket.OPEN);
+    expect(causes).toEqual([]);
+    socket.close();
+  });
+
+  it("keeps a connection that answers no ping but sends messages: any frame shows it is alive", async () => {
+    const causes: CloseCause[] = [];
+    const url = await start(
+      () => ({ accept: true }),
+      (c) => c.onClose((cause) => causes.push(cause)),
+      100,
+    );
+    const socket = await open(`${url}/ws`, false);
+    const talking = setInterval(() => socket.send("here"), 10);
+    await new Promise<void>((resolve) => {
+      let pings = 0;
+      socket.on("ping", () => {
+        pings += 1;
+        if (pings === 3) resolve();
+      });
+    });
+    clearInterval(talking);
     expect(socket.readyState).toBe(WebSocket.OPEN);
     expect(causes).toEqual([]);
     socket.close();

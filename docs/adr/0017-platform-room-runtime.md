@@ -70,7 +70,7 @@ Facts that shape it (research → "Facts"):
   - The nickname is a separate field, not part of the token. Renaming sends `setNickname` and keeps `playerId` and token, so seat, team and progress stay.
   - A second tab with the same identity takes the seat over; the older tab is told the game is open elsewhere.
 - **Transport port** with logical channels: `control` (WebSocket, JSON, Zod-validated, every game), `game-reliable`, and `game-unreliable` (realtime only).
-  - The WebSocket adapter carries all channels.
+  - The WebSocket adapter carries all channels. *(As built, 2026-12-28, [#315](https://github.com/AndriiZakopets/pet-game/issues/315), decided by agent, listed in [#300](https://github.com/AndriiZakopets/pet-game/issues/300): it pings every open connection every 25 s and terminates one that sent nothing since the last ping, no pong and no message, so a peer whose path died unseen leaves its room within 25–50 s and the room server logs `connection dropped: no answer to the heartbeat`. Browsers answer pings on their own; a client noticing a dead server is [#52](https://github.com/AndriiZakopets/pet-game/issues/52).)*
   - The WebRTC adapter adds a DataChannel, signalled over `control`.
 - **Reconnect.**
   - The client retries with backoff (250 ms to 5 s) and sends `resume { code, playerId, identityToken, lastSeq }`.
