@@ -27,7 +27,7 @@ catalog:
   "@vitest/coverage-v8": 5.1.2
   "@vitejs/plugin-react": 6.3.1
   esbuild: 0.28.2
-  fast-check: 4.11.0
+  fast-check: 5.0.1
   node-datachannel: 0.33.7
   oxfmt: 0.82.0
   oxlint: 1.97.0
@@ -35,7 +35,7 @@ catalog:
   react: 19.3.1
   react-aria-components: 1.23.0
   react-dom: 19.3.1
-  react-intl: 12.2.3
+  react-intl: 13.0.0
   react-router: 8.5.3
   turbo: 2.11.14
   typescript: 7.0.2

@@ -232,8 +232,8 @@ catalogs:
       specifier: 0.28.2
       version: 0.28.2
     fast-check:
-      specifier: 4.11.0
-      version: 4.11.0
+      specifier: 5.0.1
+      version: 5.0.1
     node-datachannel:
       specifier: 0.33.7
       version: 0.33.7
@@ -256,8 +256,8 @@ catalogs:
       specifier: 19.3.1
       version: 19.3.1
     react-intl:
-      specifier: 12.2.3
-      version: 12.2.3
+      specifier: 13.0.0
+      version: 13.0.0
     react-router:
       specifier: 8.5.3
       version: 8.5.3
@@ -379,7 +379,7 @@ importers:
         version: 26.6.11
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -397,7 +397,7 @@ importers:
         version: 26.6.11
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -501,7 +501,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       react-intl:
         specifier: 'catalog:'
-        version: 12.2.3(@types/react@19.3.3)(react@19.3.1)
+        version: 13.0.0(@types/react@19.3.3)(react@19.3.1)
       react-router:
         specifier: 'catalog:'
         version: 8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -532,7 +532,7 @@ importers:
         version: 6.3.1(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vite:
         specifier: 'catalog:'
         version: 8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -584,7 +584,7 @@ importers:
         version: 5.1.2(vitest@5.1.2)
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vite:
         specifier: 'catalog:'
         version: 8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -615,7 +615,7 @@ importers:
         version: 26.6.11
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -644,7 +644,7 @@ importers:
     devDependencies:
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -678,7 +678,7 @@ importers:
         version: 0.6.2(vitest@5.1.2)
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -703,7 +703,7 @@ importers:
         version: 0.6.2(vitest@5.1.2)
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -719,7 +719,7 @@ importers:
     devDependencies:
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -735,7 +735,7 @@ importers:
         version: 26.6.11
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -751,7 +751,7 @@ importers:
         version: 0.6.2(vitest@5.1.2)
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -763,7 +763,7 @@ importers:
         version: 0.6.2(vitest@5.1.2)
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -782,7 +782,7 @@ importers:
         version: 0.6.2(vitest@5.1.2)
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -819,7 +819,7 @@ importers:
         version: 8.18.2
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -841,7 +841,7 @@ importers:
         version: 26.6.11
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -898,7 +898,7 @@ importers:
         version: 26.6.11
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.0
+        version: 5.0.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -1429,8 +1429,8 @@ packages:
   '@formatjs/icu-skeleton-parser@2.1.13':
     resolution: {integrity: sha512-IdAJ9NrHn7AF0zqncD9UpxQozTYyJtbwwrZnJMEKVxTcOOXtVkUb2XYTpNOGTAv58NCsk0rjRB9G+i2SvBmGAQ==}
 
-  '@formatjs/intl@6.2.1':
-    resolution: {integrity: sha512-ONOk8qLnUD0NOlWj6uSNEjeq/Ta9rJ6Z4LytoZMh2ILqXeCtlWGExgc5pYiLZ37kCBKkm3Pr365nz9Lmnhq7AQ==}
+  '@formatjs/intl@6.2.3':
+    resolution: {integrity: sha512-xvKVZ+qPcl71oWeiHETCiUCoYioxzXkG+qhiFyW+t20za1jb7NvyeQtYifCY2O8LFkb2qydfSXl+aqu1943bsw==}
 
   '@inquirer/ansi@2.1.2':
     resolution: {integrity: sha512-gs91nc/KlpNAEWKdSrxZ+Sqwv/IxWMXvGkORdr0gmAz1eDre1o9Y7RCusRMS78TvUyNGiy+nPjQpIsMk2FDZfg==}
@@ -2513,9 +2513,9 @@ packages:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
 
-  fast-check@4.11.0:
-    resolution: {integrity: sha512-V4Uc238rhQOdQlc+Gz7JG6SGBtrWnWL8d/6RyiBeCMcNKMhF6DZ0KkAVHJSyNV5r4lA0PmIpZ6iRpTVoz4qjoA==}
-    engines: {node: '>=12.17.0'}
+  fast-check@5.0.1:
+    resolution: {integrity: sha512-QhqzI5HwDBlYie0+RelgFvb/M8vadSaq23nAGsVU8KDYrVAog+2xMJ7OOLLhQEsCR4hjQ+UMSNMXaBBnKjZ7fA==}
+    engines: {node: '>=22.12.0'}
 
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
@@ -2619,8 +2619,8 @@ packages:
     resolution: {integrity: sha512-IBTdIkzZNOpqm7q3dRqJvMaldXjDHWkEDfrwGEQTs5eaQMWV+djAhR+wahyNNMAa+qpbDUhBMVt4ZKNwpPm7xQ==}
     engines: {node: ^20.17.0 || >=22.9.0}
 
-  intl-messageformat@12.2.1:
-    resolution: {integrity: sha512-GvlBHj5Blu0ro39QT/QEbX3I23GAYvDh9/B+l33NnXjmYe/UoqFgZjNZoqPa6QdWwAliP/i27y5JeKjFkqlbRA==}
+  intl-messageformat@13.0.0:
+    resolution: {integrity: sha512-vsGvnD+9LZNd069hpMX8kOQKFQLcoRoFhnO9bTtDUIG1oaBN1/zhk2XxmDZaEZKO0VTazCfB3MK3P6YL7B3Qrg==}
 
   is-arrayish@0.2.1:
     resolution: {integrity: sha512-zz06S8t0ozoDXMG+ube26zeCTNXcKIPJZJi8hBrF4idCLms4CG9QtK7qBl1boi5ODzFpjswb5JPmHCbMpjaYzg==}
@@ -2935,8 +2935,8 @@ packages:
     peerDependencies:
       react: ^19.3.1
 
-  react-intl@12.2.3:
-    resolution: {integrity: sha512-I/92NzqT4xrBe78r/cRfAjYnaMMI76bI9vriMu3ZOFQUg32bttsQKvbQHuu4cJ7xWK60WAngv/irnx5boDTA3g==}
+  react-intl@13.0.0:
+    resolution: {integrity: sha512-JWHmE/nY69LAQ82EZJVRgZLmohP5SzwLjK28sGxAMx+qoUGiGMGeRpScyaYHx+qAt0SnWnIZIGv/CiFNoBWz4w==}
     peerDependencies:
       '@types/react': '>=18.0.0'
       react: '>=18.0.0'
@@ -3747,7 +3747,7 @@ snapshots:
 
   '@fast-check/vitest@0.6.2(vitest@5.1.2)':
     dependencies:
-      fast-check: 4.11.0
+      fast-check: 5.0.1
       vitest: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   '@formatjs/fast-memoize@3.1.8': {}
@@ -3758,11 +3758,11 @@ snapshots:
 
   '@formatjs/icu-skeleton-parser@2.1.13': {}
 
-  '@formatjs/intl@6.2.1':
+  '@formatjs/intl@6.2.3':
     dependencies:
       '@formatjs/fast-memoize': 3.1.8
       '@formatjs/icu-messageformat-parser': 3.5.23
-      intl-messageformat: 12.2.1
+      intl-messageformat: 13.0.0
 
   '@inquirer/ansi@2.1.2': {}
 
@@ -4567,7 +4567,7 @@ snapshots:
 
   expect-type@1.4.0: {}
 
-  fast-check@4.11.0:
+  fast-check@5.0.1:
     dependencies:
       pure-rand: 8.4.2
 
@@ -4658,7 +4658,7 @@ snapshots:
 
   ini@6.0.0: {}
 
-  intl-messageformat@12.2.1:
+  intl-messageformat@13.0.0:
     dependencies:
       '@formatjs/fast-memoize': 3.1.8
       '@formatjs/icu-messageformat-parser': 3.5.23
@@ -4947,12 +4947,12 @@ snapshots:
       react: 19.3.1
       scheduler: 0.28.0
 
-  react-intl@12.2.3(@types/react@19.3.3)(react@19.3.1):
+  react-intl@13.0.0(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       '@formatjs/icu-messageformat-parser': 3.5.23
-      '@formatjs/intl': 6.2.1
+      '@formatjs/intl': 6.2.3
       '@types/react': 19.3.3
-      intl-messageformat: 12.2.1
+      intl-messageformat: 13.0.0
       react: 19.3.1
 
   react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
