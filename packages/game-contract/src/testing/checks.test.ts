@@ -20,7 +20,7 @@ const definitionProblems = (change: Parameters<typeof definitionFixtures>[0] = {
 describe("the conformance kit on a game that conforms", () => {
   it("finds no problem", async () => {
     expect(await checkManifest(V2)).toEqual([]);
-    expect(definitionProblems()).toEqual([]);
+    expect(await definitionProblems()).toEqual([]);
   });
 });
 
@@ -121,34 +121,36 @@ function throwsOnShort(bytes: Uint8Array): Counter {
 }
 
 describe("the conformance kit on the definition", () => {
-  it("fails a broken decode", () => {
-    expect(definitionProblems({ snapshot: { decode: wrongByteOrder } })).toEqual([
+  it("fails a broken decode", async () => {
+    expect(await definitionProblems({ snapshot: { decode: wrongByteOrder } })).toEqual([
       'decode(encode(state)) is not the state: {"count":1}',
     ]);
   });
 
-  it("fails a decode that throws on bytes that are not a state", () => {
-    expect(definitionProblems({ snapshot: { decode: throwsOnShort } })).toEqual([
+  it("fails a decode that throws on bytes that are not a state", async () => {
+    expect(await definitionProblems({ snapshot: { decode: throwsOnShort } })).toEqual([
       expect.stringMatching(/^decode throws on bytes that are not a state instead of returning null: .*short/),
     ]);
   });
 
-  it("fails a migrate chain that does not reach the current version", () => {
-    expect(definitionProblems({ snapshot: { migrate: (from, bytes) => (from === 2 ? bytes : null) } })).toEqual([
+  it("fails a migrate chain that does not reach the current version", async () => {
+    expect(await definitionProblems({ snapshot: { migrate: (from, bytes) => (from === 2 ? bytes : null) } })).toEqual([
       "the sample of snapshot version 1 does not migrate to a state",
     ]);
     const fixtures = definitionFixtures();
-    expect(checkDefinition(V2, { ...fixtures, olderSnapshots: [] })).toEqual([
+    expect(await checkDefinition(V2, { ...fixtures, olderSnapshots: [] })).toEqual([
       "no sample of snapshot version 1: the migrate chain is unchecked from it",
     ]);
-    expect(checkDefinition(V2, { ...fixtures, olderSnapshots: [{ version: 2, bytes: new Uint8Array(4) }] })).toEqual([
+    expect(
+      await checkDefinition(V2, { ...fixtures, olderSnapshots: [{ version: 2, bytes: new Uint8Array(4) }] }),
+    ).toEqual([
       "no sample of snapshot version 1: the migrate chain is unchecked from it",
       "sample of snapshot version 2 is not older than the current 2",
     ]);
   });
 
-  it("fails a migrate that changes current bytes or accepts a version the game never had", () => {
-    expect(definitionProblems({ snapshot: { migrate: (_from, bytes) => bytes.map((b) => b ^ 1) } })).toEqual([
+  it("fails a migrate that changes current bytes or accepts a version the game never had", async () => {
+    expect(await definitionProblems({ snapshot: { migrate: (_from, bytes) => bytes.map((b) => b ^ 1) } })).toEqual([
       expect.stringMatching(/^migrate\(2, bytes\) at the current version does not return the same bytes: /),
       "migrate(0, …) does not return null for a version the game never had",
       "migrate(3, …) does not return null for a version the game never had",
@@ -156,12 +158,12 @@ describe("the conformance kit on the definition", () => {
     ]);
   });
 
-  it("fails sync functions that are not deterministic or change their input", () => {
+  it("fails sync functions that are not deterministic or change their input", async () => {
     let calls = 0;
-    expect(definitionProblems({ sync: { initialState: () => ({ count: calls++ }) } })).toEqual([
+    expect(await definitionProblems({ sync: { initialState: () => ({ count: calls++ }) } })).toEqual([
       expect.stringMatching(/^sync gives different results for the same input: /),
     ]);
-    const mutating = definitionProblems({
+    const mutating = await definitionProblems({
       sync: {
         step: (state, inputs) => {
           Object.assign(inputs, { [inputs.length]: 0 });
@@ -172,9 +174,9 @@ describe("the conformance kit on the definition", () => {
     expect(mutating).toEqual([expect.stringMatching(/^sync changes its input: /)]);
   });
 
-  it("fails a definition whose manifest, simVersion or seat count is not the game's", () => {
+  it("fails a definition whose manifest, simVersion or seat count is not the game's", async () => {
     expect(
-      definitionProblems({ manifest: manifestWith({ id: "other" }), sync: { simVersion: 2, maxPlayers: 8 } }),
+      await definitionProblems({ manifest: manifestWith({ id: "other" }), sync: { simVersion: 2, maxPlayers: 8 } }),
     ).toEqual([
       'definition.manifest is "other", not "fixture"',
       "sync.simVersion 2 is not versions.simVersion 1",

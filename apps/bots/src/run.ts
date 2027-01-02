@@ -446,7 +446,10 @@ const peerConnection: () => PeerConnectionLike = () => new RTCPeerConnection();
 /** Waits `ms` (forever when `Infinity`), or less when the signal aborts. */
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
-    if (signal?.aborted === true) return resolve();
+    if (signal?.aborted === true) {
+      resolve();
+      return;
+    }
     const done = () => {
       clearTimeout(timer);
       signal?.removeEventListener("abort", done);

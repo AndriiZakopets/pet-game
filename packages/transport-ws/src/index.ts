@@ -88,9 +88,15 @@ export function attachWebSocketServer(server: Server, options: WebSocketServerOp
 
   server.on("upgrade", (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    if (path !== options.path) return refuse(socket, 404);
+    if (path !== options.path) {
+      refuse(socket, 404);
+      return;
+    }
     const decision = options.decide(request);
-    if (!decision.accept) return refuse(socket, decision.status);
+    if (!decision.accept) {
+      refuse(socket, decision.status);
+      return;
+    }
     wss.handleUpgrade(request, socket, head, (ws) => {
       const state: { answered: boolean; cause: CloseCause } = { answered: true, cause: "closed" };
       alive.set(ws, state);
@@ -104,7 +110,10 @@ export function attachWebSocketServer(server: Server, options: WebSocketServerOp
       ws.on("message", (data, isBinary) => {
         state.answered = true; // any frame from the peer shows its path is alive
         if (isBinary) {
-          if (binaryHandlers.length === 0) return ws.close(1003, "text frames only");
+          if (binaryHandlers.length === 0) {
+            ws.close(1003, "text frames only");
+            return;
+          }
           const bytes = rawBytes(data);
           for (const handler of binaryHandlers) handler(bytes);
           return;

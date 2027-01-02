@@ -38,8 +38,8 @@ export function describeGameConformance<S, I>({ manifest, definition }: Conforma
     it("has a valid manifest, with every message in uk and en", async () => {
       expect(await checkManifest(manifest)).toEqual([]);
     });
-    it("has a definition with a lossless snapshot, a migrate chain and pure sync functions", () => {
-      expect(checkDefinition(manifest, definition)).toEqual([]);
+    it("has a definition with a lossless snapshot, a migrate chain and pure sync functions", async () => {
+      expect(await checkDefinition(manifest, definition)).toEqual([]);
     });
   });
 }

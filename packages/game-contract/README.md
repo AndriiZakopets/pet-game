@@ -48,7 +48,7 @@ A game with no definition yet calls `describeManifestConformance(manifest)`. The
 - the definition: it names another manifest; `sync.simVersion` or `sync.maxPlayers`, where the kit's shape has them, differ from the manifest; `decode(encode(state))` is not the state; `decode` throws on random bytes; `migrate` changes bytes at the current version or accepts a version the game never had; an older snapshot version has no sample or its sample does not migrate to a state;
 - the sync functions: `play` gives a different result for the same input, or changes its input.
 
-The checks are pure functions that return the problems they find (`checkManifest`, `checkCatalogs`, `checkDefinition`); `src/testing/checks.test.ts` breaks a fixture game one way at a time to prove each fails.
+The checks are functions that return the problems they find (`checkManifest`, `checkCatalogs`, `checkDefinition`; the first and the last are async, because fast-check 5 runs a property through a promise); `src/testing/checks.test.ts` breaks a fixture game one way at a time to prove each fails.
 
 ## Boundaries
 
