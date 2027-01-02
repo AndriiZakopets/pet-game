@@ -124,8 +124,16 @@ export function sameData(a: unknown, b: unknown): boolean {
   return entriesA.every(([key, value]) => entriesB.has(key) && sameData(value, entriesB.get(key)));
 }
 
-/** The first counterexample of a property (shrunk), with what it threw if it threw; `null` when it holds. */
-function counterexample<T>(arbitrary: fc.Arbitrary<T>, holds: (value: T) => boolean, numRuns: number): string | null {
+/**
+ * The first counterexample of a property (shrunk), with what it threw if it threw; `null` when it holds.
+ * fast-check 5 runs every property through `assert`, which returns a promise and reports a failure
+ * by rejecting, so a plugin reads the run details instead (there is no `check`).
+ */
+async function counterexample<T>(
+  arbitrary: fc.Arbitrary<T>,
+  holds: (value: T) => boolean,
+  numRuns: number,
+): Promise<string | null> {
   let thrown: unknown = undefined;
   const guarded = (value: T) => {
     try {
@@ -136,9 +144,17 @@ function counterexample<T>(arbitrary: fc.Arbitrary<T>, holds: (value: T) => bool
       return false;
     }
   };
-  const details = fc.check(fc.property(arbitrary, guarded), { numRuns });
-  if (!details.failed || details.counterexample === null) return null;
-  const [example] = details.counterexample;
+  let details: fc.RunDetails<[T]> | null = null;
+  const capture: fc.Plugin<[T]> = () => ({
+    onAllRunsComplete: (runDetails) => {
+      details = runDetails;
+    },
+  });
+  // A failed run rejects, and the details name the failure: the rejection carries nothing more.
+  await fc.assert(fc.property(arbitrary, guarded), { numRuns, plugins: [capture] }).catch(() => undefined);
+  const run = details as fc.RunDetails<[T]> | null;
+  if (run === null || !run.failed || run.counterexample === null) return null;
+  const [example] = run.counterexample;
   guarded(example);
   const shown = fc.stringify(example).replace("__proto__:null,", "");
   return thrown === undefined
@@ -149,7 +165,10 @@ function counterexample<T>(arbitrary: fc.Arbitrary<T>, holds: (value: T) => bool
 const sameBytes = (a: Uint8Array | null, b: Uint8Array) => a !== null && sameData(a, b);
 
 /** The definition: it names its manifest, its codec round-trips, `migrate` reaches the current version, `sync` is pure. */
-export function checkDefinition<S, I>(manifest: GameManifest, fixtures: DefinitionFixtures<S, I>): string[] {
+export async function checkDefinition<S, I>(
+  manifest: GameManifest,
+  fixtures: DefinitionFixtures<S, I>,
+): Promise<string[]> {
   const { definition, states, olderSnapshots, play, inputs } = fixtures;
   const numRuns = fixtures.numRuns ?? 100;
   const { snapshot } = definition;
@@ -179,15 +198,15 @@ export function checkDefinition<S, I>(manifest: GameManifest, fixtures: Definiti
 
   fail(
     "decode(encode(state)) is not the state",
-    counterexample(states, (s) => sameData(snapshot.decode(snapshot.encode(s)), s), numRuns),
+    await counterexample(states, (s) => sameData(snapshot.decode(snapshot.encode(s)), s), numRuns),
   );
   fail(
     "decode throws on bytes that are not a state instead of returning null",
-    counterexample(fc.uint8Array({ maxLength: 256 }), (b) => (snapshot.decode(b), true), numRuns),
+    await counterexample(fc.uint8Array({ maxLength: 256 }), (b) => (snapshot.decode(b), true), numRuns),
   );
   fail(
     `migrate(${current}, bytes) at the current version does not return the same bytes`,
-    counterexample(
+    await counterexample(
       states,
       (s) => sameBytes(snapshot.migrate(current, snapshot.encode(s)), snapshot.encode(s)),
       numRuns,
@@ -216,11 +235,15 @@ export function checkDefinition<S, I>(manifest: GameManifest, fixtures: Definiti
 
   fail(
     "sync gives different results for the same input",
-    counterexample(inputs, (input) => sameData(play(structuredClone(input)), play(structuredClone(input))), numRuns),
+    await counterexample(
+      inputs,
+      (input) => sameData(play(structuredClone(input)), play(structuredClone(input))),
+      numRuns,
+    ),
   );
   fail(
     "sync changes its input",
-    counterexample(
+    await counterexample(
       inputs,
       // The game gets a copy: a game that mutates must not change fast-check's own value.
       (input) => {

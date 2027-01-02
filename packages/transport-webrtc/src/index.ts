@@ -90,7 +90,11 @@ export function createWebRtcTransport(options: WebRtcOptions): DatagramTransport
           if (state === "failed" || state === "closed") close();
         });
         pc.onDataChannel((dc) => {
-          if (channel !== null) return dc.close(); // one game channel per client
+          // one game channel per client
+          if (channel !== null) {
+            dc.close();
+            return;
+          }
           channel = dc;
           dc.onMessage((message) => {
             const bytes = toBytes(message);

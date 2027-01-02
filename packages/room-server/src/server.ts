@@ -632,12 +632,18 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       () => undefined,
     );
     try {
-      if (!(await write)) return await evict(live);
+      if (!(await write)) {
+        await evict(live);
+        return;
+      }
     } catch (error) {
       logger.log("ERROR", "room record write failed", { roomId: code, error: String(error) });
       live.handingOff = false;
       // Everyone left during the write and the room closed: save that close, skipped meanwhile.
-      if (rooms.get(code) !== live) return persist(live);
+      if (rooms.get(code) !== live) {
+        persist(live);
+        return;
+      }
       apply(live, { type: "startFailed", reason: "handOff", now: now() });
       return;
     }
@@ -825,28 +831,42 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     client: ClientConnection,
     message: Extract<ClientMessage, { type: "join" }>,
   ): Promise<void> {
-    if (client.member !== null) return send(client, { type: "error", reason: "invalid-message" });
+    if (client.member !== null) {
+      send(client, { type: "error", reason: "invalid-message" });
+      return;
+    }
     const code = parseRoomCode(message.code);
     const tokenHash = hashToken(message.identityToken);
     // A member coming back to a room this process holds resolves no unknown code: no join charge.
     const returning = code !== null && isMember(rooms.get(code), message.playerId, tokenHash);
     if (!returning) {
-      if (!allow(`join:${client.ipHash}`, limits.joinPerIp, "join") || lookupsPaused())
-        return send(client, { type: "error", reason: "rate-limited" });
-      if (!allow("lookups", limits.lookupsPerProcess, "lookup"))
-        return send(client, { type: "error", reason: "rate-limited" });
+      if (!allow(`join:${client.ipHash}`, limits.joinPerIp, "join") || lookupsPaused()) {
+        send(client, { type: "error", reason: "rate-limited" });
+        return;
+      }
+      if (!allow("lookups", limits.lookupsPerProcess, "lookup")) {
+        send(client, { type: "error", reason: "rate-limited" });
+        return;
+      }
     }
     const nickname = normalizeNickname(message.nickname);
-    if (nickname === null) return send(client, { type: "error", reason: "invalid-nickname" });
+    if (nickname === null) {
+      send(client, { type: "error", reason: "invalid-nickname" });
+      return;
+    }
 
     const live = code === null ? null : await findRoom(code);
     // The connection may have closed while the store was read; its onClose saw no member.
     if (client.closed) return;
     if (live === null) {
       countFailedLookup();
-      return send(client, { type: "error", reason: "room-not-found" });
+      send(client, { type: "error", reason: "room-not-found" });
+      return;
     }
-    if ("migrate" in live) return send(client, { type: "migrate", url: live.migrate });
+    if ("migrate" in live) {
+      send(client, { type: "migrate", url: live.migrate });
+      return;
+    }
     // A room leaving this process (a hand-off or a drain's move in flight) takes no joiner: once its
     // record is written, the joiner follows the record. A draining process takes no new joiners
     // either: its lobby room moves first, and the joiner follows it.
@@ -859,9 +879,12 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     if (client.closed) return;
     if (leaving) {
       const record = await store.get(live.room.code);
-      if (record === null || record.status === "closed")
-        return send(client, { type: "error", reason: "room-not-found" });
-      return send(client, { type: "migrate", url: record.location.hostUrl });
+      if (record === null || record.status === "closed") {
+        send(client, { type: "error", reason: "room-not-found" });
+        return;
+      }
+      send(client, { type: "migrate", url: record.location.hostUrl });
+      return;
     }
     const { playerId } = message;
     const outcome = reduceRoom(live.room, {
@@ -873,7 +896,8 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
     });
     if (!outcome.ok) {
       if (outcome.reason === "room-closed") countFailedLookup();
-      return send(client, { type: "error", reason: REJECTION_ERRORS[outcome.reason] });
+      send(client, { type: "error", reason: REJECTION_ERRORS[outcome.reason] });
+      return;
     }
     // A second tab of the same browser identity takes the member over (ADR-0017).
     const previous = live.connections.get(playerId);
@@ -896,16 +920,27 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   ): void {
     const member = client.member;
     const live = member === null ? undefined : rooms.get(member.code);
-    if (member === null || live === undefined) return send(client, { type: "error", reason: "not-a-member" });
-    if (message.type === "rtc") return handleSignal(client, live, message.signal);
+    if (member === null || live === undefined) {
+      send(client, { type: "error", reason: "not-a-member" });
+      return;
+    }
+    if (message.type === "rtc") {
+      handleSignal(client, live, message.signal);
+      return;
+    }
     const t = now();
-    if (message.type === "restart") return restartGame(client, live, member.playerId, t);
+    if (message.type === "restart") {
+      restartGame(client, live, member.playerId, t);
+      return;
+    }
     let event: RoomEvent;
     if (message.type === "start") {
       // Only a realtime-pool game starts for now: event-driven games wait for `sync-event`.
       const game = games.get(live.room.gameId);
-      if (game?.hosting.pool !== "realtime" || options.handOff === undefined)
-        return send(client, { type: "error", reason: "start-failed" });
+      if (game?.hosting.pool !== "realtime" || options.handOff === undefined) {
+        send(client, { type: "error", reason: "start-failed" });
+        return;
+      }
       const timeoutMs = options.handOff.timeoutMs ?? DEFAULT_START_TIMEOUT_MS;
       event = { type: "start", by: member.playerId, minPlayers: game.players.min, timeoutMs, now: t };
     } else if (message.type === "cancelStart") event = { type: "cancelStart", by: member.playerId, now: t };
@@ -924,11 +959,17 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
    */
   function restartGame(client: ClientConnection, live: LiveRoom, by: string, t: number): void {
     const outcome = reduceRoom(live.room, { type: "restart", by, now: t });
-    if (!outcome.ok) return send(client, { type: "error", reason: REJECTION_ERRORS[outcome.reason] });
+    if (!outcome.ok) {
+      send(client, { type: "error", reason: REJECTION_ERRORS[outcome.reason] });
+      return;
+    }
     live.room = outcome.room;
     const restarted =
       outcome.effects.some((e) => e.type === "restartGame") && !live.handingOff && live.game?.restart?.() === true;
-    if (!restarted) return send(client, { type: "error", reason: "invalid-state" });
+    if (!restarted) {
+      send(client, { type: "error", reason: "invalid-state" });
+      return;
+    }
     logger.log("INFO", "game restarted", { roomId: live.room.code, playerId: by });
   }
 
@@ -936,7 +977,10 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
   function handleSignal(client: ClientConnection, live: LiveRoom, signal: RtcSignal): void {
     const datagrams = options.datagrams;
     if (datagrams === undefined || live.game === null) return;
-    if (signal.kind !== "offer") return client.datagram?.signal(signal);
+    if (signal.kind !== "offer") {
+      client.datagram?.signal(signal);
+      return;
+    }
     client.datagram?.close();
     const peer = datagrams.open(`room-${live.room.code}`, {
       signal: (answer) => send(client, { type: "rtc", signal: answer }),
@@ -1096,8 +1140,10 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
 
   async function createRoomRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const ipHash = hashIp(clientIp(request, options.trustProxy));
-    if (!allow(`create:${ipHash}`, limits.createPerIp, "create"))
-      return apiError(response, 429, "rate-limited", request);
+    if (!allow(`create:${ipHash}`, limits.createPerIp, "create")) {
+      apiError(response, 429, "rate-limited", request);
+      return;
+    }
     const body = await readBody(request);
     let input: unknown = null;
     try {
@@ -1106,14 +1152,21 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
       // stays null: invalid request
     }
     const parsed = createRoomRequestSchema.safeParse(input);
-    if (!parsed.success) return apiError(response, 400, "invalid-request", request);
+    if (!parsed.success) {
+      apiError(response, 400, "invalid-request", request);
+      return;
+    }
     const game = games.get(parsed.data.gameId);
-    if (game === undefined) return apiError(response, 400, "unknown-game", request);
+    if (game === undefined) {
+      apiError(response, 400, "unknown-game", request);
+      return;
+    }
     const created = createdOf.get(game.id) ?? 0;
     if (faultFails(options.fault, game.id, created)) {
       logger.log("WARNING", "room creation failed by injection (rollback drill)", { gameId: game.id, created });
       // Not an `ApiError`: a staging drill's marker, never a protocol value.
-      return json(response, 503, { error: "fault-injected" }, request);
+      json(response, 503, { error: "fault-injected" }, request);
+      return;
     }
     createdOf.set(game.id, created + 1);
     const code = await issueRoom(game);
@@ -1129,11 +1182,16 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
    */
   async function clientErrorRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const ipHash = hashIp(clientIp(request, options.trustProxy));
-    if (!allow(`client-error:${ipHash}`, limits.clientErrorsPerIp, "client-error"))
-      return apiError(response, 429, "rate-limited", request);
+    if (!allow(`client-error:${ipHash}`, limits.clientErrorsPerIp, "client-error")) {
+      apiError(response, 429, "rate-limited", request);
+      return;
+    }
     const body = await readBody(request, CLIENT_ERROR_MAX_BYTES);
     const report = body === null ? null : parseClientError(body);
-    if (report === null) return apiError(response, 400, "invalid-request", request);
+    if (report === null) {
+      apiError(response, 400, "invalid-request", request);
+      return;
+    }
     // A repeat within the sample time is not logged; an error the process limit refuses is not
     // marked, so its next report may be.
     const key = clientErrorKey(report);
@@ -1246,7 +1304,10 @@ export function createRoomServer(options: RoomServerOptions): RoomServer {
         http.once("error", reject);
         http.listen(port, host, () => {
           const address = http.address();
-          if (address === null || typeof address === "string") return reject(new Error("not listening on a TCP port"));
+          if (address === null || typeof address === "string") {
+            reject(new Error("not listening on a TCP port"));
+            return;
+          }
           logger.log("INFO", "room server listening", { port: address.port, pool: options.pool });
           resolve(address);
         });

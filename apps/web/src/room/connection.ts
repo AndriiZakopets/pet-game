@@ -130,7 +130,10 @@ export class RoomConnection {
       this.socket = null;
       if (isFinal(this.state)) return;
       this.attempts += 1;
-      if (this.attempts >= MAX_ATTEMPTS) return this.set({ phase: "failed", reason: "unreachable" });
+      if (this.attempts >= MAX_ATTEMPTS) {
+        this.set({ phase: "failed", reason: "unreachable" });
+        return;
+      }
       this.set(dropped(this.state));
       this.retry = setTimeout(() => void this.connect(), backoffMs(this.attempts - 1, Math.random()));
     });
